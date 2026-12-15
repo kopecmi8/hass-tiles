@@ -35,6 +35,7 @@ import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.ha.HaException
+import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.ha.HaRestClient
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.Presentation
@@ -60,21 +61,27 @@ fun TileIcon(p: Presentation, size: Dp = 40.dp) {
     Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.size(size))
 }
 
-/** Home Assistant URL and long-lived access token; tests the connection before saving. */
+/**
+ * Home and remote address plus the long-lived access token. Each address is tested on its own
+ * before saving; one that doesn't answer is fine (you may be away from home) as long as one does.
+ * [onSaved] gets a note to show when an address didn't answer.
+ */
 @Composable
-fun ServerForm(initialUrl: String, onSaved: (ServerSettings) -> Unit, modifier: Modifier = Modifier) {
+fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var url by rememberSaveable { mutableStateOf(initialUrl) }
+    var homeUrl by rememberSaveable { mutableStateOf(existing?.homeUrl.orEmpty()) }
+    var remoteUrl by rememberSaveable { mutableStateOf(existing?.remoteUrl.orEmpty()) }
     var token by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val keepsToken = existing?.isConfigured == true
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
-            value = url,
-            onValueChange = { url = it; error = null },
+            value = homeUrl,
+            onValueChange = { homeUrl = it; error = null },
             label = { Text(stringResource(R.string.server_url)) },
             placeholder = { Text("http://homeassistant.local:8123") },
             singleLine = true,
@@ -82,9 +89,24 @@ fun ServerForm(initialUrl: String, onSaved: (ServerSettings) -> Unit, modifier: 
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
+            value = remoteUrl,
+            onValueChange = { remoteUrl = it; error = null },
+            label = { Text(stringResource(R.string.server_remote_url)) },
+            placeholder = { Text("https://xxxx.ui.nabu.casa") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            text = stringResource(R.string.server_urls_help),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
             value = token,
             onValueChange = { token = it; error = null },
             label = { Text(stringResource(R.string.server_token)) },
+            placeholder = if (keepsToken) ({ Text(stringResource(R.string.server_token_keep)) }) else null,
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -99,16 +121,33 @@ fun ServerForm(initialUrl: String, onSaved: (ServerSettings) -> Unit, modifier: 
         Button(
             enabled = !busy,
             onClick = {
+                val finalToken = token.trim().ifBlank { if (keepsToken) existing.token else "" }
                 when {
-                    url.isBlank() -> error = resources.getString(R.string.error_url_missing)
-                    token.isBlank() -> error = resources.getString(R.string.error_token_missing)
+                    homeUrl.isBlank() && remoteUrl.isBlank() -> error = resources.getString(R.string.error_url_missing)
+                    finalToken.isBlank() -> error = resources.getString(R.string.error_token_missing)
                     else -> scope.launch {
                         busy = true
-                        val server = ServerSettings(Settings.normalizeUrl(url), token.trim())
+                        val server = ServerSettings(
+                            homeUrl = Settings.normalizeUrl(homeUrl),
+                            remoteUrl = Settings.normalizeUrl(remoteUrl),
+                            token = finalToken,
+                        )
                         try {
-                            HaRestClient(server).check()
+                            val results = server.urls.associateWith { url ->
+                                runCatching { HaRestClient(server, fixedBaseUrl = url).check() }
+                            }
+                            val failures = results.values.mapNotNull { it.exceptionOrNull() }
+                            if (failures.size == results.size) throw failures.firstOrNull { it is HaException } ?: failures.first()
+                            if (failures.any { it is HaException.Unauthorized }) throw HaException.Unauthorized()
+
                             Settings.saveServer(context, server)
-                            onSaved(server)
+                            HaEndpoint.invalidate()
+                            val note = when {
+                                results[server.homeUrl]?.isFailure == true -> resources.getString(R.string.server_home_unreachable)
+                                results[server.remoteUrl]?.isFailure == true -> resources.getString(R.string.server_remote_unreachable)
+                                else -> null
+                            }
+                            onSaved(server, note)
                         } catch (e: HaException.Unauthorized) {
                             error = resources.getString(R.string.error_unauthorized)
                         } catch (e: HaException.Http) {

@@ -45,6 +45,7 @@ import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
+import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.ha.LiveStatus
 import io.github.kopecmi8.hasstiles.ha.LiveStatusHolder
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
@@ -79,6 +80,8 @@ private fun SettingsScreen() {
     val widgets by remember { WidgetConfigStore.placedConfigsFlow(context) }.collectAsState(initial = emptyList())
     val states by StateRepository.states.collectAsState()
     var editingServer by remember { mutableStateOf(false) }
+    var serverNote by remember { mutableStateOf<String?>(null) }
+    val endpoint by HaEndpoint.active.collectAsState()
 
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }) { padding ->
         Column(
@@ -96,12 +99,21 @@ private fun SettingsScreen() {
                     if (current == null) {
                         // Still loading settings.
                     } else if (!current.isConfigured || editingServer) {
-                        ServerForm(initialUrl = current.baseUrl, onSaved = {
+                        ServerForm(existing = current, onSaved = { _, note ->
                             editingServer = false
+                            serverNote = note
                             LiveUpdateService.start(context)
                         })
                     } else {
-                        Text(current.baseUrl, style = MaterialTheme.typography.bodyMedium)
+                        if (current.urls.size == 1) {
+                            Text(current.urls.single(), style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            Text(stringResource(R.string.server_home_label, current.homeUrl), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.server_remote_label, current.remoteUrl), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        serverNote?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         OutlinedButton(onClick = { editingServer = true }) { Text(stringResource(R.string.change_server)) }
                     }
                 }
@@ -126,7 +138,17 @@ private fun SettingsScreen() {
                         })
                     }
                     Text(
-                        stringResource(R.string.settings_status, stringResource(status.label())),
+                        stringResource(R.string.settings_status, stringResource(status.label())) +
+                            // With two addresses, say which one the connection uses.
+                            if (status == LiveStatus.CONNECTED && current?.urls?.size == 2) {
+                                when (endpoint?.kind) {
+                                    HaEndpoint.Kind.HOME -> " · " + stringResource(R.string.status_via_home)
+                                    HaEndpoint.Kind.REMOTE -> " · " + stringResource(R.string.status_via_remote)
+                                    null -> ""
+                                }
+                            } else {
+                                ""
+                            },
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }

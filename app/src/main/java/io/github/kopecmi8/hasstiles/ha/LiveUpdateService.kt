@@ -62,6 +62,8 @@ class LiveUpdateService : Service() {
         val enabled: Boolean,
         val entityIds: Set<String>,
         val screenOn: Boolean,
+        /** Changes with the network, so the connection reconnects and picks the address again. */
+        val network: Int,
     )
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -95,6 +97,7 @@ class LiveUpdateService : Service() {
                 Settings.liveUpdatesFlow(this@LiveUpdateService),
                 WidgetConfigStore.allEntityIdsFlow(this@LiveUpdateService),
                 screenWithGrace,
+                HaEndpoint.networkChanges,
                 ::Desired,
             ).distinctUntilChanged().collect { desired ->
                 when {

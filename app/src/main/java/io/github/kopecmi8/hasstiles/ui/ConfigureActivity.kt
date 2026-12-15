@@ -124,8 +124,8 @@ private fun ConfigureScreen(server: ServerSettings?, initial: WidgetConfig, onSa
             when {
                 server == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 !server.isConfigured || editingServer -> ServerForm(
-                    initialUrl = server.baseUrl,
-                    onSaved = { editingServer = false },
+                    existing = server,
+                    onSaved = { _, _ -> editingServer = false },
                     modifier = Modifier.padding(16.dp),
                 )
                 else -> EntityEditor(server, initial, onSave, onChangeServer = { editingServer = true })

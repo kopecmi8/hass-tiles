@@ -9,11 +9,11 @@
     <string name="live_notification_title">Widgety jsou živé</string>
     <string name="live_notification_text">Připojeno k Home Assistantu, dokud svítí displej</string>
 
-    <string name="server_url">Adresa Home Assistantu</string>
+    <string name="server_url">Adresa doma</string>
     <string name="server_token">Dlouhodobý přístupový token</string>
     <string name="server_token_help">Vytvoříš ho v Home Assistantu: tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny.</string>
     <string name="server_connect">Připojit</string>
-    <string name="error_url_missing">Zadej adresu svého Home Assistantu.</string>
+    <string name="error_url_missing">Zadej aspoň jednu adresu Home Assistantu.</string>
     <string name="error_token_missing">Vlož dlouhodobý přístupový token.</string>
     <string name="error_unauthorized">Home Assistant token odmítl. Zkontroluj ho a zkus to znovu.</string>
     <string name="error_http">Home Assistant odpověděl chybou %1$d.</string>
@@ -108,4 +108,14 @@
     <string name="state_script">Skript</string>
     <string name="state_running">Běží</string>
     <string name="state_press">Stisknout</string>
+
+    <string name="server_remote_url">Adresa mimo domov (nepovinné)</string>
+    <string name="server_urls_help">Doma se aplikace připojí napřímo, jinde použije druhou adresu, třeba Nabu Casa nebo vlastní doménu. Stačí vyplnit jednu.</string>
+    <string name="server_token_keep">Nech prázdné a zůstane současný token</string>
+    <string name="server_home_unreachable">Uloženo. Domácí adresa teď neodpovídá, což je v pořádku, pokud nejsi doma.</string>
+    <string name="server_remote_unreachable">Uloženo, ale adresa mimo domov teď neodpovídá. Zkontroluj ji.</string>
+    <string name="server_home_label">Doma: %1$s</string>
+    <string name="server_remote_label">Mimo domov: %1$s</string>
+    <string name="status_via_home">doma</string>
+    <string name="status_via_remote">přes adresu mimo domov</string>
 </resources>

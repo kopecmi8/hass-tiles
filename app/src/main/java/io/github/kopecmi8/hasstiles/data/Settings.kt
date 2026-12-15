@@ -12,16 +12,22 @@ import kotlinx.coroutines.flow.map
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
 
-data class ServerSettings(val baseUrl: String, val token: String) {
-    val isConfigured: Boolean get() = baseUrl.isNotBlank() && token.isNotBlank()
-
-    /** http://x -> ws://x/api/websocket, https://x -> wss://x/api/websocket */
-    val webSocketUrl: String
-        get() = baseUrl.replaceFirst(Regex("^http", RegexOption.IGNORE_CASE), "ws") + "/api/websocket"
+/**
+ * [homeUrl] is reached directly on the home network; [remoteUrl] (Nabu Casa, own domain, VPN) works
+ * anywhere. Either may be empty, not both. [io.github.kopecmi8.hasstiles.ha.HaEndpoint] picks one.
+ */
+data class ServerSettings(val homeUrl: String, val remoteUrl: String = "", val token: String) {
+    val urls: List<String> get() = listOf(homeUrl, remoteUrl).filter { it.isNotBlank() }.distinct()
+    val isConfigured: Boolean get() = urls.isNotEmpty() && token.isNotBlank()
 }
+
+/** http://x -> ws://x/api/websocket, https://x -> wss://x/api/websocket */
+fun webSocketUrl(baseUrl: String): String =
+    baseUrl.replaceFirst(Regex("^http", RegexOption.IGNORE_CASE), "ws") + "/api/websocket"
 
 object Settings {
     private val KEY_URL = stringPreferencesKey("base_url")
+    private val KEY_REMOTE_URL = stringPreferencesKey("remote_url")
     private val KEY_TOKEN = stringPreferencesKey("token_encrypted")
     private val KEY_LIVE = booleanPreferencesKey("live_updates")
 
@@ -29,7 +35,8 @@ object Settings {
         context.applicationContext.settingsStore.data
             .map { prefs ->
                 ServerSettings(
-                    baseUrl = prefs[KEY_URL].orEmpty(),
+                    homeUrl = prefs[KEY_URL].orEmpty(),
+                    remoteUrl = prefs[KEY_REMOTE_URL].orEmpty(),
                     token = prefs[KEY_TOKEN]?.let(TokenCipher::decrypt).orEmpty(),
                 )
             }
@@ -40,7 +47,8 @@ object Settings {
     suspend fun saveServer(context: Context, server: ServerSettings) {
         val encrypted = TokenCipher.encrypt(server.token)
         context.applicationContext.settingsStore.edit {
-            it[KEY_URL] = server.baseUrl
+            it[KEY_URL] = server.homeUrl
+            it[KEY_REMOTE_URL] = server.remoteUrl
             it[KEY_TOKEN] = encrypted
         }
     }
@@ -54,6 +62,7 @@ object Settings {
 
     /** "homeassistant.local:8123/" -> "http://homeassistant.local:8123" */
     fun normalizeUrl(raw: String): String {
+        if (raw.isBlank()) return ""
         var url = raw.trim().trimEnd('/')
         if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
             url = "http://$url"

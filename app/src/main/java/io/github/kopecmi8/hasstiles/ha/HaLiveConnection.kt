@@ -6,6 +6,7 @@ import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.string
+import io.github.kopecmi8.hasstiles.data.webSocketUrl
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -25,6 +26,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import java.io.IOException
 import kotlin.math.min
 
 /**
@@ -64,6 +66,8 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                 Outcome.CLOSED_AFTER_CONNECT -> backoff = INITIAL_BACKOFF
                 Outcome.FAILED -> Unit
             }
+            // The address may no longer be the right one (left home, VPN off): choose again.
+            HaEndpoint.invalidate()
             LiveStatusHolder.status.value = LiveStatus.RECONNECTING
             delay(backoff)
             backoff = min(backoff * 2, MAX_BACKOFF)
@@ -72,6 +76,12 @@ class HaLiveConnection(private val scope: CoroutineScope) {
 
     /** Opens the socket and suspends until it closes. */
     private suspend fun connectOnce(server: ServerSettings, entityIds: Set<String>): Outcome {
+        val baseUrl = try {
+            HaEndpoint.resolve(server)
+        } catch (e: IOException) {
+            Log.i(TAG, "No address reachable: ${e.message}")
+            return Outcome.FAILED
+        }
         val done = CompletableDeferred<Outcome>()
         var connected = false
         var authFailed = false
@@ -128,7 +138,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
             }
         }
 
-        val ws = HaHttp.client.newWebSocket(Request.Builder().url(server.webSocketUrl).build(), listener)
+        val ws = HaHttp.client.newWebSocket(Request.Builder().url(webSocketUrl(baseUrl)).build(), listener)
         socket = ws
         return try {
             done.await()

@@ -31,29 +31,42 @@ sealed class HaException(message: String) : IOException(message) {
     class Http(val code: Int) : HaException("HTTP $code")
 }
 
-/** Home Assistant REST API: https://developers.home-assistant.io/docs/api/rest */
-class HaRestClient(private val server: ServerSettings) {
+/**
+ * Home Assistant REST API: https://developers.home-assistant.io/docs/api/rest
+ *
+ * Talks to whichever address [HaEndpoint] picks, or always to [fixedBaseUrl] when it is given
+ * (used to test each address on its own).
+ */
+class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl: String? = null) {
 
-    private fun request(path: String) = Request.Builder()
-        .url(server.baseUrl + path)
-        .header("Authorization", "Bearer ${server.token}")
-
-    private suspend fun <T> execute(request: Request, parse: (String) -> T): T = withContext(Dispatchers.IO) {
-        HaHttp.client.newCall(request).execute().use { response ->
-            when {
-                response.code == 401 -> throw HaException.Unauthorized()
-                !response.isSuccessful -> throw HaException.Http(response.code)
-                else -> parse(response.body.string())
+    private suspend fun <T> execute(
+        path: String,
+        build: Request.Builder.() -> Unit = {},
+        parse: (String) -> T,
+    ): T {
+        suspend fun run(baseUrl: String): T = withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url(baseUrl + path)
+                .header("Authorization", "Bearer ${server.token}")
+                .apply(build)
+                .build()
+            HaHttp.client.newCall(request).execute().use { response ->
+                when {
+                    response.code == 401 -> throw HaException.Unauthorized()
+                    !response.isSuccessful -> throw HaException.Http(response.code)
+                    else -> parse(response.body.string())
+                }
             }
         }
+        return if (fixedBaseUrl != null) run(fixedBaseUrl) else HaEndpoint.call(server, ::run)
     }
 
     /** Checks the URL and token; returns the name of the Home Assistant instance. */
-    suspend fun check(): String = execute(request("/api/config").build()) { body ->
+    suspend fun check(): String = execute("/api/config") { body ->
         HaJson.parseToJsonElement(body).jsonObject.string("location_name") ?: "Home Assistant"
     }
 
-    suspend fun states(): List<EntityState> = execute(request("/api/states").build()) { body ->
+    suspend fun states(): List<EntityState> = execute("/api/states") { body ->
         (HaJson.parseToJsonElement(body) as JsonArray).mapNotNull { (it as? JsonObject)?.toEntityState() }
     }
 
@@ -61,7 +74,7 @@ class HaRestClient(private val server: ServerSettings) {
     suspend fun callService(domain: String, service: String, data: JsonObject): List<EntityState> {
         val body = HaJson.encodeToString(JsonObject.serializer(), data)
             .toRequestBody("application/json".toMediaType())
-        return execute(request("/api/services/$domain/$service").post(body).build()) { response ->
+        return execute("/api/services/$domain/$service", build = { post(body) }) { response ->
             (runCatching { HaJson.parseToJsonElement(response) }.getOrNull() as? JsonArray)
                 ?.mapNotNull { (it as? JsonObject)?.toEntityState() }
                 .orEmpty()
