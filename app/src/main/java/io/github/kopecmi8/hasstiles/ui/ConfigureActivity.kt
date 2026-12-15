@@ -50,6 +50,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -196,6 +198,8 @@ private fun EntityEditor(
     // While searching, the list shows only the results.
     val searching = query.isNotBlank()
     val listState = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     // The list keeps the item that was on top in place when the results change, which leaves new,
     // better matches scrolled out of view above it; start at the top on every change instead.
     LaunchedEffect(query) { listState.scrollToItem(0) }
@@ -305,8 +309,15 @@ private fun EntityEditor(
                     val added = entity.entityId in selectedIds
                     ListItem(
                         // Tap adds; tapping one that is already on the widget takes it off again.
+                        // A search has done its job then: clear it and put the keyboard away, so
+                        // the widget's list, with the change, is back in view.
                         modifier = Modifier.clickable {
                             if (added) items.removeAll { it.entityId == entity.entityId } else items.add(WidgetItem(entity.entityId))
+                            if (searching) {
+                                query = ""
+                                focusManager.clearFocus()
+                                keyboard?.hide()
+                            }
                         },
                         leadingContent = { TileIcon(p) },
                         headlineContent = { Text(p.name, maxLines = 2) },
