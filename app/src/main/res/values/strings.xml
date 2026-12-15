@@ -108,7 +108,7 @@
     <string name="state_press">Press</string>
 
     <string name="server_remote_url">Address away from home (optional)</string>
-    <string name="server_urls_help">Both are optional. At home the app connects directly, using homeassistant.local unless you enter another address; elsewhere it uses the second address, e.g. Nabu Casa or your own domain.</string>
+    <string name="server_urls_help">Both are optional. At home the app finds Home Assistant on your network by itself and talks only to that instance; enter a home address only if that fails. Elsewhere it uses the away address, e.g. Nabu Casa or your own domain.</string>
     <string name="server_token_keep">Leave empty to keep the current token</string>
     <string name="server_home_unreachable">Saved. The home address isn\'t answering right now, which is fine if you\'re away from home.</string>
     <string name="server_remote_unreachable">Saved, but the address away from home isn\'t answering right now. Please check it.</string>
@@ -116,5 +116,9 @@
     <string name="server_remote_label">Away: %1$s</string>
     <string name="status_via_home">at home</string>
     <string name="status_via_remote">via the away address</string>
-    <string name="error_default_not_found">Home Assistant didn\'t answer at %1$s. Enter its address.</string>
+    <string name="error_default_not_found">No Home Assistant found on this network. Enter its address.</string>
+    <string name="server_home_not_found">Saved. No Home Assistant found on this network, so for now the app connects only through the away address. Save the settings again when you\'re at home.</string>
+    <string name="server_home_verified">Home: %1$s · verified</string>
+    <string name="server_home_missing">Home: not set up yet. Save the settings again when you\'re at home.</string>
+    <string name="server_remote_http_warning">Over http the token would cross the internet unencrypted. Use https if you can.</string>
 </resources>

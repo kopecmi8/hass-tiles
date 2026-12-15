@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -21,6 +22,11 @@ import java.util.concurrent.TimeUnit
  * Chooses between the home and the remote address. On Wi-Fi or Ethernet the home address is tried
  * first, on mobile data the remote one; whichever answers is used until the phone changes network.
  * This needs no location permission, unlike telling home Wi-Fi apart by its name.
+ *
+ * The token must not leak to whoever answers a home address on a foreign network (a café Wi-Fi
+ * where someone answers to homeassistant.local or 192.168.1.10). So a plain-http home address is
+ * only used for the instance whose uuid was recorded at setup, found on this network by mDNS, and
+ * at the address it announces. https home addresses are trusted through their certificate.
  */
 object HaEndpoint {
 
@@ -30,6 +36,9 @@ object HaEndpoint {
 
     private lateinit var app: Context
     private val mutex = Mutex()
+
+    /** The settings [active] was chosen for; any change of address, token or uuid chooses again. */
+    private var activeFor: ServerSettings? = null
 
     private val _active = MutableStateFlow<Active?>(null)
 
@@ -75,22 +84,25 @@ object HaEndpoint {
 
     private fun networkChanged() {
         _active.value = null
+        activeFor = null
         _networkChanges.update { it + 1 }
     }
 
     /** Forget the chosen address, e.g. after it stopped answering. */
     fun invalidate() {
         _active.value = null
+        activeFor = null
     }
 
     /** The address to use now; probes the candidates when none is known yet. */
     suspend fun resolve(server: ServerSettings): String = mutex.withLock {
-        _active.value?.takeIf { it.url in server.urls }?.let { return it.url }
+        _active.value?.takeIf { activeFor == server }?.let { return it.url }
         var lastError: IOException? = null
         for (candidate in candidates(server)) {
             try {
                 probe(candidate.url, server.token)
                 _active.value = candidate
+                activeFor = server
                 return candidate.url
             } catch (e: IOException) {
                 lastError = e
@@ -112,10 +124,44 @@ object HaEndpoint {
         }
     }
 
-    private fun candidates(server: ServerSettings): List<Active> {
-        val home = Active(server.effectiveHomeUrl, Kind.HOME)
-        val remote = server.remoteUrl.takeIf { it.isNotBlank() && it != home.url }?.let { Active(it, Kind.REMOTE) }
-        return if (onLocalNetwork()) listOfNotNull(home, remote) else listOfNotNull(remote, home)
+    private suspend fun candidates(server: ServerSettings): List<Active> {
+        val local = onLocalNetwork()
+        val home = homeCandidate(server, local)
+        val remote = server.remoteUrl.takeIf { it.isNotBlank() && it != home?.url }?.let { Active(it, Kind.REMOTE) }
+        return if (local) listOfNotNull(home, remote) else listOfNotNull(remote, home)
+    }
+
+    private suspend fun homeCandidate(server: ServerSettings, local: Boolean): Active? {
+        val url = server.effectiveHomeUrl
+        return when {
+            // The certificate proves who answers.
+            url.startsWith("https://", ignoreCase = true) -> Active(url, Kind.HOME)
+            // Only our own instance, where it says it is; mDNS doesn't cross into mobile data.
+            server.homeUuid.isNotBlank() ->
+                if (local) HaDiscovery.find(app, server.homeUuid)?.let { Active(it.url, Kind.HOME) } else null
+            // Typed in by hand and no instance found by mDNS at setup (a VPN address, zeroconf
+            // turned off): the user's explicit choice. The implicit default is never tried blind.
+            server.homeUrl.isNotBlank() -> Active(url, Kind.HOME)
+            else -> null
+        }
+    }
+
+    /**
+     * Whether a plain-http home address points into a local network, where anybody on a foreign
+     * network could answer to it: empty (the default .local name), a .local name or a private IP.
+     * Setup then records the instance's uuid from mDNS, so the token only goes to that instance.
+     */
+    fun needsVerification(homeUrl: String): Boolean {
+        if (homeUrl.isBlank()) return true
+        if (homeUrl.startsWith("https://", ignoreCase = true)) return false
+        val host = homeUrl.toHttpUrlOrNull()?.host ?: return true
+        if (host.endsWith(".local", ignoreCase = true)) return true
+        val ip = host.split('.').mapNotNull { it.toIntOrNull() }
+        if (ip.size != 4) return host.contains(':')  // IPv6 literal: treat as local
+        return ip[0] == 10 || ip[0] == 127 ||
+            (ip[0] == 172 && ip[1] in 16..31) ||
+            (ip[0] == 192 && ip[1] == 168) ||
+            (ip[0] == 169 && ip[1] == 254)
     }
 
     private fun onLocalNetwork(): Boolean {

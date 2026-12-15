@@ -35,6 +35,7 @@ import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.ha.HaException
+import io.github.kopecmi8.hasstiles.ha.HaDiscovery
 import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.ha.HaRestClient
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
@@ -93,6 +94,11 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             onValueChange = { remoteUrl = it; error = null },
             label = { Text(stringResource(R.string.server_remote_url)) },
             placeholder = { Text("https://xxxx.ui.nabu.casa") },
+            supportingText = if (remoteUrl.trim().startsWith("http://", ignoreCase = true)) {
+                { Text(stringResource(R.string.server_remote_http_warning), color = MaterialTheme.colorScheme.error) }
+            } else {
+                null
+            },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
@@ -126,31 +132,42 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                     finalToken.isBlank() -> error = resources.getString(R.string.error_token_missing)
                     else -> scope.launch {
                         busy = true
-                        val server = ServerSettings(
-                            homeUrl = Settings.normalizeUrl(homeUrl),
-                            remoteUrl = Settings.normalizeUrl(remoteUrl),
-                            token = finalToken,
-                        )
+                        val home = Settings.normalizeUrl(homeUrl)
+                        val remote = Settings.normalizeUrl(remoteUrl, defaultScheme = "https")
                         try {
-                            val results = server.urls.associateWith { url ->
-                                runCatching { HaRestClient(server, fixedBaseUrl = url).check() }
+                            // Look for the home instance by mDNS first; that sends no token. A local
+                            // http address then only ever gets the token from this instance.
+                            val instance = if (HaEndpoint.needsVerification(home)) {
+                                pickHomeInstance(home, HaDiscovery.discover(context))
+                            } else {
+                                null
+                            }
+                            val homeTarget = instance?.url ?: home.ifBlank { null }
+                            val targets = buildMap {
+                                homeTarget?.let { put(HaEndpoint.Kind.HOME, it) }
+                                remote.ifBlank { null }?.let { put(HaEndpoint.Kind.REMOTE, it) }
+                            }
+                            if (targets.isEmpty()) {
+                                error = resources.getString(R.string.error_default_not_found)
+                                return@launch
+                            }
+
+                            val unchecked = ServerSettings(homeUrl = home, remoteUrl = remote, token = finalToken)
+                            val results = targets.mapValues { (_, url) ->
+                                runCatching { HaRestClient(unchecked, fixedBaseUrl = url).check() }
                             }
                             val failures = results.values.mapNotNull { it.exceptionOrNull() }
-                            if (failures.size == results.size) {
-                                // Nothing entered and the default address isn't there: ask for it.
-                                if (server.homeUrl.isBlank() && server.remoteUrl.isBlank() && failures.none { it is HaException }) {
-                                    error = resources.getString(R.string.error_default_not_found, ServerSettings.DEFAULT_HOME_URL)
-                                    return@launch
-                                }
-                                throw failures.firstOrNull { it is HaException } ?: failures.first()
-                            }
+                            if (failures.size == results.size) throw failures.firstOrNull { it is HaException } ?: failures.first()
                             if (failures.any { it is HaException.Unauthorized }) throw HaException.Unauthorized()
 
+                            val homeWorks = results[HaEndpoint.Kind.HOME]?.isSuccess == true
+                            val server = unchecked.copy(homeUuid = if (homeWorks) instance?.uuid.orEmpty() else "")
                             Settings.saveServer(context, server)
                             HaEndpoint.invalidate()
                             val note = when {
-                                results[server.effectiveHomeUrl]?.isFailure == true -> resources.getString(R.string.server_home_unreachable)
-                                results[server.remoteUrl]?.isFailure == true -> resources.getString(R.string.server_remote_unreachable)
+                                homeTarget == null -> resources.getString(R.string.server_home_not_found)
+                                !homeWorks -> resources.getString(R.string.server_home_unreachable)
+                                results[HaEndpoint.Kind.REMOTE]?.isFailure == true -> resources.getString(R.string.server_remote_unreachable)
                                 else -> null
                             }
                             onSaved(server, note)
@@ -171,4 +188,16 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             else Text(stringResource(R.string.server_connect))
         }
     }
+}
+
+/**
+ * Which discovered instance is the home one: the one at the typed address, or the only one on the
+ * network. With several and no match, none, and the typed address stays unverified.
+ */
+private fun pickHomeInstance(home: String, instances: List<HaDiscovery.Instance>): HaDiscovery.Instance? {
+    if (home.isBlank()) return instances.singleOrNull()
+    val target = home.trimEnd('/').lowercase()
+    return instances.firstOrNull { instance ->
+        listOfNotNull(instance.url, instance.internalUrl).any { it.trimEnd('/').lowercase() == target }
+    } ?: instances.singleOrNull()
 }

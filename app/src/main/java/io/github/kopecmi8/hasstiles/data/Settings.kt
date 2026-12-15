@@ -15,9 +15,15 @@ private val Context.settingsStore by preferencesDataStore(name = "settings")
 /**
  * [homeUrl] is reached directly on the home network; [remoteUrl] (Nabu Casa, own domain, VPN) works
  * anywhere. Both may be left empty: at home, Home Assistant's default address usually works.
- * [io.github.kopecmi8.hasstiles.ha.HaEndpoint] picks one.
+ * [homeUuid] identifies the home instance (from its mDNS announcement), so the token only goes over
+ * plain http to that instance. [io.github.kopecmi8.hasstiles.ha.HaEndpoint] picks the address.
  */
-data class ServerSettings(val homeUrl: String, val remoteUrl: String = "", val token: String) {
+data class ServerSettings(
+    val homeUrl: String,
+    val remoteUrl: String = "",
+    val token: String,
+    val homeUuid: String = "",
+) {
     /** What the user entered, or Home Assistant's default address when that is empty. */
     val effectiveHomeUrl: String get() = homeUrl.ifBlank { DEFAULT_HOME_URL }
     val urls: List<String> get() = listOf(effectiveHomeUrl, remoteUrl).filter { it.isNotBlank() }.distinct()
@@ -36,6 +42,7 @@ fun webSocketUrl(baseUrl: String): String =
 object Settings {
     private val KEY_URL = stringPreferencesKey("base_url")
     private val KEY_REMOTE_URL = stringPreferencesKey("remote_url")
+    private val KEY_HOME_UUID = stringPreferencesKey("home_uuid")
     private val KEY_TOKEN = stringPreferencesKey("token_encrypted")
     private val KEY_LIVE = booleanPreferencesKey("live_updates")
 
@@ -46,6 +53,7 @@ object Settings {
                     homeUrl = prefs[KEY_URL].orEmpty(),
                     remoteUrl = prefs[KEY_REMOTE_URL].orEmpty(),
                     token = prefs[KEY_TOKEN]?.let(TokenCipher::decrypt).orEmpty(),
+                    homeUuid = prefs[KEY_HOME_UUID].orEmpty(),
                 )
             }
             .distinctUntilChanged()
@@ -57,6 +65,7 @@ object Settings {
         context.applicationContext.settingsStore.edit {
             it[KEY_URL] = server.homeUrl
             it[KEY_REMOTE_URL] = server.remoteUrl
+            it[KEY_HOME_UUID] = server.homeUuid
             it[KEY_TOKEN] = encrypted
         }
     }
@@ -68,12 +77,15 @@ object Settings {
         context.applicationContext.settingsStore.edit { it[KEY_LIVE] = enabled }
     }
 
-    /** "homeassistant.local:8123/" -> "http://homeassistant.local:8123" */
-    fun normalizeUrl(raw: String): String {
+    /**
+     * "homeassistant.local:8123/" -> "http://homeassistant.local:8123". Addresses used over the
+     * internet get "https://" instead, so the token is never sent unencrypted by accident.
+     */
+    fun normalizeUrl(raw: String, defaultScheme: String = "http"): String {
         if (raw.isBlank()) return ""
         var url = raw.trim().trimEnd('/')
         if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
-            url = "http://$url"
+            url = "$defaultScheme://$url"
         }
         return url
     }

@@ -105,10 +105,13 @@ private fun SettingsScreen() {
                             LiveUpdateService.start(context)
                         })
                     } else {
-                        if (current.urls.size == 1) {
-                            Text(current.urls.single(), style = MaterialTheme.typography.bodyMedium)
-                        } else {
-                            Text(stringResource(R.string.server_home_label, current.homeUrl), style = MaterialTheme.typography.bodyMedium)
+                        val homeLine = when {
+                            current.homeUuid.isNotBlank() -> stringResource(R.string.server_home_verified, current.effectiveHomeUrl)
+                            current.homeUrl.isNotBlank() -> stringResource(R.string.server_home_label, current.homeUrl)
+                            else -> stringResource(R.string.server_home_missing)
+                        }
+                        Text(homeLine, style = MaterialTheme.typography.bodyMedium)
+                        if (current.remoteUrl.isNotBlank()) {
                             Text(stringResource(R.string.server_remote_label, current.remoteUrl), style = MaterialTheme.typography.bodyMedium)
                         }
                         serverNote?.let {

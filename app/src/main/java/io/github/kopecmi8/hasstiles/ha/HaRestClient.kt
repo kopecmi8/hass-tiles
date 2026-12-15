@@ -22,6 +22,8 @@ object HaHttp {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .pingInterval(30, TimeUnit.SECONDS)
+            // Never follow an https address to plain http, where the token would travel unencrypted.
+            .followSslRedirects(false)
             .build()
     }
 }

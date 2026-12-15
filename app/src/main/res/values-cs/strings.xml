@@ -109,7 +109,7 @@
     <string name="state_press">Stisknout</string>
 
     <string name="server_remote_url">Adresa mimo domov (nepovinné)</string>
-    <string name="server_urls_help">Obě jsou nepovinné. Doma se aplikace připojí napřímo, a pokud nezadáš jinou adresu, použije homeassistant.local. Jinde použije druhou adresu, třeba Nabu Casa nebo vlastní doménu.</string>
+    <string name="server_urls_help">Obě jsou nepovinné. Doma si aplikace Home Assistant v síti najde sama a mluví jen s ním. Domácí adresu zadej, jen když se to nepovede. Jinde použije adresu mimo domov, třeba Nabu Casa nebo vlastní doménu.</string>
     <string name="server_token_keep">Nech prázdné a zůstane současný token</string>
     <string name="server_home_unreachable">Uloženo. Domácí adresa teď neodpovídá, což je v pořádku, pokud nejsi doma.</string>
     <string name="server_remote_unreachable">Uloženo, ale adresa mimo domov teď neodpovídá. Zkontroluj ji.</string>
@@ -117,5 +117,9 @@
     <string name="server_remote_label">Mimo domov: %1$s</string>
     <string name="status_via_home">doma</string>
     <string name="status_via_remote">přes adresu mimo domov</string>
-    <string name="error_default_not_found">Na %1$s Home Assistant neodpověděl. Zadej jeho adresu.</string>
+    <string name="error_default_not_found">V této síti jsem Home Assistant nenašel. Zadej jeho adresu.</string>
+    <string name="server_home_not_found">Uloženo. V této síti jsem Home Assistant nenašel, takže se zatím připojuji jen přes adresu mimo domov. Až budeš doma, ulož nastavení znovu.</string>
+    <string name="server_home_verified">Doma: %1$s · ověřeno</string>
+    <string name="server_home_missing">Doma: zatím nenastaveno. Až budeš doma, ulož nastavení znovu.</string>
+    <string name="server_remote_http_warning">Přes http by token šel internetem nešifrovaně. Pokud to jde, použij https.</string>
 </resources>
