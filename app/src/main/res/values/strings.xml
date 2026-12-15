@@ -24,8 +24,8 @@
     <string name="configure_selected">On the widget</string>
     <string name="configure_selected_empty">Nothing yet. Add entities from the list below. Tap one to rename it or change its icon.</string>
     <string name="configure_chip">Chip</string>
-    <string name="configure_add">Add an entity</string>
-    <string name="configure_search">Search</string>
+    <string name="configure_add">All entities</string>
+    <string name="configure_search">Search entities to add</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="remove">Remove</string>
@@ -121,4 +121,5 @@
     <string name="server_home_verified">Home: %1$s · verified</string>
     <string name="server_home_missing">Home: not set up yet. Save the settings again when you\'re at home.</string>
     <string name="server_remote_http_warning">Over http the token would cross the internet unencrypted. Use https if you can.</string>
+    <string name="configure_no_results">No results found for “%1$s”</string>
 </resources>

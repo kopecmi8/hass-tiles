@@ -14,11 +14,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,7 +64,9 @@ import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.HaRestClient
+import io.github.kopecmi8.hasstiles.ha.RegistryInfo
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
 import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
@@ -134,6 +141,7 @@ private fun ConfigureScreen(server: ServerSettings?, initial: WidgetConfig, onSa
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EntityEditor(
     server: ServerSettings,
@@ -147,6 +155,7 @@ private fun EntityEditor(
     val items = remember { mutableStateListOf(*initial.items.toTypedArray()) }
     var all by remember { mutableStateOf<List<EntityState>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var registry by remember { mutableStateOf<Map<String, RegistryInfo>>(emptyMap()) }
     var query by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Int?>(null) }
     val states by StateRepository.states.collectAsState()
@@ -158,6 +167,8 @@ private fun EntityEditor(
             val list = HaRestClient(server).states().sortedBy { it.friendlyName.lowercase() }
             StateRepository.upsertAll(list)
             all = list
+            // Optional: without it, entities are just ordered by domain.
+            HaRegistry.load(server)?.let { registry = it }
         } catch (e: Exception) {
             loadError = resources.getString(R.string.error_network, e.message ?: e.javaClass.simpleName)
         }
@@ -165,15 +176,48 @@ private fun EntityEditor(
     LaunchedEffect(server) { load() }
 
     val selectedIds = items.map { it.entityId }.toSet()
-    val needle = query.fold()
-    val candidates = all.orEmpty()
-        .filter { it.entityId !in selectedIds }
-        .filter { needle.isEmpty() || it.friendlyName.fold().contains(needle) || it.entityId.contains(needle) }
-        .take(150)
+    // Folded names are computed once per load, not on every keystroke.
+    val searchable = remember(all) { all.orEmpty().map(::SearchEntry) }
+    // Entities already on the widget stay in the results, marked, so a search never seems to miss them.
+    val candidates = remember(searchable, query, registry) {
+        val tokens = query.fold().split(WHITESPACE).filter { it.isNotEmpty() }
+        searchable
+            .mapNotNull { entry -> matchRank(entry, tokens)?.let { entry.entity to it } }
+            .sortedWith(
+                compareBy(
+                    { (entity, _) -> entityTier(entity, registry[entity.entityId]) },
+                    { (_, rank) -> rank },
+                    { (entity, _) -> entity.friendlyName.lowercase() },
+                )
+            )
+            .map { it.first }
+            .take(150)
+    }
+    // While searching, the list shows only the results.
+    val searching = query.isNotBlank()
+    val listState = rememberLazyListState()
+    LaunchedEffect(searching) { if (searching) listState.scrollToItem(0) }
 
-    Column(Modifier.fillMaxSize()) {
-        LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
-            item {
+    Column(Modifier.fillMaxSize().imePadding()) {
+        // Fixed above the list: it never moves while you type, so it keeps the focus, and the
+        // results below it always fit above the keyboard.
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text(stringResource(R.string.configure_search)) },
+            leadingIcon = { MdiIcon("magnify", null) },
+            trailingIcon = if (query.isNotEmpty()) {
+                { IconButton(onClick = { query = "" }) { MdiIcon("close", stringResource(R.string.cancel)) } }
+            } else {
+                null
+            },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
+            if (!searching) item(key = "title") {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -182,9 +226,9 @@ private fun EntityEditor(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
             }
-            item { SectionHeader(stringResource(R.string.configure_selected)) }
-            if (items.isEmpty()) {
-                item {
+            if (!searching) item(key = "selected_header") { SectionHeader(stringResource(R.string.configure_selected)) }
+            if (!searching && items.isEmpty()) {
+                item(key = "selected_empty") {
                     Text(
                         stringResource(R.string.configure_selected_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -193,12 +237,12 @@ private fun EntityEditor(
                     )
                 }
             }
-            itemsIndexed(items, key = { _, it -> "sel_" + it.entityId }) { index, item ->
+            if (!searching) itemsIndexed(items, key = { _, it -> "sel_" + it.entityId }) { index, item ->
                 val p = EntityPresenter.present(context, item, states[item.entityId])
                 ListItem(
                     modifier = Modifier.clickable { editing = index },
                     leadingContent = { TileIcon(p) },
-                    headlineContent = { Text(p.name, maxLines = 1) },
+                    headlineContent = { Text(p.name, maxLines = 2) },
                     supportingContent = { Text(p.stateText, maxLines = 1) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -224,17 +268,7 @@ private fun EntityEditor(
                     },
                 )
             }
-            item { SectionHeader(stringResource(R.string.configure_add)) }
-            item {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text(stringResource(R.string.configure_search)) },
-                    leadingIcon = { MdiIcon("magnify", null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                )
-            }
+            if (!searching) item(key = "add_header") { SectionHeader(stringResource(R.string.configure_add)) }
             when {
                 loadError != null -> item {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -250,19 +284,43 @@ private fun EntityEditor(
                         CircularProgressIndicator()
                     }
                 }
+                candidates.isEmpty() -> item(key = "no_results") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MdiIcon("magnify-close", null, size = 40.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(R.string.configure_no_results, query.trim()),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 else -> items(candidates, key = { "all_" + it.entityId }) { entity ->
                     val p = EntityPresenter.present(context, WidgetItem(entity.entityId), entity)
+                    val added = entity.entityId in selectedIds
                     ListItem(
-                        modifier = Modifier.clickable { items.add(WidgetItem(entity.entityId)) },
+                        // Tap adds; tapping one that is already on the widget takes it off again.
+                        modifier = Modifier.clickable {
+                            if (added) items.removeAll { it.entityId == entity.entityId } else items.add(WidgetItem(entity.entityId))
+                        },
                         leadingContent = { TileIcon(p) },
-                        headlineContent = { Text(p.name, maxLines = 1) },
+                        headlineContent = { Text(p.name, maxLines = 2) },
                         supportingContent = { Text("${entity.entityId} · ${p.stateText}", maxLines = 1) },
+                        trailingContent = if (added) {
+                            { MdiIcon("check-circle", stringResource(R.string.configure_selected), tint = MaterialTheme.colorScheme.primary) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
         }
-        HorizontalDivider()
-        Row(
+        // The keyboard leaves little room; Save comes back as soon as it closes.
+        if (!WindowInsets.isImeVisible) HorizontalDivider()
+        if (!WindowInsets.isImeVisible) Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
@@ -340,3 +398,44 @@ private fun SectionHeader(text: String) {
 /** Lowercase without diacritics, so "obyvak" finds "Obývák". */
 private fun String.fold(): String =
     Normalizer.normalize(lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").trim()
+
+private val WHITESPACE = Regex("\\s+")
+
+/** An entity with its name and id prepared for matching. */
+private class SearchEntry(val entity: EntityState) {
+    val name = entity.friendlyName.fold().replace(WHITESPACE, " ")
+    val id = entity.entityId.lowercase().replace('_', ' ').replace('.', ' ')
+}
+
+/**
+ * How well [entity] matches the search words, lower is better, null for no match. Every word has
+ * to appear, in any order, in the name or the entity id; names matching the whole phrase come first.
+ */
+private fun matchRank(entry: SearchEntry, tokens: List<String>): Int? {
+    if (tokens.isEmpty()) return 0
+    val name = entry.name
+    val id = entry.id
+    val phrase = tokens.joinToString(" ")
+    return when {
+        name == phrase -> 0
+        name.startsWith(phrase) -> 1
+        name.contains(phrase) -> 2
+        tokens.all { name.contains(it) } -> 3
+        tokens.all { name.contains(it) || id.contains(it) } -> 4
+        else -> null
+    }
+}
+
+/** Domains you act on from a widget; offered first. */
+private val ACTIONABLE_DOMAINS = setOf(
+    "light", "switch", "fan", "cover", "lock", "climate", "media_player", "scene", "script",
+    "automation", "input_boolean", "button", "input_button", "vacuum", "humidifier", "valve",
+    "siren", "alarm_control_panel", "water_heater", "lawn_mower",
+)
+
+/** 0: things to control, 1: everything else (mostly sensors), 2: config, diagnostic or hidden. */
+private fun entityTier(entity: EntityState, info: RegistryInfo?): Int = when {
+    info?.secondary == true -> 2
+    entity.domain in ACTIONABLE_DOMAINS -> 0
+    else -> 1
+}

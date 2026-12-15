@@ -23,8 +23,8 @@
     <string name="configure_selected">Na widgetu</string>
     <string name="configure_selected_empty">Zatím nic. Přidej entity ze seznamu níže. Klepnutím na entitu ji můžeš přejmenovat nebo jí změnit ikonu.</string>
     <string name="configure_chip">Chip</string>
-    <string name="configure_add">Přidat entitu</string>
-    <string name="configure_search">Hledat</string>
+    <string name="configure_add">Všechny entity</string>
+    <string name="configure_search">Hledat entitu k přidání</string>
     <string name="move_up">Posunout nahoru</string>
     <string name="move_down">Posunout dolů</string>
     <string name="remove">Odebrat</string>
@@ -122,4 +122,5 @@
     <string name="server_home_verified">Doma: %1$s · ověřeno</string>
     <string name="server_home_missing">Doma: zatím nenastaveno. Až budeš doma, ulož nastavení znovu.</string>
     <string name="server_remote_http_warning">Přes http by token šel internetem nešifrovaně. Pokud to jde, použij https.</string>
+    <string name="configure_no_results">Pro „%1$s“ jsem nic nenašel</string>
 </resources>

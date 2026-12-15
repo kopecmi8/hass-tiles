@@ -35,6 +35,7 @@
         <activity
             android:name=".ui.ConfigureActivity"
             android:exported="true"
+            android:windowSoftInputMode="adjustResize"
             android:excludeFromRecents="true"
             android:taskAffinity="">
             <intent-filter>

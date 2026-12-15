@@ -44,11 +44,16 @@ import kotlinx.coroutines.launch
 
 /** A Material Design Icon in the current content color. */
 @Composable
-fun MdiIcon(name: String, contentDescription: String?, size: Dp = 24.dp) {
+fun MdiIcon(
+    name: String,
+    contentDescription: String?,
+    size: Dp = 24.dp,
+    tint: androidx.compose.ui.graphics.Color = LocalContentColor.current,
+) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }
     val bitmap = remember(name, px) { MdiIcons.render(context, name, Color.WHITE, px, null).asImageBitmap() }
-    Icon(bitmap = bitmap, contentDescription = contentDescription, tint = LocalContentColor.current, modifier = Modifier.size(size))
+    Icon(bitmap = bitmap, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(size))
 }
 
 /** The same round, colored icon the widget tile shows. */
