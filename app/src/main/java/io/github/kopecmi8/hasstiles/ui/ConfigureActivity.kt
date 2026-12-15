@@ -274,7 +274,7 @@ private fun EntityEditor(
                         ListItem(
                             modifier = Modifier
                                 .clickable { editing = index }
-                                // Hold a row to drag it; the handle on the right drags at once.
+                                // Hold a row to drag it; the handle on the left drags at once.
                                 .longPressDraggableHandle(onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) })
                                 // Without dragging (e.g. with TalkBack): move up / down from the actions menu.
                                 .semantics {
@@ -287,7 +287,21 @@ private fun EntityEditor(
                                         } else null,
                                     )
                                 },
-                            leadingContent = { TileIcon(p) },
+                            leadingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    // Drag handle first, where lists like Tasks and Keep put it.
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 32.dp, height = 48.dp)
+                                            .draggableHandle(onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) })
+                                            .clearAndSetSemantics { },
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        MdiIcon("drag", null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    TileIcon(p)
+                                }
+                            },
                             headlineContent = { Text(p.name, maxLines = 2) },
                             supportingContent = { Text(p.stateText, maxLines = 1) },
                             trailingContent = {
@@ -303,15 +317,6 @@ private fun EntityEditor(
                                     )
                                     IconButton(onClick = { items.removeAt(index) }) {
                                         MdiIcon("close", stringResource(R.string.remove))
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .draggableHandle(onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) })
-                                            .clearAndSetSemantics { },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        MdiIcon("drag", null)
                                     }
                                 }
                             },
