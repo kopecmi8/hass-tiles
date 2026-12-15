@@ -39,6 +39,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -195,26 +196,29 @@ private fun ChipRow(chips: List<WidgetItem>, states: Map<String, EntityState>, o
 }
 
 /** How the tiles are laid out for the current widget size and number of tiles. */
-private data class GridLayout(val columns: Int, val tileHeight: Dp, val vertical: Boolean)
+private data class GridLayout(val columns: Int, val tileHeight: Dp, val vertical: Boolean, val fits: Boolean)
 
 private val GAP = 8.dp
 private val MIN_TILE_WIDTH = 150.dp
 private val MIN_TILE_HEIGHT = 72.dp
-private val MAX_TILE_HEIGHT = 150.dp
 private val VERTICAL_FROM = 104.dp
 
+/** A Glance Column holds at most 10 children; more rows than that always scroll. */
+private const val MAX_FIXED_ROWS = 10
+
 /**
- * Columns are at least [MIN_TILE_WIDTH] wide, so names don't get cut off. Tiles then grow to fill
- * the widget's height (up to [MAX_TILE_HEIGHT]); tall tiles switch to Mushroom's vertical layout
- * with a big icon. When there are more tiles than fit, they keep a comfortable height and scroll.
+ * Columns are at least [MIN_TILE_WIDTH] wide, so names don't get cut off. When all rows fit, they
+ * share the widget's height exactly; tall tiles switch to Mushroom's vertical layout with a big
+ * icon. When there are more tiles than fit, they keep a comfortable height and scroll.
  */
 private fun gridLayout(count: Int, width: Dp, height: Dp): GridLayout {
     val maxColumns = ((width + GAP) / (MIN_TILE_WIDTH + GAP)).toInt().coerceIn(1, 4)
     val columns = minOf(maxColumns, count).coerceAtLeast(1)
     val rows = (count + columns - 1) / columns
     val fitted = (height - GAP * (rows - 1)) / rows
-    val tileHeight = fitted.value.coerceIn(MIN_TILE_HEIGHT.value, MAX_TILE_HEIGHT.value).dp
-    return GridLayout(columns, tileHeight, vertical = tileHeight >= VERTICAL_FROM)
+    val fits = fitted >= MIN_TILE_HEIGHT && rows <= MAX_FIXED_ROWS
+    val tileHeight = if (fits) fitted else MIN_TILE_HEIGHT
+    return GridLayout(columns, tileHeight, vertical = tileHeight >= VERTICAL_FROM, fits = fits)
 }
 
 @Composable
@@ -223,15 +227,36 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
     val layout = gridLayout(tiles.size, width, availableHeight)
     val rows = tiles.chunked(layout.columns)
 
-    LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-        itemsIndexed(rows) { index, row ->
-            Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = if (index < rows.lastIndex) GAP else 0.dp)) {
-                for (column in 0 until layout.columns) {
-                    if (column > 0) Spacer(GlanceModifier.width(GAP))
-                    Box(modifier = GlanceModifier.defaultWeight().height(layout.tileHeight)) {
-                        row.getOrNull(column)?.let { Tile(it, states[it.entityId], fallback, layout) }
-                    }
+    @Composable
+    fun TileRow(row: List<WidgetItem>, modifier: GlanceModifier) {
+        Row(modifier = modifier) {
+            for (column in 0 until layout.columns) {
+                if (column > 0) Spacer(GlanceModifier.width(GAP))
+                Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
+                    row.getOrNull(column)?.let { Tile(it, states[it.entityId], fallback, layout) }
                 }
+            }
+        }
+    }
+
+    if (layout.fits) {
+        // Rows share the height by weight, so they fill the widget whatever size the launcher gives.
+        Column(modifier = GlanceModifier.fillMaxSize()) {
+            rows.forEachIndexed { index, row ->
+                TileRow(
+                    row,
+                    GlanceModifier.fillMaxWidth().defaultWeight().padding(top = if (index > 0) GAP else 0.dp),
+                )
+            }
+        }
+    } else {
+        LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+            itemsIndexed(rows) { index, row ->
+                TileRow(
+                    row,
+                    GlanceModifier.fillMaxWidth().height(layout.tileHeight + if (index < rows.lastIndex) GAP else 0.dp)
+                        .padding(bottom = if (index < rows.lastIndex) GAP else 0.dp),
+                )
             }
         }
     }
