@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -21,11 +23,11 @@ abstract class DownloadMdiTask : DefaultTask() {
         val base = "https://cdn.jsdelivr.net/npm/@mdi/font@${version.get()}"
         val dir = outputDir.get().asFile.resolve("mdi").apply { mkdirs() }
 
-        java.net.URI("$base/fonts/materialdesignicons-webfont.ttf").toURL().openStream().use { input ->
+        URI("$base/fonts/materialdesignicons-webfont.ttf").toURL().openStream().use { input ->
             dir.resolve("materialdesignicons.ttf").outputStream().use { input.copyTo(it) }
         }
 
-        val css = java.net.URI("$base/css/materialdesignicons.css").toURL().readText()
+        val css = URI("$base/css/materialdesignicons.css").toURL().readText()
         val rule = Regex("""\.mdi-([a-z0-9-]+)::before\s*\{\s*content:\s*"\\([0-9A-Fa-f]+)"""")
         val lines = rule.findAll(css).map { "${it.groupValues[1]} ${it.groupValues[2]}" }.toList()
         check(lines.size > 1000) { "Could not parse MDI codepoints (found ${lines.size})" }
