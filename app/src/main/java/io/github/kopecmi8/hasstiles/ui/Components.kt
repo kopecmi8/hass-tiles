@@ -83,7 +83,7 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             value = homeUrl,
             onValueChange = { homeUrl = it; error = null },
             label = { Text(stringResource(R.string.server_url)) },
-            placeholder = { Text("http://homeassistant.local:8123") },
+            placeholder = { Text(ServerSettings.DEFAULT_HOME_URL) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
@@ -123,7 +123,6 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             onClick = {
                 val finalToken = token.trim().ifBlank { if (keepsToken) existing.token else "" }
                 when {
-                    homeUrl.isBlank() && remoteUrl.isBlank() -> error = resources.getString(R.string.error_url_missing)
                     finalToken.isBlank() -> error = resources.getString(R.string.error_token_missing)
                     else -> scope.launch {
                         busy = true
@@ -137,13 +136,20 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                                 runCatching { HaRestClient(server, fixedBaseUrl = url).check() }
                             }
                             val failures = results.values.mapNotNull { it.exceptionOrNull() }
-                            if (failures.size == results.size) throw failures.firstOrNull { it is HaException } ?: failures.first()
+                            if (failures.size == results.size) {
+                                // Nothing entered and the default address isn't there: ask for it.
+                                if (server.homeUrl.isBlank() && server.remoteUrl.isBlank() && failures.none { it is HaException }) {
+                                    error = resources.getString(R.string.error_default_not_found, ServerSettings.DEFAULT_HOME_URL)
+                                    return@launch
+                                }
+                                throw failures.firstOrNull { it is HaException } ?: failures.first()
+                            }
                             if (failures.any { it is HaException.Unauthorized }) throw HaException.Unauthorized()
 
                             Settings.saveServer(context, server)
                             HaEndpoint.invalidate()
                             val note = when {
-                                results[server.homeUrl]?.isFailure == true -> resources.getString(R.string.server_home_unreachable)
+                                results[server.effectiveHomeUrl]?.isFailure == true -> resources.getString(R.string.server_home_unreachable)
                                 results[server.remoteUrl]?.isFailure == true -> resources.getString(R.string.server_remote_unreachable)
                                 else -> null
                             }

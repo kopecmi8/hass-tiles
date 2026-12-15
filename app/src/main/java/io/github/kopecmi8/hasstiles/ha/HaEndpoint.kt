@@ -113,8 +113,8 @@ object HaEndpoint {
     }
 
     private fun candidates(server: ServerSettings): List<Active> {
-        val home = server.homeUrl.takeIf { it.isNotBlank() }?.let { Active(it, Kind.HOME) }
-        val remote = server.remoteUrl.takeIf { it.isNotBlank() && it != server.homeUrl }?.let { Active(it, Kind.REMOTE) }
+        val home = Active(server.effectiveHomeUrl, Kind.HOME)
+        val remote = server.remoteUrl.takeIf { it.isNotBlank() && it != home.url }?.let { Active(it, Kind.REMOTE) }
         return if (onLocalNetwork()) listOfNotNull(home, remote) else listOfNotNull(remote, home)
     }
 

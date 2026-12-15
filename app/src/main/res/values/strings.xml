@@ -14,7 +14,6 @@
     <string name="server_token">Long-lived access token</string>
     <string name="server_token_help">Create one in Home Assistant: your profile → Security → Long-lived access tokens.</string>
     <string name="server_connect">Connect</string>
-    <string name="error_url_missing">Enter at least one Home Assistant address.</string>
     <string name="error_token_missing">Paste a long-lived access token.</string>
     <string name="error_unauthorized">Home Assistant rejected the token. Check it and try again.</string>
     <string name="error_http">Home Assistant answered with error %1$d.</string>
@@ -109,7 +108,7 @@
     <string name="state_press">Press</string>
 
     <string name="server_remote_url">Address away from home (optional)</string>
-    <string name="server_urls_help">At home the app connects directly, elsewhere it uses the second address, e.g. Nabu Casa or your own domain. One of them is enough.</string>
+    <string name="server_urls_help">Both are optional. At home the app connects directly, using homeassistant.local unless you enter another address; elsewhere it uses the second address, e.g. Nabu Casa or your own domain.</string>
     <string name="server_token_keep">Leave empty to keep the current token</string>
     <string name="server_home_unreachable">Saved. The home address isn\'t answering right now, which is fine if you\'re away from home.</string>
     <string name="server_remote_unreachable">Saved, but the address away from home isn\'t answering right now. Please check it.</string>
@@ -117,4 +116,5 @@
     <string name="server_remote_label">Away: %1$s</string>
     <string name="status_via_home">at home</string>
     <string name="status_via_remote">via the away address</string>
+    <string name="error_default_not_found">Home Assistant didn\'t answer at %1$s. Enter its address.</string>
 </resources>

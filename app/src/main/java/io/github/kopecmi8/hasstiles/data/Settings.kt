@@ -14,11 +14,19 @@ private val Context.settingsStore by preferencesDataStore(name = "settings")
 
 /**
  * [homeUrl] is reached directly on the home network; [remoteUrl] (Nabu Casa, own domain, VPN) works
- * anywhere. Either may be empty, not both. [io.github.kopecmi8.hasstiles.ha.HaEndpoint] picks one.
+ * anywhere. Both may be left empty: at home, Home Assistant's default address usually works.
+ * [io.github.kopecmi8.hasstiles.ha.HaEndpoint] picks one.
  */
 data class ServerSettings(val homeUrl: String, val remoteUrl: String = "", val token: String) {
-    val urls: List<String> get() = listOf(homeUrl, remoteUrl).filter { it.isNotBlank() }.distinct()
-    val isConfigured: Boolean get() = urls.isNotEmpty() && token.isNotBlank()
+    /** What the user entered, or Home Assistant's default address when that is empty. */
+    val effectiveHomeUrl: String get() = homeUrl.ifBlank { DEFAULT_HOME_URL }
+    val urls: List<String> get() = listOf(effectiveHomeUrl, remoteUrl).filter { it.isNotBlank() }.distinct()
+    val isConfigured: Boolean get() = token.isNotBlank()
+
+    companion object {
+        /** Where a standard Home Assistant install answers on the home network (mDNS). */
+        const val DEFAULT_HOME_URL = "http://homeassistant.local:8123"
+    }
 }
 
 /** http://x -> ws://x/api/websocket, https://x -> wss://x/api/websocket */
