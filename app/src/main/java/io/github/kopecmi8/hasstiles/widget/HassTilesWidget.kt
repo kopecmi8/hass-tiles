@@ -139,7 +139,7 @@ private fun WidgetContent(
                 val chipsHeight = if (chipLines.isEmpty()) 0.dp else
                     CHIP_HEIGHT * chipLines.size + CHIP_GAP * (chipLines.size - 1) + 8.dp
                 val gridHeight = LocalSize.current.height - 20.dp -
-                    (if (!config.title.isNullOrBlank()) 36.dp else 0.dp) - chipsHeight
+                    (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp) - chipsHeight
                 if (tiles.isNotEmpty()) TileGrid(tiles, states, openHa ?: configure, gridHeight)
             }
         }
@@ -150,7 +150,7 @@ private fun WidgetContent(
 private fun Header(title: String, configure: Action) {
     val context = LocalContext.current
     Row(
-        modifier = GlanceModifier.fillMaxWidth().padding(start = 4.dp, end = 2.dp, bottom = 8.dp),
+        modifier = GlanceModifier.fillMaxWidth().height(HEADER_HEIGHT).padding(start = 4.dp, end = 2.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -167,6 +167,8 @@ private fun Header(title: String, configure: Action) {
         )
     }
 }
+
+private val HEADER_HEIGHT = 30.dp
 
 private data class ChipView(val item: WidgetItem, val p: Presentation, val text: String)
 
@@ -252,7 +254,7 @@ private data class GridLayout(val columns: Int, val tileHeight: Dp, val vertical
 
 private val GAP = 8.dp
 private val MIN_TILE_WIDTH = 150.dp
-private val MIN_TILE_HEIGHT = 72.dp
+private val MIN_TILE_HEIGHT = 56.dp
 private val VERTICAL_FROM = 104.dp
 
 /** A Glance Column holds at most 10 children; more rows than that always scroll. */
@@ -319,6 +321,8 @@ private fun Tile(item: WidgetItem, state: EntityState?, fallback: Action, layout
     val context = LocalContext.current
     val p = EntityPresenter.present(context, item, state)
     val action = p.tap.toGlanceAction(item.entityId) ?: fallback
+    // HA joins device and entity names with a double space now and then ("Kitchen  Table light").
+    val name = p.name.replace(Regex("\\s+"), " ")
     val modifier = GlanceModifier
         .fillMaxSize()
         .let { if (p.highlight) it.background(Color(MdiIcons.tileTint(p.color))) else it.background(GlanceTheme.colors.surfaceVariant) }
@@ -343,24 +347,29 @@ private fun Tile(item: WidgetItem, state: EntityState?, fallback: Action, layout
                 modifier = GlanceModifier.size(iconSize.dp),
             )
             Spacer(GlanceModifier.height(8.dp))
-            Text(text = p.name, maxLines = 1, style = nameStyle.copy(textAlign = TextAlign.Center))
+            Text(text = name, maxLines = 1, style = nameStyle.copy(textAlign = TextAlign.Center))
             Text(text = p.stateText, maxLines = 1, style = stateStyle.copy(textAlign = TextAlign.Center))
         }
     } else {
+        // Low tiles (a title above, two rows in a 4x2 widget) get a smaller icon and a one-line
+        // name, so the state below it is never cut off.
+        val compact = layout.tileHeight < 80.dp
+        val iconSize = if (compact) 36 else 42
         Row(
-            modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = modifier.padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(
                 provider = ImageProvider(
-                    MdiIcons.render(context, p.icon, p.color, dpToPx(context, 42), MdiIcons.softBackground(p.color, p.active))
+                    MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
                 ),
                 contentDescription = null,
-                modifier = GlanceModifier.size(42.dp),
+                modifier = GlanceModifier.size(iconSize.dp),
             )
-            Spacer(GlanceModifier.width(12.dp))
+            Spacer(GlanceModifier.width(if (compact) 10.dp else 12.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
-                Text(text = p.name, maxLines = 2, style = nameStyle)
+                // Two lines of name plus the state need about 70dp with the compact padding.
+                Text(text = name, maxLines = if (layout.tileHeight >= 70.dp) 2 else 1, style = nameStyle)
                 Text(text = p.stateText, maxLines = 1, style = stateStyle)
             }
         }

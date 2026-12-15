@@ -5,6 +5,7 @@
 - Security: the token is sent to a plain-http home address only when the Home Assistant instance found at setup (by its mDNS uuid) is on the current network, at the address it announces. On foreign Wi-Fi and mobile data the home address is no longer tried, and `homeassistant.local` is never tried blind. Existing setups: save the server settings once more while at home.
 - Security: the away address defaults to `https://`, the form warns about `http://`, and https addresses are never followed to http.
 - Tiles fill the widget's whole height, with no empty strip below a few tiles.
+- Low tiles (a title above, two rows in a small widget) get a smaller icon and tighter padding, so the state under the name is no longer cut off.
 - Chips show the name for things you switch (the tint says whether they're on) and the reading for sensors, and wrap onto up to three lines instead of squeezing into one.
 - Reorder a widget's entities by dragging: grab the handle, or hold a row. The arrow buttons are gone, which leaves names more room; TalkBack offers move up / down as actions.
 - Entity search: things you control (lights, switches, covers, scenes, ...) come first, config and diagnostic entities last; words match in any order; entities already on the widget are shown with a check mark (tap to remove); results stay above the keyboard; a message when nothing matches.
