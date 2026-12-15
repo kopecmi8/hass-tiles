@@ -42,6 +42,15 @@
     <string name="settings_live">Živé aktualizace</string>
     <string name="settings_live_help">Dokud svítí displej, drží spojení s HA, takže widgety ukazují skutečný stav hned. Bez toho se obnovují každých 15 minut a po klepnutí.</string>
     <string name="settings_status">Stav: %1$s</string>
+    <string name="settings_widgets">Tvoje widgety</string>
+    <string name="settings_widget_untitled">Widget %1$d</string>
+    <string name="settings_widget_edit">Upravit widget</string>
+    <plurals name="settings_widget_entities">
+        <item quantity="one">%1$d entita</item>
+        <item quantity="few">%1$d entity</item>
+        <item quantity="many">%1$d entity</item>
+        <item quantity="other">%1$d entit</item>
+    </plurals>
     <string name="settings_add_widget">Přidat widget</string>
     <string name="settings_add_widget_help">Podrž prst na ploše, zvol Widgety a najdi Hass Tiles. Můžeš jich přidat víc, každý s vlastními entitami.</string>
     <string name="settings_add_widget_button">Přidat na plochu</string>

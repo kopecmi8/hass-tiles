@@ -43,6 +43,13 @@
     <string name="settings_live">Live updates</string>
     <string name="settings_live_help">Keeps a connection open while the screen is on, so widgets show real states immediately. Without it, widgets refresh every 15 minutes and when tapped.</string>
     <string name="settings_status">Status: %1$s</string>
+    <string name="settings_widgets">Your widgets</string>
+    <string name="settings_widget_untitled">Widget %1$d</string>
+    <string name="settings_widget_edit">Edit widget</string>
+    <plurals name="settings_widget_entities">
+        <item quantity="one">%1$d entity</item>
+        <item quantity="other">%1$d entities</item>
+    </plurals>
     <string name="settings_add_widget">Add a widget</string>
     <string name="settings_add_widget_help">Long-press your home screen, choose Widgets and find Hass Tiles. You can add several, each with its own entities.</string>
     <string name="settings_add_widget_button">Add to home screen</string>

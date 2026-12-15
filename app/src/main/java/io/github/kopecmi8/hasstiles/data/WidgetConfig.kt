@@ -72,6 +72,14 @@ object WidgetConfigStore {
 
     suspend fun allEntityIds(context: Context): Set<String> = allEntityIdsFlow(context).first()
 
+    /** The widgets currently on the home screen with their settings, for the app's widget list. */
+    fun placedConfigsFlow(context: Context): Flow<List<Pair<Int, WidgetConfig>>> {
+        val app = context.applicationContext
+        return app.widgetStore.data
+            .map { prefs -> placedWidgetIds(app).sorted().map { id -> id to decode(prefs[key(id)]) } }
+            .distinctUntilChanged()
+    }
+
     fun placedWidgetIds(context: Context): Set<Int> =
         AppWidgetManager.getInstance(context)
             .getAppWidgetIds(ComponentName(context, HassTilesWidgetReceiver::class.java))

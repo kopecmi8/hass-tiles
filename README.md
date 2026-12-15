@@ -18,7 +18,7 @@ Hass Tiles is an independent community project, not affiliated with Home Assista
 3. Long-press the home screen → **Widgets** → **Hass Tiles**. Enter your Home Assistant URL and the token, then choose entities.
 4. Tap an entity in the list to rename it or give it another icon. Turn on **Chip** to show it in the compact top row.
 
-Long-press a placed widget and choose **Reconfigure** (Android 12+) or tap its title to change it later.
+To change a widget later, open the Hass Tiles app and pick it under **Your widgets**. On Android 12+ you can also long-press the widget and choose **Reconfigure**.
 
 ### About the notification
 

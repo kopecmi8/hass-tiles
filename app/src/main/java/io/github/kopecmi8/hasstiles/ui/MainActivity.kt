@@ -2,10 +2,12 @@ package io.github.kopecmi8.hasstiles.ui
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -33,10 +37,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.ha.LiveStatus
 import io.github.kopecmi8.hasstiles.ha.LiveStatusHolder
@@ -69,6 +76,8 @@ private fun SettingsScreen() {
     val server by remember { Settings.serverFlow(context) }.collectAsState(initial = null)
     val live by remember { Settings.liveUpdatesFlow(context) }.collectAsState(initial = true)
     val status by LiveStatusHolder.status.collectAsState()
+    val widgets by remember { WidgetConfigStore.placedConfigsFlow(context) }.collectAsState(initial = emptyList())
+    val states by StateRepository.states.collectAsState()
     var editingServer by remember { mutableStateOf(false) }
 
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }) { padding ->
@@ -120,6 +129,44 @@ private fun SettingsScreen() {
                         stringResource(R.string.settings_status, stringResource(status.label())),
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                }
+            }
+
+            if (widgets.isNotEmpty()) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        Text(
+                            stringResource(R.string.settings_widgets),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                        widgets.forEach { (appWidgetId, config) ->
+                            val names = config.items.joinToString(", ") { item ->
+                                item.name ?: states[item.entityId]?.friendlyName ?: item.entityId
+                            }
+                            ListItem(
+                                modifier = Modifier.clickable {
+                                    context.startActivity(
+                                        Intent(context, ConfigureActivity::class.java)
+                                            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                                    )
+                                },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                leadingContent = { MdiIcon("view-grid-outline", null) },
+                                headlineContent = {
+                                    Text(config.title ?: stringResource(R.string.settings_widget_untitled, appWidgetId), maxLines = 1)
+                                },
+                                supportingContent = {
+                                    Text(
+                                        if (names.isBlank()) stringResource(R.string.widget_empty)
+                                        else pluralStringResource(R.plurals.settings_widget_entities, config.items.size, config.items.size) + " · " + names,
+                                        maxLines = 2,
+                                    )
+                                },
+                                trailingContent = { MdiIcon("pencil-outline", stringResource(R.string.settings_widget_edit)) },
+                            )
+                        }
+                    }
                 }
             }
 
