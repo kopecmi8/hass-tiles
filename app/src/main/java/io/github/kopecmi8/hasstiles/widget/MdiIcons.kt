@@ -75,6 +75,9 @@ object MdiIcons {
         return bitmap
     }
 
+    /** The entity's color at about 25 % opacity, laid over the widget: background of a tile that is on. */
+    fun tileTint(color: Int): Int = (color and 0x00FFFFFF) or (0x40 shl 24)
+
     /** Same hue at about 20 % opacity: Mushroom's icon background. */
     fun softBackground(color: Int, active: Boolean): Int =
         if (active) (color and 0x00FFFFFF) or (0x33 shl 24) else 0x26808080

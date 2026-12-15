@@ -28,6 +28,8 @@ data class Presentation(
     val color: Int,
     val active: Boolean,
     val tap: TapAction,
+    /** Tint the whole tile: something is switched on (a light shines) or needs attention. */
+    val highlight: Boolean = false,
 )
 
 /**
@@ -49,6 +51,16 @@ object EntityPresenter {
     val GRAY = 0xFF9E9E9E.toInt()
 
     private val TOGGLE_DOMAINS = setOf("light", "switch", "fan", "input_boolean", "automation", "humidifier", "siren")
+    /** Domains whose "on" is worth seeing at a glance; sensors stay plain or everything would glow. */
+    private val HIGHLIGHT_DOMAINS = setOf(
+        "light", "switch", "input_boolean", "fan", "cover", "climate", "media_player", "vacuum",
+        "humidifier", "siren", "alarm_control_panel",
+    )
+    private val ALERT_DEVICE_CLASSES = setOf(
+        "door", "window", "garage_door", "opening", "moisture", "smoke", "gas", "carbon_monoxide",
+        "problem", "safety", "tamper",
+    )
+
     private val ALWAYS_ACTIVE = setOf(
         "sensor", "weather", "sun", "number", "input_number", "counter", "select", "input_select",
         "input_text", "input_datetime", "scene", "script", "button", "input_button", "lock", "event",
@@ -75,6 +87,11 @@ object EntityPresenter {
             color = if (active) activeColor(s) else GRAY,
             active = active,
             tap = if (unavailable) TapAction.OpenApp else tapAction(s),
+            highlight = active && when (s.domain) {
+                in HIGHLIGHT_DOMAINS -> true
+                "binary_sensor" -> s.deviceClass in ALERT_DEVICE_CLASSES
+                else -> false
+            },
         )
     }
 

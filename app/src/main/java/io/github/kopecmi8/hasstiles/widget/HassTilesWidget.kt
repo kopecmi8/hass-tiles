@@ -3,11 +3,12 @@ package io.github.kopecmi8.hasstiles.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
+import android.graphics.Color as AndroidColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -152,7 +153,7 @@ private fun Header(title: String, configure: Action) {
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium),
         )
         Image(
-            provider = ImageProvider(MdiIcons.render(context, "refresh", Color.WHITE, dpToPx(context, 20), null)),
+            provider = ImageProvider(MdiIcons.render(context, "refresh", AndroidColor.WHITE, dpToPx(context, 20), null)),
             contentDescription = context.getString(R.string.refresh),
             colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
             modifier = GlanceModifier.size(20.dp).clickable(actionRunCallback<RefreshAction>()),
@@ -171,7 +172,7 @@ private fun ChipRow(chips: List<WidgetItem>, states: Map<String, EntityState>, o
             val action = p.tap.toGlanceAction(item.entityId) ?: openHa
             Row(
                 modifier = GlanceModifier
-                    .background(GlanceTheme.colors.surfaceVariant)
+                    .let { if (p.highlight) it.background(Color(MdiIcons.tileTint(p.color))) else it.background(GlanceTheme.colors.surfaceVariant) }
                     .cornerRadius(20.dp)
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .let { if (action != null) it.clickable(action) else it },
@@ -243,7 +244,7 @@ private fun Tile(item: WidgetItem, state: EntityState?, fallback: Action, layout
     val action = p.tap.toGlanceAction(item.entityId) ?: fallback
     val modifier = GlanceModifier
         .fillMaxSize()
-        .background(GlanceTheme.colors.surfaceVariant)
+        .let { if (p.highlight) it.background(Color(MdiIcons.tileTint(p.color))) else it.background(GlanceTheme.colors.surfaceVariant) }
         .cornerRadius(20.dp)
         .clickable(action)
     val nameStyle = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
