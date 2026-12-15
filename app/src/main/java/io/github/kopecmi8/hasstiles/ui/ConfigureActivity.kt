@@ -196,7 +196,9 @@ private fun EntityEditor(
     // While searching, the list shows only the results.
     val searching = query.isNotBlank()
     val listState = rememberLazyListState()
-    LaunchedEffect(searching) { if (searching) listState.scrollToItem(0) }
+    // The list keeps the item that was on top in place when the results change, which leaves new,
+    // better matches scrolled out of view above it; start at the top on every change instead.
+    LaunchedEffect(query) { listState.scrollToItem(0) }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         // Fixed above the list: it never moves while you type, so it keeps the focus, and the
