@@ -48,7 +48,12 @@ androidComponents {
 
 android {
     namespace = "io.github.kopecmi8.hasstiles"
-    compileSdk = 36
+    // Current AndroidX libraries need API 37.1+ to compile against; runtime behavior follows targetSdk.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         // Note: the applicationId can never change once the app is on Google Play.
