@@ -1,0 +1,350 @@
+package io.github.kopecmi8.hasstiles.widget
+
+import android.content.Context
+import android.graphics.Color
+import androidx.annotation.StringRes
+import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.data.double
+import io.github.kopecmi8.hasstiles.data.int
+import io.github.kopecmi8.hasstiles.data.intList
+import io.github.kopecmi8.hasstiles.data.string
+import java.text.NumberFormat
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** What a tap on a tile does. */
+sealed interface TapAction {
+    /** Calls a Home Assistant service; [optimisticState] is shown before HA confirms. */
+    data class Service(val domain: String, val service: String, val optimisticState: String? = null) : TapAction
+    data object OpenApp : TapAction
+}
+
+data class Presentation(
+    val name: String,
+    val stateText: String,
+    val icon: String,
+    val color: Int,
+    val active: Boolean,
+    val tap: TapAction,
+)
+
+/**
+ * Turns an entity into what a Mushroom-style tile shows: icon, color, name and a readable state.
+ * Colors follow Home Assistant's state colors.
+ */
+object EntityPresenter {
+    val AMBER = 0xFFFFC107.toInt()
+    val ORANGE = 0xFFFF9800.toInt()
+    val DEEP_ORANGE = 0xFFFF5722.toInt()
+    val RED = 0xFFF44336.toInt()
+    val BLUE = 0xFF2196F3.toInt()
+    val LIGHT_BLUE = 0xFF03A9F4.toInt()
+    val CYAN = 0xFF00BCD4.toInt()
+    val TEAL = 0xFF009688.toInt()
+    val GREEN = 0xFF4CAF50.toInt()
+    val PURPLE = 0xFF9C27B0.toInt()
+    val INDIGO = 0xFF3F51B5.toInt()
+    val GRAY = 0xFF9E9E9E.toInt()
+
+    private val TOGGLE_DOMAINS = setOf("light", "switch", "fan", "input_boolean", "automation", "humidifier", "siren")
+    private val ALWAYS_ACTIVE = setOf(
+        "sensor", "weather", "sun", "number", "input_number", "counter", "select", "input_select",
+        "input_text", "input_datetime", "scene", "script", "button", "input_button", "lock", "event",
+    )
+
+    fun present(context: Context, item: WidgetItem, s: EntityState?): Presentation {
+        val name = item.name?.takeIf { it.isNotBlank() } ?: s?.friendlyName ?: item.entityId
+        val customIcon = item.icon?.takeIf { it.isNotBlank() }?.removePrefix("mdi:")
+        if (s == null) {
+            return Presentation(
+                name, context.getString(R.string.state_loading), customIcon ?: "help-circle-outline",
+                GRAY, false, TapAction.OpenApp,
+            )
+        }
+        val unavailable = s.state == "unavailable" || s.state == "unknown"
+        val active = !unavailable && isActive(s)
+        val icon = customIcon
+            ?: s.attributes.string("icon")?.takeIf { it.startsWith("mdi:") }?.removePrefix("mdi:")
+            ?: defaultIcon(s)
+        return Presentation(
+            name = name,
+            stateText = stateText(context, s),
+            icon = icon,
+            color = if (active) activeColor(s) else GRAY,
+            active = active,
+            tap = if (unavailable) TapAction.OpenApp else tapAction(s),
+        )
+    }
+
+    private fun isActive(s: EntityState): Boolean = when (s.domain) {
+        in ALWAYS_ACTIVE -> true
+        "climate" -> s.state != "off"
+        "cover" -> s.state != "closed"
+        "person", "device_tracker" -> s.state == "home"
+        "media_player" -> s.state in setOf("playing", "on", "paused", "buffering")
+        "alarm_control_panel" -> s.state != "disarmed"
+        "vacuum" -> s.state in setOf("cleaning", "returning")
+        else -> s.state in setOf("on", "open", "opening", "closing", "home", "playing", "heat", "cool")
+    }
+
+    private fun activeColor(s: EntityState): Int = when (s.domain) {
+        "light" -> lightColor(s) ?: AMBER
+        "switch", "input_boolean" -> BLUE
+        "automation" -> AMBER
+        "fan" -> CYAN
+        "climate" -> when (s.attributes.string("hvac_action") ?: s.state) {
+            "heating", "heat" -> DEEP_ORANGE
+            "cooling", "cool" -> BLUE
+            "drying", "dry" -> AMBER
+            "fan", "fan_only" -> CYAN
+            "heat_cool", "auto" -> GREEN
+            else -> ORANGE
+        }
+        "cover" -> PURPLE
+        "lock" -> if (s.state == "locked") GREEN else RED
+        "person", "device_tracker" -> GREEN
+        "media_player" -> INDIGO
+        "alarm_control_panel" -> when (s.state) {
+            "triggered" -> RED
+            "arming", "pending" -> ORANGE
+            else -> GREEN
+        }
+        "vacuum" -> TEAL
+        "binary_sensor" -> when (s.deviceClass) {
+            "smoke", "gas", "carbon_monoxide", "safety", "problem", "moisture", "tamper", "heat" -> RED
+            "door", "window", "garage_door", "opening" -> ORANGE
+            else -> AMBER
+        }
+        "sensor" -> when (s.deviceClass) {
+            "temperature" -> DEEP_ORANGE
+            "humidity", "moisture", "precipitation" -> LIGHT_BLUE
+            "power", "energy", "current", "voltage", "illuminance" -> AMBER
+            "battery" -> s.state.toDoubleOrNull()?.let { if (it <= 20) RED else if (it <= 50) ORANGE else GREEN } ?: GREEN
+            "carbon_dioxide", "pm25", "pm10", "aqi" -> TEAL
+            else -> BLUE
+        }
+        "sun" -> AMBER
+        else -> BLUE
+    }
+
+    private fun lightColor(s: EntityState): Int? {
+        val rgb = s.attributes.intList("rgb_color") ?: return null
+        if (rgb.size != 3) return null
+        // Very pale colors (white light) are invisible on a light tile; keep amber for those.
+        return if (rgb.min() > 200) null else Color.rgb(rgb[0], rgb[1], rgb[2])
+    }
+
+    private fun defaultIcon(s: EntityState): String {
+        val on = isActive(s)
+        val dc = s.deviceClass
+        return when (s.domain) {
+            "light" -> if (on) "lightbulb" else "lightbulb-off"
+            "switch" -> when (dc) {
+                "outlet" -> if (on) "power-plug" else "power-plug-off"
+                else -> if (on) "toggle-switch-variant" else "toggle-switch-variant-off"
+            }
+            "input_boolean" -> if (on) "toggle-switch-variant" else "toggle-switch-variant-off"
+            "fan" -> if (on) "fan" else "fan-off"
+            "climate" -> "thermostat"
+            "cover" -> when (dc) {
+                "garage" -> if (on) "garage-open" else "garage"
+                "door", "gate" -> if (on) "gate-open" else "gate"
+                "blind", "shade", "curtain" -> if (on) "blinds-open" else "blinds"
+                else -> if (on) "window-shutter-open" else "window-shutter"
+            }
+            "lock" -> if (s.state == "locked") "lock" else "lock-open-variant"
+            "person" -> if (on) "account" else "account-arrow-right"
+            "device_tracker" -> if (on) "home-account" else "map-marker-radius"
+            "media_player" -> when (dc) {
+                "tv" -> if (on) "television" else "television-off"
+                else -> if (on) "speaker" else "speaker-off"
+            }
+            "alarm_control_panel" -> when (s.state) {
+                "disarmed" -> "shield-off"
+                "triggered" -> "bell-ring"
+                else -> "shield-lock"
+            }
+            "vacuum" -> "robot-vacuum"
+            "scene" -> "palette"
+            "script" -> "script-text"
+            "automation" -> if (on) "robot" else "robot-off"
+            "button", "input_button" -> "gesture-tap-button"
+            "sun" -> if (s.state == "above_horizon") "white-balance-sunny" else "weather-night"
+            "weather" -> weatherIcon(s.state)
+            "binary_sensor" -> when (dc) {
+                "door" -> if (on) "door-open" else "door-closed"
+                "garage_door" -> if (on) "garage-open" else "garage"
+                "window" -> if (on) "window-open" else "window-closed"
+                "motion" -> if (on) "motion-sensor" else "motion-sensor-off"
+                "occupancy", "presence" -> if (on) "home" else "home-outline"
+                "moisture" -> if (on) "water-alert" else "water-off"
+                "smoke" -> if (on) "smoke-detector-alert" else "smoke-detector"
+                "battery" -> if (on) "battery-outline" else "battery"
+                "connectivity" -> if (on) "check-network-outline" else "close-network-outline"
+                "plug", "power" -> if (on) "power-plug" else "power-plug-off"
+                else -> if (on) "checkbox-marked-circle" else "checkbox-blank-circle-outline"
+            }
+            "sensor" -> when (dc) {
+                "temperature" -> "thermometer"
+                "humidity" -> "water-percent"
+                "power" -> "flash"
+                "energy" -> "lightning-bolt"
+                "battery" -> "battery"
+                "illuminance" -> "brightness-5"
+                "pressure" -> "gauge"
+                "carbon_dioxide" -> "molecule-co2"
+                "pm25", "pm10" -> "air-filter"
+                "voltage" -> "sine-wave"
+                "current" -> "current-ac"
+                "timestamp" -> "clock-outline"
+                else -> "eye"
+            }
+            else -> "bookmark"
+        }
+    }
+
+    private fun weatherIcon(condition: String) = when (condition) {
+        "clear-night" -> "weather-night"
+        "cloudy" -> "weather-cloudy"
+        "fog" -> "weather-fog"
+        "hail" -> "weather-hail"
+        "lightning", "lightning-rainy" -> "weather-lightning"
+        "partlycloudy" -> "weather-partly-cloudy"
+        "pouring" -> "weather-pouring"
+        "rainy" -> "weather-rainy"
+        "snowy", "snowy-rainy" -> "weather-snowy"
+        "sunny" -> "weather-sunny"
+        "windy", "windy-variant" -> "weather-windy"
+        else -> "weather-cloudy"
+    }
+
+    private fun tapAction(s: EntityState): TapAction = when (s.domain) {
+        in TOGGLE_DOMAINS -> TapAction.Service(
+            s.domain, "toggle",
+            optimisticState = when (s.state) { "on" -> "off"; "off" -> "on"; else -> null },
+        )
+        "cover" -> TapAction.Service("cover", "toggle")
+        "media_player" -> TapAction.Service("media_player", "media_play_pause")
+        "scene" -> TapAction.Service("scene", "turn_on")
+        "script" -> TapAction.Service("script", "toggle")
+        "button" -> TapAction.Service("button", "press")
+        "input_button" -> TapAction.Service("input_button", "press")
+        // Locks, alarms and climate open the HA app: one accidental tap shouldn't unlock a door.
+        else -> TapAction.OpenApp
+    }
+
+    // ---- state text ----
+
+    fun stateText(context: Context, s: EntityState): String {
+        fun str(@StringRes id: Int) = context.getString(id)
+        val st = s.state
+        if (st == "unavailable") return str(R.string.state_unavailable)
+        if (st == "unknown") return str(R.string.state_unknown)
+        val a = s.attributes
+        return when (s.domain) {
+            "light" -> {
+                val brightness = a.int("brightness")
+                if (st == "on" && brightness != null) "${str(R.string.state_on)} · ${(brightness / 2.55).roundToInt()} %"
+                else translate(context, st)
+            }
+            "fan" -> {
+                val pct = a.int("percentage")
+                if (st == "on" && pct != null) "${str(R.string.state_on)} · $pct %" else translate(context, st)
+            }
+            "climate" -> listOfNotNull(
+                translate(context, a.string("hvac_action") ?: st),
+                a.double("current_temperature")?.let { "${formatNumber(it)}°" },
+            ).joinToString(" · ")
+            "cover" -> {
+                val pos = a.int("current_position")
+                if (st == "open" && pos != null && pos in 1..99) "${translate(context, st)} · $pos %" else translate(context, st)
+            }
+            "binary_sensor" -> binarySensorText(context, s)
+            "person", "device_tracker" -> translate(context, st)
+            "media_player" -> when (st) {
+                "playing" -> a.string("media_title") ?: str(R.string.state_playing)
+                else -> translate(context, st)
+            }
+            "sensor", "number", "input_number", "counter" -> withUnit(st, a.string("unit_of_measurement"))
+            "weather" -> a.double("temperature")?.let { "${formatNumber(it)} ${a.string("temperature_unit").orEmpty()}".trim() }
+                ?: st
+            "scene" -> str(R.string.state_scene)
+            "script" -> if (st == "on") str(R.string.state_running) else str(R.string.state_script)
+            "button", "input_button" -> str(R.string.state_press)
+            "alarm_control_panel" -> if (st.startsWith("armed")) str(R.string.state_armed) else translate(context, st)
+            else -> translate(context, st)
+        }
+    }
+
+    private fun binarySensorText(context: Context, s: EntityState): String {
+        val on = s.state == "on"
+        val id = when (s.deviceClass) {
+            "door", "window", "garage_door", "opening" -> if (on) R.string.state_open else R.string.state_closed
+            "motion", "occupancy", "presence", "sound", "vibration" -> if (on) R.string.state_detected else R.string.state_clear
+            "moisture" -> if (on) R.string.state_wet else R.string.state_dry_sensor
+            "lock" -> if (on) R.string.state_unlocked else R.string.state_locked
+            "connectivity" -> if (on) R.string.state_connected else R.string.state_disconnected
+            "problem", "safety", "smoke", "gas", "carbon_monoxide", "tamper" ->
+                if (on) R.string.state_problem else R.string.state_ok
+            else -> if (on) R.string.state_on else R.string.state_off
+        }
+        return context.getString(id)
+    }
+
+    private fun translate(context: Context, state: String): String {
+        val id = when (state) {
+            "on" -> R.string.state_on
+            "off" -> R.string.state_off
+            "open" -> R.string.state_open
+            "closed" -> R.string.state_closed
+            "opening" -> R.string.state_opening
+            "closing" -> R.string.state_closing
+            "locked" -> R.string.state_locked
+            "unlocked" -> R.string.state_unlocked
+            "locking" -> R.string.state_locking
+            "unlocking" -> R.string.state_unlocking
+            "jammed" -> R.string.state_jammed
+            "home" -> R.string.state_home
+            "not_home" -> R.string.state_not_home
+            "playing" -> R.string.state_playing
+            "paused" -> R.string.state_paused
+            "idle" -> R.string.state_idle
+            "standby" -> R.string.state_off
+            "heat" -> R.string.state_heat
+            "cool" -> R.string.state_cool
+            "auto", "heat_cool" -> R.string.state_auto
+            "dry", "drying" -> R.string.state_dry
+            "fan_only", "fan" -> R.string.state_fan
+            "heating" -> R.string.state_heating
+            "cooling" -> R.string.state_cooling
+            "cleaning" -> R.string.state_cleaning
+            "docked" -> R.string.state_docked
+            "returning" -> R.string.state_returning
+            "error" -> R.string.state_error
+            "disarmed" -> R.string.state_disarmed
+            "triggered" -> R.string.state_triggered
+            "arming" -> R.string.state_arming
+            "pending" -> R.string.state_pending
+            else -> return state
+        }
+        return context.getString(id)
+    }
+
+    private fun withUnit(state: String, unit: String?): String {
+        val value = state.toDoubleOrNull()?.let(::formatNumber) ?: state
+        return if (unit.isNullOrBlank()) value else "$value $unit"
+    }
+
+    /** Fewer decimals for bigger numbers: 0.123 → 0.12, 21.46 → 21.5, 1234.5 → 1 235. */
+    private fun formatNumber(value: Double): String {
+        val format = NumberFormat.getNumberInstance()
+        format.maximumFractionDigits = when {
+            abs(value) >= 100 -> 0
+            abs(value) >= 10 -> 1
+            else -> 2
+        }
+        return format.format(value)
+    }
+}

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Four rounded tiles, each with a colored state dot. Kept inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#ECEFF6" android:pathData="M36,31 h12 a5,5 0 0 1 5,5 v12 a5,5 0 0 1 -5,5 h-12 a5,5 0 0 1 -5,-5 v-12 a5,5 0 0 1 5,-5 Z" />
+    <path android:fillColor="#FFC107" android:pathData="M36,42 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
+    <path android:fillColor="#ECEFF6" android:pathData="M60,31 h12 a5,5 0 0 1 5,5 v12 a5,5 0 0 1 -5,5 h-12 a5,5 0 0 1 -5,-5 v-12 a5,5 0 0 1 5,-5 Z" />
+    <path android:fillColor="#2196F3" android:pathData="M60,42 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
+    <path android:fillColor="#ECEFF6" android:pathData="M36,55 h12 a5,5 0 0 1 5,5 v12 a5,5 0 0 1 -5,5 h-12 a5,5 0 0 1 -5,-5 v-12 a5,5 0 0 1 5,-5 Z" />
+    <path android:fillColor="#4CAF50" android:pathData="M36,66 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
+    <path android:fillColor="#ECEFF6" android:pathData="M60,55 h12 a5,5 0 0 1 5,5 v12 a5,5 0 0 1 -5,5 h-12 a5,5 0 0 1 -5,-5 v-12 a5,5 0 0 1 5,-5 Z" />
+    <path android:fillColor="#FF5722" android:pathData="M60,66 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
+</vector>

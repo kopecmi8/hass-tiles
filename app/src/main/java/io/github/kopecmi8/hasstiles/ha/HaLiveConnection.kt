@@ -1,0 +1,191 @@
+package io.github.kopecmi8.hasstiles.ha
+
+import android.util.Log
+import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.HaJson
+import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.string
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import kotlin.math.min
+
+/**
+ * Keeps one WebSocket open to Home Assistant and subscribes to the given entities with
+ * `subscribe_entities`, which pushes a compact diff on every state change.
+ * https://developers.home-assistant.io/docs/api/websocket
+ */
+class HaLiveConnection(private val scope: CoroutineScope) {
+
+    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, AUTH_FAILED }
+
+    private var job: Job? = null
+    private var socket: WebSocket? = null
+
+    fun start(server: ServerSettings, entityIds: Set<String>) {
+        stop()
+        job = scope.launch { runLoop(server, entityIds) }
+    }
+
+    fun stop() {
+        job?.cancel()
+        job = null
+        socket?.close(1000, null)
+        socket = null
+    }
+
+    private suspend fun runLoop(server: ServerSettings, entityIds: Set<String>) {
+        var backoff = INITIAL_BACKOFF
+        while (scope.isActive) {
+            LiveStatusHolder.status.value =
+                if (backoff == INITIAL_BACKOFF) LiveStatus.CONNECTING else LiveStatus.RECONNECTING
+            when (connectOnce(server, entityIds)) {
+                Outcome.AUTH_FAILED -> {
+                    LiveStatusHolder.status.value = LiveStatus.AUTH_FAILED
+                    return
+                }
+                Outcome.CLOSED_AFTER_CONNECT -> backoff = INITIAL_BACKOFF
+                Outcome.FAILED -> Unit
+            }
+            LiveStatusHolder.status.value = LiveStatus.RECONNECTING
+            delay(backoff)
+            backoff = min(backoff * 2, MAX_BACKOFF)
+        }
+    }
+
+    /** Opens the socket and suspends until it closes. */
+    private suspend fun connectOnce(server: ServerSettings, entityIds: Set<String>): Outcome {
+        val done = CompletableDeferred<Outcome>()
+        var connected = false
+        var authFailed = false
+
+        val listener = object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                val msg = runCatching { HaJson.parseToJsonElement(text) as JsonObject }
+                    .getOrNull() ?: return
+                when (msg.string("type")) {
+                    "auth_required" -> webSocket.send(buildJsonObject {
+                        put("type", "auth")
+                        put("access_token", server.token)
+                    }.toString())
+
+                    "auth_ok" -> {
+                        connected = true
+                        LiveStatusHolder.status.value = LiveStatus.CONNECTED
+                        webSocket.send(buildJsonObject {
+                            put("id", SUBSCRIPTION_ID)
+                            put("type", "subscribe_entities")
+                            put("entity_ids", buildJsonArray { entityIds.forEach { add(JsonPrimitive(it)) } })
+                        }.toString())
+                    }
+
+                    "auth_invalid" -> {
+                        authFailed = true
+                        webSocket.close(1000, null)
+                    }
+
+                    "event" -> if ((msg["id"] as? JsonPrimitive)?.intOrNull == SUBSCRIPTION_ID) {
+                        (msg["event"] as? JsonObject)?.let(::applyEntityEvent)
+                    }
+
+                    "result" -> if ((msg["success"] as? JsonPrimitive)?.contentOrNull == "false") {
+                        Log.w(TAG, "Command failed: $text")
+                    }
+                }
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = finish()
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                Log.i(TAG, "WebSocket failure: ${t.message}")
+                finish()
+            }
+
+            private fun finish() {
+                done.complete(
+                    when {
+                        authFailed -> Outcome.AUTH_FAILED
+                        connected -> Outcome.CLOSED_AFTER_CONNECT
+                        else -> Outcome.FAILED
+                    }
+                )
+            }
+        }
+
+        val ws = HaHttp.client.newWebSocket(Request.Builder().url(server.webSocketUrl).build(), listener)
+        socket = ws
+        return try {
+            done.await()
+        } finally {
+            ws.cancel()
+        }
+    }
+
+    /**
+     * subscribe_entities events carry
+     *  "a": entities added (full state, compressed keys: s = state, a = attributes, lc = last changed),
+     *  "c": changes ("+" = new values, "-" = removed attribute keys),
+     *  "r": entities removed.
+     */
+    private fun applyEntityEvent(event: JsonObject) {
+        (event["a"] as? JsonObject)?.let { added ->
+            StateRepository.upsertAll(added.mapNotNull { (id, value) ->
+                val o = value as? JsonObject ?: return@mapNotNull null
+                EntityState(
+                    entityId = id,
+                    state = o.string("s") ?: "unknown",
+                    attributes = o["a"] as? JsonObject ?: JsonObject(emptyMap()),
+                    lastChanged = o.primitive("lc"),
+                )
+            })
+        }
+
+        (event["c"] as? JsonObject)?.forEach { (id, value) ->
+            val diff = value as? JsonObject ?: return@forEach
+            StateRepository.change(id) { old ->
+                if (old == null) return@change null
+                var next = old
+                (diff["+"] as? JsonObject)?.let { plus ->
+                    next = next.copy(
+                        state = plus.string("s") ?: next.state,
+                        attributes = (plus["a"] as? JsonObject)?.let { JsonObject(next.attributes + it) }
+                            ?: next.attributes,
+                        lastChanged = plus.primitive("lc") ?: next.lastChanged,
+                    )
+                }
+                ((diff["-"] as? JsonObject)?.get("a") as? JsonArray)?.let { removed ->
+                    val keys = removed.map { it.jsonPrimitive.content }.toSet()
+                    next = next.copy(attributes = JsonObject(next.attributes - keys))
+                }
+                next
+            }
+        }
+
+        (event["r"] as? JsonArray)?.forEach { StateRepository.remove(it.jsonPrimitive.content) }
+    }
+
+    private fun JsonObject.primitive(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+    private companion object {
+        const val TAG = "HaLiveConnection"
+        const val SUBSCRIPTION_ID = 1
+        const val INITIAL_BACKOFF = 2_000L
+        const val MAX_BACKOFF = 60_000L
+    }
+}
