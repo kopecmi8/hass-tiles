@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -29,7 +30,7 @@ import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
-import androidx.glance.appwidget.lazy.items
+import androidx.glance.appwidget.lazy.itemsIndexed
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -127,7 +128,11 @@ private fun WidgetContent(
                     ChipRow(chips, states, openHa)
                     Spacer(GlanceModifier.height(8.dp))
                 }
-                if (tiles.isNotEmpty()) TileGrid(tiles, states, openHa ?: configure)
+                // Widget height minus padding, title row and chip row.
+                val gridHeight = LocalSize.current.height - 20.dp -
+                    (if (!config.title.isNullOrBlank()) 36.dp else 0.dp) -
+                    (if (chips.isNotEmpty()) 40.dp else 0.dp)
+                if (tiles.isNotEmpty()) TileGrid(tiles, states, openHa ?: configure, gridHeight)
             }
         }
     }
@@ -167,44 +172,63 @@ private fun ChipRow(chips: List<WidgetItem>, states: Map<String, EntityState>, o
             Row(
                 modifier = GlanceModifier
                     .background(GlanceTheme.colors.surfaceVariant)
-                    .cornerRadius(18.dp)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .cornerRadius(20.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
                     .let { if (action != null) it.clickable(action) else it },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
-                    provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, 16), null)),
+                    provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, 18), null)),
                     contentDescription = null,
-                    modifier = GlanceModifier.size(16.dp),
+                    modifier = GlanceModifier.size(18.dp),
                 )
                 Spacer(GlanceModifier.width(5.dp))
                 Text(
                     text = p.stateText,
                     maxLines = 1,
-                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
                 )
             }
         }
     }
 }
 
+/** How the tiles are laid out for the current widget size and number of tiles. */
+private data class GridLayout(val columns: Int, val tileHeight: Dp, val vertical: Boolean)
+
+private val GAP = 8.dp
+private val MIN_TILE_WIDTH = 150.dp
+private val MIN_TILE_HEIGHT = 72.dp
+private val MAX_TILE_HEIGHT = 150.dp
+private val VERTICAL_FROM = 104.dp
+
+/**
+ * Columns are at least [MIN_TILE_WIDTH] wide, so names don't get cut off. Tiles then grow to fill
+ * the widget's height (up to [MAX_TILE_HEIGHT]); tall tiles switch to Mushroom's vertical layout
+ * with a big icon. When there are more tiles than fit, they keep a comfortable height and scroll.
+ */
+private fun gridLayout(count: Int, width: Dp, height: Dp): GridLayout {
+    val maxColumns = ((width + GAP) / (MIN_TILE_WIDTH + GAP)).toInt().coerceIn(1, 4)
+    val columns = minOf(maxColumns, count).coerceAtLeast(1)
+    val rows = (count + columns - 1) / columns
+    val fitted = (height - GAP * (rows - 1)) / rows
+    val tileHeight = fitted.value.coerceIn(MIN_TILE_HEIGHT.value, MAX_TILE_HEIGHT.value).dp
+    return GridLayout(columns, tileHeight, vertical = tileHeight >= VERTICAL_FROM)
+}
+
 @Composable
-private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, fallback: Action) {
-    val width = LocalSize.current.width
-    val columns = when {
-        width < 190.dp -> 1
-        width < 330.dp -> 2
-        else -> 3
-    }
-    val rows = tiles.chunked(columns)
+private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, fallback: Action, availableHeight: Dp) {
+    val width = LocalSize.current.width - 20.dp
+    val layout = gridLayout(tiles.size, width, availableHeight)
+    val rows = tiles.chunked(layout.columns)
 
     LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-        items(rows) { row ->
-            Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                for (column in 0 until columns) {
-                    if (column > 0) Spacer(GlanceModifier.width(6.dp))
-                    Box(modifier = GlanceModifier.defaultWeight()) {
-                        row.getOrNull(column)?.let { Tile(it, states[it.entityId], fallback) }
+        itemsIndexed(rows) { index, row ->
+            Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = if (index < rows.lastIndex) GAP else 0.dp)) {
+                for (column in 0 until layout.columns) {
+                    if (column > 0) Spacer(GlanceModifier.width(GAP))
+                    Box(modifier = GlanceModifier.defaultWeight().height(layout.tileHeight)) {
+                        row.getOrNull(column)?.let { Tile(it, states[it.entityId], fallback, layout) }
                     }
                 }
             }
@@ -213,39 +237,54 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
 }
 
 @Composable
-private fun Tile(item: WidgetItem, state: EntityState?, fallback: Action) {
+private fun Tile(item: WidgetItem, state: EntityState?, fallback: Action, layout: GridLayout) {
     val context = LocalContext.current
     val p = EntityPresenter.present(context, item, state)
     val action = p.tap.toGlanceAction(item.entityId) ?: fallback
+    val modifier = GlanceModifier
+        .fillMaxSize()
+        .background(GlanceTheme.colors.surfaceVariant)
+        .cornerRadius(20.dp)
+        .clickable(action)
+    val nameStyle = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    val stateStyle = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp)
 
-    Row(
-        modifier = GlanceModifier
-            .fillMaxWidth()
-            .background(GlanceTheme.colors.surfaceVariant)
-            .cornerRadius(16.dp)
-            .padding(horizontal = 10.dp, vertical = 9.dp)
-            .clickable(action),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(
-            provider = ImageProvider(
-                MdiIcons.render(context, p.icon, p.color, dpToPx(context, 36), MdiIcons.softBackground(p.color, p.active))
-            ),
-            contentDescription = null,
-            modifier = GlanceModifier.size(36.dp),
-        )
-        Spacer(GlanceModifier.width(10.dp))
-        Column(modifier = GlanceModifier.defaultWeight()) {
-            Text(
-                text = p.name,
-                maxLines = 1,
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+    if (layout.vertical) {
+        // Mushroom's vertical card: big icon on top, centered name and state below.
+        val iconSize = if (layout.tileHeight >= 130.dp) 56 else 48
+        Column(
+            modifier = modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                provider = ImageProvider(
+                    MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
+                ),
+                contentDescription = null,
+                modifier = GlanceModifier.size(iconSize.dp),
             )
-            Text(
-                text = p.stateText,
-                maxLines = 1,
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+            Spacer(GlanceModifier.height(8.dp))
+            Text(text = p.name, maxLines = 1, style = nameStyle.copy(textAlign = TextAlign.Center))
+            Text(text = p.stateText, maxLines = 1, style = stateStyle.copy(textAlign = TextAlign.Center))
+        }
+    } else {
+        Row(
+            modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                provider = ImageProvider(
+                    MdiIcons.render(context, p.icon, p.color, dpToPx(context, 42), MdiIcons.softBackground(p.color, p.active))
+                ),
+                contentDescription = null,
+                modifier = GlanceModifier.size(42.dp),
             )
+            Spacer(GlanceModifier.width(12.dp))
+            Column(modifier = GlanceModifier.defaultWeight()) {
+                Text(text = p.name, maxLines = 2, style = nameStyle)
+                Text(text = p.stateText, maxLines = 1, style = stateStyle)
+            }
         }
     }
 }
