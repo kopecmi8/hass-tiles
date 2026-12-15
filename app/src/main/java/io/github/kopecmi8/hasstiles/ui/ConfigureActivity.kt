@@ -7,19 +7,21 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -35,6 +37,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -49,11 +52,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
@@ -68,14 +77,16 @@ import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.HaRestClient
-import io.github.kopecmi8.hasstiles.ha.RegistryInfo
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
 import io.github.kopecmi8.hasstiles.ha.RefreshWorker
+import io.github.kopecmi8.hasstiles.ha.RegistryInfo
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
-import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
-import kotlinx.coroutines.launch
+import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import java.text.Normalizer
+import kotlinx.coroutines.launch
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** Opens when a widget is added (and on "Reconfigure"): pick entities, their order and look. */
 class ConfigureActivity : ComponentActivity() {
@@ -198,6 +209,16 @@ private fun EntityEditor(
     // While searching, the list shows only the results.
     val searching = query.isNotBlank()
     val listState = rememberLazyListState()
+    val haptics = LocalHapticFeedback.current
+    // Indices here count every row of the list (title, headers, ...); go by keys instead.
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        val fromIndex = items.indexOfFirst { "sel_" + it.entityId == from.key }
+        val toIndex = items.indexOfFirst { "sel_" + it.entityId == to.key }
+        if (fromIndex >= 0 && toIndex >= 0) {
+            items.add(toIndex, items.removeAt(fromIndex))
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
+    }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     // The list keeps the item that was on top in place when the results change, which leaves new,
@@ -244,35 +265,59 @@ private fun EntityEditor(
                 }
             }
             if (!searching) itemsIndexed(items, key = { _, it -> "sel_" + it.entityId }) { index, item ->
-                val p = EntityPresenter.present(context, item, states[item.entityId])
-                ListItem(
-                    modifier = Modifier.clickable { editing = index },
-                    leadingContent = { TileIcon(p) },
-                    headlineContent = { Text(p.name, maxLines = 2) },
-                    supportingContent = { Text(p.stateText, maxLines = 1) },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            FilterChip(
-                                selected = item.style == ItemStyle.CHIP,
-                                onClick = {
-                                    items[index] = item.copy(
-                                        style = if (item.style == ItemStyle.CHIP) ItemStyle.TILE else ItemStyle.CHIP
+                ReorderableItem(reorderState, key = "sel_" + item.entityId) { isDragging ->
+                    val p = EntityPresenter.present(context, item, states[item.entityId])
+                    val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
+                    val moveUp = stringResource(R.string.move_up)
+                    val moveDown = stringResource(R.string.move_down)
+                    Surface(shadowElevation = elevation, tonalElevation = elevation) {
+                        ListItem(
+                            modifier = Modifier
+                                .clickable { editing = index }
+                                // Hold a row to drag it; the handle on the right drags at once.
+                                .longPressDraggableHandle(onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) })
+                                // Without dragging (e.g. with TalkBack): move up / down from the actions menu.
+                                .semantics {
+                                    customActions = listOfNotNull(
+                                        if (index > 0) CustomAccessibilityAction(moveUp) {
+                                            items.add(index - 1, items.removeAt(index)); true
+                                        } else null,
+                                        if (index < items.lastIndex) CustomAccessibilityAction(moveDown) {
+                                            items.add(index + 1, items.removeAt(index)); true
+                                        } else null,
                                     )
                                 },
-                                label = { Text(stringResource(R.string.configure_chip)) },
-                            )
-                            IconButton(enabled = index > 0, onClick = { items.add(index - 1, items.removeAt(index)) }) {
-                                MdiIcon("chevron-up", stringResource(R.string.move_up))
-                            }
-                            IconButton(enabled = index < items.lastIndex, onClick = { items.add(index + 1, items.removeAt(index)) }) {
-                                MdiIcon("chevron-down", stringResource(R.string.move_down))
-                            }
-                            IconButton(onClick = { items.removeAt(index) }) {
-                                MdiIcon("close", stringResource(R.string.remove))
-                            }
-                        }
-                    },
-                )
+                            leadingContent = { TileIcon(p) },
+                            headlineContent = { Text(p.name, maxLines = 2) },
+                            supportingContent = { Text(p.stateText, maxLines = 1) },
+                            trailingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    FilterChip(
+                                        selected = item.style == ItemStyle.CHIP,
+                                        onClick = {
+                                            items[index] = item.copy(
+                                                style = if (item.style == ItemStyle.CHIP) ItemStyle.TILE else ItemStyle.CHIP
+                                            )
+                                        },
+                                        label = { Text(stringResource(R.string.configure_chip)) },
+                                    )
+                                    IconButton(onClick = { items.removeAt(index) }) {
+                                        MdiIcon("close", stringResource(R.string.remove))
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .draggableHandle(onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) })
+                                            .clearAndSetSemantics { },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        MdiIcon("drag", null)
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
             }
             if (!searching) item(key = "add_header") { SectionHeader(stringResource(R.string.configure_add)) }
             when {
