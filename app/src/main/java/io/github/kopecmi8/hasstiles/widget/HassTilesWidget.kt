@@ -126,14 +126,20 @@ private fun WidgetContent(
                 val tiles = config.items.filter { it.style == ItemStyle.TILE }
 
                 if (!config.title.isNullOrBlank()) Header(config.title, configure)
-                if (chips.isNotEmpty()) {
-                    ChipRow(chips, states, openHa)
+                val chipViews = chips.map { item ->
+                    val p = EntityPresenter.present(context, item, states[item.entityId])
+                    ChipView(item, p, chipText(p, item.entityId))
+                }
+                val chipLines = wrapChips(chipViews, LocalSize.current.width - 20.dp)
+                if (chipLines.isNotEmpty()) {
+                    ChipLines(chipLines, openHa)
                     Spacer(GlanceModifier.height(8.dp))
                 }
-                // Widget height minus padding, title row and chip row.
+                // Widget height minus padding, title row and chip rows.
+                val chipsHeight = if (chipLines.isEmpty()) 0.dp else
+                    CHIP_HEIGHT * chipLines.size + CHIP_GAP * (chipLines.size - 1) + 8.dp
                 val gridHeight = LocalSize.current.height - 20.dp -
-                    (if (!config.title.isNullOrBlank()) 36.dp else 0.dp) -
-                    (if (chips.isNotEmpty()) 40.dp else 0.dp)
+                    (if (!config.title.isNullOrBlank()) 36.dp else 0.dp) - chipsHeight
                 if (tiles.isNotEmpty()) TileGrid(tiles, states, openHa ?: configure, gridHeight)
             }
         }
@@ -162,34 +168,80 @@ private fun Header(title: String, configure: Action) {
     }
 }
 
+private data class ChipView(val item: WidgetItem, val p: Presentation, val text: String)
+
+private val CHIP_GAP = 6.dp
+private val CHIP_HEIGHT = 34.dp
+private const val MAX_CHIP_LINES = 3
+
+/** Domains whose state ("On · 65 %") says little without a name; their chips show the name. */
+private val NAMED_CHIP_DOMAINS = setOf(
+    "light", "switch", "fan", "input_boolean", "cover", "lock", "climate", "media_player", "scene",
+    "script", "button", "input_button", "automation", "vacuum", "humidifier", "siren", "valve",
+)
+
+/** The name for things you switch (the tint says if they're on), the reading for sensors. */
+private fun chipText(p: Presentation, entityId: String): String =
+    (if (entityId.substringBefore('.') in NAMED_CHIP_DOMAINS) p.name else p.stateText)
+        .replace(Regex("\\s+"), " ")
+
+/** Rough width of a chip: padding, icon, gap, and about 6.7dp per character at 13sp. */
+private fun chipWidth(text: String): Dp = (12 + 18 + 5 + 12).dp + (text.length * 6.7f).dp
+
+/**
+ * Wraps chips into lines that fit [width] instead of squeezing them into one. Widgets allow at
+ * most 10 children per row, so a line holds up to 5 chips with their gaps.
+ */
+private fun wrapChips(chips: List<ChipView>, width: Dp): List<List<ChipView>> {
+    val lines = mutableListOf<MutableList<ChipView>>()
+    var used = 0.dp
+    for (chip in chips) {
+        val w = minOf(chipWidth(chip.text), width)
+        val line = lines.lastOrNull()
+        if (line == null || line.size == 5 || used + CHIP_GAP + w > width) {
+            if (lines.size == MAX_CHIP_LINES) break
+            lines += mutableListOf(chip)
+            used = w
+        } else {
+            line += chip
+            used += CHIP_GAP + w
+        }
+    }
+    return lines
+}
+
 @Composable
-private fun ChipRow(chips: List<WidgetItem>, states: Map<String, EntityState>, openHa: Action?) {
+private fun ChipLines(lines: List<List<ChipView>>, openHa: Action?) {
     val context = LocalContext.current
-    // Widgets allow at most 10 children per row: 5 chips + 4 spacers.
-    Row(modifier = GlanceModifier.fillMaxWidth()) {
-        chips.take(5).forEachIndexed { index, item ->
-            if (index > 0) Spacer(GlanceModifier.width(6.dp))
-            val p = EntityPresenter.present(context, item, states[item.entityId])
-            val action = p.tap.toGlanceAction(item.entityId) ?: openHa
-            Row(
-                modifier = GlanceModifier
-                    .let { if (p.highlight) it.background(Color(MdiIcons.tileTint(p.color))) else it.background(GlanceTheme.colors.surfaceVariant) }
-                    .cornerRadius(20.dp)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .let { if (action != null) it.clickable(action) else it },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(
-                    provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, 18), null)),
-                    contentDescription = null,
-                    modifier = GlanceModifier.size(18.dp),
-                )
-                Spacer(GlanceModifier.width(5.dp))
-                Text(
-                    text = p.stateText,
-                    maxLines = 1,
-                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                )
+    Column(modifier = GlanceModifier.fillMaxWidth()) {
+        lines.forEachIndexed { lineIndex, line ->
+            if (lineIndex > 0) Spacer(GlanceModifier.height(CHIP_GAP))
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                line.forEachIndexed { index, (item, p, text) ->
+                    if (index > 0) Spacer(GlanceModifier.width(CHIP_GAP))
+                    val action = p.tap.toGlanceAction(item.entityId) ?: openHa
+                    Row(
+                        modifier = GlanceModifier
+                            .height(CHIP_HEIGHT)
+                            .let { if (p.highlight) it.background(Color(MdiIcons.tileTint(p.color))) else it.background(GlanceTheme.colors.surfaceVariant) }
+                            .cornerRadius(CHIP_HEIGHT / 2)
+                            .padding(horizontal = 12.dp)
+                            .let { if (action != null) it.clickable(action) else it },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Image(
+                            provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, 18), null)),
+                            contentDescription = null,
+                            modifier = GlanceModifier.size(18.dp),
+                        )
+                        Spacer(GlanceModifier.width(5.dp))
+                        Text(
+                            text = text,
+                            maxLines = 1,
+                            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                        )
+                    }
+                }
             }
         }
     }
