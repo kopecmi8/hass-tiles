@@ -160,16 +160,22 @@ class HaLiveConnection(private val scope: CoroutineScope) {
             val diff = value as? JsonObject ?: return@forEach
             StateRepository.change(id) { old ->
                 if (old == null) return@change null
-                var next = old
-                (diff["+"] as? JsonObject)?.let { plus ->
+                var next: EntityState = old
+                val plus = diff["+"] as? JsonObject
+                if (plus != null) {
+                    val changedAttributes = plus["a"] as? JsonObject
                     next = next.copy(
                         state = plus.string("s") ?: next.state,
-                        attributes = (plus["a"] as? JsonObject)?.let { JsonObject(next.attributes + it) }
-                            ?: next.attributes,
+                        attributes = if (changedAttributes != null) {
+                            JsonObject(next.attributes + changedAttributes)
+                        } else {
+                            next.attributes
+                        },
                         lastChanged = plus.primitive("lc") ?: next.lastChanged,
                     )
                 }
-                ((diff["-"] as? JsonObject)?.get("a") as? JsonArray)?.let { removed ->
+                val removed = (diff["-"] as? JsonObject)?.get("a") as? JsonArray
+                if (removed != null) {
                     val keys = removed.map { it.jsonPrimitive.content }.toSet()
                     next = next.copy(attributes = JsonObject(next.attributes - keys))
                 }
