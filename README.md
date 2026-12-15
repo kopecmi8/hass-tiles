@@ -6,6 +6,8 @@
 - Tiles with a round colored icon, name and state; compact chips for things like temperature or who's home.
 - **Real-time:** while the screen is on, the app keeps a WebSocket open to Home Assistant, so a light switched anywhere changes on the widget at once. It disconnects when the screen turns off.
 - Tap to toggle lights, switches and fans, run scenes and scripts, press buttons. Locks, alarms and thermostats open the Home Assistant app instead, so an accidental tap can't unlock a door.
+- Entities that are on (a light shining, a door open) get a tile tinted in their color, the light's own color for RGB lights.
+- Home and away address: connects directly at home and through Nabu Casa or your own domain elsewhere, switching by itself when the phone changes network.
 - Any `mdi:` icon, exactly as in Home Assistant, plus your own names.
 - Material You colors, light and dark mode. English and Czech.
 
@@ -15,7 +17,9 @@ Hass Tiles is an independent community project, not affiliated with Home Assista
 
 1. Install the app (see [Install](#install)).
 2. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** and create a token.
-3. Long-press the home screen → **Widgets** → **Hass Tiles**. Enter your Home Assistant URL and the token, then choose entities.
+3. Long-press the home screen → **Widgets** → **Hass Tiles**. Paste the token and choose entities.
+   - **Home address** is optional: left empty, the app uses `http://homeassistant.local:8123`. Enter it if your Home Assistant runs elsewhere, e.g. `http://192.168.1.10:8123`.
+   - **Away address** is optional too: your Nabu Casa or own-domain URL, so the widget keeps working when you're out. On Wi-Fi the home address is tried first, on mobile data the away one.
 4. Tap an entity in the list to rename it or give it another icon. Turn on **Chip** to show it in the compact top row.
 
 To change a widget later, open the Hass Tiles app and pick it under **Your widgets**. On Android 12+ you can also long-press the widget and choose **Reconfigure**.
@@ -42,7 +46,7 @@ From the command line: `./gradlew :app:assembleDebug` (uses Android Studio's JDK
 
 ### Releases
 
-Pushing a tag like `v0.1.0` builds a signed APK and publishes a GitHub release. Add these repository secrets first:
+Pushing a tag like `v0.1.0` builds a signed APK and publishes a GitHub release, with that version's section of [CHANGELOG.md](CHANGELOG.md) as the notes. Add these repository secrets first:
 
 | Secret | Value |
 | --- | --- |
@@ -63,7 +67,7 @@ Keep the keystore safe: every future update must be signed with the same key.
 | REST calls and 15-minute fallback refresh | `ha/HaRestClient.kt`, `ha/RefreshWorker.kt` |
 | Entity picker | `ui/ConfigureActivity.kt` |
 
-The token is stored encrypted with a key from the Android Keystore and is only ever sent to the Home Assistant URL you entered. The app has no analytics and no other servers.
+The token is stored encrypted with a key from the Android Keystore and is only ever sent to your Home Assistant addresses. The app has no analytics and no other servers.
 
 ## Credits
 
