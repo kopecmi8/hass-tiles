@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.Log
 import android.util.LruCache
+import androidx.core.graphics.createBitmap
 
 /**
  * Draws Material Design Icons (the `mdi:` set Home Assistant uses) into bitmaps.
@@ -53,7 +54,7 @@ object MdiIcons {
         cache.get(key)?.let { return it }
 
         val codepoint = codepoints[name.removePrefix("mdi:")] ?: codepoints[FALLBACK] ?: '?'.code
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(sizePx, sizePx)
         val canvas = Canvas(bitmap)
         val half = sizePx / 2f
 

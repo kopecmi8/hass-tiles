@@ -38,7 +38,7 @@ Requirements: Android Studio (latest stable), which brings its own JDK and Andro
 
 The first build downloads the Material Design Icons font (`downloadMdi` task) from jsDelivr.
 
-From the command line, generate the Gradle wrapper once with `gradle wrapper` (needs a local Gradle), then `./gradlew :app:assembleDebug`.
+From the command line: `./gradlew :app:assembleDebug` (uses Android Studio's JDK if you set `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` on macOS).
 
 ### Releases
 

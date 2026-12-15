@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Hass Tiles</string>
+    <string name="app_name" translatable="false">Hass Tiles</string>
     <string name="widget_description">Many Home Assistant entities in one widget, updated live</string>
     <string name="widget_empty">Tap to choose entities</string>
     <string name="widget_not_connected">Tap to connect Home Assistant</string>

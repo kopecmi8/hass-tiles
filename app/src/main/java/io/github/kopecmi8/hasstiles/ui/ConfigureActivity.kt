@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -141,6 +142,7 @@ private fun EntityEditor(
     onChangeServer: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var title by remember { mutableStateOf(initial.title.orEmpty()) }
     val items = remember { mutableStateListOf(*initial.items.toTypedArray()) }
     var all by remember { mutableStateOf<List<EntityState>?>(null) }
@@ -157,7 +159,7 @@ private fun EntityEditor(
             StateRepository.upsertAll(list)
             all = list
         } catch (e: Exception) {
-            loadError = context.getString(R.string.error_network, e.message ?: e.javaClass.simpleName)
+            loadError = resources.getString(R.string.error_network, e.message ?: e.javaClass.simpleName)
         }
     }
     LaunchedEffect(server) { load() }

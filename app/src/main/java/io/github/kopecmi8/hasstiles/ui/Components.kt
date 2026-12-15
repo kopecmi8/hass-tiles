@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -63,6 +64,7 @@ fun TileIcon(p: Presentation, size: Dp = 40.dp) {
 @Composable
 fun ServerForm(initialUrl: String, onSaved: (ServerSettings) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var url by rememberSaveable { mutableStateOf(initialUrl) }
     var token by rememberSaveable { mutableStateOf("") }
@@ -98,8 +100,8 @@ fun ServerForm(initialUrl: String, onSaved: (ServerSettings) -> Unit, modifier: 
             enabled = !busy,
             onClick = {
                 when {
-                    url.isBlank() -> error = context.getString(R.string.error_url_missing)
-                    token.isBlank() -> error = context.getString(R.string.error_token_missing)
+                    url.isBlank() -> error = resources.getString(R.string.error_url_missing)
+                    token.isBlank() -> error = resources.getString(R.string.error_token_missing)
                     else -> scope.launch {
                         busy = true
                         val server = ServerSettings(Settings.normalizeUrl(url), token.trim())
@@ -108,11 +110,11 @@ fun ServerForm(initialUrl: String, onSaved: (ServerSettings) -> Unit, modifier: 
                             Settings.saveServer(context, server)
                             onSaved(server)
                         } catch (e: HaException.Unauthorized) {
-                            error = context.getString(R.string.error_unauthorized)
+                            error = resources.getString(R.string.error_unauthorized)
                         } catch (e: HaException.Http) {
-                            error = context.getString(R.string.error_http, e.code)
+                            error = resources.getString(R.string.error_http, e.code)
                         } catch (e: Exception) {
-                            error = context.getString(R.string.error_network, e.message ?: e.javaClass.simpleName)
+                            error = resources.getString(R.string.error_network, e.message ?: e.javaClass.simpleName)
                         } finally {
                             busy = false
                         }

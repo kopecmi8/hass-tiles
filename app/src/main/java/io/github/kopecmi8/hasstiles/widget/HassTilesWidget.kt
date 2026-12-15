@@ -4,13 +4,13 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -99,7 +99,7 @@ private fun WidgetContent(
     val context = LocalContext.current
     val configure = actionStartActivity(
         Intent(context, ConfigureActivity::class.java)
-            .setData(Uri.parse("hasstiles://configure/$appWidgetId"))
+            .setData("hasstiles://configure/$appWidgetId".toUri())
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     )
