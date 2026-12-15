@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.1.1
 
-- Security: the token is sent to a plain-http home address only when the Home Assistant instance found at setup (by its mDNS uuid) is on the current network, at the address it announces. On foreign Wi-Fi and mobile data the home address is no longer tried, and `homeassistant.local` is never tried blind. Existing setups: save the server settings once more while at home.
+**After updating:** open the app and save the server settings once while you're at home, so it can find your Home Assistant on the network. Until then, the default `homeassistant.local` isn't tried and the widget connects through the away address; a home address you typed in yourself works as before.
+
+- Security: the token is sent to a plain-http home address only when the Home Assistant instance found at setup (by its mDNS uuid) is on the current network, at the address it announces. On foreign Wi-Fi and mobile data the home address is no longer tried, and `homeassistant.local` is never tried blind.
 - Security: the away address defaults to `https://`, the form warns about `http://`, and https addresses are never followed to http.
 - Tiles fill the widget's whole height, with no empty strip below a few tiles.
 - Low tiles (a title above, two rows in a small widget) get a smaller icon and tighter padding, so the state under the name is no longer cut off.

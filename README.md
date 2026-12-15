@@ -3,11 +3,11 @@
 **Live** Android home-screen widgets for [Home Assistant](https://www.home-assistant.io/): many entities in one widget, styled after the [Mushroom](https://github.com/piitaya/lovelace-mushroom) dashboard cards, and updated the moment something changes in your home.
 
 - Pick any entities per widget, put several widgets on your home screen, each with its own set.
-- Tiles with a round colored icon, name and state; compact chips for things like temperature or who's home.
+- Tiles with a round colored icon, name and state, sized to fill the widget. Compact chips in rows above them: the name for lights and switches, the reading for sensors like temperature.
 - **Real-time:** while the screen is on, the app keeps a WebSocket open to Home Assistant, so a light switched anywhere changes on the widget at once. It disconnects when the screen turns off.
 - Tap to toggle lights, switches and fans, run scenes and scripts, press buttons. Locks, alarms and thermostats open the Home Assistant app instead, so an accidental tap can't unlock a door.
 - Entities that are on (a light shining, a door open) get a tile tinted in their color, the light's own color for RGB lights.
-- Home and away address: connects directly at home and through Nabu Casa or your own domain elsewhere, switching by itself when the phone changes network.
+- Home and away address: connects directly at home and through Nabu Casa or your own domain elsewhere, switching by itself when the phone changes network. A plain-http home address is used only where the Home Assistant found at setup answers, so the token doesn't go to whoever answers to that address on a stranger's Wi-Fi.
 - Any `mdi:` icon, exactly as in Home Assistant, plus your own names.
 - Material You colors, light and dark mode. English and Czech.
 
@@ -17,10 +17,11 @@ Hass Tiles is an independent community project, not affiliated with Home Assista
 
 1. Install the app (see [Install](#install)).
 2. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** and create a token.
-3. Long-press the home screen → **Widgets** → **Hass Tiles**. Paste the token and choose entities.
-   - **Home address** is optional: left empty, the app uses `http://homeassistant.local:8123`. Enter it if your Home Assistant runs elsewhere, e.g. `http://192.168.1.10:8123`.
-   - **Away address** is optional too: your Nabu Casa or own-domain URL, so the widget keeps working when you're out. On Wi-Fi the home address is tried first, on mobile data the away one.
-4. Tap an entity in the list to rename it or give it another icon. Turn on **Chip** to show it in the compact top row.
+3. Long-press the home screen → **Widgets** → **Hass Tiles**. Paste the token, preferably while you're at home.
+   - **Home address** is optional: left empty, the app uses `http://homeassistant.local:8123`. Enter it if your Home Assistant runs elsewhere, e.g. `http://192.168.1.10:8123`. On saving, the app finds your Home Assistant on the network and remembers it; an `http://` home address is then used only where that same instance answers.
+   - **Away address** is optional too: your Nabu Casa or own-domain URL (`https://`), so the widget keeps working when you're out. On your home Wi-Fi the home address is tried first, elsewhere the away one.
+4. Search for entities to add. Things you control (lights, switches, covers, scenes, ...) come first; words match in any order.
+5. Drag entities by their handle (or hold a row) to set the order. Tap one to rename it or give it another icon. Turn on **Chip** to show it in the compact rows at the top.
 
 To change a widget later, open the Hass Tiles app and pick it under **Your widgets**. On Android 12+ you can also long-press the widget and choose **Reconfigure**.
 
@@ -46,7 +47,7 @@ From the command line: `./gradlew :app:assembleDebug` (uses Android Studio's JDK
 
 ### Releases
 
-Pushing a tag like `v0.1.0` builds a signed APK and publishes a GitHub release, with that version's section of [CHANGELOG.md](CHANGELOG.md) as the notes. Add these repository secrets first:
+Pushing a tag like `v0.1.1` builds a signed APK and publishes a GitHub release, with that version's section of [CHANGELOG.md](CHANGELOG.md) as the notes. Add these repository secrets first:
 
 | Secret | Value |
 | --- | --- |
@@ -64,15 +65,17 @@ Keep the keystore safe: every future update must be signed with the same key.
 | Widget layout (Jetpack Glance) | `widget/HassTilesWidget.kt` |
 | Icons, colors and state texts per domain | `widget/EntityPresenter.kt` |
 | Live connection (`subscribe_entities`) | `ha/HaLiveConnection.kt`, `ha/LiveUpdateService.kt` |
+| Home or away address, finding Home Assistant via mDNS | `ha/HaEndpoint.kt`, `ha/HaDiscovery.kt` |
 | REST calls and 15-minute fallback refresh | `ha/HaRestClient.kt`, `ha/RefreshWorker.kt` |
-| Entity picker | `ui/ConfigureActivity.kt` |
+| Entity picker and its ordering (entity registry for config / diagnostic entities) | `ui/ConfigureActivity.kt`, `ha/HaRegistry.kt` |
 
-The token is stored encrypted with a key from the Android Keystore and is only ever sent to your Home Assistant addresses. The app has no analytics and no other servers.
+The token is stored encrypted with a key from the Android Keystore and is only ever sent to your Home Assistant addresses: the away address, and the home address when it's `https://` or the Home Assistant found at setup answers there. The app has no analytics and no other servers.
 
 ## Credits
 
 - Look inspired by [Mushroom](https://github.com/piitaya/lovelace-mushroom) by Paul Bottein.
 - Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers (Pictogrammers Free License).
+- Drag and drop: [Reorderable](https://github.com/Calvin-LL/Reorderable) by Calvin Liang (Apache-2.0).
 
 ## License
 
