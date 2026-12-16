@@ -27,7 +27,7 @@ What happens to data inside your Home Assistant (for example its history and log
 ## Permissions
 
 - **Internet and network state:** to connect to your Home Assistant and to notice when you change networks.
-- **Foreground service:** to keep a live connection open while the screen is on, so widgets update at once. Android shows a notification while it runs. You can turn live updates off in the app.
+- **Foreground service:** to keep a live connection open while the screen is on, so widgets update at once. While it runs, Android lists it under Active apps in Quick Settings (on Android 12 and older, as a notification). You can turn live updates off in the app.
 - **Run at startup:** to restart live updates after a reboot or an app update, if you have a widget on your home screen.
 - **Visibility of the Home Assistant app:** so the control sheet can open an entity in the official Home Assistant app.
 
@@ -53,6 +53,6 @@ Hass Tiles zobrazuje widgety na ploše pro váš vlastní server [Home Assistant
 - **Odesílá se jen do vašeho Home Assistantu:** token pro přihlášení, dotazy na stavy entit z widgetů a vaše povely (rozsvítit, nastavit teplotu, ...), na domácí a vzdálenou adresu, které jste zadali. Domácí adresa přes nešifrované `http` se použije jen v síti, kde aplikace váš Home Assistant při nastavení našla.
 - **V místní síti** aplikace hledá Home Assistant podle jeho mDNS oznámení; přitom neposílá token ani osobní údaje.
 - **Nikam jinam** aplikace nic neposílá.
-- **Oprávnění:** internet a stav sítě (spojení s Home Assistantem), služba na popředí s oznámením (živé aktualizace při zapnutém displeji, lze vypnout), spuštění po startu (obnovení živých aktualizací), viditelnost aplikace Home Assistant (otevření entity v ní).
+- **Oprávnění:** internet a stav sítě (spojení s Home Assistantem), služba na popředí (živé aktualizace při zapnutém displeji; Android ji ukazuje mezi aktivními aplikacemi, lze vypnout), spuštění po startu (obnovení živých aktualizací), viditelnost aplikace Home Assistant (otevření entity v ní).
 
 Aplikace není určena dětem. Dotazy: <https://github.com/kopecmi8/hass-tiles/issues>.

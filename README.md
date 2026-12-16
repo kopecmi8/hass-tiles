@@ -34,9 +34,9 @@ Hass Tiles is an independent community project, not affiliated with Home Assista
 
 To change a widget later, open the Hass Tiles app and pick it under **Your widgets**. On Android 12+ you can also long-press the widget and choose **Reconfigure**.
 
-### About the notification
+### About the live connection
 
-Android only lets an app keep a connection open in a *foreground service*, and those must show a notification. It uses the lowest priority, so it sits silently at the bottom of the shade. You can hide it entirely: long-press it → turn off **Live updates** notifications. Live updates keep working.
+Android only lets an app keep a connection open in a *foreground service*. Hass Tiles doesn't ask for permission to post notifications, so on Android 13 and newer the service shows no notification: Android lists it under **Active apps** at the bottom of Quick Settings, where you can also stop it. On Android 12 and older it shows a silent notification at the bottom of the shade; to hide it, long-press it → turn off **Live updates** notifications. Either way live updates keep working, and you can turn them off in the app.
 
 ## Install
 

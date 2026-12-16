@@ -14,6 +14,6 @@ You need your own Home Assistant server and a long-lived access token (your prof
 
 Privacy: the app talks only to your Home Assistant. No analytics, no ads, no accounts, no servers of the developer's. The token is stored encrypted on your phone.
 
-Live updates run as a foreground service, which Android shows as a silent, lowest-priority notification. You can hide the notification or turn live updates off.
+Live updates run as a foreground service, which Android lists under Active apps in Quick Settings (on Android 12 and older as a silent notification). You can turn live updates off in the app.
 
 Hass Tiles is open source (MIT) and an independent community project, not affiliated with Home Assistant, Nabu Casa or the Open Home Foundation. Source code and issues: https://github.com/kopecmi8/hass-tiles

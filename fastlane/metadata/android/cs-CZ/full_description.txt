@@ -14,6 +14,6 @@ Potřebujete vlastní server Home Assistant a dlouhodobý přístupový token (v
 
 Soukromí: aplikace komunikuje jen s vaším Home Assistantem. Žádná analytika, reklamy, účty ani servery vývojáře. Token je v telefonu uložený šifrovaně.
 
-Živé aktualizace běží jako služba na popředí, kterou Android zobrazuje jako tiché oznámení s nejnižší prioritou. Oznámení můžete skrýt nebo živé aktualizace vypnout.
+Živé aktualizace běží jako služba na popředí, kterou Android ukazuje v Rychlém nastavení mezi aktivními aplikacemi (na Androidu 12 a starším jako tiché oznámení). Živé aktualizace můžete v aplikaci vypnout.
 
 Hass Tiles je open source (MIT) a nezávislý komunitní projekt, který nemá nic společného s Home Assistantem, Nabu Casa ani Open Home Foundation. Zdrojový kód a hlášení chyb: https://github.com/kopecmi8/hass-tiles
