@@ -151,6 +151,14 @@
     <string name="control_next">Další</string>
     <string name="control_play_pause">Přehrát / pozastavit</string>
     <string name="control_volume">Hlasitost</string>
+    <string name="history_day">24 h</string>
+    <string name="history_week">7 dní</string>
+    <string name="history_month">30 dní</string>
+    <string name="history_min">Minimum</string>
+    <string name="history_average">Průměr</string>
+    <string name="history_max">Maximum</string>
+    <string name="history_failed">Historii se nepodařilo načíst</string>
+    <string name="history_empty">Za toto období nejsou data</string>
     <string name="control_start">Spustit</string>
     <string name="control_pause">Pozastavit</string>
     <string name="control_resume">Pokračovat</string>

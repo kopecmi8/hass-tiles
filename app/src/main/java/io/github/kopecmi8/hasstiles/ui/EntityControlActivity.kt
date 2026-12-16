@@ -181,6 +181,7 @@ private fun Controls(s: EntityState, call: (String, String, JsonObject) -> Unit)
         "lock" -> LockControl(s, call)
         "scene", "script", "button", "input_button" -> RunControl(s, call)
         "media_player" -> MediaControl(s, call)
+        "sensor" -> if (s.state.toDoubleOrNull() != null) SensorControl(s)
         "vacuum" -> VacuumControl(s, call)
         else -> Unit
     }

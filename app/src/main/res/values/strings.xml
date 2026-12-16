@@ -150,6 +150,14 @@
     <string name="control_next">Next</string>
     <string name="control_play_pause">Play / pause</string>
     <string name="control_volume">Volume</string>
+    <string name="history_day">24 h</string>
+    <string name="history_week">7 days</string>
+    <string name="history_month">30 days</string>
+    <string name="history_min">Min</string>
+    <string name="history_average">Average</string>
+    <string name="history_max">Max</string>
+    <string name="history_failed">Couldn\'t load the history</string>
+    <string name="history_empty">No history for this period</string>
     <string name="control_start">Start</string>
     <string name="control_pause">Pause</string>
     <string name="control_resume">Resume</string>

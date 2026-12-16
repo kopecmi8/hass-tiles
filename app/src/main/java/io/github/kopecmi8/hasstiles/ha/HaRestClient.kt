@@ -14,6 +14,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 object HaHttp {
@@ -78,6 +79,15 @@ class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl:
     } catch (e: HaException.Http) {
         if (e.code == 404) null else throw e
     }
+
+    /**
+     * One entity's recorded states between [start] and [end], without attributes. The first one is
+     * the state at [start], whenever it began.
+     */
+    suspend fun history(entityId: String, start: Instant, end: Instant): JsonArray =
+        execute("/api/history/period/$start?filter_entity_id=$entityId&end_time=$end&minimal_response&no_attributes") { body ->
+            ((HaJson.parseToJsonElement(body) as? JsonArray)?.firstOrNull() as? JsonArray) ?: JsonArray(emptyList())
+        }
 
     /** Calls a service and returns the states it changed (HA reports them right away). */
     suspend fun callService(domain: String, service: String, data: JsonObject): List<EntityState> {
