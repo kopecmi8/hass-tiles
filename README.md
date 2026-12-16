@@ -2,6 +2,14 @@
 
 **Live** Android home-screen widgets for [Home Assistant](https://www.home-assistant.io/): many entities in one widget, styled after the [Mushroom](https://github.com/piitaya/lovelace-mushroom) dashboard cards, and updated the moment something changes in your home.
 
+<p align="center">
+  <a href="docs/showcase.md"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200" alt="A Hass Tiles widget with chips and tiles"></a>
+  <a href="docs/showcase.md"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="200" alt="The thermostat control sheet"></a>
+  <a href="docs/showcase.md"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="200" alt="A sensor history graph"></a>
+</p>
+
+<p align="center"><a href="docs/showcase.md"><b>See all screenshots</b></a></p>
+
 - Pick any entities per widget, put several widgets on your home screen, each with its own set.
 - Tiles with a round colored icon, name and state, sized to fill the widget. Compact chips in rows above them: the name for lights and switches, the reading for sensors like temperature.
 - **Real-time:** while the screen is on, the app keeps a WebSocket open to Home Assistant, so a light switched anywhere changes on the widget at once. It disconnects when the screen turns off.
