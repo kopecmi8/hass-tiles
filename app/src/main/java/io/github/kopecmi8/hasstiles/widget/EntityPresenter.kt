@@ -52,12 +52,12 @@ object EntityPresenter {
 
     private val TOGGLE_DOMAINS = setOf("light", "switch", "fan", "input_boolean", "automation", "humidifier", "siren")
     /** Domains with a one-tap action (see [tapAction]); the rest only open their controls. */
-    private val QUICK_DOMAINS = TOGGLE_DOMAINS + setOf("cover", "media_player", "scene", "script", "button", "input_button")
+    private val QUICK_DOMAINS = TOGGLE_DOMAINS + setOf("cover", "valve", "media_player", "scene", "script", "button", "input_button")
 
     fun hasQuickAction(entityId: String): Boolean = entityId.substringBefore('.') in QUICK_DOMAINS
     /** Domains whose "on" is worth seeing at a glance; sensors stay plain or everything would glow. */
     private val HIGHLIGHT_DOMAINS = setOf(
-        "light", "switch", "input_boolean", "fan", "cover", "climate", "media_player", "vacuum",
+        "light", "switch", "input_boolean", "fan", "cover", "valve", "climate", "media_player", "vacuum",
         "humidifier", "siren", "alarm_control_panel",
     )
     private val ALERT_DEVICE_CLASSES = setOf(
@@ -125,6 +125,7 @@ object EntityPresenter {
             else -> ORANGE
         }
         "cover" -> PURPLE
+        "valve" -> BLUE
         "lock" -> if (s.state == "locked") GREEN else RED
         "person", "device_tracker" -> GREEN
         "media_player" -> INDIGO
@@ -176,6 +177,7 @@ object EntityPresenter {
                 "blind", "shade", "curtain" -> if (on) "blinds-open" else "blinds"
                 else -> if (on) "window-shutter-open" else "window-shutter"
             }
+            "valve" -> if (on) "valve-open" else "valve-closed"
             "lock" -> if (s.state == "locked") "lock" else "lock-open-variant"
             "person" -> if (on) "account" else "account-arrow-right"
             "device_tracker" -> if (on) "home-account" else "map-marker-radius"
@@ -248,6 +250,10 @@ object EntityPresenter {
             optimisticState = when (s.state) { "on" -> "off"; "off" -> "on"; else -> null },
         )
         "cover" -> TapAction.Service("cover", "toggle")
+        "valve" -> TapAction.Service(
+            "valve", "toggle",
+            optimisticState = when (s.state) { "open" -> "closed"; "closed" -> "open"; else -> null },
+        )
         "media_player" -> TapAction.Service("media_player", "media_play_pause")
         "scene" -> TapAction.Service("scene", "turn_on")
         "script" -> TapAction.Service("script", "toggle")
@@ -279,7 +285,7 @@ object EntityPresenter {
                 translate(context, a.string("hvac_action") ?: st),
                 a.double("current_temperature")?.let { "${formatNumber(it)}°" },
             ).joinToString(" · ")
-            "cover" -> {
+            "cover", "valve" -> {
                 val pos = a.int("current_position")
                 if (st == "open" && pos != null && pos in 1..99) "${translate(context, st)} · $pos %" else translate(context, st)
             }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -401,11 +402,73 @@ fun CoverControl(s: EntityState, call: Call) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.CoverButton(icon: String, label: Int, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.weight(1f)) {
+private fun androidx.compose.foundation.layout.RowScope.CoverButton(
+    icon: String,
+    label: Int,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    // Narrower padding than the default, so three of them fit labels like "Zastavit" side by side.
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.weight(1f),
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ) {
         MdiIcon(icon, null, size = 18.dp)
         Spacer(Modifier.width(6.dp))
         Text(stringResource(label), maxLines = 1)
+    }
+}
+
+// ---- valve ----
+
+/**
+ * A valve (water, gas, heating zone), like Home Assistant's valve dialog: its state in a big
+ * circle, the position if it reports one, and open / stop / close as far as it supports them.
+ * Opening what's already open, or closing what's closed, is off.
+ */
+@Composable
+fun ValveControl(s: EntityState, call: Call) {
+    val features = s.attributes.int("supported_features") ?: 0
+    val color = Color(EntityPresenter.BLUE)
+    val position = s.attributes.int("current_position")
+    val moving = s.state == "opening" || s.state == "closing"
+    val open = s.state != "closed"
+
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(112.dp).clip(CircleShape)
+                .background(if (open) color.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            MdiIcon(
+                if (open) "valve-open" else "valve-closed", null, size = 56.dp,
+                tint = if (open) color else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    if (features and 4 != 0) {
+        ValueSlider(stringResource(R.string.control_position), (position ?: 0).toFloat(), 0f..100f, { "${it.roundToInt()} %" }, color) {
+            call("valve", "set_valve_position", buildJsonObject { put("position", it.roundToInt()) })
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val fullyOpen = if (position != null) position >= 100 else s.state == "open"
+        val fullyClosed = s.state == "closed"
+        if (features and 1 != 0) {
+            CoverButton("valve-open", R.string.control_open, enabled = moving || !fullyOpen) {
+                call("valve", "open_valve", JsonObject(emptyMap()))
+            }
+        }
+        if (features and 8 != 0) {
+            CoverButton("stop", R.string.control_stop, enabled = moving) { call("valve", "stop_valve", JsonObject(emptyMap())) }
+        }
+        if (features and 2 != 0) {
+            CoverButton("valve-closed", R.string.control_close, enabled = moving || !fullyClosed) {
+                call("valve", "close_valve", JsonObject(emptyMap()))
+            }
+        }
     }
 }
 
