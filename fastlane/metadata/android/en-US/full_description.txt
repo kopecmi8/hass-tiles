@@ -1,4 +1,4 @@
-Home-screen widgets for your Home Assistant: many entities in one widget, styled after Mushroom cards, and updated the moment something changes in your home.
+Home-screen widgets for your Home Assistant: many entities in one widget, updated the moment something changes in your home.
 
 • Pick any entities per widget and put several widgets on your home screen, each with its own set.
 • Tiles with a round colored icon, name and state, sized to fill the widget. Things that are on get a tile tinted in their color, RGB lights in their own color.

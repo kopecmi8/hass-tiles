@@ -1,6 +1,6 @@
 # Hass Tiles in pictures
 
-Live Android home-screen widgets for Home Assistant, styled after the Mushroom cards. Back to the [README](../README.md).
+Live Android home-screen widgets for Home Assistant: many entities in one widget. Back to the [README](../README.md).
 
 <p align="center">
   <a href="../fastlane/metadata/android/en-US/images/phoneScreenshots/1.png"><img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="270" alt="Your home at a glance: a widget with chips and ten tiles, updated live"></a>

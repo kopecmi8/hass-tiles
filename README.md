@@ -1,6 +1,6 @@
 # Hass Tiles
 
-**Live** Android home-screen widgets for [Home Assistant](https://www.home-assistant.io/): many entities in one widget, styled after the [Mushroom](https://github.com/piitaya/lovelace-mushroom) dashboard cards, and updated the moment something changes in your home.
+**Live** Android home-screen widgets for [Home Assistant](https://www.home-assistant.io/): many entities in one widget, updated the moment something changes in your home.
 
 <p align="center">
   <a href="docs/showcase.md"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200" alt="A Hass Tiles widget with chips and tiles"></a>

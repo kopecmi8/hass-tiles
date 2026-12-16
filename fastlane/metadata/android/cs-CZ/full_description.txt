@@ -1,4 +1,4 @@
-Widgety na plochu pro váš Home Assistant: víc entit v jednom widgetu, ve stylu karet Mushroom, a aktualizované ve chvíli, kdy se doma něco změní.
+Widgety na plochu pro váš Home Assistant: víc entit v jednom widgetu, aktualizované ve chvíli, kdy se doma něco změní.
 
 • Vyberte si do každého widgetu libovolné entity a dejte si na plochu několik widgetů, každý s vlastní sadou.
 • Dlaždice s kulatou barevnou ikonou, názvem a stavem, které vyplní celý widget. Co je zapnuté, má dlaždici zabarvenou do své barvy, RGB světla do té svojí.
