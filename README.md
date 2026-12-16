@@ -5,7 +5,8 @@
 - Pick any entities per widget, put several widgets on your home screen, each with its own set.
 - Tiles with a round colored icon, name and state, sized to fill the widget. Compact chips in rows above them: the name for lights and switches, the reading for sensors like temperature.
 - **Real-time:** while the screen is on, the app keeps a WebSocket open to Home Assistant, so a light switched anywhere changes on the widget at once. It disconnects when the screen turns off.
-- Tap to toggle lights, switches and fans, run scenes and scripts, press buttons. Locks, alarms and thermostats open the Home Assistant app instead, so an accidental tap can't unlock a door.
+- Tap a tile to open its controls over the home screen: a thermostat dial with modes, brightness, color temperature and colors for lights, fan speed, cover position, lock and unlock, media buttons and volume. **Open in Home Assistant** goes straight to the entity's details in the Home Assistant app.
+- Tap a tile's icon to toggle lights, switches and fans, run scenes and scripts, press buttons. Per entity you can make the whole tile do that instead; chips do it by default. Locks, alarms and thermostats have no one-tap action, so an accidental tap can't unlock a door.
 - Entities that are on (a light shining, a door open) get a tile tinted in their color, the light's own color for RGB lights.
 - Home and away address: connects directly at home and through Nabu Casa or your own domain elsewhere, switching by itself when the phone changes network. A plain-http home address is used only where the Home Assistant found at setup answers, so the token doesn't go to whoever answers to that address on a stranger's Wi-Fi.
 - Any `mdi:` icon, exactly as in Home Assistant, plus your own names.
@@ -21,7 +22,7 @@ Hass Tiles is an independent community project, not affiliated with Home Assista
    - **Home address** is optional: left empty, the app uses `http://homeassistant.local:8123`. Enter it if your Home Assistant runs elsewhere, e.g. `http://192.168.1.10:8123`. On saving, the app finds your Home Assistant on the network and remembers it; an `http://` home address is then used only where that same instance answers.
    - **Away address** is optional too: your Nabu Casa or own-domain URL (`https://`), so the widget keeps working when you're out. On your home Wi-Fi the home address is tried first, elsewhere the away one.
 4. Search for entities to add. Things you control (lights, switches, covers, scenes, ...) come first; words match in any order.
-5. Drag entities by their handle (or hold a row) to set the order. Tap one to rename it or give it another icon. Turn on **Chip** to show it in the compact rows at the top.
+5. Drag entities by their handle (or hold a row) to set the order. Tap one to rename it, give it another icon or choose what tapping it does (open the controls, or toggle / run). Turn on **Chip** to show it in the compact rows at the top.
 
 To change a widget later, open the Hass Tiles app and pick it under **Your widgets**. On Android 12+ you can also long-press the widget and choose **Reconfigure**.
 
@@ -64,6 +65,7 @@ Keep the keystore safe: every future update must be signed with the same key.
 | --- | --- |
 | Widget layout (Jetpack Glance) | `widget/HassTilesWidget.kt` |
 | Icons, colors and state texts per domain | `widget/EntityPresenter.kt` |
+| Control sheet (thermostat dial, light, cover, ... controls) | `ui/EntityControlActivity.kt`, `ui/Controls.kt` |
 | Live connection (`subscribe_entities`) | `ha/HaLiveConnection.kt`, `ha/LiveUpdateService.kt` |
 | Home or away address, finding Home Assistant via mDNS | `ha/HaEndpoint.kt`, `ha/HaDiscovery.kt` |
 | REST calls and 15-minute fallback refresh | `ha/HaRestClient.kt`, `ha/RefreshWorker.kt` |

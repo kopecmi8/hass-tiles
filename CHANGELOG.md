@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.2.0
+
+**Tapping a tile now opens its controls.** The quick action (toggle, run, press) moved to the tile's icon. If you'd rather keep the whole tile as a toggle, open the widget's settings, tap the entity and choose **Toggles or runs it** under **When tapped**. Chips work as before.
+
+- Control sheet over the home screen, for the things a widget can't do with a tap:
+  - thermostats: a dial to drag, − / + buttons, current temperature and what it's doing (heating, idle, ...), and the HVAC modes;
+  - lights: brightness, color temperature and eight colors, as far as the light supports them;
+  - fans: speed; covers: position and open / stop / close; locks: lock and unlock;
+  - scenes, scripts and buttons: run or press; media players: previous, play / pause, next and volume.
+- The sheet follows live changes while it's open, and a switch in its header turns the entity on and off.
+- **Open in Home Assistant** opens the entity's details in the Home Assistant app, not just its dashboard.
+- Per entity: tapping the tile opens the controls (default) or does the quick action.
+- Thermostats, locks and other entities without a quick action open the controls instead of the Home Assistant app.
+
 ## v0.1.1
 
 **After updating:** open the app and save the server settings once while you're at home, so it can find your Home Assistant on the network. Until then, the default `homeassistant.local` isn't tried and the widget connects through the away address; a home address you typed in yourself works as before.
