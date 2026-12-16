@@ -151,4 +151,12 @@
     <string name="control_next">Další</string>
     <string name="control_play_pause">Přehrát / pozastavit</string>
     <string name="control_volume">Hlasitost</string>
+    <string name="control_start">Spustit</string>
+    <string name="control_pause">Pozastavit</string>
+    <string name="control_resume">Pokračovat</string>
+    <string name="control_start_pause">Spustit / pozastavit</string>
+    <string name="control_return_home">Domů</string>
+    <string name="control_locate">Najít</string>
+    <string name="control_clean_spot">Bodový úklid</string>
+    <string name="control_fan_speed">Výkon sání</string>
 </resources>

@@ -106,7 +106,8 @@ object EntityPresenter {
         "person", "device_tracker" -> s.state == "home"
         "media_player" -> s.state in setOf("playing", "on", "paused", "buffering")
         "alarm_control_panel" -> s.state != "disarmed"
-        "vacuum" -> s.state in setOf("cleaning", "returning")
+        // Paused counts too: it's out of its dock, partway through a job.
+        "vacuum" -> s.state in setOf("cleaning", "returning", "paused")
         else -> s.state in setOf("on", "open", "opening", "closing", "home", "playing", "heat", "cool")
     }
 

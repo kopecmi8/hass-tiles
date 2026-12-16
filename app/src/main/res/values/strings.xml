@@ -150,4 +150,12 @@
     <string name="control_next">Next</string>
     <string name="control_play_pause">Play / pause</string>
     <string name="control_volume">Volume</string>
+    <string name="control_start">Start</string>
+    <string name="control_pause">Pause</string>
+    <string name="control_resume">Resume</string>
+    <string name="control_start_pause">Start / pause</string>
+    <string name="control_return_home">Return home</string>
+    <string name="control_locate">Locate</string>
+    <string name="control_clean_spot">Clean spot</string>
+    <string name="control_fan_speed">Fan speed</string>
 </resources>

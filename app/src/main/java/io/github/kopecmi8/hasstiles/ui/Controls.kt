@@ -22,8 +22,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
@@ -32,6 +35,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,15 +58,23 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.data.int
 import io.github.kopecmi8.hasstiles.data.intList
 import io.github.kopecmi8.hasstiles.data.string
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -71,12 +83,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 private typealias Call = (domain: String, service: String, data: JsonObject) -> Unit
 
@@ -451,5 +457,216 @@ fun MediaControl(s: EntityState, call: Call) {
         ValueSlider(stringResource(R.string.control_volume), (volume * 100).toFloat(), 0f..100f, { "${it.roundToInt()} %" }) {
             call("media_player", "volume_set", buildJsonObject { put("volume_level", it / 100.0) })
         }
+    }
+}
+
+// ---- vacuum ----
+
+/** Bits of a vacuum's supported_features, as in Home Assistant's VacuumEntityFeature. */
+private object VacuumFeature {
+    const val PAUSE = 4
+    const val STOP = 8
+    const val RETURN_HOME = 16
+    const val FAN_SPEED = 32
+    const val STATUS = 128
+    const val LOCATE = 512
+    const val CLEAN_SPOT = 1024
+    const val STATE = 4096
+    const val START = 8192
+}
+
+/**
+ * Like Home Assistant's vacuum dialog: the status with the battery, a row of commands the vacuum
+ * supports (start / pause, stop, return home, locate, spot clean) and its fan speeds.
+ */
+@Composable
+fun VacuumControl(s: EntityState, call: Call) {
+    val context = LocalContext.current
+    val a = s.attributes
+    val features = a.int("supported_features") ?: 0
+    fun has(bit: Int) = features and bit != 0
+    val unavailable = s.state == "unavailable"
+    val cleaning = s.state in setOf("cleaning", "on")
+    val paused = s.state == "paused"
+    // Paused shows in color too: it's out of its dock, partway through cleaning.
+    val active = cleaning || paused || s.state == "returning"
+    val color = Color(EntityPresenter.TEAL)
+    val battery = vacuumBattery(s)
+    val none = JsonObject(emptyMap())
+
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(112.dp)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(if (active) color.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                MdiIcon(
+                    "robot-vacuum", null, size = 60.dp,
+                    tint = if (active) color else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (paused) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(3.dp)
+                        .clip(CircleShape)
+                        .background(color),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MdiIcon("pause", null, size = 20.dp, tint = Color.White)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        val status = a.string("status")?.takeIf { has(VacuumFeature.STATUS) }
+            ?: EntityPresenter.translate(context, s.state)
+        Text(status, style = MaterialTheme.typography.headlineSmall, color = if (active) color else Color.Unspecified)
+        if (battery != null) {
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MdiIcon(batteryIcon(battery.level, battery.charging), null, size = 18.dp,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(4.dp))
+                Text("${battery.level} %", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    Spacer(Modifier.height(20.dp))
+
+    // Old vacuums without START or STATE only know start_pause, which HA shows as one button.
+    val legacy = !has(VacuumFeature.STATE) && !has(VacuumFeature.START)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        if (has(VacuumFeature.START) || has(VacuumFeature.PAUSE)) {
+            val pause = cleaning && has(VacuumFeature.PAUSE)
+            VacuumButton(
+                icon = when { legacy -> "play-pause"; pause -> "pause"; else -> "play" },
+                label = when {
+                    legacy -> R.string.control_start_pause
+                    pause -> R.string.control_pause
+                    paused -> R.string.control_resume
+                    else -> R.string.control_start
+                },
+                // Cleaning without pause support: stop or send it home instead.
+                enabled = !unavailable && (legacy || pause || !cleaning),
+                color = color,
+            ) {
+                call("vacuum", when { legacy -> "start_pause"; pause -> "pause"; else -> "start" }, none)
+            }
+        }
+        if (has(VacuumFeature.STOP)) {
+            // Off when paused too (unlike HA): it isn't moving, and resume or return home is what's left.
+            VacuumButton("stop", R.string.control_stop, !unavailable && s.state !in setOf("docked", "off", "idle", "paused"), color) {
+                call("vacuum", "stop", none)
+            }
+        }
+        if (has(VacuumFeature.RETURN_HOME)) {
+            // Unlike HA, also off when docked: it's home already.
+            VacuumButton("home-import-outline", R.string.control_return_home, !unavailable && s.state !in setOf("returning", "docked"), color) {
+                call("vacuum", "return_to_base", none)
+            }
+        }
+        if (has(VacuumFeature.LOCATE)) {
+            VacuumButton("map-marker", R.string.control_locate, !unavailable, color) { call("vacuum", "locate", none) }
+        }
+        if (has(VacuumFeature.CLEAN_SPOT)) {
+            VacuumButton("target-variant", R.string.control_clean_spot, !unavailable, color) { call("vacuum", "clean_spot", none) }
+        }
+    }
+
+    val speeds = a.strings("fan_speed_list")
+    if (has(VacuumFeature.FAN_SPEED) && speeds.isNotEmpty()) {
+        Spacer(Modifier.height(20.dp))
+        Text(stringResource(R.string.control_fan_speed), style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(8.dp))
+        val current = a.string("fan_speed")
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            speeds.forEach { speed ->
+                FilterChip(
+                    selected = speed == current,
+                    enabled = !unavailable,
+                    onClick = { call("vacuum", "set_fan_speed", buildJsonObject { put("fan_speed", speed) }) },
+                    label = { Text(speedLabel(speed)) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = color.copy(alpha = 0.2f)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.VacuumButton(
+    icon: String, label: Int, enabled: Boolean, color: Color, onClick: () -> Unit,
+) {
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledTonalIconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.size(56.dp),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = color.copy(alpha = 0.16f),
+                contentColor = color,
+            ),
+        ) {
+            MdiIcon(icon, stringResource(label), size = 26.dp, tint = LocalContentColor.current)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(label),
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        )
+    }
+}
+
+/** Fan speeds come as the integration's raw values: "super_silent" reads "Super silent". */
+private fun speedLabel(speed: String): String =
+    speed.replace('_', ' ').replaceFirstChar { it.uppercase() }
+
+private data class Battery(val level: Int, val charging: Boolean)
+
+/**
+ * The vacuum's battery: the old battery_level attribute, or (newer integrations) a battery sensor
+ * of the same device. HA finds that through the device registry; here it's matched by name, since
+ * HA names a device's entities after it (sensor.serie130_battery for the vacuum "SERIE130").
+ */
+@Composable
+private fun vacuumBattery(s: EntityState): Battery? {
+    val states by StateRepository.states.collectAsState()
+    s.attributes.int("battery_level")?.let { level ->
+        return Battery(level, s.attributes.string("battery_icon")?.contains("charging") == true)
+    }
+    val prefixes = listOf(s.entityId.substringAfter('.'), slug(s.friendlyName)).filter { it.isNotEmpty() }.map { "${it}_" }
+    fun sameDevice(e: EntityState) = prefixes.any { e.entityId.substringAfter('.').startsWith(it) }
+    val sensor = states.values.firstOrNull {
+        it.domain == "sensor" && it.attributes.string("device_class") == "battery" && sameDevice(it)
+    } ?: return null
+    val level = sensor.state.toDoubleOrNull()?.roundToInt() ?: return null
+    val charging = states.values.any {
+        it.domain == "binary_sensor" && it.attributes.string("device_class") == "battery_charging" &&
+            sameDevice(it) && it.state == "on"
+    }
+    return Battery(level, charging)
+}
+
+private fun slug(name: String): String =
+    name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+
+private fun batteryIcon(level: Int, charging: Boolean): String {
+    val tens = (level.coerceIn(0, 100) / 10) * 10
+    return when {
+        charging -> if (tens >= 100) "battery-charging-100" else if (tens < 10) "battery-charging-outline" else "battery-charging-$tens"
+        tens >= 100 -> "battery"
+        tens < 10 -> "battery-outline"
+        else -> "battery-$tens"
     }
 }
