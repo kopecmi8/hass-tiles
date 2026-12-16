@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.3
+
+- Valves (water, gas, heating zones) on the widget: their own icon and color, the state with the position if the valve reports one, and a tap on the icon opens or closes them.
+- Valves in the control sheet, like Home Assistant's valve dialog: the state in a big circle, a position slider and open / stop / close as far as the valve supports them. Opening an open valve or closing a closed one is off.
+- The three buttons for covers and valves fit their labels.
+
 ## v0.2.2
 
 - History graph for sensors with a number (temperature, humidity, power, ...) in the control sheet: the last 24 hours, 7 days or 30 days, like the graph in Home Assistant. Touch the graph to see the value and time; below it are the minimum, average and maximum for the period.
