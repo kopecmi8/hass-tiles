@@ -1,0 +1,186 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.lifecycleScope
+import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.HaCommands
+import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
+import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+
+/**
+ * Controls for one entity in a sheet over the home screen, opened by tapping a tile: a thermostat
+ * dial, brightness and color for lights, and so on. Things a widget can't do (it only knows taps).
+ */
+class EntityControlActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val entityId = intent.getStringExtra(EXTRA_ENTITY)
+        if (entityId == null) {
+            finish()
+            return
+        }
+        val item = WidgetItem(entityId, name = intent.getStringExtra(EXTRA_NAME), icon = intent.getStringExtra(EXTRA_ICON))
+
+        // Opening this is the user interacting with the app, so live updates may (re)start; the
+        // sheet then follows changes made elsewhere while it's open.
+        LiveUpdateService.start(this)
+        lifecycleScope.launch { HaCommands.refresh(applicationContext, entityId) }
+
+        val openHa = haIntent(item.entityId)
+        setContent {
+            HassTilesTheme {
+                ControlSheet(item, openHa, onDismiss = ::finish)
+            }
+        }
+    }
+
+    /**
+     * Opens the entity's more-info dialog in the Home Assistant app, through its documented
+     * `homeassistant://navigate` link (the app's own shortcuts use the same query). An app or
+     * frontend too old for the query just shows the default dashboard.
+     */
+    private fun haIntent(entityId: String): Intent? {
+        val pkg = HA_PACKAGES.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null } ?: return null
+        val link = Uri.Builder()
+            .scheme("homeassistant").authority("navigate").path("/")
+            .appendQueryParameter("more-info-entity-id", entityId)
+            .build()
+        val view = Intent(Intent.ACTION_VIEW, link).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return if (view.resolveActivity(packageManager) != null) view else packageManager.getLaunchIntentForPackage(pkg)
+    }
+
+    companion object {
+        private const val EXTRA_ENTITY = "entity"
+        private const val EXTRA_NAME = "name"
+        private const val EXTRA_ICON = "icon"
+        private val HA_PACKAGES = listOf("io.homeassistant.companion.android", "io.homeassistant.companion.android.minimal")
+
+        fun intent(context: Context, item: WidgetItem): Intent =
+            Intent(context, EntityControlActivity::class.java)
+                // A distinct URI per entity, so the widget's tap intents don't replace one another.
+                .setData("hasstiles://entity/${item.entityId}".toUri())
+                .putExtra(EXTRA_ENTITY, item.entityId)
+                .putExtra(EXTRA_NAME, item.name)
+                .putExtra(EXTRA_ICON, item.icon)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    }
+}
+
+/** Domains a switch in the sheet's header turns on and off. */
+private val SWITCH_DOMAINS = setOf("light", "switch", "fan", "input_boolean", "automation", "humidifier", "siren")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ControlSheet(item: WidgetItem, openHa: Intent?, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val states by StateRepository.states.collectAsState()
+    val state = states[item.entityId]
+    val p = EntityPresenter.present(context, item, state)
+    val call: (String, String, JsonObject) -> Unit = { domain, service, data ->
+        HaCommands.launch(context, item.entityId, domain, service, data)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TileIcon(p, size = 48.dp)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        p.name.replace(Regex("\\s+"), " "),
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(p.stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (state != null && state.domain in SWITCH_DOMAINS && state.state in setOf("on", "off")) {
+                    Switch(
+                        checked = state.state == "on",
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = Color(p.color),
+                            checkedThumbColor = Color.White,
+                            checkedBorderColor = Color.Transparent,
+                        ),
+                        onCheckedChange = { on ->
+                            HaCommands.launch(
+                                context, item.entityId, state.domain, if (on) "turn_on" else "turn_off",
+                                optimistic = { it.copy(state = if (on) "on" else "off") },
+                            )
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+
+            if (state != null && state.state != "unavailable") {
+                Controls(state, call)
+            }
+
+            if (openHa != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = {
+                        context.startActivity(openHa)
+                        onDismiss()
+                    }) { Text(stringResource(R.string.control_open_ha)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Controls(s: EntityState, call: (String, String, JsonObject) -> Unit) {
+    when (s.domain) {
+        "climate" -> ThermostatControl(s, call)
+        "light" -> LightControl(s, call)
+        "fan" -> FanControl(s, call)
+        "cover" -> CoverControl(s, call)
+        "lock" -> LockControl(s, call)
+        "scene", "script", "button", "input_button" -> RunControl(s, call)
+        "media_player" -> MediaControl(s, call)
+        else -> Unit
+    }
+}

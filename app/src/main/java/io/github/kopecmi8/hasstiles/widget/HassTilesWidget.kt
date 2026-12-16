@@ -56,10 +56,12 @@ import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
+import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
 import kotlin.math.roundToInt
 
 /**
@@ -90,8 +92,6 @@ class HassTilesWidget : GlanceAppWidget() {
     }
 }
 
-private val HA_PACKAGES = listOf("io.homeassistant.companion.android", "io.homeassistant.companion.android.minimal")
-
 @Composable
 private fun WidgetContent(
     appWidgetId: Int,
@@ -106,10 +106,6 @@ private fun WidgetContent(
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     )
-    val openHa = remember {
-        HA_PACKAGES.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
-            ?.let { actionStartActivity(it) }
-    }
 
     Column(
         modifier = GlanceModifier
@@ -132,7 +128,7 @@ private fun WidgetContent(
                 }
                 val chipLines = wrapChips(chipViews, LocalSize.current.width - 20.dp)
                 if (chipLines.isNotEmpty()) {
-                    ChipLines(chipLines, openHa)
+                    ChipLines(chipLines)
                     Spacer(GlanceModifier.height(8.dp))
                 }
                 // Widget height minus padding, title row and chip rows.
@@ -140,7 +136,7 @@ private fun WidgetContent(
                     CHIP_HEIGHT * chipLines.size + CHIP_GAP * (chipLines.size - 1) + 8.dp
                 val gridHeight = LocalSize.current.height - 20.dp -
                     (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp) - chipsHeight
-                if (tiles.isNotEmpty()) TileGrid(tiles, states, openHa ?: configure, gridHeight)
+                if (tiles.isNotEmpty()) TileGrid(tiles, states, gridHeight)
             }
         }
     }
@@ -213,7 +209,7 @@ private fun wrapChips(chips: List<ChipView>, width: Dp): List<List<ChipView>> {
 }
 
 @Composable
-private fun ChipLines(lines: List<List<ChipView>>, openHa: Action?) {
+private fun ChipLines(lines: List<List<ChipView>>) {
     val context = LocalContext.current
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         lines.forEachIndexed { lineIndex, line ->
@@ -221,7 +217,8 @@ private fun ChipLines(lines: List<List<ChipView>>, openHa: Action?) {
             Row(modifier = GlanceModifier.fillMaxWidth()) {
                 line.forEachIndexed { index, (item, p, text) ->
                     if (index > 0) Spacer(GlanceModifier.width(CHIP_GAP))
-                    val action = p.tap.toGlanceAction(item.entityId) ?: openHa
+                    val details = detailsAction(context, item)
+                    val action = if (item.tapMode == TapMode.QUICK) p.tap.toGlanceAction(item.entityId) ?: details else details
                     Row(
                         modifier = GlanceModifier
                             .height(CHIP_HEIGHT)
@@ -276,7 +273,7 @@ private fun gridLayout(count: Int, width: Dp, height: Dp): GridLayout {
 }
 
 @Composable
-private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, fallback: Action, availableHeight: Dp) {
+private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, availableHeight: Dp) {
     val width = LocalSize.current.width - 20.dp
     val layout = gridLayout(tiles.size, width, availableHeight)
     val rows = tiles.chunked(layout.columns)
@@ -287,7 +284,7 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
             for (column in 0 until layout.columns) {
                 if (column > 0) Spacer(GlanceModifier.width(GAP))
                 Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
-                    row.getOrNull(column)?.let { Tile(it, states[it.entityId], fallback, layout) }
+                    row.getOrNull(column)?.let { Tile(it, states[it.entityId], layout) }
                 }
             }
         }
@@ -317,17 +314,22 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
 }
 
 @Composable
-private fun Tile(item: WidgetItem, state: EntityState?, fallback: Action, layout: GridLayout) {
+private fun Tile(item: WidgetItem, state: EntityState?, layout: GridLayout) {
     val context = LocalContext.current
     val p = EntityPresenter.present(context, item, state)
-    val action = p.tap.toGlanceAction(item.entityId) ?: fallback
+    // The tile opens the entity's controls; its icon does the quick action (toggle, run, press),
+    // like Mushroom cards. Things without a quick action (sensors, locks) open the controls too.
+    // The user can make the whole tile do the quick action instead.
+    val details = detailsAction(context, item)
+    val quick = p.tap.toGlanceAction(item.entityId) ?: details
+    val body = if (item.tapMode == TapMode.QUICK) quick else details
     // HA joins device and entity names with a double space now and then ("Kitchen  Table light").
     val name = p.name.replace(Regex("\\s+"), " ")
     val modifier = GlanceModifier
         .fillMaxSize()
         .let { if (p.highlight) it.background(Color(MdiIcons.tileTint(p.color))) else it.background(GlanceTheme.colors.surfaceVariant) }
         .cornerRadius(20.dp)
-        .clickable(action)
+        .clickable(body)
     val nameStyle = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     val stateStyle = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp)
 
@@ -344,7 +346,7 @@ private fun Tile(item: WidgetItem, state: EntityState?, fallback: Action, layout
                     MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
                 ),
                 contentDescription = null,
-                modifier = GlanceModifier.size(iconSize.dp),
+                modifier = GlanceModifier.size(iconSize.dp).clickable(quick),
             )
             Spacer(GlanceModifier.height(8.dp))
             Text(text = name, maxLines = 1, style = nameStyle.copy(textAlign = TextAlign.Center))
@@ -364,7 +366,7 @@ private fun Tile(item: WidgetItem, state: EntityState?, fallback: Action, layout
                     MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
                 ),
                 contentDescription = null,
-                modifier = GlanceModifier.size(iconSize.dp),
+                modifier = GlanceModifier.size(iconSize.dp).clickable(quick),
             )
             Spacer(GlanceModifier.width(if (compact) 10.dp else 12.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
@@ -388,6 +390,9 @@ private fun Message(text: String, action: Action) {
         )
     }
 }
+
+private fun detailsAction(context: Context, item: WidgetItem): Action =
+    actionStartActivity(EntityControlActivity.intent(context, item))
 
 private fun TapAction.toGlanceAction(entityId: String): Action? = when (this) {
     is TapAction.Service -> actionRunCallback<ServiceAction>(

@@ -1,0 +1,455 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.double
+import io.github.kopecmi8.hasstiles.data.int
+import io.github.kopecmi8.hasstiles.data.intList
+import io.github.kopecmi8.hasstiles.data.string
+import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private typealias Call = (domain: String, service: String, data: JsonObject) -> Unit
+
+private fun JsonObject.strings(key: String): List<String> =
+    (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+
+// ---- thermostat ----
+
+private fun climateColor(mode: String): Color = Color(
+    when (mode) {
+        "heat" -> EntityPresenter.DEEP_ORANGE
+        "cool" -> EntityPresenter.BLUE
+        "heat_cool", "auto" -> EntityPresenter.GREEN
+        "dry" -> EntityPresenter.AMBER
+        "fan_only" -> EntityPresenter.CYAN
+        else -> EntityPresenter.GRAY
+    }
+)
+
+private fun modeIcon(mode: String) = when (mode) {
+    "off" -> "power"
+    "heat" -> "fire"
+    "cool" -> "snowflake"
+    "heat_cool" -> "sun-snowflake-variant"
+    "auto" -> "thermostat-auto"
+    "dry" -> "water-percent"
+    "fan_only" -> "fan"
+    else -> "thermostat"
+}
+
+/** 270° dial, open at the bottom, like Home Assistant's thermostat card. */
+private const val DIAL_START = 135f
+private const val DIAL_SWEEP = 270f
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ThermostatControl(s: EntityState, call: Call) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val a = s.attributes
+    val min = a.double("min_temp") ?: 7.0
+    val max = (a.double("max_temp") ?: 35.0).coerceAtLeast(min + 1)
+    val step = a.double("target_temp_step")?.takeIf { it > 0 } ?: 0.5
+    val target = a.double("temperature")
+    val current = a.double("current_temperature")
+    val color = climateColor(s.state)
+    val targetLabel = stringResource(R.string.control_target_temperature)
+
+    // What the user picked but Home Assistant hasn't confirmed yet.
+    var pending by remember { mutableStateOf<Double?>(null) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(target) { if (!dragging) pending = null }
+    LaunchedEffect(pending, dragging) {
+        val value = pending ?: return@LaunchedEffect
+        if (dragging) return@LaunchedEffect
+        delay(600) // a few quick taps on + become one call
+        call("climate", "set_temperature", buildJsonObject { put("temperature", value) })
+        delay(5_000) // no answer: show what HA says again
+        pending = null
+    }
+    val shown = pending ?: target
+
+    fun snap(value: Double) = ((value / step).roundToInt() * step).coerceIn(min, max)
+    fun format(value: Double) = if (step < 1) String.format(Locale.getDefault(), "%.1f", value) else value.roundToInt().toString()
+    fun pick(value: Double) {
+        if (value != shown) {
+            pending = value
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
+    }
+
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(240.dp)
+                .semantics {
+                    contentDescription = targetLabel
+                    stateDescription = shown?.let { "${format(it)}°" } ?: EntityPresenter.translate(context, s.state)
+                }
+                .pointerInput(target != null, min, max, step) {
+                    if (target == null) return@pointerInput
+                    val stroke = 22.dp.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val radius = size.width / 2f - stroke / 2 - 6.dp.toPx()
+                        // Only touches on the ring move the value; the rest can drag the sheet.
+                        if (abs((down.position - center).getDistance() - radius) > 36.dp.toPx()) return@awaitEachGesture
+                        down.consume()
+                        fun valueAt(position: Offset): Double {
+                            val d = position - center
+                            val degrees = Math.toDegrees(atan2(d.y, d.x).toDouble())
+                            var rel = (degrees - DIAL_START + 720) % 360
+                            if (rel > DIAL_SWEEP) rel = if (rel < (DIAL_SWEEP + 360) / 2) DIAL_SWEEP.toDouble() else 0.0
+                            return snap(min + rel / DIAL_SWEEP * (max - min))
+                        }
+                        dragging = true
+                        try {
+                            pick(valueAt(down.position))
+                            drag(down.id) { change ->
+                                pick(valueAt(change.position))
+                                change.consume()
+                            }
+                        } finally {
+                            dragging = false
+                        }
+                    }
+                },
+        ) {
+            val track = color.copy(alpha = 0.18f)
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 22.dp.toPx()
+                val inset = stroke / 2 + 6.dp.toPx()
+                val arc = Size(size.width - 2 * inset, size.height - 2 * inset)
+                val topLeft = Offset(inset, inset)
+                drawArc(track, DIAL_START, DIAL_SWEEP, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+                if (shown != null) {
+                    val fraction = ((shown - min) / (max - min)).toFloat().coerceIn(0f, 1f)
+                    drawArc(color, DIAL_START, DIAL_SWEEP * fraction, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+                    val angle = Math.toRadians((DIAL_START + DIAL_SWEEP * fraction).toDouble())
+                    val r = arc.width / 2
+                    val knob = Offset(center.x + r * cos(angle).toFloat(), center.y + r * sin(angle).toFloat())
+                    drawCircle(Color.White, radius = stroke * 0.36f, center = knob)
+                }
+            }
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    EntityPresenter.translate(context, a.string("hvac_action") ?: s.state),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = color,
+                )
+                if (shown != null) {
+                    val text = format(shown)
+                    val split = text.indexOfFirst { !it.isDigit() && it != '-' }.takeIf { it > 0 } ?: text.length
+                    Text(
+                        buildAnnotatedString {
+                            append(text.substring(0, split))
+                            withStyle(SpanStyle(fontSize = MaterialTheme.typography.headlineSmall.fontSize)) {
+                                append(text.substring(split))
+                                append("°")
+                            }
+                        },
+                        style = MaterialTheme.typography.displayLarge,
+                    )
+                } else {
+                    Text(EntityPresenter.translate(context, s.state), style = MaterialTheme.typography.headlineMedium)
+                }
+                if (current != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MdiIcon("thermometer", null, size = 18.dp, tint = color)
+                        Text("${EntityPresenter.formatNumber(current)}°", style = MaterialTheme.typography.titleMedium, color = color)
+                    }
+                }
+            }
+        }
+    }
+
+    if (target != null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            OutlinedIconButton(onClick = { pick(snap((shown ?: target) - step)) }, modifier = Modifier.size(56.dp)) {
+                MdiIcon("minus", stringResource(R.string.control_lower))
+            }
+            Spacer(Modifier.width(32.dp))
+            OutlinedIconButton(onClick = { pick(snap((shown ?: target) + step)) }, modifier = Modifier.size(56.dp)) {
+                MdiIcon("plus", stringResource(R.string.control_raise))
+            }
+        }
+    }
+
+    val modes = a.strings("hvac_modes")
+    if (modes.size > 1) {
+        Spacer(Modifier.height(16.dp))
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            modes.forEach { mode ->
+                FilterChip(
+                    selected = s.state == mode,
+                    onClick = { call("climate", "set_hvac_mode", buildJsonObject { put("hvac_mode", mode) }) },
+                    label = { Text(EntityPresenter.translate(context, mode)) },
+                    leadingIcon = { MdiIcon(modeIcon(mode), null, size = 18.dp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = climateColor(mode).copy(alpha = 0.2f),
+                        selectedLeadingIconColor = climateColor(mode),
+                    ),
+                )
+            }
+        }
+    }
+}
+
+// ---- sliders ----
+
+/**
+ * A slider that shows Home Assistant's [value], follows the finger while dragging and sends the
+ * result once on release; it keeps showing the picked value until HA reports back.
+ */
+@Composable
+private fun ValueSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    valueText: (Float) -> String,
+    color: Color = MaterialTheme.colorScheme.primary,
+    onCommit: (Float) -> Unit,
+) {
+    var local by remember { mutableStateOf<Float?>(null) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(value) { if (!dragging) local = null }
+    LaunchedEffect(local, dragging) {
+        if (!dragging && local != null) {
+            delay(5_000)
+            local = null
+        }
+    }
+    val shown = local ?: value
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(valueText(shown), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Slider(
+            value = shown.coerceIn(range),
+            onValueChange = {
+                dragging = true
+                local = it
+            },
+            onValueChangeFinished = {
+                dragging = false
+                local?.let(onCommit)
+            },
+            valueRange = range,
+            colors = SliderDefaults.colors(thumbColor = color, activeTrackColor = color),
+        )
+    }
+}
+
+// ---- light ----
+
+private val PRESET_COLORS = listOf(
+    intArrayOf(255, 59, 48), intArrayOf(255, 149, 0), intArrayOf(255, 204, 0), intArrayOf(52, 199, 89),
+    intArrayOf(0, 199, 190), intArrayOf(0, 122, 255), intArrayOf(175, 82, 222), intArrayOf(255, 45, 85),
+)
+
+@Composable
+fun LightControl(s: EntityState, call: Call) {
+    val a = s.attributes
+    val modes = a.strings("supported_color_modes")
+    val dimmable = modes.any { it != "onoff" }
+    val on = s.state == "on"
+    val rgb = a.intList("rgb_color")
+    val accent = rgb?.takeIf { it.size == 3 && it.min() <= 200 }?.let { Color(it[0], it[1], it[2]) }
+        ?: Color(EntityPresenter.AMBER)
+
+    if (dimmable) {
+        val brightness = if (on) ((a.int("brightness") ?: 0) / 2.55f) else 0f
+        ValueSlider(
+            stringResource(R.string.control_brightness), brightness, 1f..100f, { "${it.roundToInt()} %" }, accent,
+        ) { call("light", "turn_on", buildJsonObject { put("brightness_pct", it.roundToInt()) }) }
+    }
+    if ("color_temp" in modes) {
+        val minK = (a.int("min_color_temp_kelvin") ?: 2000).toFloat()
+        val maxK = (a.int("max_color_temp_kelvin") ?: 6500).toFloat().coerceAtLeast(minK + 100)
+        val kelvin = (a.int("color_temp_kelvin") ?: ((minK + maxK) / 2).roundToInt()).toFloat()
+        ValueSlider(
+            stringResource(R.string.control_color_temp), kelvin, minK..maxK, { "${(it / 50).roundToInt() * 50} K" }, accent,
+        ) { call("light", "turn_on", buildJsonObject { put("color_temp_kelvin", (it / 50).roundToInt() * 50) }) }
+    }
+    if (modes.any { it in setOf("hs", "xy", "rgb", "rgbw", "rgbww") }) {
+        Text(stringResource(R.string.control_color), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            PRESET_COLORS.forEach { c ->
+                val selected = on && rgb != null && rgb.size == 3 && (0..2).all { abs(rgb[it] - c[it]) < 40 }
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(c[0], c[1], c[2]))
+                        .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                        .clickable {
+                            call("light", "turn_on", buildJsonObject { putJsonArray("rgb_color") { c.forEach { add(JsonPrimitive(it)) } } })
+                        },
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+// ---- fan ----
+
+@Composable
+fun FanControl(s: EntityState, call: Call) {
+    val pct = s.attributes.int("percentage") ?: return
+    ValueSlider(
+        stringResource(R.string.control_speed), if (s.state == "on") pct.toFloat() else 0f, 0f..100f, { "${it.roundToInt()} %" },
+        Color(EntityPresenter.CYAN),
+    ) { call("fan", "set_percentage", buildJsonObject { put("percentage", it.roundToInt()) }) }
+}
+
+// ---- cover ----
+
+@Composable
+fun CoverControl(s: EntityState, call: Call) {
+    val features = s.attributes.int("supported_features") ?: 0
+    val color = Color(EntityPresenter.PURPLE)
+    if (features and 4 != 0) {
+        val position = (s.attributes.int("current_position") ?: 0).toFloat()
+        ValueSlider(stringResource(R.string.control_position), position, 0f..100f, { "${it.roundToInt()} %" }, color) {
+            call("cover", "set_cover_position", buildJsonObject { put("position", it.roundToInt()) })
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (features and 1 != 0) CoverButton("arrow-up", R.string.control_open) { call("cover", "open_cover", JsonObject(emptyMap())) }
+        if (features and 8 != 0) CoverButton("stop", R.string.control_stop) { call("cover", "stop_cover", JsonObject(emptyMap())) }
+        if (features and 2 != 0) CoverButton("arrow-down", R.string.control_close) { call("cover", "close_cover", JsonObject(emptyMap())) }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.CoverButton(icon: String, label: Int, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.weight(1f)) {
+        MdiIcon(icon, null, size = 18.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(label), maxLines = 1)
+    }
+}
+
+// ---- lock, scenes and buttons ----
+
+@Composable
+fun LockControl(s: EntityState, call: Call) {
+    val locked = s.state == "locked"
+    FilledTonalButton(
+        onClick = { call("lock", if (locked) "unlock" else "lock", JsonObject(emptyMap())) },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+    ) {
+        MdiIcon(if (locked) "lock-open-variant" else "lock", null, size = 18.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(if (locked) R.string.control_unlock else R.string.control_lock))
+    }
+}
+
+@Composable
+fun RunControl(s: EntityState, call: Call) {
+    val (service, label) = when (s.domain) {
+        "scene" -> "turn_on" to R.string.control_activate
+        "script" -> "turn_on" to R.string.control_run
+        else -> "press" to R.string.control_press
+    }
+    FilledTonalButton(
+        onClick = { call(s.domain, service, JsonObject(emptyMap())) },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+    ) { Text(stringResource(label)) }
+}
+
+// ---- media ----
+
+@Composable
+fun MediaControl(s: EntityState, call: Call) {
+    val none = JsonObject(emptyMap())
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        OutlinedIconButton(onClick = { call("media_player", "media_previous_track", none) }) {
+            MdiIcon("skip-previous", stringResource(R.string.control_previous))
+        }
+        OutlinedIconButton(onClick = { call("media_player", "media_play_pause", none) }, modifier = Modifier.size(56.dp)) {
+            MdiIcon(if (s.state == "playing") "pause" else "play", stringResource(R.string.control_play_pause))
+        }
+        OutlinedIconButton(onClick = { call("media_player", "media_next_track", none) }) {
+            MdiIcon("skip-next", stringResource(R.string.control_next))
+        }
+    }
+    s.attributes.double("volume_level")?.let { volume ->
+        ValueSlider(stringResource(R.string.control_volume), (volume * 100).toFloat(), 0f..100f, { "${it.roundToInt()} %" }) {
+            call("media_player", "volume_set", buildJsonObject { put("volume_level", it / 100.0) })
+        }
+    }
+}

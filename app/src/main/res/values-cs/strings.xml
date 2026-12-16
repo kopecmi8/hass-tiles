@@ -36,6 +36,10 @@
     <string name="item_icon">Ikona</string>
     <string name="item_icon_help">Libovolná ikona mdi:, stejně jako v Home Assistantu</string>
     <string name="item_icon_unknown">Ikona s tímto názvem neexistuje</string>
+    <string name="item_tap">Po klepnutí</string>
+    <string name="item_tap_controls">Otevře ovládání</string>
+    <string name="item_tap_quick">Přepne nebo spustí</string>
+    <string name="item_tap_help">Ikona vždy přepne nebo spustí.</string>
 
     <string name="settings_server">Home Assistant</string>
     <string name="settings_live">Živé aktualizace</string>
@@ -123,4 +127,28 @@
     <string name="server_home_missing">Doma: zatím nenastaveno. Až budeš doma, ulož nastavení znovu.</string>
     <string name="server_remote_http_warning">Přes http by token šel internetem nešifrovaně. Pokud to jde, použij https.</string>
     <string name="configure_no_results">Pro „%1$s“ jsem nic nenašel</string>
+    <string name="state_heat_cool">Topení/chlazení</string>
+    <string name="state_preheating">Předehřívá</string>
+    <string name="state_defrosting">Odmrazuje</string>
+    <string name="control_open_ha">Otevřít v Home Assistantu</string>
+    <string name="control_target_temperature">Cílová teplota</string>
+    <string name="control_lower">Snížit</string>
+    <string name="control_raise">Zvýšit</string>
+    <string name="control_brightness">Jas</string>
+    <string name="control_color_temp">Teplota barvy</string>
+    <string name="control_color">Barva</string>
+    <string name="control_speed">Rychlost</string>
+    <string name="control_position">Poloha</string>
+    <string name="control_open">Otevřít</string>
+    <string name="control_stop">Zastavit</string>
+    <string name="control_close">Zavřít</string>
+    <string name="control_lock">Zamknout</string>
+    <string name="control_unlock">Odemknout</string>
+    <string name="control_activate">Aktivovat</string>
+    <string name="control_run">Spustit</string>
+    <string name="control_press">Stisknout</string>
+    <string name="control_previous">Předchozí</string>
+    <string name="control_next">Další</string>
+    <string name="control_play_pause">Přehrát / pozastavit</string>
+    <string name="control_volume">Hlasitost</string>
 </resources>

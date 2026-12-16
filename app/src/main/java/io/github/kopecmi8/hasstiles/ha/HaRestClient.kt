@@ -72,6 +72,13 @@ class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl:
         (HaJson.parseToJsonElement(body) as JsonArray).mapNotNull { (it as? JsonObject)?.toEntityState() }
     }
 
+    /** One entity's current state, or null when Home Assistant doesn't know it. */
+    suspend fun state(entityId: String): EntityState? = try {
+        execute("/api/states/$entityId") { body -> (HaJson.parseToJsonElement(body) as? JsonObject)?.toEntityState() }
+    } catch (e: HaException.Http) {
+        if (e.code == 404) null else throw e
+    }
+
     /** Calls a service and returns the states it changed (HA reports them right away). */
     suspend fun callService(domain: String, service: String, data: JsonObject): List<EntityState> {
         val body = HaJson.encodeToString(JsonObject.serializer(), data)

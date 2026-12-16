@@ -51,6 +51,10 @@ object EntityPresenter {
     val GRAY = 0xFF9E9E9E.toInt()
 
     private val TOGGLE_DOMAINS = setOf("light", "switch", "fan", "input_boolean", "automation", "humidifier", "siren")
+    /** Domains with a one-tap action (see [tapAction]); the rest only open their controls. */
+    private val QUICK_DOMAINS = TOGGLE_DOMAINS + setOf("cover", "media_player", "scene", "script", "button", "input_button")
+
+    fun hasQuickAction(entityId: String): Boolean = entityId.substringBefore('.') in QUICK_DOMAINS
     /** Domains whose "on" is worth seeing at a glance; sensors stay plain or everything would glow. */
     private val HIGHLIGHT_DOMAINS = setOf(
         "light", "switch", "input_boolean", "fan", "cover", "climate", "media_player", "vacuum",
@@ -310,7 +314,7 @@ object EntityPresenter {
         return context.getString(id)
     }
 
-    private fun translate(context: Context, state: String): String {
+    fun translate(context: Context, state: String): String {
         val id = when (state) {
             "on" -> R.string.state_on
             "off" -> R.string.state_off
@@ -331,7 +335,10 @@ object EntityPresenter {
             "standby" -> R.string.state_off
             "heat" -> R.string.state_heat
             "cool" -> R.string.state_cool
-            "auto", "heat_cool" -> R.string.state_auto
+            "auto" -> R.string.state_auto
+            "heat_cool" -> R.string.state_heat_cool
+            "preheating" -> R.string.state_preheating
+            "defrosting" -> R.string.state_defrosting
             "dry", "drying" -> R.string.state_dry
             "fan_only", "fan" -> R.string.state_fan
             "heating" -> R.string.state_heating
@@ -355,7 +362,7 @@ object EntityPresenter {
     }
 
     /** Fewer decimals for bigger numbers: 0.123 → 0.12, 21.46 → 21.5, 1234.5 → 1 235. */
-    private fun formatNumber(value: Double): String {
+    fun formatNumber(value: Double): String {
         val format = NumberFormat.getNumberInstance()
         format.maximumFractionDigits = when {
             abs(value) >= 100 -> 0

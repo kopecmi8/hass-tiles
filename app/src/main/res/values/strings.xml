@@ -37,6 +37,10 @@
     <string name="item_icon">Icon</string>
     <string name="item_icon_help">Any mdi: icon, as in Home Assistant</string>
     <string name="item_icon_unknown">There\'s no icon with that name</string>
+    <string name="item_tap">When tapped</string>
+    <string name="item_tap_controls">Opens the controls</string>
+    <string name="item_tap_quick">Toggles or runs it</string>
+    <string name="item_tap_help">The icon always toggles or runs it.</string>
 
     <string name="settings_server">Home Assistant</string>
     <string name="settings_live">Live updates</string>
@@ -122,4 +126,28 @@
     <string name="server_home_missing">Home: not set up yet. Save the settings again when you\'re at home.</string>
     <string name="server_remote_http_warning">Over http the token would cross the internet unencrypted. Use https if you can.</string>
     <string name="configure_no_results">No results found for “%1$s”</string>
+    <string name="state_heat_cool">Heat/Cool</string>
+    <string name="state_preheating">Preheating</string>
+    <string name="state_defrosting">Defrosting</string>
+    <string name="control_open_ha">Open in Home Assistant</string>
+    <string name="control_target_temperature">Target temperature</string>
+    <string name="control_lower">Lower</string>
+    <string name="control_raise">Raise</string>
+    <string name="control_brightness">Brightness</string>
+    <string name="control_color_temp">Color temperature</string>
+    <string name="control_color">Color</string>
+    <string name="control_speed">Speed</string>
+    <string name="control_position">Position</string>
+    <string name="control_open">Open</string>
+    <string name="control_stop">Stop</string>
+    <string name="control_close">Close</string>
+    <string name="control_lock">Lock</string>
+    <string name="control_unlock">Unlock</string>
+    <string name="control_activate">Activate</string>
+    <string name="control_run">Run</string>
+    <string name="control_press">Press</string>
+    <string name="control_previous">Previous</string>
+    <string name="control_next">Next</string>
+    <string name="control_play_pause">Play / pause</string>
+    <string name="control_volume">Volume</string>
 </resources>

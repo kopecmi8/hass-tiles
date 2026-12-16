@@ -1,17 +1,12 @@
 package io.github.kopecmi8.hasstiles.widget
 
 import android.content.Context
-import android.util.Log
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
-import io.github.kopecmi8.hasstiles.data.Settings
-import io.github.kopecmi8.hasstiles.data.StateRepository
-import io.github.kopecmi8.hasstiles.ha.HaRestClient
+import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
 import io.github.kopecmi8.hasstiles.ha.RefreshWorker
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 object ActionKeys {
     val entity = ActionParameters.Key<String>("entity")
@@ -30,23 +25,12 @@ class ServiceAction : ActionCallback {
         // A tap is the user interacting with the widget, so Android lets us (re)start live updates.
         LiveUpdateService.start(context)
 
-        val server = Settings.server(context)
-        if (!server.isConfigured) return
-
-        val before = StateRepository.states.value[entityId]
-        parameters[ActionKeys.optimistic]?.let { optimistic ->
-            before?.let { StateRepository.upsert(it.copy(state = optimistic)) }
-            HassTilesWidget().update(context, glanceId)
-        }
-
-        try {
-            val changed = HaRestClient(server).callService(domain, service, buildJsonObject { put("entity_id", entityId) })
-            StateRepository.upsertAll(changed)
-        } catch (e: Exception) {
-            Log.w("ServiceAction", "$domain.$service failed for $entityId: ${e.message}")
-            before?.let { StateRepository.upsert(it) }
-            HassTilesWidget().update(context, glanceId)
-        }
+        val optimisticState = parameters[ActionKeys.optimistic]
+        HaCommands.call(
+            context, entityId, domain, service,
+            optimistic = optimisticState?.let { state -> { it.copy(state = state) } },
+            afterLocalChange = { HassTilesWidget().update(context, glanceId) },
+        )
     }
 }
 

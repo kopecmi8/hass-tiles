@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Lets a tap on a sensor tile open the official Home Assistant app. -->
+    <!-- Lets the control sheet open the official Home Assistant app. -->
     <queries>
         <package android:name="io.homeassistant.companion.android" />
         <package android:name="io.homeassistant.companion.android.minimal" />
@@ -42,6 +42,15 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
+
+        <!-- Controls for one entity, in a sheet over the home screen; opened from a widget tile. -->
+        <activity
+            android:name=".ui.EntityControlActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.HassTiles.Sheet" />
 
         <receiver
             android:name=".widget.HassTilesWidgetReceiver"

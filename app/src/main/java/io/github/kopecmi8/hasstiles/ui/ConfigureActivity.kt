@@ -15,17 +15,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,6 +66,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -72,6 +79,7 @@ import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -410,6 +418,8 @@ private fun EntityEditor(
 private fun EditItemDialog(item: WidgetItem, defaultName: String, onDismiss: () -> Unit, onSave: (WidgetItem) -> Unit) {
     var name by remember { mutableStateOf(item.name.orEmpty()) }
     var icon by remember { mutableStateOf(item.icon.orEmpty()) }
+    var tap by remember { mutableStateOf(item.tapMode) }
+    val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
 
     AlertDialog(
@@ -434,13 +444,48 @@ private fun EditItemDialog(item: WidgetItem, defaultName: String, onDismiss: () 
                     supportingText = { Text(stringResource(if (iconValid) R.string.item_icon_help else R.string.item_icon_unknown)) },
                     singleLine = true,
                 )
+                if (hasQuick) {
+                    Column(Modifier.selectableGroup()) {
+                        Text(stringResource(R.string.item_tap), style = MaterialTheme.typography.labelLarge)
+                        listOf(
+                            TapMode.CONTROLS to R.string.item_tap_controls,
+                            TapMode.QUICK to R.string.item_tap_quick,
+                        ).forEach { (mode, label) ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .selectable(selected = tap == mode, role = Role.RadioButton) { tap = mode },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = tap == mode, onClick = null)
+                                Spacer(Modifier.width(12.dp))
+                                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                        if (item.style == ItemStyle.TILE) {
+                            Text(
+                                stringResource(R.string.item_tap_help),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = iconValid,
                 onClick = {
-                    onSave(item.copy(name = name.trim().ifBlank { null }, icon = icon.trim().ifBlank { null }))
+                    onSave(
+                        item.copy(
+                            name = name.trim().ifBlank { null },
+                            icon = icon.trim().ifBlank { null },
+                            // The style's default is stored as null, so it keeps following the style.
+                            tap = tap.takeIf { hasQuick && it != item.defaultTap },
+                        )
+                    )
                 },
             ) { Text(stringResource(R.string.save)) }
         },

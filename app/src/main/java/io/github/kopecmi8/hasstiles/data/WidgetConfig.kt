@@ -16,14 +16,26 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class ItemStyle { TILE, CHIP }
 
-/** One entity placed on a widget. [name] and [icon] override what Home Assistant reports. */
+/** What tapping a tile (or chip) does: open the control sheet, or the quick action (toggle, run, press). */
+@Serializable
+enum class TapMode { CONTROLS, QUICK }
+
+/**
+ * One entity placed on a widget. [name] and [icon] override what Home Assistant reports.
+ * [tap] null follows the style: a tile opens its controls (its icon does the quick action), a chip
+ * does the quick action straight away.
+ */
 @Serializable
 data class WidgetItem(
     val entityId: String,
     val style: ItemStyle = ItemStyle.TILE,
     val name: String? = null,
     val icon: String? = null,
-)
+    val tap: TapMode? = null,
+) {
+    val defaultTap: TapMode get() = if (style == ItemStyle.CHIP) TapMode.QUICK else TapMode.CONTROLS
+    val tapMode: TapMode get() = tap ?: defaultTap
+}
 
 @Serializable
 data class WidgetConfig(
