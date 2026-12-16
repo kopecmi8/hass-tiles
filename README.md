@@ -41,7 +41,13 @@ Android only lets an app keep a connection open in a *foreground service*. Hass 
 ## Install
 
 - **GitHub Releases:** download the APK from [Releases](https://github.com/kopecmi8/hass-tiles/releases). For automatic updates, add `https://github.com/kopecmi8/hass-tiles` to [Obtainium](https://github.com/ImranR98/Obtainium).
-- Google Play and F-Droid: on the way.
+- **Google Play (closed test):** Hass Tiles is in testing before its public release, and Google needs at least 12 testers for 14 days. To help:
+  1. Join the [Hass Tiles testers](https://groups.google.com/g/hass-tiles-testers) group with the Google account you use on your phone.
+  2. [Opt in to the test](https://play.google.com/apps/testing/io.github.kopecmi8.hasstiles) (**Become a tester**).
+  3. Install it from [Google Play](https://play.google.com/store/apps/details?id=io.github.kopecmi8.hasstiles) and keep it for the 14 days.
+
+  If you have the GitHub build installed and Play refuses to install, uninstall it first.
+- F-Droid: on the way.
 
 ## Building
 
