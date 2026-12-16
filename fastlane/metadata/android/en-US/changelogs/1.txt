@@ -1,0 +1,6 @@
+First release.
+• Widgets with any number of Home Assistant entities, as tiles or compact chips, styled after Mushroom cards.
+• Live updates while the screen is on; refresh every 15 minutes otherwise.
+• Tap to toggle lights, switches and fans, run scenes and scripts, press buttons.
+• Home and away address with automatic switching.
+• Own names and mdi: icons; Material You, light and dark mode; English and Czech.

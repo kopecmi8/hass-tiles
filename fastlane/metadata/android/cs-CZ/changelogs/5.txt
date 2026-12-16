@@ -1,0 +1,2 @@
+• Graf historie u číselných senzorů (teplota, vlhkost, příkon, ...) v ovládání: posledních 24 hodin, 7 nebo 30 dní. Dotykem zobrazíte hodnotu a čas, pod grafem je minimum, průměr a maximum.
+• Delší období používají dlouhodobé statistiky Home Assistantu, takže se načtou rychle.

@@ -1,0 +1,2 @@
+• History graph for number sensors (temperature, humidity, power, ...) in the control sheet: last 24 hours, 7 days or 30 days. Touch it for the value and time; minimum, average and maximum below.
+• Longer periods use Home Assistant's long-term statistics, so they load quickly.

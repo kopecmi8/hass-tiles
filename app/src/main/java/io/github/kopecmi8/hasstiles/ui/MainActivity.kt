@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
@@ -207,9 +209,42 @@ private fun SettingsScreen() {
                     }
                 }
             }
+
+            AboutCard()
         }
     }
 }
+
+/** Version, privacy policy (Google Play wants it reachable in the app) and source code. */
+@Composable
+private fun AboutCard() {
+    val context = LocalContext.current
+    val version = remember {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
+    }
+    fun open(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.settings_about), style = MaterialTheme.typography.titleMedium)
+            if (version != null) {
+                Text(
+                    stringResource(R.string.settings_version, version),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { open(PRIVACY_URL) }) { Text(stringResource(R.string.settings_privacy)) }
+                TextButton(onClick = { open(SOURCE_URL) }) { Text(stringResource(R.string.settings_source)) }
+            }
+        }
+    }
+}
+
+private const val SOURCE_URL = "https://github.com/kopecmi8/hass-tiles"
+private const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
 
 private fun LiveStatus.label(): Int = when (this) {
     LiveStatus.OFF -> R.string.status_off

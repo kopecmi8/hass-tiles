@@ -7,11 +7,12 @@ plugins {
 }
 
 /**
- * Downloads the Material Design Icons font (the same icon set Home Assistant uses for `mdi:` icons)
- * and builds a name -> codepoint table, so widgets can draw any icon an entity is configured with.
- * Runs once; the result is cached in build/generated/mdi.
+ * Updates the Material Design Icons font (the same icon set Home Assistant uses for `mdi:` icons)
+ * and its name -> codepoint table in src/main/assets/mdi, so widgets can draw any icon an entity is
+ * configured with. Both files are committed, so builds need no network (F-Droid builds offline);
+ * run `./gradlew :app:updateMdi` after bumping `mdiFont` in libs.versions.toml.
  */
-abstract class DownloadMdiTask : DefaultTask() {
+abstract class UpdateMdiTask : DefaultTask() {
     @get:Input
     abstract val version: Property<String>
 
@@ -21,11 +22,13 @@ abstract class DownloadMdiTask : DefaultTask() {
     @TaskAction
     fun download() {
         val base = "https://cdn.jsdelivr.net/npm/@mdi/font@${version.get()}"
-        val dir = outputDir.get().asFile.resolve("mdi").apply { mkdirs() }
+        val dir = outputDir.get().asFile.apply { mkdirs() }
 
         URI("$base/fonts/materialdesignicons-webfont.ttf").toURL().openStream().use { input ->
             dir.resolve("materialdesignicons.ttf").outputStream().use { input.copyTo(it) }
         }
+
+        dir.resolve("LICENSE").writeText(URI("$base/LICENSE").toURL().readText())
 
         val css = URI("$base/css/materialdesignicons.css").toURL().readText()
         val rule = Regex("""\.mdi-([a-z0-9-]+)::before\s*\{\s*content:\s*"\\([0-9A-Fa-f]+)"""")
@@ -35,15 +38,12 @@ abstract class DownloadMdiTask : DefaultTask() {
     }
 }
 
-val downloadMdi = tasks.register<DownloadMdiTask>("downloadMdi") {
+tasks.register<UpdateMdiTask>("updateMdi") {
+    group = "assets"
+    description = "Downloads the MDI font and codepoints into src/main/assets/mdi (committed)."
     version.set(libs.versions.mdiFont)
-    outputDir.set(layout.buildDirectory.dir("generated/mdi"))
-}
-
-androidComponents {
-    onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(downloadMdi, DownloadMdiTask::outputDir)
-    }
+    outputDir.set(layout.projectDirectory.dir("src/main/assets/mdi"))
+    outputs.upToDateWhen { false }
 }
 
 android {
@@ -60,8 +60,8 @@ android {
         applicationId = "io.github.kopecmi8.hasstiles"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.2.3"
+        versionCode = 7
+        versionName = "0.2.4"
     }
 
     signingConfigs {

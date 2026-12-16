@@ -1,0 +1,3 @@
+• O aplikaci: verze, zásady ochrany soukromí a odkaz na zdrojový kód.
+• Sestavení nepotřebuje síť: font ikon je součástí zdrojového kódu, připraveno pro F-Droid.
+• Vydání obsahuje i App Bundle pro Google Play.

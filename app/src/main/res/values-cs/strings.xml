@@ -57,6 +57,10 @@
     <string name="settings_add_widget">Přidat widget</string>
     <string name="settings_add_widget_help">Podrž prst na ploše, zvol Widgety a najdi Hass Tiles. Můžeš jich přidat víc, každý s vlastními entitami.</string>
     <string name="settings_add_widget_button">Přidat na plochu</string>
+    <string name="settings_about">O aplikaci</string>
+    <string name="settings_version">Verze %1$s</string>
+    <string name="settings_privacy">Ochrana soukromí</string>
+    <string name="settings_source">Zdrojový kód</string>
     <string name="status_off">vypnuto</string>
     <string name="status_connecting">připojuji…</string>
     <string name="status_connected">připojeno</string>

@@ -1,0 +1,6 @@
+• Security: the token goes to a plain-http home address only where the Home Assistant found at setup answers. Open the app and save the server settings once at home.
+• The away address defaults to https://.
+• Tiles fill the whole widget; low tiles no longer cut off the state.
+• Chips wrap onto up to three lines.
+• Reorder entities by drag and drop.
+• Better entity search: things you control first, words in any order.

@@ -1,0 +1,3 @@
+• Ventily (voda, plyn, topné okruhy) na widgetu: vlastní ikona a barva, stav s polohou, klepnutím na ikonu je otevřete nebo zavřete.
+• Ventily v ovládání: posuvník polohy a otevřít / stop / zavřít podle toho, co ventil umí.
+• Tlačítka u rolet a ventilů se vejdou i s popisky.

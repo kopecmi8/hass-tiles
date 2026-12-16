@@ -1,0 +1,2 @@
+• Robot vacuums in the control sheet: status with battery, the commands the vacuum supports (start, pause, stop, return home, locate, spot clean) and its fan speeds.
+• A paused vacuum shows in color, on the widget too.

@@ -1,0 +1,19 @@
+Widgety na plochu pro váš Home Assistant: víc entit v jednom widgetu, ve stylu karet Mushroom, a aktualizované ve chvíli, kdy se doma něco změní.
+
+• Vyberte si do každého widgetu libovolné entity a dejte si na plochu několik widgetů, každý s vlastní sadou.
+• Dlaždice s kulatou barevnou ikonou, názvem a stavem, které vyplní celý widget. Co je zapnuté, má dlaždici zabarvenou do své barvy, RGB světla do té svojí.
+• Kompaktní čipy v řádcích nad dlaždicemi: název u světel a vypínačů, hodnota u senzorů, třeba teploty.
+• V reálném čase: při zapnutém displeji drží aplikace živé spojení s Home Assistantem, takže světlo rozsvícené kdekoli se na widgetu změní hned. Po zhasnutí displeje se odpojí a obnovuje se každých 15 minut.
+• Klepnutím na dlaždici otevřete její ovládání přímo nad plochou: kolečko termostatu s režimy, jas, teplota barvy a barvy světel, rychlost ventilátoru, poloha rolet a ventilů, zamknutí a odemknutí, příkazy robotického vysavače, tlačítka a hlasitost přehrávače a graf historie senzorů.
+• Klepnutím na ikonu dlaždice přepnete světla, vypínače a ventilátory, spustíte scény a skripty, stisknete tlačítka. Zámky a alarmy akci na jedno klepnutí nemají, takže nechtěné klepnutí neodemkne dveře.
+• Domácí a vzdálená adresa: doma se připojí napřímo, jinde přes Nabu Casa nebo vlastní doménu, a při změně sítě přepne sama.
+• Libovolná ikona mdi: přesně jako v Home Assistantu a vlastní názvy. Pořadí změníte přetažením.
+• Barvy Material You, světlý a tmavý režim. Čeština a angličtina.
+
+Potřebujete vlastní server Home Assistant a dlouhodobý přístupový token (v Home Assistantu váš profil → Zabezpečení).
+
+Soukromí: aplikace komunikuje jen s vaším Home Assistantem. Žádná analytika, reklamy, účty ani servery vývojáře. Token je v telefonu uložený šifrovaně.
+
+Živé aktualizace běží jako služba na popředí, kterou Android zobrazuje jako tiché oznámení s nejnižší prioritou. Oznámení můžete skrýt nebo živé aktualizace vypnout.
+
+Hass Tiles je open source (MIT) a nezávislý komunitní projekt, který nemá nic společného s Home Assistantem, Nabu Casa ani Open Home Foundation. Zdrojový kód a hlášení chyb: https://github.com/kopecmi8/hass-tiles

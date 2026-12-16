@@ -1,0 +1,2 @@
+• Robotické vysavače v ovládání: stav s baterií, příkazy, které vysavač umí (start, pauza, stop, návrat do doku, najít, bodový úklid), a výkon sání.
+• Pozastavený vysavač je barevný, i na widgetu.

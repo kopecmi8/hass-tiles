@@ -1,0 +1,3 @@
+• About in the app: the version, the privacy policy and a link to the source code.
+• Builds need no network: the icon font is part of the source code, ready for F-Droid.
+• Releases also build an App Bundle for Google Play.

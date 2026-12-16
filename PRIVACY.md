@@ -1,0 +1,58 @@
+# Privacy policy
+
+*Hass Tiles, Android app `io.github.kopecmi8.hasstiles`. Last updated: 2026-12-16.*
+
+Hass Tiles shows home-screen widgets for your own [Home Assistant](https://www.home-assistant.io/) server. It is developed by Michal Kopecký as an open-source hobby project; the source code is at <https://github.com/kopecmi8/hass-tiles>.
+
+## The short version
+
+The app talks only to your own Home Assistant. The developer receives no data from it: there are no analytics, no crash reporting, no ads, no accounts and no servers of the developer's.
+
+## What the app stores on your phone
+
+- **Your Home Assistant addresses and long-lived access token.** The token is stored encrypted, with a key kept in the Android Keystore of your device.
+- **Your widget setup:** which entities each widget shows, their names, icons and order.
+- **The last known states** of those entities, so widgets can show something before they reconnect.
+
+Nothing is included in Android backups or moved to a new phone. Uninstalling the app deletes all of it.
+
+## What the app sends, and where
+
+- **To your Home Assistant only:** the access token (to log in), requests for the states of the entities on your widgets, and the commands you give by tapping (toggle a light, set a temperature, ...). These go to the home and away addresses you entered. A plain-`http` home address is used only on the network where the app found your Home Assistant at setup.
+- **On your local network:** to find your Home Assistant, the app listens for its mDNS (zeroconf) announcement. No token or personal data is sent for that.
+- **Nothing else.** The app contacts no other server.
+
+What happens to data inside your Home Assistant (for example its history and logs) is governed by your Home Assistant setup, not by this app.
+
+## Permissions
+
+- **Internet and network state:** to connect to your Home Assistant and to notice when you change networks.
+- **Foreground service:** to keep a live connection open while the screen is on, so widgets update at once. Android shows a notification while it runs. You can turn live updates off in the app.
+- **Run at startup:** to restart live updates after a reboot or an app update, if you have a widget on your home screen.
+- **Visibility of the Home Assistant app:** so the control sheet can open an entity in the official Home Assistant app.
+
+## Children
+
+The app is not directed at children.
+
+## Changes and contact
+
+Changes to this policy are published in this file; its history is on GitHub. Questions: open an issue at <https://github.com/kopecmi8/hass-tiles/issues>.
+
+---
+
+# Zásady ochrany osobních údajů (česky)
+
+*Hass Tiles, aplikace pro Android `io.github.kopecmi8.hasstiles`. Poslední změna: 16. 12. 2026.*
+
+Hass Tiles zobrazuje widgety na ploše pro váš vlastní server [Home Assistant](https://www.home-assistant.io/). Vyvíjí ji Michal Kopecký jako open-source hobby projekt; zdrojový kód je na <https://github.com/kopecmi8/hass-tiles>.
+
+**Stručně:** aplikace komunikuje jen s vaším Home Assistantem. Vývojář z ní nedostává žádná data: žádná analytika, hlášení pádů, reklamy, účty ani servery vývojáře.
+
+- **V telefonu** se ukládají adresy vašeho Home Assistantu a přístupový token (šifrovaný klíčem z Android Keystore), nastavení widgetů a poslední známé stavy entit. Nic z toho se nezálohuje ani nepřenáší do nového telefonu; odinstalace vše smaže.
+- **Odesílá se jen do vašeho Home Assistantu:** token pro přihlášení, dotazy na stavy entit z widgetů a vaše povely (rozsvítit, nastavit teplotu, ...), na domácí a vzdálenou adresu, které jste zadali. Domácí adresa přes nešifrované `http` se použije jen v síti, kde aplikace váš Home Assistant při nastavení našla.
+- **V místní síti** aplikace hledá Home Assistant podle jeho mDNS oznámení; přitom neposílá token ani osobní údaje.
+- **Nikam jinam** aplikace nic neposílá.
+- **Oprávnění:** internet a stav sítě (spojení s Home Assistantem), služba na popředí s oznámením (živé aktualizace při zapnutém displeji, lze vypnout), spuštění po startu (obnovení živých aktualizací), viditelnost aplikace Home Assistant (otevření entity v ní).
+
+Aplikace není určena dětem. Dotazy: <https://github.com/kopecmi8/hass-tiles/issues>.

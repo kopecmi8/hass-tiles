@@ -33,7 +33,7 @@ Android only lets an app keep a connection open in a *foreground service*, and t
 ## Install
 
 - **GitHub Releases:** download the APK from [Releases](https://github.com/kopecmi8/hass-tiles/releases). For automatic updates, add `https://github.com/kopecmi8/hass-tiles` to [Obtainium](https://github.com/ImranR98/Obtainium).
-- F-Droid / IzzyOnDroid and Google Play: planned.
+- Google Play and F-Droid: on the way.
 
 ## Building
 
@@ -42,7 +42,7 @@ Requirements: Android Studio (latest stable), which brings its own JDK and Andro
 1. Clone `https://github.com/kopecmi8/hass-tiles`, open the folder in Android Studio and let Gradle sync.
 2. Connect a phone with USB debugging on (or start an emulator) and press **Run**.
 
-The first build downloads the Material Design Icons font (`downloadMdi` task) from jsDelivr.
+The build needs no network beyond Gradle dependencies: the Material Design Icons font and its codepoints are committed in `app/src/main/assets/mdi`. To move to a newer MDI version, change `mdiFont` in `gradle/libs.versions.toml` and run `./gradlew :app:updateMdi`.
 
 From the command line: `./gradlew :app:assembleDebug` (uses Android Studio's JDK if you set `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` on macOS).
 
@@ -59,6 +59,17 @@ Pushing a tag like `v0.1.1` builds a signed APK and publishes a GitHub release, 
 
 Keep the keystore safe: every future update must be signed with the same key.
 
+For Google Play, the same tag also builds an App Bundle, signed with a separate **upload key**, and keeps it as a workflow artifact (`hass-tiles-vX.Y.Z-play-bundle`) to upload in Play Console. Play re-signs it with the app signing key, which is the release key above, so Play and GitHub builds share one signature. The step is skipped until these secrets exist:
+
+| Secret | Value |
+| --- | --- |
+| `UPLOAD_KEYSTORE_BASE64` | the upload keystore, `base64 -i upload.jks` |
+| `UPLOAD_KEYSTORE_PASSWORD` | its password |
+| `UPLOAD_KEY_ALIAS` | its key alias |
+| `UPLOAD_KEY_PASSWORD` | its key password |
+
+Store listing texts, changelogs (`changelogs/<versionCode>.txt`) and graphics live in `fastlane/metadata/android`, where F-Droid reads them. Add a changelog for the new versionCode before tagging.
+
 ## How it works
 
 | Part | File |
@@ -72,12 +83,12 @@ Keep the keystore safe: every future update must be signed with the same key.
 | REST calls and 15-minute fallback refresh | `ha/HaRestClient.kt`, `ha/RefreshWorker.kt` |
 | Entity picker and its ordering (entity registry for config / diagnostic entities) | `ui/ConfigureActivity.kt`, `ha/HaRegistry.kt` |
 
-The token is stored encrypted with a key from the Android Keystore and is only ever sent to your Home Assistant addresses: the away address, and the home address when it's `https://` or the Home Assistant found at setup answers there. The app has no analytics and no other servers.
+The token is stored encrypted with a key from the Android Keystore and is only ever sent to your Home Assistant addresses: the away address, and the home address when it's `https://` or the Home Assistant found at setup answers there. The app has no analytics and no other servers. See the [privacy policy](PRIVACY.md).
 
 ## Credits
 
 - Look inspired by [Mushroom](https://github.com/piitaya/lovelace-mushroom) by Paul Bottein.
-- Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers (Pictogrammers Free License).
+- Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers (Pictogrammers Free License; the font is Apache-2.0).
 - Drag and drop: [Reorderable](https://github.com/Calvin-LL/Reorderable) by Calvin Liang (Apache-2.0).
 - Charts: [Vico](https://github.com/patrykandpatrick/vico) by Patryk Goworowski and Patrick Michalik (Apache-2.0).
 

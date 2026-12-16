@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.4
+
+- **About** in the app: the version, the privacy policy and a link to the source code.
+- Builds need no network any more: the Material Design Icons font is part of the source code, ready for F-Droid.
+- Releases also build an Android App Bundle for Google Play.
+
 ## v0.2.3
 
 - Valves (water, gas, heating zones) on the widget: their own icon and color, the state with the position if the valve reports one, and a tap on the icon opens or closes them.

@@ -1,0 +1,19 @@
+Home-screen widgets for your Home Assistant: many entities in one widget, styled after Mushroom cards, and updated the moment something changes in your home.
+
+• Pick any entities per widget and put several widgets on your home screen, each with its own set.
+• Tiles with a round colored icon, name and state, sized to fill the widget. Things that are on get a tile tinted in their color, RGB lights in their own color.
+• Compact chips in rows above the tiles: the name for lights and switches, the reading for sensors like temperature.
+• Real-time: while the screen is on, the app keeps a live connection to Home Assistant, so a light switched anywhere changes on the widget at once. It disconnects when the screen turns off and refreshes every 15 minutes.
+• Tap a tile to open its controls over the home screen: a thermostat dial with modes, brightness, color temperature and colors for lights, fan speed, cover and valve position, lock and unlock, robot vacuum commands, media buttons and volume, and a history graph for sensors.
+• Tap a tile's icon to toggle lights, switches and fans, run scenes and scripts, press buttons. Locks and alarms have no one-tap action, so a stray tap can't unlock a door.
+• Home and away address: connects directly at home and through Nabu Casa or your own domain elsewhere, switching by itself when the phone changes network.
+• Any mdi: icon, exactly as in Home Assistant, plus your own names. Drag and drop to reorder.
+• Material You colors, light and dark mode. English and Czech.
+
+You need your own Home Assistant server and a long-lived access token (your profile → Security in Home Assistant).
+
+Privacy: the app talks only to your Home Assistant. No analytics, no ads, no accounts, no servers of the developer's. The token is stored encrypted on your phone.
+
+Live updates run as a foreground service, which Android shows as a silent, lowest-priority notification. You can hide the notification or turn live updates off.
+
+Hass Tiles is open source (MIT) and an independent community project, not affiliated with Home Assistant, Nabu Casa or the Open Home Foundation. Source code and issues: https://github.com/kopecmi8/hass-tiles

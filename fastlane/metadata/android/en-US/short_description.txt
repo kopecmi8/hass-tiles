@@ -1,0 +1,1 @@
+Live Home Assistant widgets: many entities in one widget, Mushroom-style

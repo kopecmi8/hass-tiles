@@ -56,6 +56,10 @@
     <string name="settings_add_widget">Add a widget</string>
     <string name="settings_add_widget_help">Long-press your home screen, choose Widgets and find Hass Tiles. You can add several, each with its own entities.</string>
     <string name="settings_add_widget_button">Add to home screen</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_privacy">Privacy policy</string>
+    <string name="settings_source">Source code</string>
     <string name="status_off">off</string>
     <string name="status_connecting">connecting…</string>
     <string name="status_connected">connected</string>

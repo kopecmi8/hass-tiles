@@ -1,0 +1,4 @@
+• Tapping a tile opens its controls; the quick action moved to the tile's icon (per entity you can keep the whole tile as a toggle).
+• Controls for thermostats, lights (brightness, color temperature, colors), fans, covers, locks, scenes, scripts, buttons and media players.
+• The sheet follows live changes.
+• Open in Home Assistant goes to the entity's details.

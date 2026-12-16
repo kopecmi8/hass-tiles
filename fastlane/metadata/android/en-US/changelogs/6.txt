@@ -1,0 +1,3 @@
+• Valves (water, gas, heating zones) on the widget: own icon and color, state with position, tap the icon to open or close.
+• Valves in the control sheet: position slider and open / stop / close as far as the valve supports them.
+• The cover and valve buttons fit their labels.

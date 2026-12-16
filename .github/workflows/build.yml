@@ -54,3 +54,31 @@ jobs:
           awk -v tag="## ${GITHUB_REF_NAME}" '$0 == tag {found=1; next} /^## / {found=0} found' CHANGELOG.md > notes.md
           if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
           gh release create "$GITHUB_REF_NAME" "hass-tiles-${GITHUB_REF_NAME}.apk" --title "$GITHUB_REF_NAME" "${notes[@]}"
+
+      # Google Play: an App Bundle signed with the upload key (Play re-signs it with the app signing
+      # key). Skipped until the UPLOAD_* secrets exist. Kept as a workflow artifact, not on the release,
+      # so Obtainium and other APK sources only ever see the APK.
+      # Runs after the GitHub release, so a Play problem never holds up the APK.
+      - name: Build Play bundle
+        id: bundle
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "No UPLOAD_KEYSTORE_BASE64 secret, skipping the Play bundle."
+            exit 0
+          fi
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          SIGNING_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" ./gradlew --no-daemon :app:bundleRelease
+          cp app/build/outputs/bundle/release/app-release.aab "hass-tiles-${GITHUB_REF_NAME}.aab"
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.bundle.outputs.built == 'true'
+        with:
+          name: hass-tiles-${{ github.ref_name }}-play-bundle
+          path: hass-tiles-${{ github.ref_name }}.aab

@@ -1,0 +1,6 @@
+První vydání.
+• Widgety s libovolným počtem entit Home Assistantu, jako dlaždice nebo čipy ve stylu Mushroom.
+• Živé aktualizace při zapnutém displeji, jinak každých 15 minut.
+• Klepnutím přepnete světla a vypínače, spustíte scény a skripty.
+• Domácí a vzdálená adresa s automatickým přepínáním.
+• Vlastní názvy a ikony mdi:, Material You, světlý i tmavý režim.

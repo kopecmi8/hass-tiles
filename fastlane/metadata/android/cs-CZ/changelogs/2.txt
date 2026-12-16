@@ -1,0 +1,6 @@
+• Bezpečnost: token jde na domácí http adresu jen tam, kde odpovídá Home Assistant nalezený při nastavení. Doma jednou uložte nastavení serveru.
+• Vzdálená adresa je výchozí https://.
+• Dlaždice vyplní celý widget a nízké už neořezávají stav.
+• Čipy se zalomí až do tří řádků.
+• Pořadí entit změníte přetažením.
+• Lepší hledání entit.

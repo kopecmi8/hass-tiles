@@ -1,0 +1,4 @@
+• Klepnutí na dlaždici otevře ovládání; rychlá akce je na ikoně (u entity lze nechat přepínání celou dlaždicí).
+• Ovládání termostatů, světel (jas, teplota barvy, barvy), ventilátorů, rolet, zámků, scén, skriptů, tlačítek a přehrávačů.
+• Ovládání sleduje živé změny.
+• Otevřít v Home Assistantu ukáže detail entity.
