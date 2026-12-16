@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.2
+
+- History graph for sensors with a number (temperature, humidity, power, ...) in the control sheet: the last 24 hours, 7 days or 30 days, like the graph in Home Assistant. Touch the graph to see the value and time; below it are the minimum, average and maximum for the period.
+- Longer periods use Home Assistant's long-term statistics (hourly averages), so they load quickly; sensors without statistics fall back to their recorded history.
+
 ## v0.2.1
 
 - Robot vacuums in the control sheet, modeled on Home Assistant's vacuum dialog: the status with the battery level, the commands the vacuum supports (start / pause / resume, stop, return home, locate, spot clean) and its fan speeds. Commands that make no sense right now are off, such as return home while docked or stop while paused.

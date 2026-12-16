@@ -5,7 +5,7 @@
 - Pick any entities per widget, put several widgets on your home screen, each with its own set.
 - Tiles with a round colored icon, name and state, sized to fill the widget. Compact chips in rows above them: the name for lights and switches, the reading for sensors like temperature.
 - **Real-time:** while the screen is on, the app keeps a WebSocket open to Home Assistant, so a light switched anywhere changes on the widget at once. It disconnects when the screen turns off.
-- Tap a tile to open its controls over the home screen: a thermostat dial with modes, brightness, color temperature and colors for lights, fan speed, cover position, lock and unlock, media buttons and volume, and for robot vacuums start, pause, return home and fan speed with the battery level. **Open in Home Assistant** goes straight to the entity's details in the Home Assistant app.
+- Tap a tile to open its controls over the home screen: a thermostat dial with modes, brightness, color temperature and colors for lights, fan speed, cover position, lock and unlock, media buttons and volume, for robot vacuums start, pause, return home and fan speed with the battery level, and for sensors a history graph of the last day, week or month. **Open in Home Assistant** goes straight to the entity's details in the Home Assistant app.
 - Tap a tile's icon to toggle lights, switches and fans, run scenes and scripts, press buttons. Per entity you can make the whole tile do that instead; chips do it by default. Locks, alarms and thermostats have no one-tap action, so an accidental tap can't unlock a door.
 - Entities that are on (a light shining, a door open) get a tile tinted in their color, the light's own color for RGB lights.
 - Home and away address: connects directly at home and through Nabu Casa or your own domain elsewhere, switching by itself when the phone changes network. A plain-http home address is used only where the Home Assistant found at setup answers, so the token doesn't go to whoever answers to that address on a stranger's Wi-Fi.
@@ -66,6 +66,7 @@ Keep the keystore safe: every future update must be signed with the same key.
 | Widget layout (Jetpack Glance) | `widget/HassTilesWidget.kt` |
 | Icons, colors and state texts per domain | `widget/EntityPresenter.kt` |
 | Control sheet (thermostat dial, light, cover, ... controls) | `ui/EntityControlActivity.kt`, `ui/Controls.kt` |
+| Sensor history graph (history and long-term statistics) | `ui/SensorHistory.kt`, `ha/HaHistory.kt` |
 | Live connection (`subscribe_entities`) | `ha/HaLiveConnection.kt`, `ha/LiveUpdateService.kt` |
 | Home or away address, finding Home Assistant via mDNS | `ha/HaEndpoint.kt`, `ha/HaDiscovery.kt` |
 | REST calls and 15-minute fallback refresh | `ha/HaRestClient.kt`, `ha/RefreshWorker.kt` |
@@ -78,6 +79,7 @@ The token is stored encrypted with a key from the Android Keystore and is only e
 - Look inspired by [Mushroom](https://github.com/piitaya/lovelace-mushroom) by Paul Bottein.
 - Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers (Pictogrammers Free License).
 - Drag and drop: [Reorderable](https://github.com/Calvin-LL/Reorderable) by Calvin Liang (Apache-2.0).
+- Charts: [Vico](https://github.com/patrykandpatrick/vico) by Patryk Goworowski and Patrick Michalik (Apache-2.0).
 
 ## License
 
