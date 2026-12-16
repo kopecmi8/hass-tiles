@@ -1,1 +1,1 @@
-Živé widgety pro Home Assistant: víc entit v jednom widgetu, ve stylu Mushroom
+Živé widgety pro Home Assistant: víc entit v jednom widgetu na ploše
