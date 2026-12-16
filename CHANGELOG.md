@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1
+
+- Robot vacuums in the control sheet, modeled on Home Assistant's vacuum dialog: the status with the battery level, the commands the vacuum supports (start / pause / resume, stop, return home, locate, spot clean) and its fan speeds. Commands that make no sense right now are off, such as return home while docked or stop while paused.
+- A paused vacuum shows in color, on the widget too: it's out of its dock, partway through cleaning.
+
 ## v0.2.0
 
 **Tapping a tile now opens its controls.** The quick action (toggle, run, press) moved to the tile's icon. If you'd rather keep the whole tile as a toggle, open the widget's settings, tap the entity and choose **Toggles or runs it** under **When tapped**. Chips work as before.
