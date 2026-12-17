@@ -6,54 +6,94 @@ on:
     tags: ["v*"]
   pull_request:
 
+# Read-only by default. Only the release job, which runs on version tags, may write.
 permissions:
-  contents: write
+  contents: read
 
+# A newer push to the same branch or PR makes an older run pointless; tag builds always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Actions are pinned to a full commit SHA (a tag can be moved to other code); the comment names
+# the version.
 jobs:
   build:
+    name: Lint and debug build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v5
+      # The Gradle cache only speeds up this job, which has no secrets and publishes nothing; the
+      # release job below runs on a fresh runner without it.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
-
-      - uses: gradle/actions/setup-gradle@v5
+          cache: gradle # zizmor: ignore[cache-poisoning]
 
       - name: Lint and build debug APK
         run: ./gradlew --no-daemon :app:lintDebug :app:assembleDebug
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hass-tiles-debug
           path: app/build/outputs/apk/debug/*.apk
 
-      # On a version tag (v0.1.0, ...), build a signed release APK and attach it to a GitHub release.
-      - name: Decode signing key
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+  # On a version tag (v0.1.0, ...): a signed release APK with build provenance, attached to a
+  # GitHub release. Only this job sees the signing secrets, and it starts without a Gradle cache, so
+  # nothing an earlier build left behind runs next to the key.
+  release:
+    name: Signed release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write          # create the GitHub release
+      id-token: write          # get a Sigstore certificate to sign the provenance
+      attestations: write      # store the provenance with the repository
+      artifact-metadata: write # record the attested files
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Build release APK
-        if: startsWith(github.ref, 'refs/tags/v')
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build signed release APK
         env:
-          SIGNING_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon :app:assembleRelease
+        run: |
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          SIGNING_KEYSTORE_PATH="$RUNNER_TEMP/release.jks" ./gradlew --no-daemon :app:assembleRelease
+          rm "$RUNNER_TEMP/release.jks"
+          cp app/build/outputs/apk/release/app-release.apk "hass-tiles-${GITHUB_REF_NAME}.apk"
+
+      # Signed statement, logged publicly in Sigstore's Rekor, that this exact APK was built by this
+      # workflow from this commit. Check it with: gh attestation verify <apk> -R kopecmi8/hass-tiles
+      - name: Attest the APK
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: hass-tiles-${{ github.ref_name }}.apk
 
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "hass-tiles-${GITHUB_REF_NAME}.apk"
           # Notes: this version's section of CHANGELOG.md, from its heading to the next one.
           awk -v tag="## ${GITHUB_REF_NAME}" '$0 == tag {found=1; next} /^## / {found=0} found' CHANGELOG.md > notes.md
           if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
-          gh release create "$GITHUB_REF_NAME" "hass-tiles-${GITHUB_REF_NAME}.apk" --title "$GITHUB_REF_NAME" "${notes[@]}"
+          gh release create "$GITHUB_REF_NAME" "hass-tiles-${GITHUB_REF_NAME}.apk" --verify-tag --title "$GITHUB_REF_NAME" "${notes[@]}"
 
       # Google Play: an App Bundle signed with the upload key (Play re-signs it with the app signing
       # key). Skipped until the UPLOAD_* secrets exist. Kept as a workflow artifact, not on the release,
@@ -61,7 +101,6 @@ jobs:
       # Runs after the GitHub release, so a Play problem never holds up the APK.
       - name: Build Play bundle
         id: bundle
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           SIGNING_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
@@ -72,12 +111,19 @@ jobs:
             echo "No UPLOAD_KEYSTORE_BASE64 secret, skipping the Play bundle."
             exit 0
           fi
-          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           SIGNING_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" ./gradlew --no-daemon :app:bundleRelease
+          rm "$RUNNER_TEMP/upload.jks"
           cp app/build/outputs/bundle/release/app-release.aab "hass-tiles-${GITHUB_REF_NAME}.aab"
           echo "built=true" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - name: Attest the Play bundle
+        if: steps.bundle.outputs.built == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: hass-tiles-${{ github.ref_name }}.aab
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.bundle.outputs.built == 'true'
         with:
           name: hass-tiles-${{ github.ref_name }}-play-bundle
