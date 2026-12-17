@@ -11,7 +11,7 @@
 
     <string name="server_url">Adresa doma</string>
     <string name="server_token">Dlouhodobý přístupový token</string>
-    <string name="server_token_help">Vytvoříš ho v Home Assistantu: tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny.</string>
+    <string name="server_token_help">Vytvoříš ho v Home Assistantu: tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny. Nejbezpečnější je token samostatného uživatele bez práv administrátora, založeného jen pro tuto aplikaci.</string>
     <string name="server_connect">Připojit</string>
     <string name="error_token_missing">Vlož dlouhodobý přístupový token.</string>
     <string name="error_unauthorized">Home Assistant token odmítl. Zkontroluj ho a zkus to znovu.</string>
@@ -130,6 +130,11 @@
     <string name="server_home_verified">Doma: %1$s · ověřeno</string>
     <string name="server_home_missing">Doma: zatím nenastaveno. Až budeš doma, ulož nastavení znovu.</string>
     <string name="server_remote_http_warning">Přes http by token šel internetem nešifrovaně. Pokud to jde, použij https.</string>
+    <string name="server_token_reenter">Adresa se změnila, vlož proto token znovu. Uložený token se používá jen s adresami, se kterými byl uložen.</string>
+    <string name="server_token_clipboard_cleared">Vloženo. Token jsem ze schránky odstranil.</string>
+    <string name="error_home_not_here">Tvůj Home Assistant v této síti není, takže není kam se připojit. Ulož nastavení znovu doma, nebo přidej adresu mimo domov.</string>
+    <string name="server_home_unverified">Uloženo, ale Home Assistant se na adrese %1$s v síti neohlásil, takže aplikace nepozná domácí síť od cizí. Token tam pošle nešifrovaně, ať je telefon kdekoli. Použij adresu s https, nebo v Home Assistantu zapni zeroconf a ulož nastavení znovu doma.</string>
+    <string name="server_home_unverified_label">Neověřeno: token jde na tuto adresu nešifrovaně v jakékoli síti.</string>
     <string name="configure_no_results">Pro „%1$s“ jsem nic nenašel</string>
     <string name="state_heat_cool">Topení/chlazení</string>
     <string name="state_preheating">Předehřívá</string>

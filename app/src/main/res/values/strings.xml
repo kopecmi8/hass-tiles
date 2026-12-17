@@ -12,7 +12,7 @@
 
     <string name="server_url">Home address</string>
     <string name="server_token">Long-lived access token</string>
-    <string name="server_token_help">Create one in Home Assistant: your profile → Security → Long-lived access tokens.</string>
+    <string name="server_token_help">Create one in Home Assistant: your profile → Security → Long-lived access tokens. Safest is the token of a separate user without admin rights, made just for this app.</string>
     <string name="server_connect">Connect</string>
     <string name="error_token_missing">Paste a long-lived access token.</string>
     <string name="error_unauthorized">Home Assistant rejected the token. Check it and try again.</string>
@@ -129,6 +129,11 @@
     <string name="server_home_verified">Home: %1$s · verified</string>
     <string name="server_home_missing">Home: not set up yet. Save the settings again when you\'re at home.</string>
     <string name="server_remote_http_warning">Over http the token would cross the internet unencrypted. Use https if you can.</string>
+    <string name="server_token_reenter">You changed an address, so paste the token again. The saved one is only used with the addresses it was saved with.</string>
+    <string name="server_token_clipboard_cleared">Pasted. The token was removed from the clipboard.</string>
+    <string name="error_home_not_here">Your Home Assistant isn\'t on this network, so there\'s nothing to connect to. Save again at home, or add an away address.</string>
+    <string name="server_home_unverified">Saved, but Home Assistant didn\'t announce itself on the network at %1$s, so the app can\'t tell your home network from others. It sends the token there unencrypted wherever the phone is. Use an https address, or turn on zeroconf in Home Assistant and save again at home.</string>
+    <string name="server_home_unverified_label">Not verified: the token goes to this address unencrypted on any network.</string>
     <string name="configure_no_results">No results found for “%1$s”</string>
     <string name="state_heat_cool">Heat/Cool</string>
     <string name="state_preheating">Preheating</string>
