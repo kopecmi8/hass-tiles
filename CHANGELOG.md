@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.2.5
+
+- Safer token entry:
+  - changing the home or away address asks for the token again, so a saved token can't be sent to a new server;
+  - a pasted token is removed from the clipboard, and the settings screen can't be captured in screenshots;
+  - a warning when an `http://` home address couldn't be checked to be your Home Assistant;
+  - the setup recommends a token of a separate user without admin rights.
+- Android 8 to 11: the widget, tiles and chips have rounded corners, text stays readable after switching to dark mode, and Android 8 no longer shows an extra "running in the background" notification.
+- Searching for an entity by its id (`light.kitchen`) finds it, first in the list.
+- Releases carry a build provenance attestation: `gh attestation verify hass-tiles-v0.2.5.apk -R kopecmi8/hass-tiles` checks that the APK was built from this repository. See [SECURITY.md](https://github.com/kopecmi8/hass-tiles/blob/main/SECURITY.md).
+
 ## v0.2.4
 
 - **About** in the app: the version, the privacy policy and a link to the source code.

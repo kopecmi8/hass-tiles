@@ -1,0 +1,4 @@
+• Bezpečnější zadání tokenu: nová adresa serveru si token vyžádá znovu, vložený token se smaže ze schránky a nastavení nejde zachytit na snímek obrazovky.
+• Android 8–11: zaoblené rohy a čitelný text po přepnutí do tmavého režimu.
+• Vyhledávání najde entitu i podle jejího id.
+• U vydání jde ověřit, že vzniklo z veřejného zdrojového kódu.
