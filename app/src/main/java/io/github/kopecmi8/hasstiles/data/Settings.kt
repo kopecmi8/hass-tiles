@@ -10,7 +10,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.settingsStore by preferencesDataStore(name = "settings")
+/** The DataStore file and key names are what an update finds saved: never rename them. */
+internal const val SETTINGS_STORE = "settings"
+
+private val Context.settingsStore by preferencesDataStore(name = SETTINGS_STORE)
 
 /**
  * [homeUrl] is reached directly on the home network; [remoteUrl] (Nabu Casa, own domain, VPN) works
@@ -42,16 +45,17 @@ data class ServerSettings(
     }
 }
 
-/** http://x -> ws://x/api/websocket, https://x -> wss://x/api/websocket */
+/** http://x -> ws://x/api/websocket, https://x -> wss://x/api/websocket (whatever the scheme's case) */
 fun webSocketUrl(baseUrl: String): String =
-    baseUrl.replaceFirst(Regex("^http", RegexOption.IGNORE_CASE), "ws") + "/api/websocket"
+    Regex("^http(s?)://", RegexOption.IGNORE_CASE).replace(baseUrl) { "ws${it.groupValues[1].lowercase()}://" } +
+        "/api/websocket"
 
 object Settings {
-    private val KEY_URL = stringPreferencesKey("base_url")
-    private val KEY_REMOTE_URL = stringPreferencesKey("remote_url")
-    private val KEY_HOME_UUID = stringPreferencesKey("home_uuid")
-    private val KEY_TOKEN = stringPreferencesKey("token_encrypted")
-    private val KEY_LIVE = booleanPreferencesKey("live_updates")
+    internal val KEY_URL = stringPreferencesKey("base_url")
+    internal val KEY_REMOTE_URL = stringPreferencesKey("remote_url")
+    internal val KEY_HOME_UUID = stringPreferencesKey("home_uuid")
+    internal val KEY_TOKEN = stringPreferencesKey("token_encrypted")
+    internal val KEY_LIVE = booleanPreferencesKey("live_updates")
 
     fun serverFlow(context: Context): Flow<ServerSettings> =
         context.applicationContext.settingsStore.data

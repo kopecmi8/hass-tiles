@@ -1,8 +1,6 @@
 package io.github.kopecmi8.hasstiles.widget
 
 import android.content.Context
-import android.graphics.Color
-import androidx.annotation.StringRes
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -10,7 +8,9 @@ import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.data.int
 import io.github.kopecmi8.hasstiles.data.intList
 import io.github.kopecmi8.hasstiles.data.string
+import java.math.RoundingMode
 import java.text.NumberFormat
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -70,12 +70,15 @@ object EntityPresenter {
         "input_text", "input_datetime", "scene", "script", "button", "input_button", "lock", "event",
     )
 
-    fun present(context: Context, item: WidgetItem, s: EntityState?): Presentation {
+    fun present(context: Context, item: WidgetItem, s: EntityState?): Presentation = present(item, s, context::getString)
+
+    /** [present] with string resources looked up by [str], so it can be unit tested. */
+    internal fun present(item: WidgetItem, s: EntityState?, str: (Int) -> String): Presentation {
         val name = item.name?.takeIf { it.isNotBlank() } ?: s?.friendlyName ?: item.entityId
         val customIcon = item.icon?.takeIf { it.isNotBlank() }?.removePrefix("mdi:")
         if (s == null) {
             return Presentation(
-                name, context.getString(R.string.state_loading), customIcon ?: "help-circle-outline",
+                name, str(R.string.state_loading), customIcon ?: "help-circle-outline",
                 GRAY, false, TapAction.OpenApp,
             )
         }
@@ -86,7 +89,7 @@ object EntityPresenter {
             ?: defaultIcon(s)
         return Presentation(
             name = name,
-            stateText = stateText(context, s),
+            stateText = stateText(s, str),
             icon = icon,
             color = if (active) activeColor(s) else GRAY,
             active = active,
@@ -156,7 +159,7 @@ object EntityPresenter {
         val rgb = s.attributes.intList("rgb_color") ?: return null
         if (rgb.size != 3) return null
         // Very pale colors (white light) are invisible on a light tile; keep amber for those.
-        return if (rgb.min() > 200) null else Color.rgb(rgb[0], rgb[1], rgb[2])
+        return if (rgb.min() > 200) null else (0xFF shl 24) or (rgb[0] shl 16) or (rgb[1] shl 8) or rgb[2]
     }
 
     private fun defaultIcon(s: EntityState): String {
@@ -244,7 +247,7 @@ object EntityPresenter {
         else -> "weather-cloudy"
     }
 
-    private fun tapAction(s: EntityState): TapAction = when (s.domain) {
+    internal fun tapAction(s: EntityState): TapAction = when (s.domain) {
         in TOGGLE_DOMAINS -> TapAction.Service(
             s.domain, "toggle",
             optimisticState = when (s.state) { "on" -> "off"; "off" -> "on"; else -> null },
@@ -265,8 +268,8 @@ object EntityPresenter {
 
     // ---- state text ----
 
-    fun stateText(context: Context, s: EntityState): String {
-        fun str(@StringRes id: Int) = context.getString(id)
+    internal fun stateText(s: EntityState, str: (Int) -> String): String {
+        fun translate(state: String) = translate(state, str)
         val st = s.state
         if (st == "unavailable") return str(R.string.state_unavailable)
         if (st == "unknown") return str(R.string.state_unknown)
@@ -275,25 +278,25 @@ object EntityPresenter {
             "light" -> {
                 val brightness = a.int("brightness")
                 if (st == "on" && brightness != null) "${str(R.string.state_on)} · ${(brightness / 2.55).roundToInt()} %"
-                else translate(context, st)
+                else translate(st)
             }
             "fan" -> {
                 val pct = a.int("percentage")
-                if (st == "on" && pct != null) "${str(R.string.state_on)} · $pct %" else translate(context, st)
+                if (st == "on" && pct != null) "${str(R.string.state_on)} · $pct %" else translate(st)
             }
             "climate" -> listOfNotNull(
-                translate(context, a.string("hvac_action") ?: st),
+                translate(a.string("hvac_action") ?: st),
                 a.double("current_temperature")?.let { "${formatNumber(it)}°" },
             ).joinToString(" · ")
             "cover", "valve" -> {
                 val pos = a.int("current_position")
-                if (st == "open" && pos != null && pos in 1..99) "${translate(context, st)} · $pos %" else translate(context, st)
+                if (st == "open" && pos != null && pos in 1..99) "${translate(st)} · $pos %" else translate(st)
             }
-            "binary_sensor" -> binarySensorText(context, s)
-            "person", "device_tracker" -> translate(context, st)
+            "binary_sensor" -> binarySensorText(s, str)
+            "person", "device_tracker" -> translate(st)
             "media_player" -> when (st) {
                 "playing" -> a.string("media_title") ?: str(R.string.state_playing)
-                else -> translate(context, st)
+                else -> translate(st)
             }
             "sensor", "number", "input_number", "counter" -> withUnit(st, a.string("unit_of_measurement"))
             "weather" -> a.double("temperature")?.let { "${formatNumber(it)} ${a.string("temperature_unit").orEmpty()}".trim() }
@@ -301,12 +304,12 @@ object EntityPresenter {
             "scene" -> str(R.string.state_scene)
             "script" -> if (st == "on") str(R.string.state_running) else str(R.string.state_script)
             "button", "input_button" -> str(R.string.state_press)
-            "alarm_control_panel" -> if (st.startsWith("armed")) str(R.string.state_armed) else translate(context, st)
-            else -> translate(context, st)
+            "alarm_control_panel" -> if (st.startsWith("armed")) str(R.string.state_armed) else translate(st)
+            else -> translate(st)
         }
     }
 
-    private fun binarySensorText(context: Context, s: EntityState): String {
+    private fun binarySensorText(s: EntityState, str: (Int) -> String): String {
         val on = s.state == "on"
         val id = when (s.deviceClass) {
             "door", "window", "garage_door", "opening" -> if (on) R.string.state_open else R.string.state_closed
@@ -318,10 +321,13 @@ object EntityPresenter {
                 if (on) R.string.state_problem else R.string.state_ok
             else -> if (on) R.string.state_on else R.string.state_off
         }
-        return context.getString(id)
+        return str(id)
     }
 
-    fun translate(context: Context, state: String): String {
+    fun translate(context: Context, state: String): String = translate(state, context::getString)
+
+    /** Home Assistant's raw state in words, or as it is when there are none for it. */
+    internal fun translate(state: String, str: (Int) -> String): String {
         val id = when (state) {
             "on" -> R.string.state_on
             "off" -> R.string.state_off
@@ -360,7 +366,7 @@ object EntityPresenter {
             "pending" -> R.string.state_pending
             else -> return state
         }
-        return context.getString(id)
+        return str(id)
     }
 
     private fun withUnit(state: String, unit: String?): String {
@@ -368,9 +374,13 @@ object EntityPresenter {
         return if (unit.isNullOrBlank()) value else "$value $unit"
     }
 
-    /** Fewer decimals for bigger numbers: 0.123 → 0.12, 21.46 → 21.5, 1234.5 → 1 235. */
-    fun formatNumber(value: Double): String {
-        val format = NumberFormat.getNumberInstance()
+    /**
+     * Fewer decimals for bigger numbers: 0.123 → 0.12, 21.46 → 21.5, 1234.5 → 1 235. Halves round
+     * away from zero, like Home Assistant's own number formatting.
+     */
+    fun formatNumber(value: Double, locale: Locale = Locale.getDefault()): String {
+        val format = NumberFormat.getNumberInstance(locale)
+        format.roundingMode = RoundingMode.HALF_UP
         format.maximumFractionDigits = when {
             abs(value) >= 100 -> 0
             abs(value) >= 10 -> 1

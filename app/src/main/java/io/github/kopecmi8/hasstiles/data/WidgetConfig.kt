@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 @Serializable
 enum class ItemStyle { TILE, CHIP }
@@ -35,6 +36,13 @@ data class WidgetItem(
 ) {
     val defaultTap: TapMode get() = if (style == ItemStyle.CHIP) TapMode.QUICK else TapMode.CONTROLS
     val tapMode: TapMode get() = tap ?: defaultTap
+
+    /**
+     * This item tapping as [mode]. The style's default is stored as null, so it keeps following
+     * the style; so is anything for an entity without a quick action, which only opens controls.
+     */
+    fun withTap(mode: TapMode, hasQuickAction: Boolean): WidgetItem =
+        copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
 }
 
 @Serializable
@@ -43,15 +51,26 @@ data class WidgetConfig(
     val items: List<WidgetItem> = emptyList(),
 )
 
-private val Context.widgetStore by preferencesDataStore(name = "widgets")
+/** The DataStore file and key names are what an update finds saved: never rename them. */
+internal const val WIDGET_STORE = "widgets"
+
+private val Context.widgetStore by preferencesDataStore(name = WIDGET_STORE)
+
+/**
+ * Reads saved widgets leniently: a value this version doesn't know (a style or tap mode saved by a
+ * newer version, before a downgrade) falls back to its default instead of losing the whole widget.
+ */
+private val ConfigJson = Json(from = HaJson) { coerceInputValues = true }
 
 /** Each widget placed on the home screen has its own list of entities, keyed by its appWidgetId. */
 object WidgetConfigStore {
     private const val PREFIX = "widget_"
-    private fun key(appWidgetId: Int) = stringPreferencesKey("$PREFIX$appWidgetId")
+    internal fun key(appWidgetId: Int) = stringPreferencesKey("$PREFIX$appWidgetId")
 
-    private fun decode(raw: String?): WidgetConfig =
-        raw?.let { runCatching { HaJson.decodeFromString<WidgetConfig>(it) }.getOrNull() } ?: WidgetConfig()
+    internal fun decode(raw: String?): WidgetConfig =
+        raw?.let { runCatching { ConfigJson.decodeFromString<WidgetConfig>(it) }.getOrNull() } ?: WidgetConfig()
+
+    internal fun encode(config: WidgetConfig): String = HaJson.encodeToString(config)
 
     fun flow(context: Context, appWidgetId: Int): Flow<WidgetConfig> =
         context.applicationContext.widgetStore.data
@@ -61,7 +80,7 @@ object WidgetConfigStore {
     suspend fun get(context: Context, appWidgetId: Int): WidgetConfig = flow(context, appWidgetId).first()
 
     suspend fun save(context: Context, appWidgetId: Int, config: WidgetConfig) {
-        context.applicationContext.widgetStore.edit { it[key(appWidgetId)] = HaJson.encodeToString(config) }
+        context.applicationContext.widgetStore.edit { it[key(appWidgetId)] = encode(config) }
     }
 
     suspend fun delete(context: Context, appWidgetIds: IntArray) {

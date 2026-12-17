@@ -1,0 +1,89 @@
+package io.github.kopecmi8.hasstiles.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class WidgetConfigTest {
+
+    private val decode = WidgetConfigStore::decode
+
+    @Test
+    fun `a widget saved by 0_1 reads back`() {
+        // HaJson writes defaults, so 0.1 saved every field it had; tap came in 0.2.
+        val saved = """{"title":"Living room","items":[""" +
+            """{"entityId":"light.lamp","style":"TILE","name":null,"icon":null},""" +
+            """{"entityId":"sensor.t","style":"CHIP","name":"Temp","icon":"mdi:thermometer"}]}"""
+        assertEquals(
+            WidgetConfig(
+                title = "Living room",
+                items = listOf(
+                    WidgetItem("light.lamp"),
+                    WidgetItem("sensor.t", ItemStyle.CHIP, name = "Temp", icon = "mdi:thermometer"),
+                ),
+            ),
+            decode(saved),
+        )
+    }
+
+    @Test
+    fun `a widget saved by 0_2 reads back`() {
+        val saved = """{"title":null,"items":[{"entityId":"cover.blinds","style":"TILE","name":null,"icon":null,"tap":"QUICK"}]}"""
+        assertEquals(WidgetConfig(items = listOf(WidgetItem("cover.blinds", tap = TapMode.QUICK))), decode(saved))
+    }
+
+    @Test
+    fun `what is saved is what reads back`() {
+        val config = WidgetConfig(
+            title = "Hall",
+            items = listOf(
+                WidgetItem("light.x", ItemStyle.CHIP, name = "Lamp", icon = "mdi:lamp", tap = TapMode.CONTROLS),
+                WidgetItem("switch.y"),
+            ),
+        )
+        assertEquals(config, decode(WidgetConfigStore.encode(config)))
+    }
+
+    @Test
+    fun `fields this version doesn't know are skipped`() {
+        val saved = """{"title":"A","columns":3,"items":[{"entityId":"light.x","color":"red"}]}"""
+        assertEquals(WidgetConfig("A", listOf(WidgetItem("light.x"))), decode(saved))
+    }
+
+    @Test
+    fun `a style or tap mode this version doesn't know falls back instead of losing the widget`() {
+        val saved = """{"title":"A","items":[""" +
+            """{"entityId":"light.x","style":"BUTTON","tap":"LONG_PRESS"},{"entityId":"switch.y","style":"CHIP"}]}"""
+        assertEquals(
+            WidgetConfig("A", listOf(WidgetItem("light.x"), WidgetItem("switch.y", ItemStyle.CHIP))),
+            decode(saved),
+        )
+    }
+
+    @Test
+    fun `nothing saved or a damaged value gives an empty widget, not a crash`() {
+        listOf(null, "", "{", "[]", """{"items":"light.x"}""").forEach { assertEquals(it, WidgetConfig(), decode(it)) }
+    }
+
+    @Test
+    fun `the tap mode is stored only when it differs from the style's default`() {
+        val tile = WidgetItem("light.x")
+        assertEquals(null, tile.withTap(TapMode.CONTROLS, hasQuickAction = true).tap)
+        assertEquals(TapMode.QUICK, tile.withTap(TapMode.QUICK, hasQuickAction = true).tap)
+        val chip = WidgetItem("light.x", ItemStyle.CHIP, tap = TapMode.CONTROLS)
+        assertEquals(null, chip.withTap(TapMode.QUICK, hasQuickAction = true).tap)
+        // Without a quick action there is nothing to choose: it keeps following the style.
+        assertEquals(null, WidgetItem("sensor.t").withTap(TapMode.QUICK, hasQuickAction = false).tap)
+    }
+
+    @Test
+    fun `saved names don't change, or an update would lose the settings`() {
+        assertEquals("widgets", WIDGET_STORE)
+        assertEquals("widget_42", WidgetConfigStore.key(42).name)
+        assertEquals("settings", SETTINGS_STORE)
+        assertEquals(
+            listOf("base_url", "remote_url", "home_uuid", "token_encrypted", "live_updates"),
+            listOf(Settings.KEY_URL, Settings.KEY_REMOTE_URL, Settings.KEY_HOME_UUID, Settings.KEY_TOKEN, Settings.KEY_LIVE)
+                .map { it.name },
+        )
+    }
+}
