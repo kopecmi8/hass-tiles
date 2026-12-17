@@ -1,0 +1,25 @@
+# Weekly version updates, one grouped pull request per ecosystem. A new release waits 7 days
+# (cooldown) before it is proposed, so a compromised version has time to be noticed and pulled.
+# Security updates are separate and are not delayed.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      gradle:
+        patterns: ["*"]
+
+  # Keeps the actions in .github/workflows pinned to a commit SHA, updating the version comment.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

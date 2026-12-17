@@ -25,7 +25,7 @@ Hass Tiles is an independent community project, not affiliated with Home Assista
 ## Setup
 
 1. Install the app (see [Install](#install)).
-2. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** and create a token.
+2. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** and create a token. A token of a separate user without admin rights is safer, see [Your access token](#your-access-token).
 3. Long-press the home screen → **Widgets** → **Hass Tiles**. Paste the token, preferably while you're at home.
    - **Home address** is optional: left empty, the app uses `http://homeassistant.local:8123`. Enter it if your Home Assistant runs elsewhere, e.g. `http://192.168.1.10:8123`. On saving, the app finds your Home Assistant on the network and remembers it; an `http://` home address is then used only where that same instance answers.
    - **Away address** is optional too: your Nabu Casa or own-domain URL (`https://`), so the widget keeps working when you're out. On your home Wi-Fi the home address is tried first, elsewhere the away one.
@@ -37,6 +37,22 @@ To change a widget later, open the Hass Tiles app and pick it under **Your widge
 ### About the live connection
 
 Android only lets an app keep a connection open in a *foreground service*. Hass Tiles doesn't ask for permission to post notifications, so on Android 13 and newer the service shows no notification: Android lists it under **Active apps** at the bottom of Quick Settings, where you can also stop it. On Android 12 and older it shows a silent notification at the bottom of the shade; to hide it, long-press it → turn off **Live updates** notifications. Either way live updates keep working, and you can turn them off in the app.
+
+## Your access token
+
+The widget logs in to Home Assistant with your long-lived access token. This is what the app does with it; the file names point into `app/src/main/java/io/github/kopecmi8/hasstiles/`, so you can check.
+
+- **Stored encrypted** with an AES-GCM key that never leaves the Android Keystore of your phone (`data/TokenCipher.kt`). It is left out of Android backups and transfers to a new phone, and uninstalling the app deletes it.
+- **Sent only to your Home Assistant:** in the `Authorization` header of REST calls and in the WebSocket login message, to the addresses you entered. That is the away address, and the home address when it is `https://` or when the Home Assistant found at setup, recognized by its instance ID over mDNS, answers there (`ha/HaEndpoint.kt`). Redirects from `https` to `http` are not followed.
+- **Never logged and never sent anywhere else.** The app has no analytics, no crash reporting and no servers of its own. See the [privacy policy](PRIVACY.md).
+
+**Limit what the token can do:** in Home Assistant, go to **Settings** → **People**, add a person who can log in and leave **Administrator** off. Log in as that user and create the token in its profile. Everything Hass Tiles uses works without admin rights. Such a user still sees and controls all your entities (Home Assistant has no per-entity permissions), but can't change the configuration, integrations, users or add-ons. Deleting the token in the profile's **Security** tab cuts the widget off at once.
+
+**Good to know:**
+- Over a plain `http://` home address the token travels unencrypted on your home network, as it does for any Home Assistant client. Use an `https://` home address if you don't trust everyone on that network.
+- If you typed an `http://` home address and the app didn't find your Home Assistant there over mDNS when you saved it (a VPN address, zeroconf turned off), it uses that address as you typed it, on whatever network the phone is on.
+
+To check that a downloaded APK is the real one, or to report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Install
 
@@ -96,8 +112,7 @@ Store listing texts, changelogs (`changelogs/<versionCode>.txt`) and graphics li
 | Home or away address, finding Home Assistant via mDNS | `ha/HaEndpoint.kt`, `ha/HaDiscovery.kt` |
 | REST calls and 15-minute fallback refresh | `ha/HaRestClient.kt`, `ha/RefreshWorker.kt` |
 | Entity picker and its ordering (entity registry for config / diagnostic entities) | `ui/ConfigureActivity.kt`, `ha/HaRegistry.kt` |
-
-The token is stored encrypted with a key from the Android Keystore and is only ever sent to your Home Assistant addresses: the away address, and the home address when it's `https://` or the Home Assistant found at setup answers there. The app has no analytics and no other servers. See the [privacy policy](PRIVACY.md).
+| Token encryption (Android Keystore) | `data/TokenCipher.kt`, `data/Settings.kt` |
 
 ## Credits
 
