@@ -1,0 +1,94 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.ha.HaDiscovery
+
+/**
+ * The decisions [ServerForm] makes about where the token may go, kept free of Android and Compose
+ * so they can be unit tested. [home] and [remote] are normalized addresses
+ * ([io.github.kopecmi8.hasstiles.data.Settings.normalizeUrl]).
+ */
+internal object ServerFormRules {
+
+    /** A Home Assistant token is a JWT of some 180 characters; typing doesn't add this much at once. */
+    const val MIN_PASTED_TOKEN = 20
+
+    fun homeChanged(existing: ServerSettings?, home: String): Boolean =
+        existing == null || home != existing.homeUrl
+
+    /**
+     * A new home address, or a new away one, is a new place for the token to go, so the saved token
+     * isn't reused. Removing the away address sends it nowhere new.
+     */
+    fun addressChanged(existing: ServerSettings?, home: String, remote: String): Boolean =
+        existing != null && (homeChanged(existing, home) || (remote.isNotBlank() && remote != existing.remoteUrl))
+
+    /**
+     * The home instance verified before, which still stands while the home address is the same,
+     * whether the token is kept or entered again. A changed home address starts over.
+     */
+    fun verifiedUuid(existing: ServerSettings?, home: String): String =
+        if (homeChanged(existing, home)) "" else existing?.homeUuid.orEmpty()
+
+    /**
+     * Which discovered instance is the home one: the one verified before ([verifiedUuid]), the one
+     * at the typed address, or the only one on the network. With several and no match, none, and
+     * the typed address stays unverified.
+     */
+    fun pickHomeInstance(home: String, instances: List<HaDiscovery.Instance>, verifiedUuid: String): HaDiscovery.Instance? {
+        if (verifiedUuid.isNotBlank()) instances.firstOrNull { it.uuid == verifiedUuid }?.let { return it }
+        if (home.isBlank()) return instances.singleOrNull()
+        return instances.firstOrNull { instance ->
+            listOfNotNull(instance.url, instance.internalUrl).any { sameUrl(it, home) }
+        } ?: instances.singleOrNull()
+    }
+
+    sealed interface Home {
+        /** Test the token against this home address. */
+        data class Test(val url: String) : Home
+
+        /** Leave the home address out: the verified instance isn't here; keep it verified. */
+        data object KeepVerified : Home
+
+        /** A first-time instance and only the saved token: the user has to enter the token. */
+        data object NeedsNewToken : Home
+
+        /** No home address to test (nothing found and none typed). */
+        data object None : Home
+    }
+
+    /**
+     * Where the token may go to reach the home instance. Over https the certificate proves who
+     * answers. Over plain http only the verified instance gets it; without one, the instance found
+     * now (or the address typed in by hand) does, but never with the saved token: verifying a new
+     * instance takes a token the user enters now.
+     */
+    fun home(home: String, instance: HaDiscovery.Instance?, verifiedUuid: String, usesKeptToken: Boolean): Home = when {
+        usesKeptToken && verifiedUuid.isBlank() && instance != null -> Home.NeedsNewToken
+        verifiedUuid.isNotBlank() && !home.startsWith("https://", ignoreCase = true) && instance?.uuid != verifiedUuid ->
+            Home.KeepVerified
+        else -> (instance?.url ?: home.ifBlank { null })?.let { Home.Test(it) } ?: Home.None
+    }
+
+    /**
+     * What a change put into the field: [new] without the start and end it shares with [old]. A new
+     * token pasted over an old one shares its JWT header with it, so this can be shorter than the paste.
+     */
+    fun insertedText(old: String, new: String): String {
+        val prefix = old.commonPrefixWith(new).length
+        val suffix = old.substring(prefix).commonSuffixWith(new.substring(prefix)).length
+        return new.substring(prefix, new.length - suffix)
+    }
+
+    /** More than one character at once is a paste: password keyboards commit one at a time. */
+    fun looksPasted(old: String, new: String): Boolean =
+        insertedText(old, new).length > 1 && new.length >= MIN_PASTED_TOKEN
+
+    /** Whether the token field holds what the clipboard does, so the clipboard should be cleared. */
+    fun clipboardHoldsPastedToken(field: String, clipboard: String): Boolean {
+        val pasted = clipboard.trim()
+        return pasted.length >= MIN_PASTED_TOKEN && field.contains(pasted)
+    }
+
+    fun sameUrl(a: String, b: String): Boolean = a.trimEnd('/').equals(b.trimEnd('/'), ignoreCase = true)
+}

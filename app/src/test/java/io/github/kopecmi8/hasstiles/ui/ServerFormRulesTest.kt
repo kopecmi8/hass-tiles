@@ -1,0 +1,182 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.ha.HaDiscovery
+import io.github.kopecmi8.hasstiles.ui.ServerFormRules.Home
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ServerFormRulesTest {
+
+    private val home = instance("home-uuid", "http://192.168.1.10:8123")
+    private val stranger = instance("stranger-uuid", "http://192.168.1.10:8123")
+    private val test = instance("test-uuid", "http://192.168.1.20:8123")
+
+    private fun instance(uuid: String, url: String, internalUrl: String? = null) =
+        HaDiscovery.Instance(uuid = uuid, name = uuid, url = url, internalUrl = internalUrl, externalUrl = null)
+
+    private fun saved(homeUrl: String = "", remoteUrl: String = "", homeUuid: String = "") =
+        ServerSettings(homeUrl = homeUrl, remoteUrl = remoteUrl, token = "saved-token", homeUuid = homeUuid)
+
+    // When the saved token may be reused (K1)
+
+    @Test
+    fun `same addresses keep the saved token`() {
+        val existing = saved(homeUrl = "http://192.168.1.10:8123", remoteUrl = "https://ha.example.com")
+        assertFalse(ServerFormRules.addressChanged(existing, "http://192.168.1.10:8123", "https://ha.example.com"))
+    }
+
+    @Test
+    fun `a new home address asks for the token`() {
+        val existing = saved(homeUrl = "http://192.168.1.10:8123")
+        assertTrue(ServerFormRules.addressChanged(existing, "http://192.168.1.99:8123", ""))
+    }
+
+    @Test
+    fun `typing the default home address counts as a change`() {
+        assertTrue(ServerFormRules.addressChanged(saved(), "http://homeassistant.local:8123", ""))
+    }
+
+    @Test
+    fun `a new or changed away address asks for the token`() {
+        assertTrue(ServerFormRules.addressChanged(saved(), "", "https://evil.example"))
+        assertTrue(ServerFormRules.addressChanged(saved(remoteUrl = "https://ha.example.com"), "", "https://evil.example"))
+    }
+
+    @Test
+    fun `removing the away address keeps the saved token`() {
+        assertFalse(ServerFormRules.addressChanged(saved(remoteUrl = "https://ha.example.com"), "", ""))
+    }
+
+    @Test
+    fun `first setup has nothing to reuse`() {
+        assertFalse(ServerFormRules.addressChanged(null, "", ""))
+        assertTrue(ServerFormRules.homeChanged(null, ""))
+    }
+
+    // Which instance is verified
+
+    @Test
+    fun `the verified instance stands while the home address is the same`() {
+        assertEquals("home-uuid", ServerFormRules.verifiedUuid(saved(homeUuid = "home-uuid"), ""))
+    }
+
+    @Test
+    fun `a changed home address starts verification over`() {
+        assertEquals("", ServerFormRules.verifiedUuid(saved(homeUuid = "home-uuid"), "http://192.168.1.20:8123"))
+    }
+
+    @Test
+    fun `the verified instance is picked by uuid among several`() {
+        assertSame(home, ServerFormRules.pickHomeInstance("", listOf(test, home), "home-uuid"))
+    }
+
+    @Test
+    fun `without a verified instance several are ambiguous`() {
+        assertNull(ServerFormRules.pickHomeInstance("", listOf(test, home), ""))
+    }
+
+    @Test
+    fun `a typed address picks the instance announcing it`() {
+        assertSame(test, ServerFormRules.pickHomeInstance("http://192.168.1.20:8123", listOf(home, test), ""))
+        val internal = instance("i", "http://10.0.0.5:8123", internalUrl = "http://ha.lan:8123/")
+        assertSame(internal, ServerFormRules.pickHomeInstance("http://HA.lan:8123", listOf(home, internal), ""))
+    }
+
+    @Test
+    fun `a single instance is taken when nothing else decides`() {
+        assertSame(home, ServerFormRules.pickHomeInstance("", listOf(home), ""))
+    }
+
+    // Where the token may go
+
+    @Test
+    fun `the verified instance gets the token`() {
+        assertEquals(Home.Test(home.url), ServerFormRules.home("", home, "home-uuid", usesKeptToken = true))
+        assertEquals(Home.Test(home.url), ServerFormRules.home("", home, "home-uuid", usesKeptToken = false))
+    }
+
+    @Test
+    fun `another instance never gets the token while one is verified, even a token entered again`() {
+        assertEquals(Home.KeepVerified, ServerFormRules.home("", stranger, "home-uuid", usesKeptToken = true))
+        assertEquals(Home.KeepVerified, ServerFormRules.home("", stranger, "home-uuid", usesKeptToken = false))
+    }
+
+    @Test
+    fun `nothing found leaves the typed http address out while one is verified`() {
+        assertEquals(Home.KeepVerified, ServerFormRules.home("http://192.168.1.10:8123", null, "home-uuid", usesKeptToken = false))
+    }
+
+    @Test
+    fun `an https home address is trusted through its certificate`() {
+        assertEquals(
+            Home.Test("https://ha.example.com"),
+            ServerFormRules.home("https://ha.example.com", null, "home-uuid", usesKeptToken = true),
+        )
+    }
+
+    @Test
+    fun `the saved token never verifies a first-time instance`() {
+        assertEquals(Home.NeedsNewToken, ServerFormRules.home("", stranger, "", usesKeptToken = true))
+        // Not even one that answers at the typed address.
+        assertEquals(Home.NeedsNewToken, ServerFormRules.home(stranger.url, stranger, "", usesKeptToken = true))
+    }
+
+    @Test
+    fun `a token entered now may verify a first-time instance`() {
+        assertEquals(Home.Test(stranger.url), ServerFormRules.home("", stranger, "", usesKeptToken = false))
+    }
+
+    @Test
+    fun `an unverified typed address is used as typed`() {
+        assertEquals(
+            Home.Test("http://192.168.1.10:8123"),
+            ServerFormRules.home("http://192.168.1.10:8123", null, "", usesKeptToken = true),
+        )
+    }
+
+    @Test
+    fun `no address and nothing found means no home`() {
+        assertEquals(Home.None, ServerFormRules.home("", null, "", usesKeptToken = false))
+    }
+
+    // Paste detection and the clipboard
+
+    private val header = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+    private val oldToken = header + "a".repeat(140)
+    private val newToken = header + "b".repeat(140)
+
+    @Test
+    fun `pasting into an empty field is a paste`() {
+        assertTrue(ServerFormRules.looksPasted("", newToken))
+    }
+
+    @Test
+    fun `pasting over a token with the same JWT header is a paste`() {
+        assertTrue(ServerFormRules.looksPasted(oldToken, newToken))
+        assertEquals("b".repeat(140), ServerFormRules.insertedText(oldToken, newToken))
+    }
+
+    @Test
+    fun `typing one character is not a paste`() {
+        assertFalse(ServerFormRules.looksPasted(newToken.dropLast(1), newToken))
+        assertFalse(ServerFormRules.looksPasted(newToken, newToken.dropLast(1)))
+    }
+
+    @Test
+    fun `a short paste is not a token`() {
+        assertFalse(ServerFormRules.looksPasted("", "short paste"))
+    }
+
+    @Test
+    fun `the clipboard is cleared only when the field holds its content`() {
+        assertTrue(ServerFormRules.clipboardHoldsPastedToken(newToken, " $newToken\n"))
+        assertFalse(ServerFormRules.clipboardHoldsPastedToken(newToken, oldToken))
+        assertFalse(ServerFormRules.clipboardHoldsPastedToken(newToken, ""))
+        assertFalse(ServerFormRules.clipboardHoldsPastedToken(newToken, header.take(10)))
+    }
+}
