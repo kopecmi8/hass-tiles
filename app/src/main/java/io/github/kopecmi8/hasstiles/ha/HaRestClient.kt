@@ -27,6 +27,12 @@ object HaHttp {
             .followSslRedirects(false)
             .build()
     }
+
+    /**
+     * For service calls: OkHttp by default sends a request again on a new connection when the old
+     * one breaks, even after the request went out, and HA may have run the service already.
+     */
+    val serviceClient: OkHttpClient by lazy { client.newBuilder().retryOnConnectionFailure(false).build() }
 }
 
 sealed class HaException(message: String) : IOException(message) {
@@ -45,6 +51,7 @@ class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl:
     private suspend fun <T> execute(
         path: String,
         build: Request.Builder.() -> Unit = {},
+        idempotent: Boolean = true,
         parse: (String) -> T,
     ): T {
         suspend fun run(baseUrl: String): T = withContext(Dispatchers.IO) {
@@ -53,7 +60,8 @@ class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl:
                 .header("Authorization", "Bearer ${server.token}")
                 .apply(build)
                 .build()
-            HaHttp.client.newCall(request).execute().use { response ->
+            val client = if (idempotent) HaHttp.client else HaHttp.serviceClient
+            client.newCall(request).execute().use { response ->
                 when {
                     response.code == 401 -> throw HaException.Unauthorized()
                     !response.isSuccessful -> throw HaException.Http(response.code)
@@ -61,7 +69,7 @@ class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl:
                 }
             }
         }
-        return if (fixedBaseUrl != null) run(fixedBaseUrl) else HaEndpoint.call(server, ::run)
+        return if (fixedBaseUrl != null) run(fixedBaseUrl) else HaEndpoint.call(server, idempotent, ::run)
     }
 
     /** Checks the URL and token; returns the name of the Home Assistant instance. */
@@ -89,11 +97,14 @@ class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl:
             ((HaJson.parseToJsonElement(body) as? JsonArray)?.firstOrNull() as? JsonArray) ?: JsonArray(emptyList())
         }
 
-    /** Calls a service and returns the states it changed (HA reports them right away). */
+    /**
+     * Calls a service and returns the states it changed (HA reports them right away). Not repeated
+     * after a timeout: HA may have run it already.
+     */
     suspend fun callService(domain: String, service: String, data: JsonObject): List<EntityState> {
         val body = HaJson.encodeToString(JsonObject.serializer(), data)
             .toRequestBody("application/json".toMediaType())
-        return execute("/api/services/$domain/$service", build = { post(body) }) { response ->
+        return execute("/api/services/$domain/$service", build = { post(body) }, idempotent = false) { response ->
             (runCatching { HaJson.parseToJsonElement(response) }.getOrNull() as? JsonArray)
                 ?.mapNotNull { (it as? JsonObject)?.toEntityState() }
                 .orEmpty()
