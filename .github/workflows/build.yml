@@ -100,8 +100,8 @@ jobs:
           gh release create "$GITHUB_REF_NAME" "hass-tiles-${GITHUB_REF_NAME}.apk" --verify-tag --title "$GITHUB_REF_NAME" "${notes[@]}"
 
       # Google Play: an App Bundle signed with the upload key (Play re-signs it with the app signing
-      # key). Skipped until the UPLOAD_* secrets exist. Kept as a workflow artifact, not on the release,
-      # so Obtainium and other APK sources only ever see the APK.
+      # key). Skipped until the UPLOAD_* secrets exist. Kept as a workflow artifact and uploaded to Play
+      # below, never put on the GitHub release, so Obtainium and other APK sources only see the APK.
       # Runs after the GitHub release, so a Play problem never holds up the APK.
       - name: Build Play bundle
         id: bundle
@@ -132,3 +132,66 @@ jobs:
         with:
           name: hass-tiles-${{ github.ref_name }}-play-bundle
           path: hass-tiles-${{ github.ref_name }}.aab
+
+      # Google Play testing: uploads the bundle to the PLAY_TRACK track ("alpha", Play Console's
+      # default closed testing track, when the variable is unset). Signs in to Google with workload
+      # identity federation when the PLAY_WIF_PROVIDER and PLAY_SERVICE_ACCOUNT variables are set (no
+      # stored key), else with the PLAY_SERVICE_ACCOUNT_JSON secret, and is skipped without either.
+      # In Play Console the service account should only be allowed to release this app to testing
+      # tracks, so it can never publish to production. PLAY_RELEASE_STATUS is "draft" when unset:
+      # the release waits in Play Console for you to send it for review; "completed" sends it at once.
+      - name: Release notes for Google Play
+        id: play
+        if: steps.bundle.outputs.built == 'true'
+        env:
+          PLAY_WIF_PROVIDER: ${{ vars.PLAY_WIF_PROVIDER }}
+          PLAY_SERVICE_ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          HAS_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+          LC_ALL: C.UTF-8
+        run: |
+          if [ -n "$PLAY_WIF_PROVIDER" ] && [ -n "$PLAY_SERVICE_ACCOUNT" ]; then
+            auth=wif
+          elif [ "$HAS_KEY" = true ]; then
+            auth=key
+          else
+            echo "No Google Play credentials, skipping the upload."
+            exit 0
+          fi
+          # The notes are this version's fastlane changelogs, one file per language.
+          code=$(sed -nE 's/^ *versionCode *= *([0-9]+).*/\1/p' app/build.gradle.kts)
+          mkdir -p "$RUNNER_TEMP/whatsnew"
+          for dir in fastlane/metadata/android/*/; do
+            locale=$(basename "$dir")
+            notes="${dir%/}/changelogs/${code}.txt"
+            if [ ! -f "$notes" ]; then
+              echo "::warning::No ${notes}, the ${locale} release has no notes."
+              continue
+            fi
+            if [ "$(wc -m < "$notes")" -gt 500 ]; then
+              echo "::error::${notes} is longer than the 500 characters Google Play allows."
+              exit 1
+            fi
+            cp "$notes" "$RUNNER_TEMP/whatsnew/whatsnew-${locale}"
+          done
+          echo "auth=$auth" >> "$GITHUB_OUTPUT"
+
+      - name: Sign in to Google Cloud
+        id: gcp
+        if: steps.play.outputs.auth == 'wif'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WIF_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+
+      - name: Upload to Google Play
+        if: steps.play.outputs.auth != ''
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJson: ${{ steps.gcp.outputs.credentials_file_path }}
+          serviceAccountJsonPlainText: ${{ steps.play.outputs.auth == 'key' && secrets.PLAY_SERVICE_ACCOUNT_JSON || '' }}
+          packageName: io.github.kopecmi8.hasstiles
+          releaseFiles: hass-tiles-${{ github.ref_name }}.aab
+          releaseName: ${{ github.ref_name }}
+          tracks: ${{ vars.PLAY_TRACK || 'alpha' }}
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+          whatsNewDirectory: ${{ runner.temp }}/whatsnew
