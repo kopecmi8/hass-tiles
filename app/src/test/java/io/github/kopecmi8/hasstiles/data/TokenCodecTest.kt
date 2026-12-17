@@ -32,7 +32,7 @@ class TokenCodecTest {
     fun `the stored value doesn't contain the token`() {
         val stored = codec.encrypt(token)
         assertFalse(stored.contains(token))
-        assertFalse(String(Base64.getDecoder().decode(stored)).contains("eyJ"))
+        assertFalse(String(Base64.getDecoder().decode(stored)).contains(token))
     }
 
     @Test
@@ -44,8 +44,9 @@ class TokenCodecTest {
     }
 
     @Test
-    fun `a value stored before reads back`() {
-        // Written with a fixed key and IV in the format above, as the Keystore version stores it.
+    fun `a fixed test vector in the stored format reads back`() {
+        // AES-GCM with a fixed key and IV, laid out as above. Saved tokens read because
+        // java.util.Base64 writes exactly what android.util.Base64 NO_WRAP did.
         val fixedKey = SecretKeySpec(ByteArray(16) { it.toByte() }, "AES")
         val stored = "AAECAwQFBgcICQoL5wPMqwhf2FoMCAcmUJqoaBV5T/8s"
         assertEquals("token", TokenCodec { fixedKey }.decrypt(stored))

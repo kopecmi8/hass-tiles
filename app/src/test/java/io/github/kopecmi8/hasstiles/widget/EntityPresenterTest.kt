@@ -277,9 +277,10 @@ class EntityPresenterTest {
 
     @Test
     fun `numbers follow the phone's language`() {
-        fun cs(value: Double) = EntityPresenter.formatNumber(value, Locale.forLanguageTag("cs-CZ"))
-            .replace(Regex("[\\s\\u00A0\\u202F]"), " ")
+        Locale.setDefault(Locale.forLanguageTag("cs-CZ"))
+        fun cs(value: Double) = EntityPresenter.formatNumber(value).replace(Regex("[\\s\\u00A0\\u202F]"), " ")
         assertEquals("21,5", cs(21.46))
         assertEquals("1 235", cs(1234.5))
+        assertEquals("21,5 °C", text("sensor.t", "21.46", """{"unit_of_measurement": "°C"}"""))
     }
 }

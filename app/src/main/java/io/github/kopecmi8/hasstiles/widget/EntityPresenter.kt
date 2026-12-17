@@ -378,7 +378,7 @@ object EntityPresenter {
      * Fewer decimals for bigger numbers: 0.123 → 0.12, 21.46 → 21.5, 1234.5 → 1 235. Halves round
      * away from zero, like Home Assistant's own number formatting.
      */
-    fun formatNumber(value: Double, locale: Locale = Locale.getDefault()): String {
+    fun formatNumber(value: Double, locale: Locale = Locale.getDefault(Locale.Category.FORMAT)): String {
         val format = NumberFormat.getNumberInstance(locale)
         format.roundingMode = RoundingMode.HALF_UP
         format.maximumFractionDigits = when {
