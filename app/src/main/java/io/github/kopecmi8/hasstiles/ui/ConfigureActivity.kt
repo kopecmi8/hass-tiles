@@ -541,7 +541,7 @@ private fun matchRank(entry: SearchEntry, tokens: List<String>): Int? {
         name.startsWith(phrase) -> 1
         name.contains(phrase) -> 2
         tokens.all { name.contains(it) } -> 3
-        tokens.all { name.contains(it) || id.contains(it.asIdWords()) } -> 4
+        tokens.all { name.contains(it) || it.asIdWords().trim().let { w -> w.isNotEmpty() && id.contains(w) } } -> 4
         else -> null
     }
 }

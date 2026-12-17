@@ -3,6 +3,7 @@ package io.github.kopecmi8.hasstiles
 import android.app.Application
 import android.content.res.Configuration
 import android.os.Build
+import androidx.core.content.edit
 import androidx.glance.appwidget.updateAll
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.ha.HaEndpoint
@@ -16,26 +17,38 @@ import kotlinx.coroutines.launch
 class HassTilesApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private var nightMode = 0
-
     override fun onCreate() {
         super.onCreate()
-        nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         HaEndpoint.init(this)
         StateRepository.init(this, appScope)
         appScope.launch { WidgetUpdater.redrawOnChanges(this@HassTilesApp) }
+        redrawOnNightModeChange(resources.configuration)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val night = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        if (night == nightMode) return
-        nightMode = night
-        // Before Android 12 a widget's text and tint colors are fixed when it is drawn, while the
-        // launcher swaps the background itself: after a switch to dark mode the text would stay
-        // dark on a dark background until the next redraw. So redraw now.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            appScope.launch { HassTilesWidget().updateAll(this@HassTilesApp) }
+        redrawOnNightModeChange(newConfig)
+    }
+
+    /**
+     * Before Android 12 every widget color, the background included, is fixed when the widget is
+     * drawn, so after a switch between light and dark mode the widgets keep the old mode until
+     * they are redrawn. Redraw them when the night mode differs from the one they were last drawn
+     * in, kept across process restarts: the switch may happen while the app isn't running.
+     */
+    private fun redrawOnNightModeChange(config: Configuration) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
+        val night = config.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        appScope.launch {
+            val prefs = getSharedPreferences(WIDGET_PREFS, MODE_PRIVATE)
+            if (prefs.getInt(KEY_NIGHT_MODE, -1) == night) return@launch
+            prefs.edit { putInt(KEY_NIGHT_MODE, night) }
+            HassTilesWidget().updateAll(this@HassTilesApp)
         }
+    }
+
+    private companion object {
+        const val WIDGET_PREFS = "widget_drawing"
+        const val KEY_NIGHT_MODE = "night_mode"
     }
 }

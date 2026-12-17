@@ -2,5 +2,5 @@
 <!-- White rounded rectangle, tinted at runtime: rounded widget backgrounds before Android 12. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="#FFFFFFFF" />
-    <corners android:radius="17dp" />
+    <corners android:radius="@dimen/widget_chip_radius" />
 </shape>

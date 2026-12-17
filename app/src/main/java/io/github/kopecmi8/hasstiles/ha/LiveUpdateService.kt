@@ -131,10 +131,14 @@ class LiveUpdateService : Service() {
         // Android 8.x answers a minimum-importance foreground notification with its own, louder
         // "Hass Tiles is running in the background" notification and status bar icon, so there the
         // channel is low (silent, no sound or peek). A channel's importance is fixed once created,
-        // hence a channel id of its own.
-        val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.P
+        // hence a channel id of its own. A user who already changed the old channel (turned it
+        // off, say) keeps it as it is.
+        val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.P &&
+            manager.getNotificationChannel(CHANNEL_ID)
+                .let { it == null || it.importance == NotificationManager.IMPORTANCE_MIN }
         val channelId = if (legacy) CHANNEL_ID_O else CHANNEL_ID
-        if (legacy) manager.deleteNotificationChannel(CHANNEL_ID)
+        // The other one is left over from an older version or from Android 8 before a system update.
+        manager.deleteNotificationChannel(if (legacy) CHANNEL_ID else CHANNEL_ID_O)
         manager.createNotificationChannel(
             NotificationChannel(
                 channelId,

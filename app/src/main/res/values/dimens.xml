@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Corner radii of the widget, its tiles and chips; the widget_shape_r* drawables use them too. -->
+    <dimen name="widget_radius">24dp</dimen>
+    <dimen name="widget_tile_radius">20dp</dimen>
+    <!-- Half of CHIP_HEIGHT in HassTilesWidget.kt. -->
+    <dimen name="widget_chip_radius">17dp</dimen>
+</resources>

@@ -115,7 +115,7 @@ private fun WidgetContent(
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .roundedBackground(GlanceTheme.colors.widgetBackground, 24.dp, R.drawable.widget_shape_r24)
+            .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_radius, R.drawable.widget_shape_r24)
             .padding(10.dp),
     ) {
         when {
@@ -173,7 +173,7 @@ private val HEADER_HEIGHT = 30.dp
 private data class ChipView(val item: WidgetItem, val p: Presentation, val text: String)
 
 private val CHIP_GAP = 6.dp
-// widget_shape_r17 matches CHIP_HEIGHT / 2: keep them in step.
+// R.dimen.widget_chip_radius is half of CHIP_HEIGHT: keep them in step.
 private val CHIP_HEIGHT = 34.dp
 private const val MAX_CHIP_LINES = 3
 
@@ -227,7 +227,7 @@ private fun ChipLines(lines: List<List<ChipView>>) {
                     Row(
                         modifier = GlanceModifier
                             .height(CHIP_HEIGHT)
-                            .roundedBackground(p.background(), CHIP_HEIGHT / 2, R.drawable.widget_shape_r17)
+                            .roundedBackground(p.background(), R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
                             .padding(horizontal = 12.dp)
                             .let { if (action != null) it.clickable(action) else it },
                         verticalAlignment = Alignment.CenterVertically,
@@ -331,7 +331,7 @@ private fun Tile(item: WidgetItem, state: EntityState?, layout: GridLayout) {
     val name = p.name.replace(Regex("\\s+"), " ")
     val modifier = GlanceModifier
         .fillMaxSize()
-        .roundedBackground(p.background(), 20.dp, R.drawable.widget_shape_r20)
+        .roundedBackground(p.background(), R.dimen.widget_tile_radius, R.drawable.widget_shape_r20)
         .clickable(body)
     val nameStyle = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     val stateStyle = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp)
@@ -427,9 +427,14 @@ private fun Presentation.background(): ColorProvider {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return ColorProvider(Color(tint))
     // Before Android 12 the fill is a tinted shape (see roundedBackground), and a tint can't be
     // see-through: it is mixed with the white shape. So mix it with the widget background here,
-    // for light and dark mode both, so the result follows a later switch like the text does.
+    // for light and dark mode both. Like every color before Android 12 it is fixed when the widget
+    // is drawn; HassTilesApp redraws the widgets when the night mode changes.
     val context = LocalContext.current
     val background = GlanceTheme.colors.widgetBackground
+    return remember(tint, background) { mixedDayNight(context, tint, background) }
+}
+
+private fun mixedDayNight(context: Context, tint: Int, background: ColorProvider): ColorProvider {
     fun over(night: Boolean): Color {
         val config = Configuration(context.resources.configuration).apply {
             uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or

@@ -1,8 +1,8 @@
 package io.github.kopecmi8.hasstiles.widget
 
 import android.os.Build
+import androidx.annotation.DimenRes
 import androidx.annotation.DrawableRes
-import androidx.compose.ui.unit.Dp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.ImageProvider
@@ -13,11 +13,11 @@ import androidx.glance.unit.ColorProvider
 /**
  * A background of [color] with rounded corners. Android 12+ rounds the view itself; before that a
  * widget view can't be clipped (Glance ignores cornerRadius there), so the color is drawn as
- * [legacyShape], a white rounded rectangle with the same [radius], tinted.
+ * [legacyShape], a white rounded rectangle with the same [radius] dimension, tinted.
  */
 internal fun GlanceModifier.roundedBackground(
     color: ColorProvider,
-    radius: Dp,
+    @DimenRes radius: Int,
     @DrawableRes legacyShape: Int,
 ): GlanceModifier =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
