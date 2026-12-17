@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every check in lint's Security category fails the build (lintDebug runs in CI), not only the
+     few that are errors by default: insecure crypto, exported components, WebView, TLS trust, ... -->
+<lint>
+    <issue id="Security" severity="error" />
+</lint>
