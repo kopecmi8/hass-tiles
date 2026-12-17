@@ -83,27 +83,7 @@ From the command line: `./gradlew :app:assembleDebug` (uses Android Studio's JDK
 
 ### Releases
 
-Pushing a tag like `v0.1.1` builds a signed APK and publishes a GitHub release, with that version's section of [CHANGELOG.md](CHANGELOG.md) as the notes. The APK comes with a signed build provenance attestation, so anyone can check that it was built by this repository's workflow from the tagged commit: `gh attestation verify hass-tiles-v0.1.1.apk -R kopecmi8/hass-tiles`. Only the release job, in the `release` environment, sees the signing secrets. Add these repository secrets first:
-
-| Secret | Value |
-| --- | --- |
-| `SIGNING_KEYSTORE_BASE64` | your release keystore, `base64 -i release.jks` |
-| `SIGNING_KEYSTORE_PASSWORD` | keystore password |
-| `SIGNING_KEY_ALIAS` | key alias |
-| `SIGNING_KEY_PASSWORD` | key password |
-
-Keep the keystore safe: every future update must be signed with the same key.
-
-For Google Play, the same tag also builds an App Bundle, signed with a separate **upload key**, and keeps it as a workflow artifact (`hass-tiles-vX.Y.Z-play-bundle`) to upload in Play Console. Play re-signs it with the app signing key, which is the release key above, so Play and GitHub builds share one signature. The step is skipped until these secrets exist:
-
-| Secret | Value |
-| --- | --- |
-| `UPLOAD_KEYSTORE_BASE64` | the upload keystore, `base64 -i upload.jks` |
-| `UPLOAD_KEYSTORE_PASSWORD` | its password |
-| `UPLOAD_KEY_ALIAS` | its key alias |
-| `UPLOAD_KEY_PASSWORD` | its key password |
-
-Store listing texts, changelogs (`changelogs/<versionCode>.txt`) and graphics live in `fastlane/metadata/android`, where F-Droid reads them. Add a changelog for the new versionCode before tagging.
+Pushing a tag like `v0.1.1` builds a signed APK with a build provenance attestation and publishes a GitHub release; the same tag builds the Google Play bundle and can upload it to a testing track. Secrets and setup: [docs/releasing.md](docs/releasing.md).
 
 ## How it works
 
