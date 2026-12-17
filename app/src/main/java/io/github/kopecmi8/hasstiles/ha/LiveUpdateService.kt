@@ -128,14 +128,20 @@ class LiveUpdateService : Service() {
 
     private fun startInForeground() {
         val manager = getSystemService(NotificationManager::class.java)
+        val channel = LiveChannel.choose(
+            Build.VERSION.SDK_INT,
+            oldImportance = manager.getNotificationChannel(LiveChannel.ID)?.importance,
+            android8Importance = manager.getNotificationChannel(LiveChannel.ID_ANDROID_8)?.importance,
+        )
+        manager.deleteNotificationChannel(channel.obsoleteId)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, getString(R.string.channel_live), NotificationManager.IMPORTANCE_MIN)
+            NotificationChannel(channel.id, getString(R.string.channel_live), channel.importance)
                 .apply { setShowBadge(false) }
         )
         val openApp = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val notification: Notification = NotificationCompat.Builder(this, channel.id)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.live_notification_title))
             .setContentText(getString(R.string.live_notification_text))
@@ -154,7 +160,6 @@ class LiveUpdateService : Service() {
 
     companion object {
         private const val TAG = "LiveUpdateService"
-        private const val CHANNEL_ID = "live_updates"
         private const val NOTIFICATION_ID = 1
         private const val SCREEN_OFF_GRACE_MS = 20_000L
 
