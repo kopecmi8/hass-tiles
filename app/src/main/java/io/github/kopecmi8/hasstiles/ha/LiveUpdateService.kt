@@ -128,7 +128,11 @@ class LiveUpdateService : Service() {
 
     private fun startInForeground() {
         val manager = getSystemService(NotificationManager::class.java)
-        val channel = LiveChannel.choose(Build.VERSION.SDK_INT, manager.getNotificationChannel(LiveChannel.ID)?.importance)
+        val channel = LiveChannel.choose(
+            Build.VERSION.SDK_INT,
+            oldImportance = manager.getNotificationChannel(LiveChannel.ID)?.importance,
+            android8Importance = manager.getNotificationChannel(LiveChannel.ID_ANDROID_8)?.importance,
+        )
         manager.deleteNotificationChannel(channel.obsoleteId)
         manager.createNotificationChannel(
             NotificationChannel(channel.id, getString(R.string.channel_live), channel.importance)

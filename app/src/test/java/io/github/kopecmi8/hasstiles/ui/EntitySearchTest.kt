@@ -40,9 +40,17 @@ class EntitySearchTest {
 
     @Test
     fun `a pasted entity id finds the entity`() {
-        assertEquals(4, rank(bedLight, "light.bed_light"))
+        assertEquals(0, rank(bedLight, "light.bed_light"))
+        assertEquals(0, rank(bedLight, "LIGHT.BED_LIGHT"))
         assertEquals(4, rank(bedLight, "bed_light"))
         assertEquals(4, rank(livingRoom, "light.obyvak"))
+    }
+
+    @Test
+    fun `the exact entity id comes before a longer one containing it`() {
+        val strip = entry("light.bed_light_strip", "Bed Light Strip")
+        assertEquals(0, rank(bedLight, "light.bed_light"))
+        assertEquals(4, rank(strip, "light.bed_light"))
     }
 
     @Test

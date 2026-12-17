@@ -229,7 +229,7 @@ private fun ChipLines(lines: List<List<ChipView>>) {
                             .height(CHIP_HEIGHT)
                             .roundedBackground(p.background(), R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
                             .padding(horizontal = 12.dp)
-                            .let { if (action != null) it.clickable(action) else it },
+                            .let { if (action != null) it.clickable(action, roundedRipple(R.drawable.widget_ripple_r17)) else it },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Image(
@@ -332,7 +332,7 @@ private fun Tile(item: WidgetItem, state: EntityState?, layout: GridLayout) {
     val modifier = GlanceModifier
         .fillMaxSize()
         .roundedBackground(p.background(), R.dimen.widget_tile_radius, R.drawable.widget_shape_r20)
-        .clickable(body)
+        .clickable(body, roundedRipple(R.drawable.widget_ripple_r20))
     val nameStyle = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     val stateStyle = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp)
 

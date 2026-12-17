@@ -14,26 +14,43 @@ class LiveChannelTest {
 
     @Test
     fun `Android 8 uses a low-importance channel of its own`() {
-        assertEquals(android8, LiveChannel.choose(26, oldImportance = null))
-        assertEquals(android8, LiveChannel.choose(27, oldImportance = null))
+        assertEquals(android8, LiveChannel.choose(26, oldImportance = null, android8Importance = null))
+        assertEquals(android8, LiveChannel.choose(27, oldImportance = null, android8Importance = null))
     }
 
     @Test
     fun `Android 8 moves an untouched old channel to its own`() {
-        assertEquals(android8, LiveChannel.choose(26, oldImportance = IMPORTANCE_MIN))
+        assertEquals(android8, LiveChannel.choose(26, oldImportance = IMPORTANCE_MIN, android8Importance = null))
     }
 
     @Test
     fun `Android 8 keeps an old channel the user changed`() {
-        assertEquals(standard, LiveChannel.choose(26, oldImportance = IMPORTANCE_NONE))
-        assertEquals(standard, LiveChannel.choose(27, oldImportance = IMPORTANCE_DEFAULT))
+        assertEquals(standard, LiveChannel.choose(26, oldImportance = IMPORTANCE_NONE, android8Importance = null))
+        assertEquals(standard, LiveChannel.choose(27, oldImportance = IMPORTANCE_DEFAULT, android8Importance = null))
+    }
+
+    @Test
+    fun `Android 8 stays on its own channel once moved`() {
+        assertEquals(android8, LiveChannel.choose(26, oldImportance = null, android8Importance = IMPORTANCE_LOW))
+        assertEquals(android8, LiveChannel.choose(26, oldImportance = null, android8Importance = IMPORTANCE_NONE))
+    }
+
+    @Test
+    fun `after a system update an untouched Android 8 channel goes back to the minimum one`() {
+        assertEquals(standard, LiveChannel.choose(28, oldImportance = null, android8Importance = IMPORTANCE_LOW))
+    }
+
+    @Test
+    fun `after a system update an Android 8 channel the user changed is kept`() {
+        assertEquals(android8, LiveChannel.choose(28, oldImportance = null, android8Importance = IMPORTANCE_NONE))
+        assertEquals(android8, LiveChannel.choose(29, oldImportance = null, android8Importance = IMPORTANCE_DEFAULT))
     }
 
     @Test
     fun `Android 9 and later use the minimum-importance channel and drop the Android 8 one`() {
         for (sdk in listOf(28, 30, 33, 36)) {
-            assertEquals(standard, LiveChannel.choose(sdk, oldImportance = null))
-            assertEquals(standard, LiveChannel.choose(sdk, oldImportance = IMPORTANCE_MIN))
+            assertEquals(standard, LiveChannel.choose(sdk, oldImportance = null, android8Importance = null))
+            assertEquals(standard, LiveChannel.choose(sdk, oldImportance = IMPORTANCE_MIN, android8Importance = null))
         }
     }
 }

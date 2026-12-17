@@ -6,6 +6,7 @@ import androidx.annotation.DrawableRes
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.ImageProvider
+import androidx.glance.action.NoRippleOverride
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.unit.ColorProvider
@@ -25,3 +26,11 @@ internal fun GlanceModifier.roundedBackground(
     } else {
         background(ImageProvider(legacyShape), colorFilter = ColorFilter.tint(color))
     }
+
+/**
+ * The touch feedback for a view with [roundedBackground]: Android 12+ clips Glance's own ripple to
+ * the rounded view; before that it would be a square over the rounded shape, so [legacyRipple], a
+ * ripple masked with the same corners, is used instead.
+ */
+internal fun roundedRipple(@DrawableRes legacyRipple: Int): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) NoRippleOverride else legacyRipple

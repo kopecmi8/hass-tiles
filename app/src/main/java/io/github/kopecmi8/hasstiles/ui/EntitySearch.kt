@@ -22,7 +22,8 @@ internal class SearchEntry(val entity: EntityState) {
 
 /**
  * How well [entry] matches the search words, lower is better, null for no match. Every word has
- * to appear, in any order, in the name or the entity id; names matching the whole phrase come first.
+ * to appear, in any order, in the name or the entity id; the exact name or entity id comes first,
+ * then names matching the whole phrase.
  */
 internal fun matchRank(entry: SearchEntry, tokens: List<String>): Int? {
     if (tokens.isEmpty()) return 0
@@ -30,7 +31,7 @@ internal fun matchRank(entry: SearchEntry, tokens: List<String>): Int? {
     val id = entry.id
     val phrase = tokens.joinToString(" ")
     return when {
-        name == phrase -> 0
+        name == phrase || id == phrase.asIdWords() -> 0
         name.startsWith(phrase) -> 1
         name.contains(phrase) -> 2
         tokens.all { name.contains(it) } -> 3
