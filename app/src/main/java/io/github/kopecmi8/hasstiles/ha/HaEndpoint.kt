@@ -196,7 +196,7 @@ object HaEndpoint {
             url.startsWith("https://", ignoreCase = true) -> Active(url, Kind.HOME)
             // Only our own instance, where it says it is; mDNS doesn't cross into mobile data.
             server.homeUuid.isNotBlank() ->
-                if (local) find(server.homeUuid)?.let { Active(it.url, Kind.HOME) } else null
+                if (local) find(server.homeUuid)?.takeIf { it.uuid == server.homeUuid }?.let { Active(it.url, Kind.HOME) } else null
             // Typed in by hand and no instance found by mDNS at setup (a VPN address, zeroconf
             // turned off): the user's explicit choice. The implicit default is never tried blind.
             server.homeUrl.isNotBlank() -> Active(url, Kind.HOME)
@@ -206,9 +206,13 @@ object HaEndpoint {
 
     /**
      * Names that only mean something inside a local network: mDNS (.local), the home network
-     * domain of RFC 8375 (.home.arpa) and what routers commonly hand out (.lan, .internal, ...).
+     * domain of RFC 8375 (.home.arpa) and what routers commonly hand out (.lan, .internal,
+     * fritz.box on FRITZ!Boxes, speedport.ip on Telekom Speedports, ...).
      */
-    private val LOCAL_SUFFIXES = listOf(".local", ".home.arpa", ".lan", ".internal", ".localdomain", ".home")
+    private val LOCAL_SUFFIXES = listOf(
+        ".local", ".home.arpa", ".lan", ".internal", ".localdomain", ".home", ".localnet", ".intranet",
+        ".corp", ".private", ".localhost", ".fritz.box", ".speedport.ip",
+    )
 
     /**
      * Whether a plain-http home address points into a local network, where anybody on a foreign
@@ -219,12 +223,13 @@ object HaEndpoint {
     fun needsVerification(homeUrl: String): Boolean {
         if (homeUrl.isBlank()) return true
         if (homeUrl.startsWith("https://", ignoreCase = true)) return false
-        val host = homeUrl.toHttpUrlOrNull()?.host ?: return true
+        // "homeassistant." is the same name as "homeassistant" to DNS.
+        val host = homeUrl.toHttpUrlOrNull()?.host?.trimEnd('.') ?: return true
         // No dot: a single-label name, resolved by the local network (or an IPv6 literal).
         if ('.' !in host) return true
         if (LOCAL_SUFFIXES.any { host.endsWith(it, ignoreCase = true) }) return true
         val ip = host.split('.').mapNotNull { it.toIntOrNull() }
-        if (ip.size != 4) return host.contains(':')  // IPv6 literal: treat as local
+        if (ip.size != 4) return false
         return ip[0] == 10 || ip[0] == 127 ||
             (ip[0] == 172 && ip[1] in 16..31) ||
             (ip[0] == 192 && ip[1] == 168) ||

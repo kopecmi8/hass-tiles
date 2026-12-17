@@ -37,7 +37,23 @@ class HaEndpointTest {
             "http://ha.localdomain:8123",
             "http://ha.home:8123",
             "http://HA.HOME.ARPA:8123",
+            "http://homeassistant.fritz.box:8123",
+            "http://ha.speedport.ip:8123",
+            "http://ha.localnet:8123",
+            "http://ha.corp:8123",
+            "http://ha.localhost:8123",
         ).forEach { assertTrue(it, HaEndpoint.needsVerification(it)) }
+    }
+
+    @Test
+    fun `a trailing dot doesn't make a local name public`() {
+        listOf(
+            "http://homeassistant.:8123",
+            "http://ha.lan.:8123",
+            "http://ha.home.arpa.:8123",
+            "http://homeassistant.local.:8123",
+        ).forEach { assertTrue(it, HaEndpoint.needsVerification(it)) }
+        assertFalse(HaEndpoint.needsVerification("http://ha.example.com.:8123"))
     }
 
     @Test
@@ -49,6 +65,7 @@ class HaEndpointTest {
             "http://ha.example.com:8123",
             "http://lan.example.com:8123",
             "http://ha.homes:8123",
+            "http://fritz.box.example.com:8123",
             "http://8.8.8.8:8123",
             "http://172.32.0.1:8123",
         ).forEach { assertFalse(it, HaEndpoint.needsVerification(it)) }
@@ -66,6 +83,7 @@ class HaEndpointTest {
 
     private val found = HaDiscovery.Instance("u", "Home", "http://192.168.1.20:8123", null, null)
 
+    /** [instance] is what mDNS finds, whatever uuid was asked for: HaEndpoint has to check it. */
     private fun candidates(
         server: ServerSettings,
         local: Boolean,
@@ -74,7 +92,7 @@ class HaEndpointTest {
     ): List<Active> = runBlocking {
         HaEndpoint.candidates(server, local) { uuid ->
             lookups += uuid
-            instance?.takeIf { it.uuid == uuid }
+            instance
         }
     }
 
