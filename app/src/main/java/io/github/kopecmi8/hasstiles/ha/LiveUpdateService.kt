@@ -128,28 +128,16 @@ class LiveUpdateService : Service() {
 
     private fun startInForeground() {
         val manager = getSystemService(NotificationManager::class.java)
-        // Android 8.x answers a minimum-importance foreground notification with its own, louder
-        // "Hass Tiles is running in the background" notification and status bar icon, so there the
-        // channel is low (silent, no sound or peek). A channel's importance is fixed once created,
-        // hence a channel id of its own. A user who already changed the old channel (turned it
-        // off, say) keeps it as it is.
-        val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.P &&
-            manager.getNotificationChannel(CHANNEL_ID)
-                .let { it == null || it.importance == NotificationManager.IMPORTANCE_MIN }
-        val channelId = if (legacy) CHANNEL_ID_O else CHANNEL_ID
-        // The other one is left over from an older version or from Android 8 before a system update.
-        manager.deleteNotificationChannel(if (legacy) CHANNEL_ID else CHANNEL_ID_O)
+        val channel = LiveChannel.choose(Build.VERSION.SDK_INT, manager.getNotificationChannel(LiveChannel.ID)?.importance)
+        manager.deleteNotificationChannel(channel.obsoleteId)
         manager.createNotificationChannel(
-            NotificationChannel(
-                channelId,
-                getString(R.string.channel_live),
-                if (legacy) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_MIN,
-            ).apply { setShowBadge(false) }
+            NotificationChannel(channel.id, getString(R.string.channel_live), channel.importance)
+                .apply { setShowBadge(false) }
         )
         val openApp = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification: Notification = NotificationCompat.Builder(this, channelId)
+        val notification: Notification = NotificationCompat.Builder(this, channel.id)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.live_notification_title))
             .setContentText(getString(R.string.live_notification_text))
@@ -168,8 +156,6 @@ class LiveUpdateService : Service() {
 
     companion object {
         private const val TAG = "LiveUpdateService"
-        private const val CHANNEL_ID = "live_updates"
-        private const val CHANNEL_ID_O = "live_updates_o"
         private const val NOTIFICATION_ID = 1
         private const val SCREEN_OFF_GRACE_MS = 20_000L
 

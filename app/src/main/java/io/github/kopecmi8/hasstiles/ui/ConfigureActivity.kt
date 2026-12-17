@@ -94,7 +94,6 @@ import io.github.kopecmi8.hasstiles.ha.RegistryInfo
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
-import java.text.Normalizer
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -213,7 +212,7 @@ private fun EntityEditor(
     val searchable = remember(all) { all.orEmpty().map(::SearchEntry) }
     // Entities already on the widget stay in the results, marked, so a search never seems to miss them.
     val candidates = remember(searchable, query, registry) {
-        val tokens = query.fold().split(WHITESPACE).filter { it.isNotEmpty() }
+        val tokens = searchTokens(query)
         searchable
             .mapNotNull { entry -> matchRank(entry, tokens)?.let { entry.entity to it } }
             .sortedWith(
@@ -514,40 +513,6 @@ private fun SectionHeader(text: String) {
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
     )
 }
-
-/** Lowercase without diacritics, so "obyvak" finds "Obývák". */
-private fun String.fold(): String =
-    Normalizer.normalize(lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").trim()
-
-private val WHITESPACE = Regex("\\s+")
-
-/** An entity with its name and id prepared for matching. */
-private class SearchEntry(val entity: EntityState) {
-    val name = entity.friendlyName.fold().replace(WHITESPACE, " ")
-    val id = entity.entityId.lowercase().asIdWords()
-}
-
-/**
- * How well [entity] matches the search words, lower is better, null for no match. Every word has
- * to appear, in any order, in the name or the entity id; names matching the whole phrase come first.
- */
-private fun matchRank(entry: SearchEntry, tokens: List<String>): Int? {
-    if (tokens.isEmpty()) return 0
-    val name = entry.name
-    val id = entry.id
-    val phrase = tokens.joinToString(" ")
-    return when {
-        name == phrase -> 0
-        name.startsWith(phrase) -> 1
-        name.contains(phrase) -> 2
-        tokens.all { name.contains(it) } -> 3
-        tokens.all { name.contains(it) || it.asIdWords().trim().let { w -> w.isNotEmpty() && id.contains(w) } } -> 4
-        else -> null
-    }
-}
-
-/** "light.bed_light" -> "light bed light", the form [SearchEntry.id] is kept in, so a pasted id matches. */
-private fun String.asIdWords(): String = replace('_', ' ').replace('.', ' ')
 
 /** Domains you act on from a widget; offered first. */
 private val ACTIONABLE_DOMAINS = setOf(

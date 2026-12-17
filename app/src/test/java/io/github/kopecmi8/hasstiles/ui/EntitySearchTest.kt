@@ -1,0 +1,65 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import io.github.kopecmi8.hasstiles.data.EntityState
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class EntitySearchTest {
+
+    private fun entry(entityId: String, name: String) = SearchEntry(
+        EntityState(entityId, "on", JsonObject(mapOf("friendly_name" to JsonPrimitive(name)))),
+    )
+
+    private val bedLight = entry("light.bed_light", "Bed Light")
+    private val livingRoom = entry("light.obyvak_strop", "Obývák strop")
+
+    private fun rank(entry: SearchEntry, query: String) = matchRank(entry, searchTokens(query))
+
+    @Test
+    fun `an empty search shows everything`() {
+        assertEquals(0, rank(bedLight, ""))
+        assertEquals(0, rank(bedLight, "   "))
+    }
+
+    @Test
+    fun `names matching the whole phrase rank first`() {
+        assertEquals(0, rank(bedLight, "bed light"))
+        assertEquals(1, rank(bedLight, "bed"))
+        assertEquals(2, rank(bedLight, "light"))
+        assertEquals(3, rank(bedLight, "light bed"))
+    }
+
+    @Test
+    fun `search ignores case, diacritics and extra spaces`() {
+        assertEquals(0, rank(livingRoom, "  OBYVAK   strop "))
+        assertEquals(0, rank(livingRoom, "obývák strop"))
+    }
+
+    @Test
+    fun `a pasted entity id finds the entity`() {
+        assertEquals(4, rank(bedLight, "light.bed_light"))
+        assertEquals(4, rank(bedLight, "bed_light"))
+        assertEquals(4, rank(livingRoom, "light.obyvak"))
+    }
+
+    @Test
+    fun `words may come from the name and the id`() {
+        assertEquals(4, rank(bedLight, "light.bed bed"))
+    }
+
+    @Test
+    fun `every word has to match`() {
+        assertNull(rank(bedLight, "bed kitchen"))
+        assertNull(rank(bedLight, "switch.bed_light"))
+    }
+
+    @Test
+    fun `separators alone match nothing`() {
+        assertNull(rank(bedLight, "."))
+        assertNull(rank(bedLight, "_"))
+        assertNull(rank(bedLight, "._"))
+    }
+}
