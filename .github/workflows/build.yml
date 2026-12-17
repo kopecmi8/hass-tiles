@@ -26,6 +26,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # Fails if gradle-wrapper.jar is not an official Gradle release, so a changed wrapper can't
+      # run code in this or the release job (which builds the same commit only after this passes).
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
       # The Gradle cache only speeds up this job, which has no secrets and publishes nothing; the
       # release job below runs on a fresh runner without it.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
