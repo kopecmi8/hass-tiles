@@ -54,7 +54,7 @@ object HaEndpoint {
     val networkChanges: StateFlow<Int> = _networkChanges.asStateFlow()
 
     /** Short timeouts: an address that isn't reachable from here should not hold things up. */
-    private val probeClient by lazy {
+    internal val probeClient by lazy {
         HaHttp.client.newBuilder()
             .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(5, TimeUnit.SECONDS)
@@ -167,21 +167,36 @@ object HaEndpoint {
     private fun neverConnected(e: Throwable) =
         e is ConnectException || e is UnknownHostException || e is NoRouteToHostException
 
-    private suspend fun candidates(server: ServerSettings): List<Active> {
-        val local = onLocalNetwork()
-        val home = homeCandidate(server, local)
+    private suspend fun candidates(server: ServerSettings): List<Active> =
+        candidates(server, onLocalNetwork()) { uuid -> HaDiscovery.find(app, uuid) }
+
+    /**
+     * The addresses to try, in order: on Wi-Fi or Ethernet ([local]) home first, on mobile data
+     * the remote one first. [find] looks for the instance with a uuid on this network (mDNS).
+     * Kept free of Android calls so it can be unit tested.
+     */
+    internal suspend fun candidates(
+        server: ServerSettings,
+        local: Boolean,
+        find: suspend (uuid: String) -> HaDiscovery.Instance?,
+    ): List<Active> {
+        val home = homeCandidate(server, local, find)
         val remote = server.remoteUrl.takeIf { it.isNotBlank() && it != home?.url }?.let { Active(it, Kind.REMOTE) }
         return if (local) listOfNotNull(home, remote) else listOfNotNull(remote, home)
     }
 
-    private suspend fun homeCandidate(server: ServerSettings, local: Boolean): Active? {
+    private suspend fun homeCandidate(
+        server: ServerSettings,
+        local: Boolean,
+        find: suspend (uuid: String) -> HaDiscovery.Instance?,
+    ): Active? {
         val url = server.effectiveHomeUrl
         return when {
             // The certificate proves who answers.
             url.startsWith("https://", ignoreCase = true) -> Active(url, Kind.HOME)
             // Only our own instance, where it says it is; mDNS doesn't cross into mobile data.
             server.homeUuid.isNotBlank() ->
-                if (local) HaDiscovery.find(app, server.homeUuid)?.let { Active(it.url, Kind.HOME) } else null
+                if (local) find(server.homeUuid)?.let { Active(it.url, Kind.HOME) } else null
             // Typed in by hand and no instance found by mDNS at setup (a VPN address, zeroconf
             // turned off): the user's explicit choice. The implicit default is never tried blind.
             server.homeUrl.isNotBlank() -> Active(url, Kind.HOME)
@@ -190,15 +205,24 @@ object HaEndpoint {
     }
 
     /**
+     * Names that only mean something inside a local network: mDNS (.local), the home network
+     * domain of RFC 8375 (.home.arpa) and what routers commonly hand out (.lan, .internal, ...).
+     */
+    private val LOCAL_SUFFIXES = listOf(".local", ".home.arpa", ".lan", ".internal", ".localdomain", ".home")
+
+    /**
      * Whether a plain-http home address points into a local network, where anybody on a foreign
-     * network could answer to it: empty (the default .local name), a .local name or a private IP.
-     * Setup then records the instance's uuid from mDNS, so the token only goes to that instance.
+     * network could answer to it: empty (the default .local name), a local name (a single label
+     * like "homeassistant", or one of [LOCAL_SUFFIXES]) or a private IP. Setup then records the
+     * instance's uuid from mDNS, so the token only goes to that instance.
      */
     fun needsVerification(homeUrl: String): Boolean {
         if (homeUrl.isBlank()) return true
         if (homeUrl.startsWith("https://", ignoreCase = true)) return false
         val host = homeUrl.toHttpUrlOrNull()?.host ?: return true
-        if (host.endsWith(".local", ignoreCase = true)) return true
+        // No dot: a single-label name, resolved by the local network (or an IPv6 literal).
+        if ('.' !in host) return true
+        if (LOCAL_SUFFIXES.any { host.endsWith(it, ignoreCase = true) }) return true
         val ip = host.split('.').mapNotNull { it.toIntOrNull() }
         if (ip.size != 4) return host.contains(':')  // IPv6 literal: treat as local
         return ip[0] == 10 || ip[0] == 127 ||

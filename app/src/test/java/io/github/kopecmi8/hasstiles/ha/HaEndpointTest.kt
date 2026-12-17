@@ -1,6 +1,11 @@
 package io.github.kopecmi8.hasstiles.ha
 
 import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.ha.HaEndpoint.Active
+import io.github.kopecmi8.hasstiles.ha.HaEndpoint.Kind.HOME
+import io.github.kopecmi8.hasstiles.ha.HaEndpoint.Kind.REMOTE
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +17,7 @@ class HaEndpointTest {
         listOf(
             "",
             "http://homeassistant.local:8123",
+            "HTTP://HOMEASSISTANT.LOCAL:8123",
             "http://192.168.1.10:8123",
             "http://10.0.0.5:8123",
             "http://172.20.1.1:8123",
@@ -22,11 +28,27 @@ class HaEndpointTest {
     }
 
     @Test
+    fun `local names a router hands out need verification too`() {
+        listOf(
+            "http://homeassistant:8123",
+            "http://ha.home.arpa:8123",
+            "http://homeassistant.lan:8123",
+            "http://ha.internal:8123",
+            "http://ha.localdomain:8123",
+            "http://ha.home:8123",
+            "http://HA.HOME.ARPA:8123",
+        ).forEach { assertTrue(it, HaEndpoint.needsVerification(it)) }
+    }
+
+    @Test
     fun `https and public http addresses are not looked up over mDNS`() {
         listOf(
             "https://192.168.1.10:8123",
+            "https://homeassistant:8123",
             "https://ha.example.com",
             "http://ha.example.com:8123",
+            "http://lan.example.com:8123",
+            "http://ha.homes:8123",
             "http://8.8.8.8:8123",
             "http://172.32.0.1:8123",
         ).forEach { assertFalse(it, HaEndpoint.needsVerification(it)) }
@@ -34,10 +56,101 @@ class HaEndpointTest {
 
     @Test
     fun `only a typed http home without a verified instance is unverified`() {
-        fun server(homeUrl: String, homeUuid: String = "") = ServerSettings(homeUrl = homeUrl, token = "t", homeUuid = homeUuid)
         assertTrue(server("http://192.168.1.10:8123").homeIsUnverifiedHttp)
         assertFalse(server("http://192.168.1.10:8123", homeUuid = "u").homeIsUnverifiedHttp)
         assertFalse(server("https://ha.example.com").homeIsUnverifiedHttp)
         assertFalse(server("").homeIsUnverifiedHttp)
     }
+
+    // ---- which addresses get the token ----
+
+    private val found = HaDiscovery.Instance("u", "Home", "http://192.168.1.20:8123", null, null)
+
+    private fun candidates(
+        server: ServerSettings,
+        local: Boolean,
+        instance: HaDiscovery.Instance? = found,
+        lookups: MutableList<String> = mutableListOf(),
+    ): List<Active> = runBlocking {
+        HaEndpoint.candidates(server, local) { uuid ->
+            lookups += uuid
+            instance?.takeIf { it.uuid == uuid }
+        }
+    }
+
+    @Test
+    fun `an https home address is used without looking for the instance`() {
+        val lookups = mutableListOf<String>()
+        val list = candidates(server("https://ha.example.com", homeUuid = "u"), local = true, lookups = lookups)
+        assertEquals(listOf(Active("https://ha.example.com", HOME)), list)
+        assertEquals(emptyList<String>(), lookups)
+    }
+
+    @Test
+    fun `a verified instance is reached where mDNS finds it, not at the typed address`() {
+        val list = candidates(server("http://192.168.1.10:8123", homeUuid = "u"), local = true)
+        assertEquals(listOf(Active("http://192.168.1.20:8123", HOME)), list)
+    }
+
+    @Test
+    fun `a verified instance not found here gets nothing, only the remote address is tried`() {
+        val s = server("http://192.168.1.10:8123", remote = "https://ha.example.com", homeUuid = "u")
+        assertEquals(listOf(Active("https://ha.example.com", REMOTE)), candidates(s, local = true, instance = null))
+    }
+
+    @Test
+    fun `another instance announcing itself is not taken for the verified one`() {
+        val other = found.copy(uuid = "someone-else")
+        val s = server("http://192.168.1.10:8123", homeUuid = "u")
+        assertEquals(emptyList<Active>(), candidates(s, local = true, instance = other))
+    }
+
+    @Test
+    fun `on mobile data a verified http home is not looked for`() {
+        val lookups = mutableListOf<String>()
+        val s = server("http://192.168.1.10:8123", remote = "https://ha.example.com", homeUuid = "u")
+        assertEquals(listOf(Active("https://ha.example.com", REMOTE)), candidates(s, local = false, lookups = lookups))
+        assertEquals(emptyList<String>(), lookups)
+    }
+
+    @Test
+    fun `the default home address is never tried blind`() {
+        assertEquals(emptyList<Active>(), candidates(server(""), local = true, instance = null))
+        assertEquals(
+            listOf(Active("https://ha.example.com", REMOTE)),
+            candidates(server("", remote = "https://ha.example.com"), local = true, instance = null),
+        )
+    }
+
+    @Test
+    fun `a typed http home without a verified instance is used as typed`() {
+        val list = candidates(server("http://10.8.0.1:8123"), local = false, instance = null)
+        assertEquals(listOf(Active("http://10.8.0.1:8123", HOME)), list)
+    }
+
+    @Test
+    fun `home comes first on Wi-Fi, remote first on mobile data`() {
+        val s = server("https://ha.local.example.com", remote = "https://ha.example.com")
+        val home = Active("https://ha.local.example.com", HOME)
+        val remote = Active("https://ha.example.com", REMOTE)
+        assertEquals(listOf(home, remote), candidates(s, local = true))
+        assertEquals(listOf(remote, home), candidates(s, local = false))
+    }
+
+    @Test
+    fun `a remote address equal to the home one is tried once`() {
+        val s = server("https://ha.example.com", remote = "https://ha.example.com")
+        assertEquals(listOf(Active("https://ha.example.com", HOME)), candidates(s, local = true))
+    }
+
+    // ---- redirects (what counts as Home Assistant is TokenRules.ofHttp, see TokenRulesTest) ----
+
+    @Test
+    fun `no client follows an https address to plain http`() {
+        assertFalse(HaHttp.client.followSslRedirects)
+        assertFalse(HaEndpoint.probeClient.followSslRedirects)
+    }
+
+    private fun server(homeUrl: String, remote: String = "", homeUuid: String = "") =
+        ServerSettings(homeUrl = homeUrl, remoteUrl = remote, token = "t", homeUuid = homeUuid)
 }
