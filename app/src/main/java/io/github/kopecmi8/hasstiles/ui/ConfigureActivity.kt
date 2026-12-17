@@ -493,9 +493,7 @@ private fun EditItemDialog(item: WidgetItem, defaultName: String, onDismiss: () 
                         item.copy(
                             name = name.trim().ifBlank { null },
                             icon = icon.trim().ifBlank { null },
-                            // The style's default is stored as null, so it keeps following the style.
-                            tap = tap.takeIf { hasQuick && it != item.defaultTap },
-                        )
+                        ).withTap(tap, hasQuick)
                     )
                 },
             ) { Text(stringResource(R.string.save)) }
