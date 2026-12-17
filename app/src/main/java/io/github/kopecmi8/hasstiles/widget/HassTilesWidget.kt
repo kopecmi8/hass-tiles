@@ -3,15 +3,19 @@ package io.github.kopecmi8.hasstiles.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
 import android.graphics.Color as AndroidColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
@@ -22,6 +26,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
+import androidx.glance.color.ColorProvider as DayNightColorProvider
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -29,7 +34,6 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.itemsIndexed
 import androidx.glance.appwidget.provideContent
@@ -50,6 +54,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ItemStyle
@@ -110,8 +115,7 @@ private fun WidgetContent(
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(GlanceTheme.colors.widgetBackground)
-            .cornerRadius(24.dp)
+            .roundedBackground(GlanceTheme.colors.widgetBackground, 24.dp, R.drawable.widget_shape_r24)
             .padding(10.dp),
     ) {
         when {
@@ -169,6 +173,7 @@ private val HEADER_HEIGHT = 30.dp
 private data class ChipView(val item: WidgetItem, val p: Presentation, val text: String)
 
 private val CHIP_GAP = 6.dp
+// widget_shape_r17 matches CHIP_HEIGHT / 2: keep them in step.
 private val CHIP_HEIGHT = 34.dp
 private const val MAX_CHIP_LINES = 3
 
@@ -222,8 +227,7 @@ private fun ChipLines(lines: List<List<ChipView>>) {
                     Row(
                         modifier = GlanceModifier
                             .height(CHIP_HEIGHT)
-                            .let { if (p.highlight) it.background(Color(MdiIcons.tileTint(p.color))) else it.background(GlanceTheme.colors.surfaceVariant) }
-                            .cornerRadius(CHIP_HEIGHT / 2)
+                            .roundedBackground(p.background(), CHIP_HEIGHT / 2, R.drawable.widget_shape_r17)
                             .padding(horizontal = 12.dp)
                             .let { if (action != null) it.clickable(action) else it },
                         verticalAlignment = Alignment.CenterVertically,
@@ -327,8 +331,7 @@ private fun Tile(item: WidgetItem, state: EntityState?, layout: GridLayout) {
     val name = p.name.replace(Regex("\\s+"), " ")
     val modifier = GlanceModifier
         .fillMaxSize()
-        .let { if (p.highlight) it.background(Color(MdiIcons.tileTint(p.color))) else it.background(GlanceTheme.colors.surfaceVariant) }
-        .cornerRadius(20.dp)
+        .roundedBackground(p.background(), 20.dp, R.drawable.widget_shape_r20)
         .clickable(body)
     val nameStyle = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     val stateStyle = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp)
@@ -415,3 +418,25 @@ private fun TapAction.toGlanceAction(entityId: String): Action? = when (this) {
 }
 
 private fun dpToPx(context: Context, dp: Int): Int = (dp * context.resources.displayMetrics.density).roundToInt()
+
+/** A chip's or tile's fill: the entity's color when it is on, otherwise the neutral surface. */
+@Composable
+private fun Presentation.background(): ColorProvider {
+    if (!highlight) return GlanceTheme.colors.surfaceVariant
+    val tint = MdiIcons.tileTint(color)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return ColorProvider(Color(tint))
+    // Before Android 12 the fill is a tinted shape (see roundedBackground), and a tint can't be
+    // see-through: it is mixed with the white shape. So mix it with the widget background here,
+    // for light and dark mode both, so the result follows a later switch like the text does.
+    val context = LocalContext.current
+    val background = GlanceTheme.colors.widgetBackground
+    fun over(night: Boolean): Color {
+        val config = Configuration(context.resources.configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        }
+        val base = background.getColor(context.createConfigurationContext(config)).toArgb()
+        return Color(ColorUtils.compositeColors(tint, base))
+    }
+    return DayNightColorProvider(day = over(night = false), night = over(night = true))
+}

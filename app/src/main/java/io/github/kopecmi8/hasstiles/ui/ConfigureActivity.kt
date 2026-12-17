@@ -524,7 +524,7 @@ private val WHITESPACE = Regex("\\s+")
 /** An entity with its name and id prepared for matching. */
 private class SearchEntry(val entity: EntityState) {
     val name = entity.friendlyName.fold().replace(WHITESPACE, " ")
-    val id = entity.entityId.lowercase().replace('_', ' ').replace('.', ' ')
+    val id = entity.entityId.lowercase().asIdWords()
 }
 
 /**
@@ -541,10 +541,13 @@ private fun matchRank(entry: SearchEntry, tokens: List<String>): Int? {
         name.startsWith(phrase) -> 1
         name.contains(phrase) -> 2
         tokens.all { name.contains(it) } -> 3
-        tokens.all { name.contains(it) || id.contains(it) } -> 4
+        tokens.all { name.contains(it) || id.contains(it.asIdWords()) } -> 4
         else -> null
     }
 }
+
+/** "light.bed_light" -> "light bed light", the form [SearchEntry.id] is kept in, so a pasted id matches. */
+private fun String.asIdWords(): String = replace('_', ' ').replace('.', ' ')
 
 /** Domains you act on from a widget; offered first. */
 private val ACTIONABLE_DOMAINS = setOf(
