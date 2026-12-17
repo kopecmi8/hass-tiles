@@ -113,6 +113,13 @@ private fun SettingsScreen() {
                             else -> stringResource(R.string.server_home_missing)
                         }
                         Text(homeLine, style = MaterialTheme.typography.bodyMedium)
+                        if (current.homeIsUnverifiedHttp) {
+                            Text(
+                                stringResource(R.string.server_home_unverified_label),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                         if (current.remoteUrl.isNotBlank()) {
                             Text(stringResource(R.string.server_remote_label, current.remoteUrl), style = MaterialTheme.typography.bodyMedium)
                         }

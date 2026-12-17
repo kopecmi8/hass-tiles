@@ -29,6 +29,13 @@ data class ServerSettings(
     val urls: List<String> get() = listOf(effectiveHomeUrl, remoteUrl).filter { it.isNotBlank() }.distinct()
     val isConfigured: Boolean get() = token.isNotBlank()
 
+    /**
+     * A plain-http home address typed in by hand that the app couldn't tie to an instance over
+     * mDNS: the token goes there unencrypted on whatever network the phone is on.
+     */
+    val homeIsUnverifiedHttp: Boolean
+        get() = homeUrl.startsWith("http://", ignoreCase = true) && homeUuid.isBlank()
+
     companion object {
         /** Where a standard Home Assistant install answers on the home network (mDNS). */
         const val DEFAULT_HOME_URL = "http://homeassistant.local:8123"

@@ -43,6 +43,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -147,13 +150,22 @@ class ConfigureActivity : ComponentActivity() {
 @Composable
 private fun ConfigureScreen(server: ServerSettings?, initial: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
     var editingServer by remember { mutableStateOf(false) }
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.configure_title)) }) }) { padding ->
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.configure_title)) }) },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when {
                 server == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 !server.isConfigured || editingServer -> ServerForm(
                     existing = server,
-                    onSaved = { _, _ -> editingServer = false },
+                    onSaved = { _, note ->
+                        editingServer = false
+                        // Notes like "home address not verified" matter here too, not only in the app.
+                        note?.let { scope.launch { snackbar.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) } }
+                    },
                     modifier = Modifier.padding(16.dp),
                 )
                 else -> EntityEditor(server, initial, onSave, onChangeServer = { editingServer = true })

@@ -11,7 +11,7 @@
 
     <string name="server_url">Adresa doma</string>
     <string name="server_token">Dlouhodobý přístupový token</string>
-    <string name="server_token_help">Vytvoříš ho v Home Assistantu: tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny.</string>
+    <string name="server_token_help">Vytvoříš ho v Home Assistantu: tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny. Nejbezpečnější je token samostatného uživatele bez práv administrátora, založeného jen pro tuto aplikaci.</string>
     <string name="server_connect">Připojit</string>
     <string name="error_token_missing">Vlož dlouhodobý přístupový token.</string>
     <string name="error_unauthorized">Home Assistant token odmítl. Zkontroluj ho a zkus to znovu.</string>
@@ -126,10 +126,19 @@
     <string name="status_via_home">doma</string>
     <string name="status_via_remote">přes adresu mimo domov</string>
     <string name="error_default_not_found">V této síti jsem Home Assistant nenašel. Zadej jeho adresu.</string>
-    <string name="server_home_not_found">Uloženo. V této síti jsem Home Assistant nenašel, takže se zatím připojuji jen přes adresu mimo domov. Až budeš doma, ulož nastavení znovu.</string>
+    <string name="server_home_not_found">Uloženo. V této síti jsem Home Assistant nenašel, takže se zatím připojuji jen přes adresu mimo domov. Až budeš doma, ulož nastavení znovu i s tokenem.</string>
     <string name="server_home_verified">Doma: %1$s · ověřeno</string>
-    <string name="server_home_missing">Doma: zatím nenastaveno. Až budeš doma, ulož nastavení znovu.</string>
+    <string name="server_home_missing">Doma: zatím nenastaveno. Až budeš doma, ulož nastavení znovu i s tokenem.</string>
     <string name="server_remote_http_warning">Přes http by token šel internetem nešifrovaně. Pokud to jde, použij https.</string>
+    <string name="server_token_reenter">Adresa se změnila, vlož proto token znovu. Uložený token se používá jen s adresami, se kterými byl uložen.</string>
+    <string name="server_token_clipboard_cleared">Vloženo. Token jsem ze schránky odstranil.</string>
+    <string name="error_home_not_here">Tvůj Home Assistant v této síti není, takže není kam se připojit. Ulož nastavení znovu doma, nebo přidej adresu mimo domov.</string>
+    <string name="server_home_unverified">Home Assistant se na adrese %1$s v síti neohlásil, takže aplikace nepozná domácí síť od cizí. Token tam pošle nešifrovaně, ať je telefon kdekoli. Použij adresu s https, nebo v Home Assistantu zapni zeroconf a ulož nastavení znovu doma.</string>
+    <string name="server_home_unverified_label">Neověřeno: token jde na tuto adresu nešifrovaně v jakékoli síti.</string>
+    <string name="error_token_new_home">V této síti jsem našel Home Assistant, který není ověřený jako tvůj domácí. Pokud jsi doma, vlož token znovu a připojím se k němu. V cizí síti to nikdy nedělej.</string>
+    <string name="server_home_http_internet">Domácí adresa %1$s používá nešifrované http mimo místní síť, takže token jde internetem nešifrovaně. Pokud to jde, použij https.</string>
+    <string name="server_home_other_instance">Uloženo bez domácí adresy: v této síti odpověděl jiný Home Assistant než ten ověřený při nastavení, takže token k němu nešel. Pokud je to tvůj nový Home Assistant, zadej jeho domácí adresu a nastav ho znovu.</string>
+    <string name="server_token_lost">Vlož token znovu: z bezpečnostních důvodů se při otočení displeje nepamatuje.</string>
     <string name="configure_no_results">Pro „%1$s“ jsem nic nenašel</string>
     <string name="state_heat_cool">Topení/chlazení</string>
     <string name="state_preheating">Předehřívá</string>

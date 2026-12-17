@@ -1,6 +1,12 @@
 package io.github.kopecmi8.hasstiles.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Color
+import android.os.Build
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,7 +77,11 @@ fun TileIcon(p: Presentation, size: Dp = 40.dp) {
 /**
  * Home and remote address plus the long-lived access token. Each address is tested on its own
  * before saving; one that doesn't answer is fine (you may be away from home) as long as one does.
- * [onSaved] gets a note to show when an address didn't answer.
+ * [onSaved] gets a note to show when an address didn't answer or the home one couldn't be verified.
+ *
+ * The saved token is kept only while the addresses stay the same, so somebody holding the unlocked
+ * phone can't point it at their own server. A token typed or pasted here lives only in memory
+ * (not in the saved instance state), and the window is kept out of screenshots and recents.
  */
 @Composable
 fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> Unit, modifier: Modifier = Modifier) {
@@ -79,10 +90,25 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     val scope = rememberCoroutineScope()
     var homeUrl by rememberSaveable { mutableStateOf(existing?.homeUrl.orEmpty()) }
     var remoteUrl by rememberSaveable { mutableStateOf(existing?.remoteUrl.orEmpty()) }
-    var token by rememberSaveable { mutableStateOf("") }
+    var token by remember { mutableStateOf("") }
+    // Only whether a token was typed survives a rotation (the token itself doesn't), so the form
+    // asks for it again instead of quietly falling back to the saved one.
+    var tokenTyped by rememberSaveable { mutableStateOf(false) }
+    val tokenLost = tokenTyped && token.isEmpty()
+    var clipboardCleared by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val keepsToken = existing?.isConfigured == true
+    val home = Settings.normalizeUrl(homeUrl)
+    val remote = Settings.normalizeUrl(remoteUrl, defaultScheme = "https")
+    val addressChanged = ServerFormRules.addressChanged(existing, home, remote)
+    val keepsToken = existing?.isConfigured == true && !addressChanged && !tokenLost
+
+    val activity = LocalActivity.current
+    DisposableEffect(activity) {
+        val window = activity?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
@@ -115,9 +141,22 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         )
         OutlinedTextField(
             value = token,
-            onValueChange = { token = it; error = null },
+            onValueChange = { new ->
+                // The clipboard is read only on a paste, not on plain typing.
+                clipboardCleared = ServerFormRules.looksPasted(token, new) && clearClipboardIfIn(context, new)
+                tokenTyped = new.isNotEmpty()
+                token = new
+                error = null
+            },
             label = { Text(stringResource(R.string.server_token)) },
             placeholder = if (keepsToken) ({ Text(stringResource(R.string.server_token_keep)) }) else null,
+            supportingText = when {
+                clipboardCleared && token.isNotBlank() -> ({ Text(stringResource(R.string.server_token_clipboard_cleared)) })
+                tokenLost -> ({ Text(stringResource(R.string.server_token_lost), color = MaterialTheme.colorScheme.error) })
+                existing?.isConfigured == true && addressChanged && token.isBlank() ->
+                    ({ Text(stringResource(R.string.server_token_reenter), color = MaterialTheme.colorScheme.error) })
+                else -> null
+            },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -132,28 +171,40 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         Button(
             enabled = !busy,
             onClick = {
+                // Decided now, not after the network search below: typing into the field meanwhile
+                // must not turn the kept token into a "new" one that may go anywhere.
+                val usesKeptToken = token.isBlank() && keepsToken
                 val finalToken = token.trim().ifBlank { if (keepsToken) existing.token else "" }
+                val verifiedUuid = ServerFormRules.verifiedUuid(existing, home)
                 when {
                     finalToken.isBlank() -> error = resources.getString(R.string.error_token_missing)
                     else -> scope.launch {
                         busy = true
-                        val home = Settings.normalizeUrl(homeUrl)
-                        val remote = Settings.normalizeUrl(remoteUrl, defaultScheme = "https")
                         try {
                             // Look for the home instance by mDNS first; that sends no token. A local
                             // http address then only ever gets the token from this instance.
                             val instance = if (HaEndpoint.needsVerification(home)) {
-                                pickHomeInstance(home, HaDiscovery.discover(context))
+                                ServerFormRules.pickHomeInstance(home, HaDiscovery.discover(context), verifiedUuid)
                             } else {
                                 null
                             }
-                            val homeTarget = instance?.url ?: home.ifBlank { null }
+                            val decision = ServerFormRules.home(home, instance, verifiedUuid, usesKeptToken)
+                            if (decision == ServerFormRules.Home.NeedsNewToken) {
+                                error = resources.getString(R.string.error_token_new_home)
+                                return@launch
+                            }
+                            // Somewhere else than the verified instance (a foreign network, another
+                            // instance, nothing found) the home address is left out and stays verified.
+                            val keepVerifiedHome = decision == ServerFormRules.Home.KeepVerified
+                            val homeTarget = (decision as? ServerFormRules.Home.Test)?.url
                             val targets = buildMap {
                                 homeTarget?.let { put(HaEndpoint.Kind.HOME, it) }
                                 remote.ifBlank { null }?.let { put(HaEndpoint.Kind.REMOTE, it) }
                             }
                             if (targets.isEmpty()) {
-                                error = resources.getString(R.string.error_default_not_found)
+                                error = resources.getString(
+                                    if (keepVerifiedHome) R.string.error_home_not_here else R.string.error_default_not_found,
+                                )
                                 return@launch
                             }
 
@@ -166,16 +217,33 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                             if (failures.any { it is HaException.Unauthorized }) throw HaException.Unauthorized()
 
                             val homeWorks = results[HaEndpoint.Kind.HOME]?.isSuccess == true
-                            val server = unchecked.copy(homeUuid = if (homeWorks) instance?.uuid.orEmpty() else "")
+                            val homeUuid = when {
+                                keepVerifiedHome -> verifiedUuid
+                                homeWorks -> instance?.uuid.orEmpty()
+                                else -> ""
+                            }
+                            val server = unchecked.copy(homeUuid = homeUuid)
                             Settings.saveServer(context, server)
                             HaEndpoint.invalidate()
-                            val note = when {
+                            val homeNote = when {
+                                keepVerifiedHome && instance != null && !usesKeptToken ->
+                                    resources.getString(R.string.server_home_other_instance)
+                                keepVerifiedHome -> resources.getString(R.string.server_home_unreachable)
                                 homeTarget == null -> resources.getString(R.string.server_home_not_found)
                                 !homeWorks -> resources.getString(R.string.server_home_unreachable)
-                                results[HaEndpoint.Kind.REMOTE]?.isFailure == true -> resources.getString(R.string.server_remote_unreachable)
                                 else -> null
                             }
-                            onSaved(server, note)
+                            val httpNote = when {
+                                !server.homeIsUnverifiedHttp -> null
+                                HaEndpoint.needsVerification(server.homeUrl) -> resources.getString(R.string.server_home_unverified, server.homeUrl)
+                                else -> resources.getString(R.string.server_home_http_internet, server.homeUrl)
+                            }
+                            val remoteNote = if (results[HaEndpoint.Kind.REMOTE]?.isFailure == true) {
+                                resources.getString(R.string.server_remote_unreachable)
+                            } else {
+                                null
+                            }
+                            onSaved(server, listOfNotNull(homeNote, httpNote, remoteNote).joinToString(" ").ifEmpty { null })
                         } catch (e: HaException.Unauthorized) {
                             error = resources.getString(R.string.error_unauthorized)
                         } catch (e: HaException.Http) {
@@ -196,13 +264,20 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
 }
 
 /**
- * Which discovered instance is the home one: the one at the typed address, or the only one on the
- * network. With several and no match, none, and the typed address stays unverified.
+ * After the token was pasted, takes it out of the clipboard, so other apps and the keyboard's
+ * clipboard suggestions don't keep offering it. Only when the field's [text] contains what the
+ * clipboard holds. Returns whether it did.
  */
-private fun pickHomeInstance(home: String, instances: List<HaDiscovery.Instance>): HaDiscovery.Instance? {
-    if (home.isBlank()) return instances.singleOrNull()
-    val target = home.trimEnd('/').lowercase()
-    return instances.firstOrNull { instance ->
-        listOfNotNull(instance.url, instance.internalUrl).any { it.trimEnd('/').lowercase() == target }
-    } ?: instances.singleOrNull()
+private fun clearClipboardIfIn(context: Context, text: String): Boolean {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
+    val clip = runCatching { clipboard.primaryClip }.getOrNull() ?: return false
+    if (clip.itemCount == 0) return false
+    val pasted = clip.getItemAt(0).coerceToText(context)?.toString()?.trim().orEmpty()
+    if (!ServerFormRules.clipboardHoldsPastedToken(text, pasted)) return false
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        clipboard.clearPrimaryClip()
+    } else {
+        clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+    }
+    return true
 }
