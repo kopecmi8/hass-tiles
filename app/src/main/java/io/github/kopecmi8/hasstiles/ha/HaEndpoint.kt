@@ -16,6 +16,9 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -111,17 +114,45 @@ object HaEndpoint {
         throw lastError ?: IOException("No Home Assistant address set")
     }
 
-    /** Runs [block] against the chosen address; if that stopped answering, chooses again once. */
-    suspend fun <T> call(server: ServerSettings, block: suspend (baseUrl: String) -> T): T {
-        val base = resolve(server)
+    /**
+     * Runs [block] against the chosen address; if that stopped answering, chooses again once.
+     * A request that isn't [idempotent] (a service call) is repeated only when it can't have
+     * reached Home Assistant: after a timeout HA may well have toggled the light already, and a
+     * second call would toggle it back (or press a button twice).
+     */
+    suspend fun <T> call(
+        server: ServerSettings,
+        idempotent: Boolean = true,
+        block: suspend (baseUrl: String) -> T,
+    ): T = callWith({ resolve(server) }, ::invalidate, idempotent, block)
+
+    /** [call] with the address lookup passed in, so it can be unit tested. */
+    internal suspend fun <T> callWith(
+        resolve: suspend () -> String,
+        invalidate: () -> Unit,
+        idempotent: Boolean,
+        block: suspend (baseUrl: String) -> T,
+    ): T {
+        val base = resolve()
         return try {
             block(base)
         } catch (e: HaException) {
             throw e
         } catch (e: IOException) {
             invalidate()
-            block(resolve(server))
+            if (!mayRetry(e, idempotent)) throw e
+            block(resolve())
         }
+    }
+
+    /**
+     * Whether a failed request may be sent again. Reads may always; a service call only when the
+     * connection never got as far as sending it (refused, no route, unknown host).
+     */
+    internal fun mayRetry(e: IOException, idempotent: Boolean): Boolean = when {
+        e is HaException -> false
+        idempotent -> true
+        else -> e is ConnectException || e is UnknownHostException || e is NoRouteToHostException
     }
 
     private suspend fun candidates(server: ServerSettings): List<Active> {
