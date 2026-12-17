@@ -1,0 +1,4 @@
+• Safer token entry: a new server address asks for the token again, a pasted token is cleared from the clipboard and the settings can't be screenshotted.
+• Android 8–11: rounded corners and readable text after switching to dark mode.
+• Search finds entities by their id.
+• Releases can be verified as built from the public source code.
