@@ -34,8 +34,9 @@ object HaCommands {
         val server = Settings.server(context)
         if (!server.isConfigured) return false
         val before = StateRepository.states.value[entityId]
-        if (optimistic != null && before != null) {
-            StateRepository.upsert(optimistic(before))
+        val shown = if (optimistic != null && before != null) optimistic(before) else null
+        if (shown != null) {
+            StateRepository.upsert(shown)
             afterLocalChange()
         }
         return try {
@@ -46,13 +47,21 @@ object HaCommands {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "$domain.$service failed for $entityId: ${e.message}")
-            if (optimistic != null && before != null) {
-                StateRepository.upsert(before)
+            if (shown != null && before != null) {
+                StateRepository.change(entityId) { current -> rolledBack(current, shown, before) }
                 afterLocalChange()
             }
             false
         }
     }
+
+    /**
+     * What a failed call leaves: the state from before, unless the entity changed meanwhile. After
+     * a timeout HA has often run the service anyway, and the live connection may already have
+     * brought the real state, which must not be overwritten.
+     */
+    internal fun rolledBack(current: EntityState?, shown: EntityState, before: EntityState): EntityState? =
+        if (current == shown) before else current
 
     /** Fire and forget, for UI callbacks. */
     fun launch(

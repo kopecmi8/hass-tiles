@@ -95,4 +95,15 @@ class HaEndpointRetryTest {
         assertFalse(HaEndpoint.mayRetry(HaException.Unauthorized(), idempotent = true))
         assertFalse(HaEndpoint.mayRetry(HaException.Http(502), idempotent = true))
     }
+
+    @Test
+    fun `a refused connection after an earlier attempt broke may have been sent`() {
+        // OkHttp's own second attempt failing to connect, after the first one broke mid-call.
+        val retried = ConnectException("refused").apply { addSuppressed(SocketException("Connection reset")) }
+        assertFalse(HaEndpoint.mayRetry(retried, idempotent = false))
+        assertTrue(HaEndpoint.mayRetry(retried, idempotent = true))
+        // Every address of a host refused: nothing was sent.
+        val allRefused = ConnectException("refused").apply { addSuppressed(ConnectException("refused")) }
+        assertTrue(HaEndpoint.mayRetry(allRefused, idempotent = false))
+    }
 }

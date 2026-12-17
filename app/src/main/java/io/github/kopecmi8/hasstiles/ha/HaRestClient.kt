@@ -27,6 +27,12 @@ object HaHttp {
             .followSslRedirects(false)
             .build()
     }
+
+    /**
+     * For service calls: OkHttp by default sends a request again on a new connection when the old
+     * one breaks, even after the request went out, and HA may have run the service already.
+     */
+    val serviceClient: OkHttpClient by lazy { client.newBuilder().retryOnConnectionFailure(false).build() }
 }
 
 sealed class HaException(message: String) : IOException(message) {
@@ -54,7 +60,8 @@ class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl:
                 .header("Authorization", "Bearer ${server.token}")
                 .apply(build)
                 .build()
-            HaHttp.client.newCall(request).execute().use { response ->
+            val client = if (idempotent) HaHttp.client else HaHttp.serviceClient
+            client.newCall(request).execute().use { response ->
                 when {
                     response.code == 401 -> throw HaException.Unauthorized()
                     !response.isSuccessful -> throw HaException.Http(response.code)

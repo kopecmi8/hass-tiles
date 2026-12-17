@@ -147,13 +147,18 @@ object HaEndpoint {
 
     /**
      * Whether a failed request may be sent again. Reads may always; a service call only when the
-     * connection never got as far as sending it (refused, no route, unknown host).
+     * connection never got as far as sending it (refused, no route, unknown host). OkHttp attaches
+     * the failures of its own earlier attempts as suppressed: those have to be connection
+     * failures too, or the call may have gone out before.
      */
     internal fun mayRetry(e: IOException, idempotent: Boolean): Boolean = when {
         e is HaException -> false
         idempotent -> true
-        else -> e is ConnectException || e is UnknownHostException || e is NoRouteToHostException
+        else -> neverConnected(e) && e.suppressed.all(::neverConnected)
     }
+
+    private fun neverConnected(e: Throwable) =
+        e is ConnectException || e is UnknownHostException || e is NoRouteToHostException
 
     private suspend fun candidates(server: ServerSettings): List<Active> {
         val local = onLocalNetwork()
