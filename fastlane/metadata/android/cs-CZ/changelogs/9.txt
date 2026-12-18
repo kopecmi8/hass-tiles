@@ -1,0 +1,4 @@
+• Odvolaný token je vidět na widgetu i v aplikaci a aplikace ho přestane posílat.
+• Domácí adresy podle jména (homeassistant, .lan, .home.arpa) se před odesláním tokenu ověří; ulož nastavení serveru doma ještě jednou.
+• Pomalý Home Assistant už nedostane příkaz dvakrát a aplikace kvůli němu „neodpovídá“.
+• Starší launchery: nový widget má 4×2 a široký ukáže dva sloupce.
