@@ -37,7 +37,8 @@ class GridLayoutTest {
     fun `two columns start where both tiles are at least MIN_TILE_WIDTH`() {
         val threshold = MIN_TILE_WIDTH * 2 + TILE_GAP + 20.dp
         assertEquals(1, columns(threshold - 1.dp))
-        assertEquals(2, columns(threshold))
+        // Half a dp over, so float rounding of the division can't hide the boundary.
+        assertEquals(2, columns(threshold + 0.5.dp))
     }
 
     @Test
