@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.ui
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -34,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +54,7 @@ import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.ha.LiveStatus
 import io.github.kopecmi8.hasstiles.ha.LiveStatusHolder
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
+import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidgetReceiver
 import kotlinx.coroutines.launch
@@ -61,7 +65,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         MdiIcons.ensureLoaded(this)
-        setContent { HassTilesTheme { SettingsScreen() } }
+        val editServer = intent.getBooleanExtra(EXTRA_EDIT_SERVER, false)
+        setContent { HassTilesTheme { SettingsScreen(editServer) } }
     }
 
     override fun onResume() {
@@ -69,11 +74,22 @@ class MainActivity : ComponentActivity() {
         // Opening the app is a good moment to make sure live updates are running.
         if (WidgetConfigStore.placedWidgetIds(this).isNotEmpty()) LiveUpdateService.start(this)
     }
+
+    companion object {
+        private const val EXTRA_EDIT_SERVER = "edit_server"
+
+        /** Opens the app with the server form open, e.g. to paste a new token. */
+        fun editServerIntent(context: Context): Intent =
+            Intent(context, MainActivity::class.java)
+                .setData("hasstiles://server".toUri())
+                .putExtra(EXTRA_EDIT_SERVER, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsScreen() {
+private fun SettingsScreen(editServer: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val server by remember { Settings.serverFlow(context) }.collectAsState(initial = null)
@@ -81,7 +97,8 @@ private fun SettingsScreen() {
     val status by LiveStatusHolder.status.collectAsState()
     val widgets by remember { WidgetConfigStore.placedConfigsFlow(context) }.collectAsState(initial = emptyList())
     val states by StateRepository.states.collectAsState()
-    var editingServer by remember { mutableStateOf(false) }
+    // Saveable: the widget's intent asks for the form once, not again after each rotation.
+    var editingServer by rememberSaveable { mutableStateOf(editServer) }
     var serverNote by remember { mutableStateOf<String?>(null) }
     val endpoint by HaEndpoint.active.collectAsState()
 
@@ -107,6 +124,19 @@ private fun SettingsScreen() {
                             LiveUpdateService.start(context)
                         })
                     } else {
+                        if (current.tokenRejected) {
+                            TokenRejectedNotice(
+                                onNewToken = { editingServer = true },
+                                onRetry = {
+                                    scope.launch {
+                                        Settings.clearTokenRejected(context)
+                                        // One try, not two at once: a still rejected token is
+                                        // one more failed login either way.
+                                        if (live) LiveUpdateService.start(context) else RefreshWorker.refreshSoon(context)
+                                    }
+                                },
+                            )
+                        }
                         val homeLine = when {
                             current.homeUuid.isNotBlank() -> stringResource(R.string.server_home_verified, current.effectiveHomeUrl)
                             current.homeUrl.isNotBlank() -> stringResource(R.string.server_home_label, current.homeUrl)
@@ -218,6 +248,33 @@ private fun SettingsScreen() {
             }
 
             AboutCard()
+        }
+    }
+}
+
+/**
+ * Home Assistant rejected the token (deleted or revoked in HA): what happened and how to fix it.
+ * Until then the app sends nothing with it, so retrying is only ever the user's own single try.
+ */
+@Composable
+private fun TokenRejectedNotice(onNewToken: () -> Unit, onRetry: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MdiIcon("key-alert-outline", null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                Text(stringResource(R.string.token_rejected_title), style = MaterialTheme.typography.titleSmall)
+            }
+            Text(stringResource(R.string.token_rejected_text), style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onNewToken) { Text(stringResource(R.string.token_rejected_new)) }
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+            }
         }
     }
 }

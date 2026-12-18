@@ -70,7 +70,9 @@ import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.data.string
+import io.github.kopecmi8.hasstiles.ha.HaFailure
 import io.github.kopecmi8.hasstiles.ha.HaHistory
+import io.github.kopecmi8.hasstiles.ha.TokenRules
 import io.github.kopecmi8.hasstiles.ha.HistoryPoint
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import java.text.DecimalFormatSymbols
@@ -115,6 +117,7 @@ fun SensorControl(s: EntityState) {
     var shown by remember(s.entityId) { mutableStateOf<History?>(null) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
+    var tokenRejected by remember { mutableStateOf(false) }
 
     LaunchedEffect(s.entityId, range) {
         failed = false
@@ -130,8 +133,9 @@ fun SensorControl(s: EntityState) {
             shown = history
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             failed = true
+            tokenRejected = TokenRules.of(e) == HaFailure.TOKEN_REJECTED
         } finally {
             loading = false
         }
@@ -158,7 +162,7 @@ fun SensorControl(s: EntityState) {
                 if (loading) CircularProgressIndicator(color = color)
             }
             loading -> CircularProgressIndicator(color = color)
-            failed -> Message(stringResource(R.string.history_failed))
+            failed -> Message(stringResource(if (tokenRejected) R.string.history_token_rejected else R.string.history_failed))
             else -> Message(stringResource(R.string.history_empty))
         }
     }

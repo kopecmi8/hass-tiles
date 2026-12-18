@@ -179,4 +179,15 @@
     <string name="control_locate">Locate</string>
     <string name="control_clean_spot">Clean spot</string>
     <string name="control_fan_speed">Fan speed</string>
+
+    <!-- Home Assistant rejected the token (deleted or revoked) -->
+    <string name="widget_token_rejected">Token invalid or revoked</string>
+    <string name="widget_token_rejected_action">Tap to enter a new one</string>
+    <string name="toast_token_rejected">Home Assistant rejected the token. Open Hass Tiles and enter a new one.</string>
+    <string name="token_rejected_title">Home Assistant rejected the token</string>
+    <string name="token_rejected_text">It was probably deleted or revoked in Home Assistant. Create a new one (your profile → Security → Long-lived access tokens) and paste it here. Until then the app sends nothing to Home Assistant, so repeated failed logins don\'t get the phone\'s IP address banned.</string>
+    <string name="token_rejected_new">Enter a new token</string>
+    <string name="server_token_rejected">Home Assistant rejected the saved token. Paste a new one.</string>
+    <string name="error_token_rejected_saved">Home Assistant rejected the saved token: it was probably deleted or revoked. Change the server settings and paste a new one.</string>
+    <string name="history_token_rejected">Couldn\'t load the history: Home Assistant rejected the token</string>
 </resources>

@@ -67,6 +67,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
+import io.github.kopecmi8.hasstiles.ui.MainActivity
 import kotlin.math.roundToInt
 
 /**
@@ -120,6 +121,7 @@ private fun WidgetContent(
     ) {
         when {
             !server.isConfigured -> Message(context.getString(R.string.widget_not_connected), configure)
+            server.tokenRejected -> TokenRejectedMessage()
             config.items.isEmpty() -> Message(context.getString(R.string.widget_empty), configure)
             else -> {
                 val chips = config.items.filter { it.style == ItemStyle.CHIP }
@@ -365,6 +367,38 @@ private fun Message(text: String, action: Action) {
         Text(
             text = text,
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, textAlign = TextAlign.Center),
+        )
+    }
+}
+
+/**
+ * Home Assistant rejected the token: unlike a network outage, this doesn't pass by itself, so the
+ * widget says so instead of showing stale tiles, and a tap opens the server settings.
+ */
+@Composable
+private fun TokenRejectedMessage() {
+    val context = LocalContext.current
+    Column(
+        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(MainActivity.editServerIntent(context))),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            provider = ImageProvider(MdiIcons.render(context, "key-alert-outline", AndroidColor.WHITE, dpToPx(context, 28), null)),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(GlanceTheme.colors.error),
+            modifier = GlanceModifier.size(28.dp),
+        )
+        Spacer(GlanceModifier.height(6.dp))
+        Text(
+            text = context.getString(R.string.widget_token_rejected),
+            maxLines = 2,
+            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+        )
+        Text(
+            text = context.getString(R.string.widget_token_rejected_action),
+            maxLines = 2,
+            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center),
         )
     }
 }

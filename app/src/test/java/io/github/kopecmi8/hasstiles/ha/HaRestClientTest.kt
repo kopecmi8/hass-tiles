@@ -18,8 +18,11 @@ import kotlin.concurrent.thread
 /** HaRestClient against a minimal HTTP/1.1 server on localhost, no new dependencies. */
 class HaRestClientTest {
 
-    /** Answers every request with [answer]; a POST [breakOnPost] gets its connection reset instead. */
-    private class Server(private val breakOnPost: Boolean) {
+    /**
+     * Answers every request, with [status] (a body like HA's for errors); a POST [breakOnPost] gets
+     * its connection reset instead.
+     */
+    private class Server(private val breakOnPost: Boolean, private val status: Int = 200) {
         private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
         val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val url get() = "http://127.0.0.1:${socket.localPort}"
@@ -61,8 +64,12 @@ class HaRestClientTest {
                     s.close()
                     return
                 }
-                val body = if (requestLine.startsWith("POST")) "[]" else """{"entity_id":"light.x","state":"on"}"""
-                s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\n\r\n$body".toByteArray())
+                val body = when {
+                    status != 200 -> "$status: Error"
+                    requestLine.startsWith("POST") -> "[]"
+                    else -> """{"entity_id":"light.x","state":"on"}"""
+                }
+                s.getOutputStream().write("HTTP/1.1 $status X\r\nContent-Length: ${body.length}\r\n\r\n$body".toByteArray())
                 s.getOutputStream().flush()
             }
         }
@@ -73,10 +80,50 @@ class HaRestClientTest {
     private val servers = mutableListOf<Server>()
 
     @After
-    fun tearDown() = servers.forEach(Server::close)
+    fun tearDown() {
+        servers.forEach(Server::close)
+        TokenRejection.forget()
+    }
 
-    private fun client(server: Server) =
-        HaRestClient(ServerSettings(homeUrl = server.url, token = "t"), fixedBaseUrl = server.url)
+    private fun client(server: Server, tokenRejected: Boolean = false) =
+        HaRestClient(ServerSettings(homeUrl = server.url, token = "t", tokenRejected = tokenRejected), fixedBaseUrl = server.url)
+
+    @Test
+    fun `401 is a rejected token`() {
+        val server = Server(breakOnPost = false, status = 401).also { servers += it }
+        val result = runBlocking { runCatching { client(server).states() } }
+        assertTrue("$result", result.exceptionOrNull() is HaException.Unauthorized)
+    }
+
+    @Test
+    fun `403 and 5xx are not a rejected token`() {
+        for (status in listOf(403, 500, 502, 503)) {
+            val server = Server(breakOnPost = false, status = status).also { servers += it }
+            val error = runBlocking { runCatching { client(server).states() } }.exceptionOrNull()
+            assertTrue("$status: $error", error is HaException.Http && error.code == status)
+        }
+    }
+
+    @Test
+    fun `a rejected token is not sent at all`() {
+        val server = Server(breakOnPost = false).also { servers += it }
+        val client = client(server, tokenRejected = true)
+        runBlocking {
+            assertTrue(runCatching { client.states() }.exceptionOrNull() is HaException.Unauthorized)
+            assertTrue(runCatching { client.callService("light", "toggle", JsonObject(emptyMap())) }.exceptionOrNull() is HaException.Unauthorized)
+        }
+        assertEquals(emptyList<String>(), server.requests)
+    }
+
+    @Test
+    fun `a token rejected in this process is not sent, even before the settings say so`() {
+        val server = Server(breakOnPost = false).also { servers += it }
+        TokenRejection.remember("t")
+        // Settings read before the rejection was written: tokenRejected is still false.
+        val viaLookup = HaRestClient(ServerSettings(homeUrl = server.url, token = "t"))
+        runBlocking { assertTrue(runCatching { viaLookup.states() }.exceptionOrNull() is HaException.Unauthorized) }
+        assertEquals(emptyList<String>(), server.requests)
+    }
 
     @Test
     fun `a service call whose connection broke after sending is not sent again`() {

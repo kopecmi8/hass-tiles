@@ -25,6 +25,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +37,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.HaCommands
@@ -112,6 +114,7 @@ private val SWITCH_DOMAINS = setOf("light", "switch", "fan", "input_boolean", "a
 private fun ControlSheet(item: WidgetItem, openHa: Intent?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val states by StateRepository.states.collectAsState()
+    val server by remember { Settings.serverFlow(context) }.collectAsState(initial = null)
     val state = states[item.entityId]
     val p = EntityPresenter.present(context, item, state)
     val call: (String, String, JsonObject) -> Unit = { domain, service, data ->
@@ -153,6 +156,20 @@ private fun ControlSheet(item: WidgetItem, openHa: Intent?, onDismiss: () -> Uni
                 }
             }
             Spacer(Modifier.height(24.dp))
+
+            if (server?.tokenRejected == true) {
+                // Controls would only flip back: say why, and where to fix it.
+                Text(
+                    stringResource(R.string.error_token_rejected_saved),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                TextButton(onClick = {
+                    context.startActivity(MainActivity.editServerIntent(context))
+                    onDismiss()
+                }) { Text(stringResource(R.string.token_rejected_new)) }
+                Spacer(Modifier.height(16.dp))
+            }
 
             if (state != null && state.state != "unavailable") {
                 Controls(state, call)

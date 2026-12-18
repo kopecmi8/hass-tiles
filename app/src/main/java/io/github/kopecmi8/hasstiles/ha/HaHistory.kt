@@ -22,6 +22,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import java.io.IOException
 import java.time.Instant
 import java.time.OffsetDateTime
 
@@ -47,7 +48,7 @@ object HaHistory {
 
     /**
      * Hourly statistics between [start] and [end]; empty when the sensor has none, null when they
-     * couldn't be fetched.
+     * couldn't be fetched. Throws [HaException.Unauthorized] when HA rejected the token.
      */
     suspend fun statistics(server: ServerSettings, entityId: String, start: Instant, end: Instant): List<HistoryPoint>? {
         val result = request(server, buildJsonObject {
@@ -70,10 +71,21 @@ object HaHistory {
 
     private fun parseTime(iso: String): Long? = runCatching { OffsetDateTime.parse(iso).toInstant().toEpochMilli() }.getOrNull()
 
-    /** Sends one command over a short-lived WebSocket and returns its result, or null on any failure. */
+    /**
+     * Sends one command over a short-lived WebSocket and returns its result, or null on any
+     * failure but a rejected token, which throws [HaException.Unauthorized].
+     */
     private suspend fun request(server: ServerSettings, command: JsonObject): JsonElement? = withTimeoutOrNull(15_000) {
-        val baseUrl = runCatching { HaEndpoint.resolve(server) }.getOrNull() ?: return@withTimeoutOrNull null
+        if (server.tokenRejected) throw HaException.Unauthorized()
+        val baseUrl = try {
+            HaEndpoint.resolve(server)
+        } catch (e: HaException.Unauthorized) {
+            throw e
+        } catch (e: IOException) {
+            return@withTimeoutOrNull null
+        }
         val result = CompletableDeferred<JsonElement?>()
+        var rejected = false
         val listener = object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val msg = runCatching { HaJson.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return
@@ -83,7 +95,10 @@ object HaHistory {
                         put("access_token", server.token)
                     }.toString())
                     "auth_ok" -> webSocket.send(JsonObject(command + ("id" to JsonPrimitive(1))).toString())
-                    "auth_invalid" -> result.complete(null)
+                    "auth_invalid" -> {
+                        rejected = true
+                        result.complete(null)
+                    }
                     "result" -> {
                         val ok = (msg["success"] as? JsonPrimitive)?.booleanOrNull == true
                         if (!ok) Log.i(TAG, "${command.string("type")} failed: ${msg["error"]}")
@@ -102,10 +117,16 @@ object HaHistory {
             }
         }
         val socket = HaHttp.client.newWebSocket(Request.Builder().url(webSocketUrl(baseUrl)).build(), listener)
-        try {
+        val answer = try {
             result.await()
         } finally {
             socket.close(1000, null)
         }
+        if (rejected) {
+            // Thrown, not null: falling back to the REST history would try the token once more.
+            TokenRejection.record(server)
+            throw HaException.Unauthorized()
+        }
+        answer
     }
 }

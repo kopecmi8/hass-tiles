@@ -60,7 +60,10 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                 if (backoff == INITIAL_BACKOFF) LiveStatus.CONNECTING else LiveStatus.RECONNECTING
             when (connectOnce(server, entityIds)) {
                 Outcome.AUTH_FAILED -> {
+                    // Stop here, and remember it: LiveUpdateService then doesn't connect again on
+                    // the next screen-on or network change, each of which would be another failed login.
                     LiveStatusHolder.status.value = LiveStatus.AUTH_FAILED
+                    TokenRejection.record(server)
                     return
                 }
                 Outcome.CLOSED_AFTER_CONNECT -> backoff = INITIAL_BACKOFF
@@ -78,6 +81,8 @@ class HaLiveConnection(private val scope: CoroutineScope) {
     private suspend fun connectOnce(server: ServerSettings, entityIds: Set<String>): Outcome {
         val baseUrl = try {
             HaEndpoint.resolve(server)
+        } catch (e: HaException.Unauthorized) {
+            return Outcome.AUTH_FAILED
         } catch (e: IOException) {
             Log.i(TAG, "No address reachable: ${e.message}")
             return Outcome.FAILED
@@ -90,7 +95,15 @@ class HaLiveConnection(private val scope: CoroutineScope) {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val msg = runCatching { HaJson.parseToJsonElement(text) as JsonObject }
                     .getOrNull() ?: return
-                when (msg.string("type")) {
+                val type = msg.string("type")
+                if (TokenRules.isRejection(type)) {
+                    authFailed = true
+                    webSocket.close(1000, null)
+                    // Decided now: whatever holds the socket open after this changes nothing.
+                    finish()
+                    return
+                }
+                when (type) {
                     "auth_required" -> webSocket.send(buildJsonObject {
                         put("type", "auth")
                         put("access_token", server.token)
@@ -106,11 +119,6 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                         }.toString())
                     }
 
-                    "auth_invalid" -> {
-                        authFailed = true
-                        webSocket.close(1000, null)
-                    }
-
                     "event" -> if ((msg["id"] as? JsonPrimitive)?.intOrNull == SUBSCRIPTION_ID) {
                         (msg["event"] as? JsonObject)?.let(::applyEntityEvent)
                     }
@@ -124,6 +132,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = finish()
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Log.i(TAG, "WebSocket failure: ${t.message}")
+                if (TokenRules.isRejectedHandshake(response?.code)) authFailed = true
                 finish()
             }
 
