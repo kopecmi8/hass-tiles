@@ -1,0 +1,4 @@
+• A revoked token is shown on the widget and in the app, and the app stops sending it.
+• Home addresses by name (homeassistant, .lan, .home.arpa) are checked before the token goes there; save the server settings once more at home.
+• A slow Home Assistant no longer gets a command twice or makes the app "not responding".
+• Older launchers: a new widget is 4×2 and wide widgets show two columns.

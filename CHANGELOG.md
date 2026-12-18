@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.6
+
+- A revoked or deleted token is now plain to see: the widget says so and opens the server settings, and the app explains how to make a new one. The app stops sending a rejected token, so Home Assistant doesn't ban the phone's address for failed logins; **Try again** makes one attempt.
+- Home addresses by name, like `http://homeassistant:8123` or ones ending in `.home.arpa`, `.lan` or `.fritz.box`, are now checked over the network before the token goes there, like IP addresses already were. If you saved such an address before, save the server settings once more while at home.
+- A tap on the widget never sends the command twice when Home Assistant answers slowly, and a slow answer no longer makes Android report that Hass Tiles isn't responding.
+- On older and narrower launchers (Android 8 to 11, Huawei and others) a new widget is 4×2 and a wider one shows its tiles in two columns.
+
 ## v0.2.5
 
 - Safer token entry:
