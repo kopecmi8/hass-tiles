@@ -100,17 +100,26 @@ class LiveUpdateService : Service() {
                 HaEndpoint.networkChanges,
                 ::Desired,
             ).distinctUntilChanged().collect { desired ->
-                when {
-                    !desired.enabled || !desired.server.isConfigured || desired.entityIds.isEmpty() -> {
+                val action = TokenRules.liveAction(
+                    desired.server, desired.enabled, hasEntities = desired.entityIds.isNotEmpty(), screenOn = desired.screenOn,
+                )
+                when (action) {
+                    TokenRules.LiveAction.STOP -> {
                         connection.stop()
                         LiveStatusHolder.status.value = LiveStatus.OFF
                         stopSelf()
                     }
-                    !desired.screenOn -> {
+                    // The token was rejected: no connection until a new one is saved or the user
+                    // asks to try again. The service stays, like when paused, to connect then.
+                    TokenRules.LiveAction.BLOCKED -> {
+                        connection.stop()
+                        LiveStatusHolder.status.value = LiveStatus.AUTH_FAILED
+                    }
+                    TokenRules.LiveAction.PAUSE -> {
                         connection.stop()
                         LiveStatusHolder.status.value = LiveStatus.PAUSED
                     }
-                    else -> connection.start(desired.server, desired.entityIds)
+                    TokenRules.LiveAction.CONNECT -> connection.start(desired.server, desired.entityIds)
                 }
             }
         }

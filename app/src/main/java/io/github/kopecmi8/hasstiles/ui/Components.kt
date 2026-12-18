@@ -101,7 +101,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     val home = Settings.normalizeUrl(homeUrl)
     val remote = Settings.normalizeUrl(remoteUrl, defaultScheme = "https")
     val addressChanged = ServerFormRules.addressChanged(existing, home, remote)
-    val keepsToken = existing?.isConfigured == true && !addressChanged && !tokenLost
+    // A token Home Assistant rejected is no use to keep: the form asks for a new one.
+    val keepsToken = existing?.isConfigured == true && !existing.tokenRejected && !addressChanged && !tokenLost
 
     val activity = LocalActivity.current
     DisposableEffect(activity) {
@@ -153,6 +154,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             supportingText = when {
                 clipboardCleared && token.isNotBlank() -> ({ Text(stringResource(R.string.server_token_clipboard_cleared)) })
                 tokenLost -> ({ Text(stringResource(R.string.server_token_lost), color = MaterialTheme.colorScheme.error) })
+                existing?.tokenRejected == true && token.isBlank() ->
+                    ({ Text(stringResource(R.string.server_token_rejected), color = MaterialTheme.colorScheme.error) })
                 existing?.isConfigured == true && addressChanged && token.isBlank() ->
                     ({ Text(stringResource(R.string.server_token_reenter), color = MaterialTheme.colorScheme.error) })
                 else -> null

@@ -38,6 +38,7 @@ object HaRegistry {
      * non-admin users may call too). Returns null if that doesn't work; callers then do without.
      */
     suspend fun load(server: ServerSettings): Map<String, RegistryInfo>? = withTimeoutOrNull(10_000) {
+        if (server.tokenRejected) return@withTimeoutOrNull null
         val baseUrl = runCatching { HaEndpoint.resolve(server) }.getOrNull() ?: return@withTimeoutOrNull null
         val result = CompletableDeferred<JsonObject?>()
         val listener = object : WebSocketListener() {
@@ -52,7 +53,10 @@ object HaRegistry {
                         put("id", 1)
                         put("type", "config/entity_registry/list_for_display")
                     }.toString())
-                    "auth_invalid" -> result.complete(null)
+                    "auth_invalid" -> {
+                        TokenRejection.report(server)
+                        result.complete(null)
+                    }
                     "result" -> result.complete(msg["result"] as? JsonObject)
                 }
             }

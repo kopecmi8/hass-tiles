@@ -99,6 +99,8 @@ object HaEndpoint {
 
     /** The address to use now; probes the candidates when none is known yet. */
     suspend fun resolve(server: ServerSettings): String = mutex.withLock {
+        // Another request probed while this one waited for the lock, and HA rejected the token.
+        if (TokenRejection.isKnownRejected(server.token)) throw HaException.Unauthorized()
         _active.value?.takeIf { activeFor == server }?.let { return it.url }
         var lastError: IOException? = null
         for (candidate in candidates(server)) {
@@ -107,6 +109,11 @@ object HaEndpoint {
                 _active.value = candidate
                 activeFor = server
                 return candidate.url
+            } catch (e: HaException.Unauthorized) {
+                // Home Assistant is there and rejected the token: another address would only be
+                // one more failed login.
+                TokenRejection.record(server)
+                throw e
             } catch (e: IOException) {
                 lastError = e
             }
@@ -207,14 +214,21 @@ object HaEndpoint {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 
-    /** Home Assistant answers /api/ with 200, or 401 for a bad token; anything else is not it. */
+    /**
+     * Home Assistant answers /api/ with 200, or 401 for a bad token ([HaException.Unauthorized]);
+     * anything else is not it.
+     */
     private suspend fun probe(baseUrl: String, token: String) = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("$baseUrl/api/")
             .header("Authorization", "Bearer $token")
             .build()
         probeClient.newCall(request).execute().use { response ->
-            if (response.code != 200 && response.code != 401) throw IOException("Not Home Assistant: HTTP ${response.code}")
+            when (TokenRules.ofHttp(response.code)) {
+                null -> if (response.code != 200) throw IOException("Not Home Assistant: HTTP ${response.code}")
+                HaFailure.TOKEN_REJECTED -> throw HaException.Unauthorized()
+                else -> throw IOException("Not Home Assistant: HTTP ${response.code}")
+            }
         }
     }
 }

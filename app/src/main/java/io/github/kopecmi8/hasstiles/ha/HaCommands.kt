@@ -34,6 +34,10 @@ object HaCommands {
     ): Boolean {
         val server = Settings.server(context)
         if (!server.isConfigured) return false
+        if (server.tokenRejected) {
+            TokenRejection.tellUser(context)
+            return false
+        }
         val before = StateRepository.states.value[entityId]
         val shown = if (optimistic != null && before != null) optimistic(before) else null
         if (shown != null) {
@@ -48,6 +52,8 @@ object HaCommands {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "$domain.$service failed for $entityId: ${e.message}")
+            // Otherwise the tile just flips back, and nothing says why.
+            if (TokenRules.of(e) == HaFailure.TOKEN_REJECTED) TokenRejection.tellUser(context)
             if (shown != null && before != null) {
                 StateRepository.change(entityId) { current -> rolledBack(current, shown, before) }
                 afterLocalChange()

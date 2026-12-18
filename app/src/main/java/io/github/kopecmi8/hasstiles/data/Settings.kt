@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.kopecmi8.hasstiles.ha.TokenRejection
+import io.github.kopecmi8.hasstiles.ha.TokenRules
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -26,6 +28,11 @@ data class ServerSettings(
     val remoteUrl: String = "",
     val token: String,
     val homeUuid: String = "",
+    /**
+     * Home Assistant rejected [token] (deleted, revoked): nothing is sent with it until the user
+     * saves a new one or asks to try again. See [io.github.kopecmi8.hasstiles.ha.TokenRules].
+     */
+    val tokenRejected: Boolean = false,
 ) {
     /** What the user entered, or Home Assistant's default address when that is empty. */
     val effectiveHomeUrl: String get() = homeUrl.ifBlank { DEFAULT_HOME_URL }
@@ -57,6 +64,9 @@ object Settings {
     internal val KEY_TOKEN = stringPreferencesKey("token_encrypted")
     internal val KEY_LIVE = booleanPreferencesKey("live_updates")
 
+    /** The stored (encrypted) token as it was when Home Assistant rejected it. */
+    internal val KEY_TOKEN_REJECTED = stringPreferencesKey("token_rejected")
+
     fun serverFlow(context: Context): Flow<ServerSettings> =
         context.applicationContext.settingsStore.data
             .map { prefs ->
@@ -65,6 +75,7 @@ object Settings {
                     remoteUrl = prefs[KEY_REMOTE_URL].orEmpty(),
                     token = prefs[KEY_TOKEN]?.let(TokenCipher::decrypt).orEmpty(),
                     homeUuid = prefs[KEY_HOME_UUID].orEmpty(),
+                    tokenRejected = TokenRules.isRejected(prefs[KEY_TOKEN], prefs[KEY_TOKEN_REJECTED]),
                 )
             }
             .distinctUntilChanged()
@@ -73,12 +84,29 @@ object Settings {
 
     suspend fun saveServer(context: Context, server: ServerSettings) {
         val encrypted = TokenCipher.encrypt(server.token)
+        TokenRejection.forget()
         context.applicationContext.settingsStore.edit {
             it[KEY_URL] = server.homeUrl
             it[KEY_REMOTE_URL] = server.remoteUrl
             it[KEY_HOME_UUID] = server.homeUuid
             it[KEY_TOKEN] = encrypted
+            // Saving checked the token with Home Assistant first.
+            it.remove(KEY_TOKEN_REJECTED)
         }
+    }
+
+    /** Marks the stored token as rejected, if it is still [token]. */
+    suspend fun markTokenRejected(context: Context, token: String) {
+        context.applicationContext.settingsStore.edit { prefs ->
+            val stored = prefs[KEY_TOKEN] ?: return@edit
+            if (TokenCipher.decrypt(stored) == token) prefs[KEY_TOKEN_REJECTED] = stored
+        }
+    }
+
+    /** The user asks to try the stored token once more. */
+    suspend fun clearTokenRejected(context: Context) {
+        TokenRejection.forget()
+        context.applicationContext.settingsStore.edit { it.remove(KEY_TOKEN_REJECTED) }
     }
 
     fun liveUpdatesFlow(context: Context): Flow<Boolean> =
