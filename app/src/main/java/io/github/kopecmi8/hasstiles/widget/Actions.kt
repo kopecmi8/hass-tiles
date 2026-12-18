@@ -7,6 +7,7 @@ import androidx.glance.appwidget.action.ActionCallback
 import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
 import io.github.kopecmi8.hasstiles.ha.RefreshWorker
+import kotlinx.coroutines.withTimeoutOrNull
 
 object ActionKeys {
     val entity = ActionParameters.Key<String>("entity")
@@ -26,11 +27,21 @@ class ServiceAction : ActionCallback {
         LiveUpdateService.start(context)
 
         val optimisticState = parameters[ActionKeys.optimistic]
-        HaCommands.call(
-            context, entityId, domain, service,
+        val app = context.applicationContext
+        val call = HaCommands.launch(
+            app, entityId, domain, service,
             optimistic = optimisticState?.let { state -> { it.copy(state = state) } },
-            afterLocalChange = { HassTilesWidget().update(context, glanceId) },
+            afterLocalChange = { HassTilesWidget().update(app, glanceId) },
         )
+        // Glance runs this inside a broadcast that lasts until it returns, and Android reports the
+        // app as not responding after 10 s; a slow device keeps a call waiting up to the 20 s read
+        // timeout. So the call runs in HaCommands' own scope and the broadcast waits for it only a
+        // while: a usual answer still arrives while the broadcast keeps the app in the foreground.
+        withTimeoutOrNull(BROADCAST_WAIT_MS) { call.join() }
+    }
+
+    private companion object {
+        const val BROADCAST_WAIT_MS = 5_000L
     }
 }
 

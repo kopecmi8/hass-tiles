@@ -8,6 +8,7 @@ import io.github.kopecmi8.hasstiles.data.StateRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -71,9 +72,10 @@ object HaCommands {
         service: String,
         data: JsonObject = JsonObject(emptyMap()),
         optimistic: ((EntityState) -> EntityState)? = null,
-    ) {
+        afterLocalChange: suspend () -> Unit = {},
+    ): Job {
         val app = context.applicationContext
-        scope.launch { call(app, entityId, domain, service, data, optimistic) }
+        return scope.launch { call(app, entityId, domain, service, data, optimistic, afterLocalChange) }
     }
 
     /** Fetches one entity, so a screen opened from the widget shows its state as it is now. */
