@@ -16,8 +16,16 @@ import kotlin.math.roundToInt
 
 /** What a tap on a tile does. */
 sealed interface TapAction {
-    /** Calls a Home Assistant service; [optimisticState] is shown before HA confirms. */
-    data class Service(val domain: String, val service: String, val optimisticState: String? = null) : TapAction
+    /**
+     * Calls a Home Assistant service; [optimisticState] is shown before HA confirms. [entityIds]
+     * are the entities to call it on when they aren't just the tile's own: a room's lights.
+     */
+    data class Service(
+        val domain: String,
+        val service: String,
+        val optimisticState: String? = null,
+        val entityIds: List<String>? = null,
+    ) : TapAction
     data object OpenApp : TapAction
 }
 

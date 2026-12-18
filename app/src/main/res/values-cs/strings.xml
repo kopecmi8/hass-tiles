@@ -180,4 +180,23 @@
     <string name="control_locate">Najít</string>
     <string name="control_clean_spot">Bodový úklid</string>
     <string name="control_fan_speed">Výkon sání</string>
+
+    <!-- Místnosti -->
+    <string name="room">Místnost</string>
+    <string name="room_new">Nová místnost</string>
+    <string name="room_add">Přidat místnost</string>
+    <string name="room_add_help">Dlaždice, která shrne víc entit a po klepnutí je ukáže</string>
+    <string name="room_lights_off">Zhasnuto</string>
+    <plurals name="room_lights_on">
+        <item quantity="one">%1$d svítí</item>
+        <item quantity="few">%1$d svítí</item>
+        <item quantity="many">%1$d svítí</item>
+        <item quantity="other">%1$d svítí</item>
+    </plurals>
+    <string name="room_from_area">Předvyplnit z oblasti v Home Assistantu</string>
+    <string name="room_members">V místnosti</string>
+    <string name="room_members_empty">Zatím nic. Vyber oblast výše nebo přidej entity ze seznamu níže.</string>
+    <string name="room_search">Hledat entitu do místnosti</string>
+    <string name="room_name_required">Pojmenuj místnost</string>
+    <string name="back">Zpět</string>
 </resources>

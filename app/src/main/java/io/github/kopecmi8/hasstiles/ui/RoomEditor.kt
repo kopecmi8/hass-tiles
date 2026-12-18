@@ -1,0 +1,244 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.Area
+import io.github.kopecmi8.hasstiles.ha.Registry
+import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+import io.github.kopecmi8.hasstiles.widget.MdiIcons
+import io.github.kopecmi8.hasstiles.widget.RoomPresenter
+
+/**
+ * Edits a room, or makes a new one when [initial] is null: its name, icon and entities. An area
+ * from Home Assistant fills them in; after that the list is the user's own, to change as they like.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RoomEditor(
+    initial: WidgetItem?,
+    all: List<EntityState>?,
+    registry: Registry,
+    onCancel: () -> Unit,
+    onSave: (WidgetItem) -> Unit,
+) {
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
+    var icon by remember { mutableStateOf(initial?.icon.orEmpty()) }
+    val members = remember { mutableStateListOf(*initial?.members.orEmpty().toTypedArray()) }
+    var query by remember { mutableStateOf("") }
+    var triedToSave by remember { mutableStateOf(false) }
+    val states by StateRepository.states.collectAsState()
+    val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
+
+    val searchable = remember(all) { all.orEmpty().map(::SearchEntry) }
+    val candidates = remember(searchable, query, registry) { rankCandidates(searchable, query, registry) }
+    val searching = query.isNotBlank()
+    val listState = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(query) { listState.scrollToItem(0) }
+    BackHandler(onBack = onCancel)
+
+    fun fillFrom(area: Area) {
+        if (name.isBlank()) name = area.name
+        if (icon.isBlank()) area.icon?.let { icon = it }
+        val byId = all.orEmpty().associateBy { it.entityId }
+        // Config, diagnostic and hidden entities stay out, like HA's own area page; things to
+        // control come first, then sensors.
+        registry.entitiesIn(area.id)
+            .mapNotNull { byId[it] }
+            .filter { entityTier(it, registry.entities[it.entityId]) < 2 }
+            .sortedWith(compareBy({ entityTier(it, registry.entities[it.entityId]) }, { it.friendlyName.lowercase() }))
+            .forEach { if (it.entityId !in members) members.add(it.entityId) }
+    }
+
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onCancel) { MdiIcon("arrow-left", stringResource(R.string.back)) }
+            Text(
+                if (initial == null) stringResource(R.string.room_new) else stringResource(R.string.room),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text(stringResource(R.string.room_search)) },
+            leadingIcon = { MdiIcon("magnify", null) },
+            trailingIcon = if (query.isNotEmpty()) {
+                { IconButton(onClick = { query = "" }) { MdiIcon("close", stringResource(R.string.cancel)) } }
+            } else {
+                null
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
+            if (!searching) item(key = "name") {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.item_name)) },
+                        isError = triedToSave && name.isBlank(),
+                        supportingText = if (triedToSave && name.isBlank()) {
+                            { Text(stringResource(R.string.room_name_required)) }
+                        } else {
+                            null
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = icon,
+                        onValueChange = { icon = it },
+                        label = { Text(stringResource(R.string.item_icon)) },
+                        placeholder = { Text("mdi:${RoomPresenter.DEFAULT_ICON}") },
+                        leadingIcon = { MdiIcon(if (iconValid && icon.isNotBlank()) icon.trim() else RoomPresenter.DEFAULT_ICON, null) },
+                        isError = !iconValid,
+                        supportingText = { Text(stringResource(if (iconValid) R.string.item_icon_help else R.string.item_icon_unknown)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            if (!searching && registry.areas.isNotEmpty()) item(key = "areas") {
+                Column {
+                    SectionHeader(stringResource(R.string.room_from_area))
+                    FlowRow(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        registry.areas.forEach { area ->
+                            AssistChip(
+                                onClick = { fillFrom(area) },
+                                label = { Text(area.name) },
+                                leadingIcon = area.icon?.let { { MdiIcon(it, null, size = 18.dp) } },
+                            )
+                        }
+                    }
+                }
+            }
+            if (!searching) item(key = "members_header") { SectionHeader(stringResource(R.string.room_members)) }
+            if (!searching && members.isEmpty()) item(key = "members_empty") {
+                Text(
+                    stringResource(R.string.room_members_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            if (!searching) items(members.toList(), key = { "member_$it" }) { entityId ->
+                val p = EntityPresenter.present(context, WidgetItem(entityId), states[entityId])
+                ListItem(
+                    leadingContent = { TileIcon(p) },
+                    headlineContent = { Text(p.name, maxLines = 2) },
+                    supportingContent = { Text(p.stateText, maxLines = 1) },
+                    trailingContent = {
+                        IconButton(onClick = { members.remove(entityId) }) { MdiIcon("close", stringResource(R.string.remove)) }
+                    },
+                )
+            }
+            if (!searching) item(key = "all_header") { SectionHeader(stringResource(R.string.configure_add)) }
+            when {
+                all == null -> item(key = "loading") {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+                candidates.isEmpty() -> item(key = "no_results") {
+                    Text(
+                        stringResource(R.string.configure_no_results, query.trim()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+                else -> items(candidates, key = { "all_" + it.entityId }) { entity ->
+                    val p = EntityPresenter.present(context, WidgetItem(entity.entityId), entity)
+                    val added = entity.entityId in members
+                    ListItem(
+                        modifier = Modifier.clickable {
+                            if (added) members.remove(entity.entityId) else members.add(entity.entityId)
+                            if (searching) {
+                                query = ""
+                                focusManager.clearFocus()
+                                keyboard?.hide()
+                            }
+                        },
+                        leadingContent = { TileIcon(p) },
+                        headlineContent = { Text(p.name, maxLines = 2) },
+                        supportingContent = { Text("${entity.entityId} · ${p.stateText}", maxLines = 1) },
+                        trailingContent = if (added) {
+                            { MdiIcon("check-circle", stringResource(R.string.room_members), tint = MaterialTheme.colorScheme.primary) }
+                        } else {
+                            null
+                        },
+                    )
+                }
+            }
+        }
+        if (!WindowInsets.isImeVisible) HorizontalDivider()
+        if (!WindowInsets.isImeVisible) Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+            Button(
+                enabled = iconValid && members.isNotEmpty(),
+                onClick = {
+                    triedToSave = true
+                    if (name.isBlank()) return@Button
+                    val iconValue = icon.trim().ifBlank { null }
+                    onSave(
+                        initial?.copy(name = name.trim(), icon = iconValue, members = members.toList())
+                            ?: WidgetItem.room(name.trim(), iconValue, members.toList())
+                    )
+                },
+            ) { Text(stringResource(R.string.save)) }
+        }
+    }
+}

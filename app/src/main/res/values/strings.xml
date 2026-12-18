@@ -179,4 +179,21 @@
     <string name="control_locate">Locate</string>
     <string name="control_clean_spot">Clean spot</string>
     <string name="control_fan_speed">Fan speed</string>
+
+    <!-- Rooms -->
+    <string name="room">Room</string>
+    <string name="room_new">New room</string>
+    <string name="room_add">Add a room</string>
+    <string name="room_add_help">A tile that sums up several entities and opens them</string>
+    <string name="room_lights_off">Lights off</string>
+    <plurals name="room_lights_on">
+        <item quantity="one">%1$d light on</item>
+        <item quantity="other">%1$d lights on</item>
+    </plurals>
+    <string name="room_from_area">Fill in from a Home Assistant area</string>
+    <string name="room_members">In the room</string>
+    <string name="room_members_empty">Nothing yet. Pick an area above or add entities from the list below.</string>
+    <string name="room_search">Search entities to add to the room</string>
+    <string name="room_name_required">Give the room a name</string>
+    <string name="back">Back</string>
 </resources>

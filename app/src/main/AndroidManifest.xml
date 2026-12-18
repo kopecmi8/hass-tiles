@@ -53,6 +53,15 @@
             android:taskAffinity=""
             android:theme="@style/Theme.HassTiles.Sheet" />
 
+        <!-- A room's entities, in a sheet over the home screen; opened from a room tile. -->
+        <activity
+            android:name=".ui.RoomControlActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.HassTiles.Sheet" />
+
         <receiver
             android:name=".widget.HassTilesWidgetReceiver"
             android:exported="true">

@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -31,25 +32,44 @@ object HaCommands {
         data: JsonObject = JsonObject(emptyMap()),
         optimistic: ((EntityState) -> EntityState)? = null,
         afterLocalChange: suspend () -> Unit = {},
+    ): Boolean = call(context, listOf(entityId), domain, service, data, optimistic, afterLocalChange)
+
+    /**
+     * [call] for several entities at once, in one service call: a room's lights, say. [optimistic]
+     * applies to each of them.
+     */
+    suspend fun call(
+        context: Context,
+        entityIds: List<String>,
+        domain: String,
+        service: String,
+        data: JsonObject = JsonObject(emptyMap()),
+        optimistic: ((EntityState) -> EntityState)? = null,
+        afterLocalChange: suspend () -> Unit = {},
     ): Boolean {
+        if (entityIds.isEmpty()) return false
         val server = Settings.server(context)
         if (!server.isConfigured) return false
-        val before = StateRepository.states.value[entityId]
-        val shown = if (optimistic != null && before != null) optimistic(before) else null
-        if (shown != null) {
-            StateRepository.upsert(shown)
+        val before = entityIds.mapNotNull { StateRepository.states.value[it] }
+        val shown = if (optimistic != null) before.map(optimistic) else emptyList()
+        if (shown.isNotEmpty()) {
+            StateRepository.upsertAll(shown)
             afterLocalChange()
         }
         return try {
-            val body = JsonObject(data + ("entity_id" to JsonPrimitive(entityId)))
+            val target = entityIds.singleOrNull()?.let(::JsonPrimitive)
+                ?: JsonArray(entityIds.map(::JsonPrimitive))
+            val body = JsonObject(data + ("entity_id" to target))
             StateRepository.upsertAll(HaRestClient(server).callService(domain, service, body))
             true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "$domain.$service failed for $entityId: ${e.message}")
-            if (shown != null && before != null) {
-                StateRepository.change(entityId) { current -> rolledBack(current, shown, before) }
+            Log.w(TAG, "$domain.$service failed for ${entityIds.joinToString()}: ${e.message}")
+            if (shown.isNotEmpty()) {
+                shown.zip(before).forEach { (shownState, beforeState) ->
+                    StateRepository.change(shownState.entityId) { current -> rolledBack(current, shownState, beforeState) }
+                }
                 afterLocalChange()
             }
             false
@@ -76,6 +96,20 @@ object HaCommands {
     ): Job {
         val app = context.applicationContext
         return scope.launch { call(app, entityId, domain, service, data, optimistic, afterLocalChange) }
+    }
+
+    /** Fire and forget for several entities, see the other [call]. */
+    fun launch(
+        context: Context,
+        entityIds: List<String>,
+        domain: String,
+        service: String,
+        data: JsonObject = JsonObject(emptyMap()),
+        optimistic: ((EntityState) -> EntityState)? = null,
+        afterLocalChange: suspend () -> Unit = {},
+    ): Job {
+        val app = context.applicationContext
+        return scope.launch { call(app, entityIds, domain, service, data, optimistic, afterLocalChange) }
     }
 
     /** Fetches one entity, so a screen opened from the widget shows its state as it is now. */
