@@ -1,0 +1,114 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ItemStyle
+import io.github.kopecmi8.hasstiles.data.TapMode
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+import io.github.kopecmi8.hasstiles.widget.MdiIcons
+
+/**
+ * An entity's own name, icon and what tapping it does, for an item on the widget or a room's
+ * member. [defaultName] shows what an empty name stands for.
+ */
+@Composable
+internal fun EditItemDialog(item: WidgetItem, defaultName: String, onDismiss: () -> Unit, onSave: (WidgetItem) -> Unit) {
+    var name by remember { mutableStateOf(item.name.orEmpty()) }
+    var icon by remember { mutableStateOf(item.icon.orEmpty()) }
+    var tap by remember { mutableStateOf(item.tapMode) }
+    val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
+    val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(item.entityId) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.item_name)) },
+                    placeholder = { Text(defaultName) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = icon,
+                    onValueChange = { icon = it },
+                    label = { Text(stringResource(R.string.item_icon)) },
+                    placeholder = { Text("mdi:sofa") },
+                    leadingIcon = if (iconValid && icon.isNotBlank()) ({ MdiIcon(icon.trim(), null) }) else null,
+                    isError = !iconValid,
+                    supportingText = { Text(stringResource(if (iconValid) R.string.item_icon_help else R.string.item_icon_unknown)) },
+                    singleLine = true,
+                )
+                if (hasQuick) {
+                    Column(Modifier.selectableGroup()) {
+                        Text(stringResource(R.string.item_tap), style = MaterialTheme.typography.labelLarge)
+                        listOf(
+                            TapMode.CONTROLS to R.string.item_tap_controls,
+                            TapMode.QUICK to R.string.item_tap_quick,
+                        ).forEach { (mode, label) ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .selectable(selected = tap == mode, role = Role.RadioButton) { tap = mode },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = tap == mode, onClick = null)
+                                Spacer(Modifier.width(12.dp))
+                                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                        if (item.style == ItemStyle.TILE) {
+                            Text(
+                                stringResource(R.string.item_tap_help),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = iconValid,
+                onClick = {
+                    onSave(
+                        item.copy(
+                            name = name.trim().ifBlank { null },
+                            icon = icon.trim().ifBlank { null },
+                        ).withTap(tap, hasQuick)
+                    )
+                },
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}

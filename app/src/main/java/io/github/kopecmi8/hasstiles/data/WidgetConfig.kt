@@ -28,8 +28,9 @@ enum class TapMode { CONTROLS, QUICK }
  * does the quick action straight away.
  *
  * A room is an item of its own: [entityId] starts with [ROOM_PREFIX] (no Home Assistant entity
- * does) and [members] are the entities the user put in it. Its tile sums them up, and tapping it,
- * chip or tile, opens a sheet with just those.
+ * does) and [members] are the entities the user put in it, in the order the room shows them. Its
+ * tile sums them up, and tapping it, chip or tile, opens a sheet with just those. [memberSettings]
+ * holds a member's own name, icon and tap, for the members that have any.
  */
 @Serializable
 data class WidgetItem(
@@ -39,6 +40,7 @@ data class WidgetItem(
     val icon: String? = null,
     val tap: TapMode? = null,
     val members: List<String> = emptyList(),
+    val memberSettings: Map<String, MemberSettings> = emptyMap(),
 ) {
     val isRoom: Boolean get() = entityId.startsWith(ROOM_PREFIX)
 
@@ -55,6 +57,20 @@ data class WidgetItem(
     fun withTap(mode: TapMode, hasQuickAction: Boolean): WidgetItem =
         copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
 
+    /** A member of this room as an item of its own, with its name, icon and tap. */
+    fun member(entityId: String): WidgetItem {
+        val settings = memberSettings[entityId]
+        return WidgetItem(entityId, name = settings?.name, icon = settings?.icon, tap = settings?.tap)
+    }
+
+    /** This room with [items] as its members, in that order; only their settings that differ are kept. */
+    fun withMembers(items: List<WidgetItem>): WidgetItem = copy(
+        members = items.map { it.entityId },
+        memberSettings = items.mapNotNull { m ->
+            MemberSettings(m.name, m.icon, m.tap).takeUnless { it.isDefault }?.let { m.entityId to it }
+        }.toMap(),
+    )
+
     companion object {
         /** Starts a room's id; a domain no Home Assistant integration uses. Never change it. */
         const val ROOM_PREFIX = "hasstiles_room."
@@ -62,6 +78,16 @@ data class WidgetItem(
         fun room(name: String, icon: String?, members: List<String>): WidgetItem =
             WidgetItem(ROOM_PREFIX + UUID.randomUUID().toString().take(8), name = name, icon = icon, members = members)
     }
+}
+
+/** A room member's own name, icon and tap; null follows Home Assistant, or the default tap. */
+@Serializable
+data class MemberSettings(
+    val name: String? = null,
+    val icon: String? = null,
+    val tap: TapMode? = null,
+) {
+    val isDefault: Boolean get() = name == null && icon == null && tap == null
 }
 
 @Serializable
@@ -121,6 +147,12 @@ object WidgetConfigStore {
     }
 
     suspend fun allEntityIds(context: Context): Set<String> = allEntityIdsFlow(context).first()
+
+    /** The room with [roomId] and the widget it is on, among the widgets on the home screen. */
+    suspend fun findRoom(context: Context, roomId: String): Pair<Int, WidgetItem>? =
+        placedConfigsFlow(context).first().firstNotNullOfOrNull { (appWidgetId, config) ->
+            config.items.firstOrNull { it.isRoom && it.entityId == roomId }?.let { appWidgetId to it }
+        }
 
     /** The widgets currently on the home screen with their settings, for the app's widget list. */
     fun placedConfigsFlow(context: Context): Flow<List<Pair<Int, WidgetConfig>>> {

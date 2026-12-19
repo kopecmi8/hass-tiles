@@ -5,6 +5,7 @@ import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.data.double
+import java.util.Locale
 
 /**
  * Sums a room up for its tile: how many of its lights are on, then its temperature and humidity,
@@ -67,6 +68,27 @@ object RoomPresenter {
         item.members.filter { id ->
             id.substringBefore('.') == "light" && states[id]?.state !in setOf("unavailable", "unknown")
         }
+
+    /**
+     * [member] as the room shows it: without its own name, the one Home Assistant gives it without
+     * the room's name in front, as Home Assistant's area cards do ("Kitchen ceiling light" in the
+     * Kitchen shows as "Ceiling light").
+     */
+    fun shownMember(roomName: String?, member: WidgetItem, state: EntityState?): WidgetItem =
+        if (member.name != null || state == null) member
+        else withoutRoomName(state.friendlyName, roomName).takeIf { it != state.friendlyName }
+            ?.let { member.copy(name = it) } ?: member
+
+    /** [name] without [roomName] and what separates them in front, if it starts with it as a whole word. */
+    internal fun withoutRoomName(name: String, roomName: String?): String {
+        val room = roomName?.trim().orEmpty()
+        if (room.isEmpty() || !name.startsWith(room, ignoreCase = true)) return name
+        val rest = name.substring(room.length)
+        // "Bed" doesn't take "Bedroom lamp" apart, and a name that is just the room's stays.
+        if (rest.isEmpty() || rest.first().isLetterOrDigit()) return name
+        val trimmed = rest.trimStart { !it.isLetterOrDigit() }
+        return if (trimmed.isEmpty()) name else trimmed.replaceFirstChar { it.titlecase(Locale.getDefault()) }
+    }
 
     /** Whether the room's icon does something: it has lights to switch. */
     fun hasQuickAction(item: WidgetItem): Boolean = item.members.any { it.startsWith("light.") }

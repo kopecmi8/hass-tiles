@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
@@ -69,7 +71,8 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * Edits a room, or makes a new one when [initial] is null: its name, icon and entities. An area
  * from Home Assistant fills them all in, replacing what was there; after that the list is the
  * user's own, to change and reorder (as the widget's list: by its handle or by holding a row) as
- * they like. The room sheet shows the entities in that order.
+ * they like. The room sheet shows the entities in that order. Tapping one gives it its own name,
+ * icon and tap, as on the widget.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,6 +87,8 @@ internal fun RoomEditor(
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
     var icon by remember { mutableStateOf(initial?.icon.orEmpty()) }
     val members = remember { mutableStateListOf(*initial?.members.orEmpty().toTypedArray()) }
+    val settings = remember { mutableStateMapOf<String, MemberSettings>().apply { putAll(initial?.memberSettings.orEmpty()) } }
+    var editingMember by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var triedToSave by remember { mutableStateOf(false) }
     // The area the room was last filled in from, shown selected.
@@ -110,6 +115,11 @@ internal fun RoomEditor(
     LaunchedEffect(query) { listState.scrollToItem(0) }
     BackHandler(onBack = onCancel)
 
+    fun memberItem(entityId: String): WidgetItem {
+        val s = settings[entityId]
+        return WidgetItem(entityId, name = s?.name, icon = s?.icon, tap = s?.tap)
+    }
+
     /**
      * Fills the room in from [area], replacing what was there: tapping another area starts over
      * instead of piling one area's entities onto another's.
@@ -127,6 +137,7 @@ internal fun RoomEditor(
             .sortedWith(compareBy({ entityTier(it, registry.entities[it.entityId]) }, { it.friendlyName.lowercase() }))
         members.clear()
         members.addAll(entities.map { it.entityId })
+        settings.clear()
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -208,13 +219,15 @@ internal fun RoomEditor(
             }
             if (!searching) itemsIndexed(members, key = { _, it -> "member_$it" }) { index, entityId ->
                 ReorderableItem(reorderState, key = "member_$entityId") { isDragging ->
-                    val p = EntityPresenter.present(context, WidgetItem(entityId), states[entityId])
+                    val state = states[entityId]
+                    val p = EntityPresenter.present(context, RoomPresenter.shownMember(name, memberItem(entityId), state), state)
                     val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
                     val moveUp = stringResource(R.string.move_up)
                     val moveDown = stringResource(R.string.move_down)
                     Surface(shadowElevation = elevation, tonalElevation = elevation) {
                         ListItem(
                             modifier = Modifier
+                                .clickable { editingMember = entityId }
                                 // Hold a row to drag it; the handle on the left drags at once.
                                 .longPressDraggableHandle(onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) })
                                 // Without dragging (e.g. with TalkBack): move up / down from the actions menu.
@@ -300,12 +313,26 @@ internal fun RoomEditor(
                     triedToSave = true
                     if (name.isBlank()) return@Button
                     val iconValue = icon.trim().ifBlank { null }
-                    onSave(
-                        initial?.copy(name = name.trim(), icon = iconValue, members = members.toList())
-                            ?: WidgetItem.room(name.trim(), iconValue, members.toList())
-                    )
+                    val room = initial?.copy(name = name.trim(), icon = iconValue)
+                        ?: WidgetItem.room(name.trim(), iconValue, emptyList())
+                    onSave(room.withMembers(members.map(::memberItem)))
                 },
             ) { Text(stringResource(R.string.save)) }
         }
+    }
+
+    editingMember?.let { entityId ->
+        val state = states[entityId]
+        EditItemDialog(
+            item = memberItem(entityId),
+            defaultName = RoomPresenter.shownMember(name, WidgetItem(entityId), state).name
+                ?: state?.friendlyName ?: entityId,
+            onDismiss = { editingMember = null },
+            onSave = { edited ->
+                val s = MemberSettings(edited.name, edited.icon, edited.tap)
+                if (s.isDefault) settings.remove(entityId) else settings[entityId] = s
+                editingMember = null
+            },
+        )
     }
 }

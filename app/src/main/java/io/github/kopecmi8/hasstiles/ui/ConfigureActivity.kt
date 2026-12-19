@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.ui
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,11 +16,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
@@ -29,9 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,7 +37,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -69,7 +64,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -82,18 +76,17 @@ import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
-import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
-import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.HaFailure
+import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.HaRestClient
-import io.github.kopecmi8.hasstiles.ha.TokenRules
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
 import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.ha.RegistryInfo
+import io.github.kopecmi8.hasstiles.ha.TokenRules
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
@@ -102,15 +95,20 @@ import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-/** Opens when a widget is added (and on "Reconfigure"): pick entities, their order and look. */
+/**
+ * Opens when a widget is added (and on "Reconfigure"): pick entities, their order and look. From a
+ * room's sheet it opens straight in that room's editor, and goes back to the sheet when done.
+ */
 class ConfigureActivity : ComponentActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var editRoom: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         appWidgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        editRoom = intent?.getStringExtra(EXTRA_EDIT_ROOM)
         // If the user backs out, the launcher must not add the widget.
         setResult(Activity.RESULT_CANCELED, resultIntent())
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -126,7 +124,7 @@ class ConfigureActivity : ComponentActivity() {
                 HassTilesTheme {
                     val serverFlow = remember { Settings.serverFlow(this@ConfigureActivity) }
                     val server by serverFlow.collectAsState(initial = null)
-                    ConfigureScreen(server, config, onSave = ::save)
+                    ConfigureScreen(server, config, editRoom, onSave = ::save, onCancelRoom = ::backToRoom)
                 }
             }
         }
@@ -144,19 +142,46 @@ class ConfigureActivity : ComponentActivity() {
                 HassTilesWidget().update(this@ConfigureActivity, glanceId)
             }
             setResult(Activity.RESULT_OK, resultIntent())
+            if (editRoom != null) backToRoom() else finish()
+        }
+    }
+
+    /** Back to the sheet of the room that was opened for editing, as it is saved now. */
+    private fun backToRoom() {
+        lifecycleScope.launch {
+            val room = WidgetConfigStore.get(this@ConfigureActivity, appWidgetId).items
+                .firstOrNull { it.entityId == editRoom }
+            room?.let { startActivity(RoomControlActivity.intent(this@ConfigureActivity, it)) }
             finish()
         }
+    }
+
+    companion object {
+        private const val EXTRA_EDIT_ROOM = "edit_room"
+
+        /** Opens straight in the editor of the room [roomId] on the widget [appWidgetId]. */
+        fun editRoomIntent(context: Context, appWidgetId: Int, roomId: String): Intent =
+            Intent(context, ConfigureActivity::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                .putExtra(EXTRA_EDIT_ROOM, roomId)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConfigureScreen(server: ServerSettings?, initial: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
+private fun ConfigureScreen(
+    server: ServerSettings?,
+    initial: WidgetConfig,
+    editRoom: String?,
+    onSave: (WidgetConfig) -> Unit,
+    onCancelRoom: () -> Unit,
+) {
     var editingServer by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.configure_title)) }) },
+        // Opened for a room, the room's editor has its own title.
+        topBar = { if (editRoom == null) TopAppBar(title = { Text(stringResource(R.string.configure_title)) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
@@ -171,7 +196,7 @@ private fun ConfigureScreen(server: ServerSettings?, initial: WidgetConfig, onSa
                     },
                     modifier = Modifier.padding(16.dp),
                 )
-                else -> EntityEditor(server, initial, onSave, onChangeServer = { editingServer = true })
+                else -> EntityEditor(server, initial, editRoom, onSave, onCancelRoom, onChangeServer = { editingServer = true })
             }
         }
     }
@@ -182,7 +207,9 @@ private fun ConfigureScreen(server: ServerSettings?, initial: WidgetConfig, onSa
 private fun EntityEditor(
     server: ServerSettings,
     initial: WidgetConfig,
+    editRoom: String?,
     onSave: (WidgetConfig) -> Unit,
+    onCancelRoom: () -> Unit,
     onChangeServer: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -195,7 +222,9 @@ private fun EntityEditor(
     var query by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Int?>(null) }
     // The room being edited: its index in items, or NEW_ROOM.
-    var editingRoom by remember { mutableStateOf<Int?>(null) }
+    // Opened from a room's sheet: that room's editor, which saves the widget as soon as it is done.
+    val roomOnly = remember { initial.items.indexOfFirst { it.isRoom && it.entityId == editRoom }.takeIf { it >= 0 } }
+    var editingRoom by remember { mutableStateOf(roomOnly) }
     val states by StateRepository.states.collectAsState()
     val scope = rememberCoroutineScope()
 
@@ -245,10 +274,10 @@ private fun EntityEditor(
             initial = items.getOrNull(index)?.takeIf { it.isRoom },
             all = all,
             registry = registry,
-            onCancel = { editingRoom = null },
+            onCancel = { if (roomOnly != null) onCancelRoom() else editingRoom = null },
             onSave = { room ->
                 if (index == NEW_ROOM || index !in items.indices) items.add(room) else items[index] = room
-                editingRoom = null
+                if (roomOnly != null) onSave(WidgetConfig(title.trim().ifBlank { null }, items.toList())) else editingRoom = null
             },
         )
         return
@@ -441,83 +470,6 @@ private fun EntityEditor(
             )
         }
     }
-}
-
-@Composable
-private fun EditItemDialog(item: WidgetItem, defaultName: String, onDismiss: () -> Unit, onSave: (WidgetItem) -> Unit) {
-    var name by remember { mutableStateOf(item.name.orEmpty()) }
-    var icon by remember { mutableStateOf(item.icon.orEmpty()) }
-    var tap by remember { mutableStateOf(item.tapMode) }
-    val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
-    val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(item.entityId) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.item_name)) },
-                    placeholder = { Text(defaultName) },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = icon,
-                    onValueChange = { icon = it },
-                    label = { Text(stringResource(R.string.item_icon)) },
-                    placeholder = { Text("mdi:sofa") },
-                    leadingIcon = if (iconValid && icon.isNotBlank()) ({ MdiIcon(icon.trim(), null) }) else null,
-                    isError = !iconValid,
-                    supportingText = { Text(stringResource(if (iconValid) R.string.item_icon_help else R.string.item_icon_unknown)) },
-                    singleLine = true,
-                )
-                if (hasQuick) {
-                    Column(Modifier.selectableGroup()) {
-                        Text(stringResource(R.string.item_tap), style = MaterialTheme.typography.labelLarge)
-                        listOf(
-                            TapMode.CONTROLS to R.string.item_tap_controls,
-                            TapMode.QUICK to R.string.item_tap_quick,
-                        ).forEach { (mode, label) ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .selectable(selected = tap == mode, role = Role.RadioButton) { tap = mode },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(selected = tap == mode, onClick = null)
-                                Spacer(Modifier.width(12.dp))
-                                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
-                            }
-                        }
-                        if (item.style == ItemStyle.TILE) {
-                            Text(
-                                stringResource(R.string.item_tap_help),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = iconValid,
-                onClick = {
-                    onSave(
-                        item.copy(
-                            name = name.trim().ifBlank { null },
-                            icon = icon.trim().ifBlank { null },
-                        ).withTap(tap, hasQuick)
-                    )
-                },
-            ) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
 }
 
 @Composable

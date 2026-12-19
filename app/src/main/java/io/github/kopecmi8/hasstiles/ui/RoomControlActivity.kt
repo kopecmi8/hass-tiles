@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -40,12 +41,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
+import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.TapMode
+import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
@@ -57,8 +62,9 @@ import kotlinx.coroutines.launch
 
 /**
  * A room in a sheet over the home screen, opened by tapping its tile: its summary with a switch
- * for all its lights, then each of its entities. Tapping one opens its own controls in the same
- * sheet; back returns to the room.
+ * for all its lights, then each of its entities, with their own names, icons and taps. Tapping one
+ * opens its own controls in the same sheet (or does its quick action, if set so); back returns to
+ * the room. The pencil opens the room's editor, which comes back here when done.
  */
 class RoomControlActivity : ComponentActivity() {
 
@@ -70,7 +76,7 @@ class RoomControlActivity : ComponentActivity() {
             finish()
             return
         }
-        val room = WidgetItem(id, name = intent.getStringExtra(EXTRA_NAME), icon = intent.getStringExtra(EXTRA_ICON), members = members)
+        val fromIntent = WidgetItem(id, name = intent.getStringExtra(EXTRA_NAME), icon = intent.getStringExtra(EXTRA_ICON), members = members)
 
         // Opening this is the user interacting with the app, so live updates may (re)start; they
         // bring the members' states. Fetch them too, for when live updates are off.
@@ -79,9 +85,23 @@ class RoomControlActivity : ComponentActivity() {
             lifecycleScope.launch { HaCommands.refresh(applicationContext, entityId) }
         }
 
-        setContent {
-            HassTilesTheme {
-                RoomSheet(room, onDismiss = ::finish)
+        // The saved room has its members' settings, and is current if the widget isn't redrawn yet.
+        lifecycleScope.launch {
+            val saved = WidgetConfigStore.findRoom(this@RoomControlActivity, id)
+            val room = saved?.second ?: fromIntent
+            setContent {
+                HassTilesTheme {
+                    RoomSheet(
+                        room,
+                        onDismiss = ::finish,
+                        onEdit = saved?.let { (appWidgetId, _) ->
+                            {
+                                startActivity(ConfigureActivity.editRoomIntent(this@RoomControlActivity, appWidgetId, id))
+                                finish()
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -108,8 +128,9 @@ class RoomControlActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RoomSheet(room: WidgetItem, onDismiss: () -> Unit) {
+private fun RoomSheet(room: WidgetItem, onDismiss: () -> Unit, onEdit: (() -> Unit)?) {
     val context = LocalContext.current
+    val states by StateRepository.states.collectAsState()
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
@@ -117,20 +138,20 @@ private fun RoomSheet(room: WidgetItem, onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         when (val entityId = opened) {
-            null -> RoomContent(room, onOpen = { opened = it })
+            null -> RoomContent(room, states, onOpen = { opened = it }, onEdit = onEdit)
             else -> {
                 BackHandler { opened = null }
                 val openHa = remember(entityId) { haMoreInfoIntent(context, entityId) }
-                EntityControlContent(WidgetItem(entityId), openHa, onDismiss, onBack = { opened = null })
+                val member = RoomPresenter.shownMember(room.name, room.member(entityId), states[entityId])
+                EntityControlContent(member, openHa, onDismiss, onBack = { opened = null })
             }
         }
     }
 }
 
 @Composable
-private fun RoomContent(room: WidgetItem, onOpen: (String) -> Unit) {
+private fun RoomContent(room: WidgetItem, states: Map<String, EntityState>, onOpen: (String) -> Unit, onEdit: (() -> Unit)?) {
     val context = LocalContext.current
-    val states by StateRepository.states.collectAsState()
     val p = RoomPresenter.present(context, room, states)
     val lights = RoomPresenter.switchableLights(room, states)
     val lightsOn = lights.filter { states[it]?.state == "on" }
@@ -143,9 +164,17 @@ private fun RoomContent(room: WidgetItem, onOpen: (String) -> Unit) {
             ) {
                 TileIcon(p, size = 48.dp)
                 Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(p.stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // A small pencil right after the name, away from the switch so it isn't hit by mistake.
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f, fill = false)) {
+                        Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(p.stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (onEdit != null) {
+                        IconButton(onClick = onEdit) {
+                            MdiIcon("pencil", stringResource(R.string.room_edit), size = 18.dp, tint = MaterialTheme.colorScheme.outline)
+                        }
+                    }
                 }
                 if (lights.isNotEmpty()) {
                     // All the room's lights: off when any is on, like the tile's icon.
@@ -168,31 +197,41 @@ private fun RoomContent(room: WidgetItem, onOpen: (String) -> Unit) {
             Spacer(Modifier.height(16.dp))
         }
         items(room.members, key = { it }) { entityId ->
-            MemberRow(entityId, states[entityId], onOpen = { onOpen(entityId) })
+            val state = states[entityId]
+            MemberRow(RoomPresenter.shownMember(room.name, room.member(entityId), state), state, onOpen = { onOpen(entityId) })
         }
     }
 }
 
-/** One of the room's entities: its icon does the quick action, the row opens its controls. */
+/**
+ * One of the room's entities: its icon does the quick action, the row opens its controls, or does
+ * the quick action too if the member is set so.
+ */
 @Composable
-private fun MemberRow(entityId: String, state: EntityState?, onOpen: () -> Unit) {
+private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Unit) {
     val context = LocalContext.current
-    val p: Presentation = EntityPresenter.present(context, WidgetItem(entityId), state)
+    val entityId = member.entityId
+    val p: Presentation = EntityPresenter.present(context, member, state)
     val quick = p.tap as? TapAction.Service
+    val runQuick = {
+        quick?.let {
+            HaCommands.launch(
+                context, entityId, it.domain, it.service,
+                optimistic = it.optimisticState?.let { s -> { e: EntityState -> e.copy(state = s) } },
+            )
+        }
+    }
     ListItem(
-        modifier = Modifier.clickable(onClick = onOpen).padding(horizontal = 8.dp),
+        modifier = Modifier
+            .clickable { if (member.tapMode == TapMode.QUICK && quick != null) runQuick() else onOpen() }
+            .padding(horizontal = 8.dp),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = {
             Box(
                 Modifier
                     .clip(CircleShape)
                     .let { m ->
-                        if (quick == null) m else m.clickable {
-                            HaCommands.launch(
-                                context, entityId, quick.domain, quick.service,
-                                optimistic = quick.optimisticState?.let { s -> { it.copy(state = s) } },
-                            )
-                        }
+                        if (quick == null) m else m.clickable { runQuick() }
                     },
             ) { TileIcon(p) }
         },

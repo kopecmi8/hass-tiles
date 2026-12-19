@@ -84,6 +84,28 @@ class WidgetConfigTest {
     }
 
     @Test
+    fun `a room's members keep their own name, icon and tap, and rooms saved by 0_3 read back`() {
+        val room = WidgetItem.room("Kitchen", null, emptyList()).withMembers(
+            listOf(
+                WidgetItem("light.a", name = "Ceiling", icon = "mdi:ceiling-light", tap = TapMode.QUICK),
+                WidgetItem("sensor.t"),
+            ),
+        )
+        assertEquals(listOf("light.a", "sensor.t"), room.members)
+        // Only members with settings of their own are kept there.
+        assertEquals(setOf("light.a"), room.memberSettings.keys)
+        assertEquals(WidgetItem("light.a", name = "Ceiling", icon = "mdi:ceiling-light", tap = TapMode.QUICK), room.member("light.a"))
+        assertEquals(WidgetItem("sensor.t"), room.member("sensor.t"))
+        val config = WidgetConfig(items = listOf(room))
+        assertEquals(config, decode(WidgetConfigStore.encode(config)))
+
+        val saved = """{"items":[{"entityId":"hasstiles_room.ab12cd34","name":"Kitchen","members":["light.a"]}]}"""
+        val old = decode(saved).items.single()
+        assertEquals(emptyMap<String, MemberSettings>(), old.memberSettings)
+        assertEquals(WidgetItem("light.a"), old.member("light.a"))
+    }
+
+    @Test
     fun `a room is told apart by its id and shows its members`() {
         val room = WidgetItem.room("Kitchen", null, listOf("light.a", "sensor.t"))
         assertEquals(true, room.isRoom)
