@@ -18,9 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -55,7 +55,8 @@ import io.github.kopecmi8.hasstiles.widget.RoomPresenter
 
 /**
  * Edits a room, or makes a new one when [initial] is null: its name, icon and entities. An area
- * from Home Assistant fills them in; after that the list is the user's own, to change as they like.
+ * from Home Assistant fills them all in, replacing what was there; after that the list is the
+ * user's own, to change as they like.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,6 +73,8 @@ internal fun RoomEditor(
     val members = remember { mutableStateListOf(*initial?.members.orEmpty().toTypedArray()) }
     var query by remember { mutableStateOf("") }
     var triedToSave by remember { mutableStateOf(false) }
+    // The area the room was last filled in from, shown selected.
+    var pickedArea by remember { mutableStateOf<String?>(null) }
     val states by StateRepository.states.collectAsState()
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
 
@@ -84,17 +87,23 @@ internal fun RoomEditor(
     LaunchedEffect(query) { listState.scrollToItem(0) }
     BackHandler(onBack = onCancel)
 
+    /**
+     * Fills the room in from [area], replacing what was there: tapping another area starts over
+     * instead of piling one area's entities onto another's.
+     */
     fun fillFrom(area: Area) {
-        if (name.isBlank()) name = area.name
-        if (icon.isBlank()) area.icon?.let { icon = it }
+        pickedArea = area.id
+        name = area.name
+        icon = area.icon.orEmpty()
         val byId = all.orEmpty().associateBy { it.entityId }
         // Config, diagnostic and hidden entities stay out, like HA's own area page; things to
         // control come first, then sensors.
-        registry.entitiesIn(area.id)
+        val entities = registry.entitiesIn(area.id)
             .mapNotNull { byId[it] }
             .filter { entityTier(it, registry.entities[it.entityId]) < 2 }
             .sortedWith(compareBy({ entityTier(it, registry.entities[it.entityId]) }, { it.friendlyName.lowercase() }))
-            .forEach { if (it.entityId !in members) members.add(it.entityId) }
+        members.clear()
+        members.addAll(entities.map { it.entityId })
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -155,7 +164,8 @@ internal fun RoomEditor(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         registry.areas.forEach { area ->
-                            AssistChip(
+                            FilterChip(
+                                selected = pickedArea == area.id,
                                 onClick = { fillFrom(area) },
                                 label = { Text(area.name) },
                                 leadingIcon = area.icon?.let { { MdiIcon(it, null, size = 18.dp) } },
