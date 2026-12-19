@@ -1,6 +1,7 @@
 package io.github.kopecmi8.hasstiles.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetConfigTest {
@@ -86,9 +87,12 @@ class WidgetConfigTest {
     @Test
     fun `a room's members keep their own name, icon and tap, and rooms saved by 0_3 read back`() {
         val room = WidgetItem.room("Kitchen", null, emptyList()).withMembers(
-            listOf(
-                WidgetItem("light.a", name = "Ceiling", icon = "mdi:ceiling-light", tap = TapMode.QUICK),
-                WidgetItem("sensor.t"),
+            listOf("light.a", "sensor.t"),
+            mapOf(
+                "light.a" to MemberSettings("Ceiling", "mdi:ceiling-light", TapMode.QUICK),
+                "sensor.t" to MemberSettings(),
+                // Settings of an entity no longer in the room go with it.
+                "light.gone" to MemberSettings(name = "Gone"),
             ),
         )
         assertEquals(listOf("light.a", "sensor.t"), room.members)
@@ -103,6 +107,34 @@ class WidgetConfigTest {
         val old = decode(saved).items.single()
         assertEquals(emptyMap<String, MemberSettings>(), old.memberSettings)
         assertEquals(WidgetItem("light.a"), old.member("light.a"))
+    }
+
+    @Test
+    fun `the room's switch takes its lights and the switches set to be in it, and nothing else`() {
+        val room = WidgetItem.room("Kitchen", null, emptyList()).withMembers(
+            listOf("light.main", "light.lamp", "switch.plug", "switch.fridge", "fan.f", "sensor.t"),
+            mapOf(
+                "light.lamp" to MemberSettings(roomSwitch = false),
+                "switch.plug" to MemberSettings(roomSwitch = true),
+                // Can't be in it, whatever is saved.
+                "sensor.t" to MemberSettings(roomSwitch = true),
+            ),
+        )
+        assertEquals(
+            listOf("light.main", "switch.plug"),
+            room.members.filter(room::inRoomSwitch),
+        )
+        val config = WidgetConfig(items = listOf(room))
+        assertEquals(config, decode(WidgetConfigStore.encode(config)))
+        // Saved only where set.
+        val json = WidgetConfigStore.encode(config)
+        assertEquals(setOf("light.lamp", "switch.plug", "sensor.t"), room.memberSettings.keys)
+        assertTrue(json, "\"roomSwitch\":false" in json)
+
+        // Members saved before this could be set keep their lights in the switch.
+        val saved = """{"items":[{"entityId":"hasstiles_room.ab12cd34","members":["light.a","switch.s"],"memberSettings":{"light.a":{"name":"A"}}}]}"""
+        val old = decode(saved).items.single()
+        assertEquals(listOf("light.a"), old.members.filter(old::inRoomSwitch))
     }
 
     @Test

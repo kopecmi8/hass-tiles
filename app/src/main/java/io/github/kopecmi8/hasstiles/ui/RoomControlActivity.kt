@@ -62,7 +62,7 @@ import kotlinx.coroutines.launch
 
 /**
  * A room in a sheet over the home screen, opened by tapping its tile: its summary with a switch
- * for all its lights, then each of its entities, with their own names, icons and taps. Tapping one
+ * for its lights (or the members set to be in it), then each of its entities, with their own names, icons and taps. Tapping one
  * opens its own controls in the same sheet (or does its quick action, if set so); back returns to
  * the room. The pencil opens the room's editor, which comes back here when done.
  */
@@ -157,8 +157,8 @@ private fun RoomSheet(room: WidgetItem, onDismiss: () -> Unit, onEdit: (() -> Un
 private fun RoomContent(room: WidgetItem, states: Map<String, EntityState>, onOpen: (String) -> Unit, onEdit: (() -> Unit)?) {
     val context = LocalContext.current
     val p = RoomPresenter.present(context, room, states)
-    val lights = RoomPresenter.switchableLights(room, states)
-    val lightsOn = lights.filter { states[it]?.state == "on" }
+    val switched = RoomPresenter.roomSwitched(room, states)
+    val switchedOn = RoomPresenter.roomSwitchedOn(room, states)
 
     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "header") {
@@ -182,18 +182,19 @@ private fun RoomContent(room: WidgetItem, states: Map<String, EntityState>, onOp
                         }
                     }
                 }
-                if (lights.isNotEmpty()) {
-                    // All the room's lights: off when any is on, like the tile's icon.
+                if (switched.isNotEmpty()) {
+                    // The room's lights, or those set to be in it: off when any is on, like the tile's icon.
                     Switch(
-                        checked = lightsOn.isNotEmpty(),
+                        checked = switchedOn.isNotEmpty(),
                         colors = SwitchDefaults.colors(
                             checkedTrackColor = Color(p.color),
                             checkedThumbColor = Color.White,
                             checkedBorderColor = Color.Transparent,
                         ),
                         onCheckedChange = { on ->
+                            val targets = if (on) switched else switchedOn
                             HaCommands.launch(
-                                context, if (on) lights else lightsOn, "light", if (on) "turn_on" else "turn_off",
+                                context, targets, RoomPresenter.switchDomain(targets), if (on) "turn_on" else "turn_off",
                                 optimistic = { it.copy(state = if (on) "on" else "off") },
                             )
                         },

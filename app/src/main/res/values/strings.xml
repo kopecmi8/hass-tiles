@@ -41,6 +41,10 @@
     <string name="item_tap_controls">Opens the controls</string>
     <string name="item_tap_quick">Toggles or runs it</string>
     <string name="item_tap_help">The icon always toggles or runs it.</string>
+    <string name="member_room_switch">Switched by the room\'s switch</string>
+    <string name="member_room_switch_help">The switch in the room\'s sheet, and the tile\'s icon when it switches the lights.</string>
+    <string name="member_in_room_switch">On the room\'s switch</string>
+    <string name="member_not_in_room_switch">Not on the room\'s switch</string>
 
     <string name="settings_server">Home Assistant</string>
     <string name="settings_live">Live updates</string>
