@@ -8,16 +8,13 @@ import io.github.kopecmi8.hasstiles.data.double
 
 /**
  * Sums a room up for its tile: how many of its lights are on, then its temperature and humidity,
- * like Home Assistant's area card. The tile takes the color of a light that is on, or of a sensor
- * in the room that wants attention (an open window, a leak).
+ * like Home Assistant's area card. The tile is lit, in the color of a light, only while one of its
+ * lights is on.
  *
  * Its icon switches the room's lights: off when any is on, otherwise all on.
  */
 object RoomPresenter {
     const val DEFAULT_ICON = "sofa-outline"
-
-    /** Lights, and binary sensors, which an entity tile highlights only when they want attention. */
-    private val TINTING_DOMAINS = setOf("light", "binary_sensor")
 
     fun present(context: Context, item: WidgetItem, states: Map<String, EntityState>): Presentation =
         present(item, states, context::getString) { id, n -> context.resources.getQuantityString(id, n, n) }
@@ -34,11 +31,10 @@ object RoomPresenter {
         val lights = members.filter { (id, _) -> id.substringBefore('.') == "light" }
         val lightsOn = lights.filter { (_, s) -> s?.state == "on" }
 
-        // A light that is on gives the room its color, or else a sensor that wants attention (an open
-        // window, a leak). Not everything an entity tile lights up for: a room with its blinds open
-        // or a plug on would glow all day.
-        val highlighted = item.members.zip(shown).filter { (id, p) -> p.highlight && id.substringBefore('.') in TINTING_DOMAINS }
-        val attention = (highlighted.firstOrNull { (id, _) -> id.startsWith("light.") } ?: highlighted.firstOrNull())?.second
+        // Only a light that is on lights the room up, in its color. Not everything an entity tile
+        // lights up for: with a window open, the blinds up or a plug on, the room would look lit
+        // while it is dark.
+        val litBy = item.members.zip(shown).firstOrNull { (id, p) -> id.startsWith("light.") && p.highlight }?.second
 
         val summary = listOfNotNull(
             when {
@@ -54,10 +50,10 @@ object RoomPresenter {
             name = item.name?.takeIf { it.isNotBlank() } ?: str(R.string.room),
             stateText = summary.ifEmpty { plural(R.plurals.settings_widget_entities, item.members.size) },
             icon = item.icon?.takeIf { it.isNotBlank() }?.removePrefix("mdi:") ?: DEFAULT_ICON,
-            color = attention?.color ?: EntityPresenter.GRAY,
-            active = attention != null,
+            color = litBy?.color ?: EntityPresenter.GRAY,
+            active = litBy != null,
             tap = lightsAction(lights.map { it.first }, lightsOn.map { it.first }),
-            highlight = attention != null,
+            highlight = litBy != null,
         )
     }
 

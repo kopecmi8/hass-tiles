@@ -6,7 +6,6 @@ import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter.AMBER
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter.GRAY
-import io.github.kopecmi8.hasstiles.widget.EntityPresenter.ORANGE
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -90,21 +89,11 @@ class RoomPresenterTest {
     }
 
     @Test
-    fun `an open window tints the room when no light is on`() {
+    fun `with no light on, an open window, open blinds, a plug that is on or a heating thermostat leave the room plain`() {
         val p = present(
-            room("light.a", "binary_sensor.w"),
+            room("light.a", "binary_sensor.w", "cover.blinds", "switch.plug", "climate.t"),
             entity("light.a", "off"),
             entity("binary_sensor.w", "on", """{"device_class":"window"}"""),
-        )
-        assertTrue(p.highlight)
-        assertEquals(ORANGE, p.color)
-    }
-
-    @Test
-    fun `open blinds, a plug that is on or a heating thermostat leave the room plain`() {
-        val p = present(
-            room("light.a", "cover.blinds", "switch.plug", "climate.t"),
-            entity("light.a", "off"),
             entity("cover.blinds", "open"),
             entity("switch.plug", "on"),
             entity("climate.t", "heat"),
