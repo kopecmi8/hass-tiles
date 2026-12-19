@@ -20,6 +20,30 @@ object HaCommands {
     /** Outlives the screen that asked: closing the sheet right after a tap must not cancel the call. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Entities with a service call in flight, and how many calls. */
+    private val inFlight = mutableMapOf<String, Int>()
+
+    internal fun begin(entityIds: List<String>) = synchronized(inFlight) {
+        entityIds.forEach { inFlight[it] = (inFlight[it] ?: 0) + 1 }
+    }
+
+    internal fun end(entityIds: List<String>) = synchronized(inFlight) {
+        entityIds.forEach { id ->
+            val left = (inFlight[id] ?: 1) - 1
+            if (left > 0) inFlight[id] = left else inFlight.remove(id)
+        }
+    }
+
+    /**
+     * [states] without the entities a service call is still busy with. A refresh while a light is
+     * turning on gets "off" from Home Assistant until the light reports back, often a second later;
+     * it would put the light back to off over the optimistic "on". The call's answer, or the live
+     * connection, brings the real state.
+     */
+    fun withoutCallsInFlight(states: Collection<EntityState>): List<EntityState> = synchronized(inFlight) {
+        states.filter { it.entityId !in inFlight }
+    }
+
     /**
      * Calls [domain].[service] on [entityId]. [optimistic] is shown at once and rolled back if the
      * call fails; [afterLocalChange] runs after either, for a widget that wants to redraw right away.
@@ -56,11 +80,12 @@ object HaCommands {
         }
         val before = entityIds.mapNotNull { StateRepository.states.value[it] }
         val shown = if (optimistic != null) before.map(optimistic) else emptyList()
-        if (shown.isNotEmpty()) {
-            StateRepository.upsertAll(shown)
-            afterLocalChange()
-        }
+        begin(entityIds)
         return try {
+            if (shown.isNotEmpty()) {
+                StateRepository.upsertAll(shown)
+                afterLocalChange()
+            }
             val target = entityIds.singleOrNull()?.let(::JsonPrimitive)
                 ?: JsonArray(entityIds.map(::JsonPrimitive))
             val body = JsonObject(data + ("entity_id" to target))
@@ -79,6 +104,8 @@ object HaCommands {
                 afterLocalChange()
             }
             false
+        } finally {
+            end(entityIds)
         }
     }
 
@@ -123,7 +150,7 @@ object HaCommands {
         val server = Settings.server(context)
         if (!server.isConfigured) return
         try {
-            HaRestClient(server).state(entityId)?.let(StateRepository::upsert)
+            HaRestClient(server).state(entityId)?.let { StateRepository.upsertAll(withoutCallsInFlight(listOf(it))) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

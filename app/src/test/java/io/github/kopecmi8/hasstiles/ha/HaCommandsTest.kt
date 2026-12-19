@@ -28,4 +28,20 @@ class HaCommandsTest {
     fun `an entity removed meanwhile stays removed`() {
         assertNull(HaCommands.rolledBack(current = null, shown = shown, before = before))
     }
+
+    @Test
+    fun `a refresh leaves alone the entities a call is busy with, until it ends`() {
+        val fetched = listOf(EntityState("light.a", "off"), EntityState("light.b", "off"), EntityState("sensor.t", "21"))
+        HaCommands.begin(listOf("light.a", "light.b"))
+        HaCommands.begin(listOf("light.a"))
+        try {
+            assertEquals(listOf("sensor.t"), HaCommands.withoutCallsInFlight(fetched).map { it.entityId })
+            HaCommands.end(listOf("light.a", "light.b"))
+            // light.a still has its second call going.
+            assertEquals(listOf("light.b", "sensor.t"), HaCommands.withoutCallsInFlight(fetched).map { it.entityId })
+        } finally {
+            HaCommands.end(listOf("light.a"))
+        }
+        assertEquals(fetched, HaCommands.withoutCallsInFlight(fetched))
+    }
 }
