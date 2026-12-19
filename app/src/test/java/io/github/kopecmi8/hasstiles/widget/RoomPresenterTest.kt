@@ -142,8 +142,12 @@ class RoomPresenterTest {
         assertEquals("Ceiling light", strip("Kitchen ceiling light", "Kitchen"))
         assertEquals("Lamp", strip("Living room - lamp", "Living room"))
         assertEquals("Lamp", strip("living room lamp", "Living Room"))
+        assertEquals("Lamp", strip("Kitchen: lamp", "Kitchen"))
         // Not a whole word, nothing after it, another room or no room: unchanged.
         assertEquals("Bedroom lamp", strip("Bedroom lamp", "Bed"))
+        assertEquals("Kitchen's lamp", strip("Kitchen's lamp", "Kitchen"))
+        assertEquals("Kitchen (main)", strip("Kitchen (main)", "Kitchen"))
+        assertEquals("Kitchen - ", strip("Kitchen - ", "Kitchen"))
         assertEquals("Kitchen", strip("Kitchen", "Kitchen"))
         assertEquals("Hall lamp", strip("Hall lamp", "Kitchen"))
         assertEquals("Kitchen lamp", strip("Kitchen lamp", null))

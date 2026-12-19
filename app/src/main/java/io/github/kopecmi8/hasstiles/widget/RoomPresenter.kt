@@ -79,16 +79,20 @@ object RoomPresenter {
         else withoutRoomName(state.friendlyName, roomName).takeIf { it != state.friendlyName }
             ?.let { member.copy(name = it) } ?: member
 
-    /** [name] without [roomName] and what separates them in front, if it starts with it as a whole word. */
+    /**
+     * [name] without [roomName] in front, when a space, ": " or " - " follows it. Anything else
+     * leaves the name whole: "Bedroom lamp" in "Bed", "Kitchen's lamp" or "Kitchen (main)" in
+     * "Kitchen", and a name that is just the room's.
+     */
     internal fun withoutRoomName(name: String, roomName: String?): String {
         val room = roomName?.trim().orEmpty()
         if (room.isEmpty() || !name.startsWith(room, ignoreCase = true)) return name
-        val rest = name.substring(room.length)
-        // "Bed" doesn't take "Bedroom lamp" apart, and a name that is just the room's stays.
-        if (rest.isEmpty() || rest.first().isLetterOrDigit()) return name
-        val trimmed = rest.trimStart { !it.isLetterOrDigit() }
-        return if (trimmed.isEmpty()) name else trimmed.replaceFirstChar { it.titlecase(Locale.getDefault()) }
+        val rest = ROOM_SEPARATOR.find(name.substring(room.length))?.groupValues?.get(1) ?: return name
+        return if (rest.first().isLetterOrDigit()) rest.replaceFirstChar { it.titlecase(Locale.getDefault()) } else name
     }
+
+    /** What may stand between a room's name and the rest of an entity's: a space, ": ", " - " and the like. */
+    private val ROOM_SEPARATOR = Regex("""^(?::\s+|\s+(?:[-–—:·|]\s+)?)(\S.*)$""")
 
     /** Whether the room's icon does something: it has lights to switch. */
     fun hasQuickAction(item: WidgetItem): Boolean = item.members.any { it.startsWith("light.") }
