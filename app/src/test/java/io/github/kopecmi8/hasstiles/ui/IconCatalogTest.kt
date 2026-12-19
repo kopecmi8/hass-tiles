@@ -52,6 +52,9 @@ class IconCatalogTest {
     fun `a blank query finds nothing, an unknown word nothing either`() {
         assertEquals(emptyList<String>(), catalog.search("  "))
         assertEquals(emptyList<String>(), catalog.search("qqxqzz"))
+        // Separators alone are no words, not a match for every hyphenated name.
+        assertEquals(emptyList<String>(), catalog.search("-"))
+        assertEquals(emptyList<String>(), catalog.search(" _ "))
     }
 
     @Test

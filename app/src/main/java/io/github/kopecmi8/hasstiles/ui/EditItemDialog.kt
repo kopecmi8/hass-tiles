@@ -83,7 +83,7 @@ internal fun EditItemDialog(
                     onValueChange = { icon = it },
                     defaultIcon = defaultIcon,
                     suggestions = {
-                        IconSuggestions.forEntity(item.entityId.substringBefore('.'), state?.deviceClass, state?.friendlyName)
+                        IconSuggestions.forEntity(item.entityId.substringBefore('.'), state?.deviceClass, name.ifBlank { defaultName })
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )

@@ -21,8 +21,9 @@ internal class IconCatalog(names: Collection<String>, private val aliases: Map<S
      */
     fun search(query: String): List<String> {
         val q = normalize(query).removePrefix("mdi:").trim().replace(Regex("[\\s_]+"), "-")
-        if (q.isEmpty()) return emptyList()
         val words = q.split('-').filter { it.isNotEmpty() }
+        // Only separators ("-", "_") would otherwise match every hyphenated name.
+        if (words.isEmpty()) return emptyList()
         val fromKeywords = IconSuggestions.forWords(q).filter { it in known }.withIndex().associate { (i, n) -> n to i }
 
         fun rank(name: String): Int? {
