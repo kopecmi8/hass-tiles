@@ -19,6 +19,7 @@ object MdiIcons {
 
     @Volatile private var typeface: Typeface? = null
     @Volatile private var codepoints: Map<String, Int> = emptyMap()
+    @Volatile private var aliasMap: Map<String, List<String>>? = null
     private val cache = LruCache<String, Bitmap>(128)
 
     fun ensureLoaded(context: Context) {
@@ -44,6 +45,36 @@ object MdiIcons {
     fun has(name: String): Boolean = codepoints.containsKey(name.removePrefix("mdi:"))
 
     val allNames: Set<String> get() = codepoints.keys
+
+    /** The font's typeface, for drawing glyphs straight as text (the icon picker's grid). */
+    fun typeface(context: Context): Typeface {
+        ensureLoaded(context)
+        return typeface ?: Typeface.DEFAULT
+    }
+
+    /** The character that draws [name] in [typeface], or null for an unknown icon. */
+    fun glyph(name: String): String? = codepoints[name.removePrefix("mdi:")]?.let { String(Character.toChars(it)) }
+
+    /** Other names for each icon ("couch" for sofa), for searching; loaded on first use. */
+    fun aliases(context: Context): Map<String, List<String>> {
+        aliasMap?.let { return it }
+        synchronized(this) {
+            aliasMap?.let { return it }
+            val loaded = try {
+                context.applicationContext.assets.open("mdi/aliases.txt").bufferedReader().useLines { lines ->
+                    lines.mapNotNull { line ->
+                        val words = line.split(' ').filter { it.isNotEmpty() }
+                        if (words.size < 2) null else words[0] to words.drop(1)
+                    }.toMap()
+                }
+            } catch (e: Exception) {
+                Log.e("MdiIcons", "Icon aliases missing; run the updateMdi Gradle task", e)
+                emptyMap()
+            }
+            aliasMap = loaded
+            return loaded
+        }
+    }
 
     /**
      * @param background circle color behind the glyph, or null for a bare glyph (chips, buttons).

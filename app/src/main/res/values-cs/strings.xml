@@ -34,7 +34,15 @@
     <string name="cancel">Zrušit</string>
     <string name="item_name">Název</string>
     <string name="item_icon">Ikona</string>
-    <string name="item_icon_help">Libovolná ikona mdi:, stejně jako v Home Assistantu</string>
+    <string name="item_icon_default">Výchozí</string>
+    <string name="icon_choose">Vyberte ikonu</string>
+    <string name="icon_search">Hledat ikonu, např. lampa nebo kuchyň</string>
+    <string name="icon_suggested">Návrhy</string>
+    <string name="icon_all">Všechny ikony</string>
+    <string name="icon_results">Nalezené ikony</string>
+    <string name="icon_none">Žádná ikona neodpovídá. Názvy ikon jsou anglicky.</string>
+    <string name="icon_use_default">Výchozí ikona</string>
+    <string name="icon_select">Vybrat</string>
     <string name="item_icon_unknown">Ikona s tímto názvem neexistuje</string>
     <string name="item_tap">Po klepnutí</string>
     <string name="item_tap_controls">Otevře ovládání</string>

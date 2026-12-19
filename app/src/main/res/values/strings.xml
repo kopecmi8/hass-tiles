@@ -35,7 +35,15 @@
     <string name="cancel">Cancel</string>
     <string name="item_name">Name</string>
     <string name="item_icon">Icon</string>
-    <string name="item_icon_help">Any mdi: icon, as in Home Assistant</string>
+    <string name="item_icon_default">Default</string>
+    <string name="icon_choose">Choose an icon</string>
+    <string name="icon_search">Search icons, e.g. lamp or kitchen</string>
+    <string name="icon_suggested">Suggested</string>
+    <string name="icon_all">All icons</string>
+    <string name="icon_results">Matching icons</string>
+    <string name="icon_none">No icon matches. Icon names are in English.</string>
+    <string name="icon_use_default">Default icon</string>
+    <string name="icon_select">Select</string>
     <string name="item_icon_unknown">There\'s no icon with that name</string>
     <string name="item_tap">When tapped</string>
     <string name="item_tap_controls">Opens the controls</string>

@@ -18,18 +18,21 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.ItemStyle
+import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
@@ -57,6 +60,11 @@ internal fun EditItemDialog(
     val confirmable = WidgetItem.confirmable(item.entityId)
     val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
+    val context = LocalContext.current
+    val states by StateRepository.states.collectAsState()
+    val state = states[item.entityId]
+    // What an empty icon stands for: Home Assistant's icon for the entity, or ours for its kind.
+    val defaultIcon = EntityPresenter.present(context, item.copy(icon = null), state).icon
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -70,15 +78,14 @@ internal fun EditItemDialog(
                     placeholder = { Text(defaultName) },
                     singleLine = true,
                 )
-                OutlinedTextField(
+                IconField(
                     value = icon,
                     onValueChange = { icon = it },
-                    label = { Text(stringResource(R.string.item_icon)) },
-                    placeholder = { Text("mdi:sofa") },
-                    leadingIcon = if (iconValid && icon.isNotBlank()) ({ MdiIcon(icon.trim(), null) }) else null,
-                    isError = !iconValid,
-                    supportingText = { Text(stringResource(if (iconValid) R.string.item_icon_help else R.string.item_icon_unknown)) },
-                    singleLine = true,
+                    defaultIcon = defaultIcon,
+                    suggestions = {
+                        IconSuggestions.forEntity(item.entityId.substringBefore('.'), state?.deviceClass, state?.friendlyName)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 if (hasQuick) {
                     Column(Modifier.selectableGroup()) {

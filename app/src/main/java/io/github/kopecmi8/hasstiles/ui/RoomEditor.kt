@@ -191,15 +191,11 @@ internal fun RoomEditor(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
+                    IconField(
                         value = icon,
                         onValueChange = { icon = it },
-                        label = { Text(stringResource(R.string.item_icon)) },
-                        placeholder = { Text("mdi:${RoomPresenter.DEFAULT_ICON}") },
-                        leadingIcon = { MdiIcon(if (iconValid && icon.isNotBlank()) icon.trim() else RoomPresenter.DEFAULT_ICON, null) },
-                        isError = !iconValid,
-                        supportingText = { Text(stringResource(if (iconValid) R.string.item_icon_help else R.string.item_icon_unknown)) },
-                        singleLine = true,
+                        defaultIcon = RoomPresenter.DEFAULT_ICON,
+                        suggestions = { IconSuggestions.forRoom(name) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
