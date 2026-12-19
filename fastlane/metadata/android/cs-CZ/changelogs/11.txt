@@ -1,0 +1,4 @@
+• Nastavení dlaždice místnosti: senzor teploty a vlhkosti, počet rozsvícených světel a co dělá ikona a klepnutí (světla, scéna nebo skript).
+• Vyber, která světla a zásuvky přepíná vypínač místnosti.
+• Každá entita v místnosti má vlastní název, ikonu a akci po klepnutí.
+• Tužka v panelu místnosti otevře její nastavení.
