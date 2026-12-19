@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.1
+
+- **Room tile settings**: choose the temperature and humidity sensor the tile shows (automatic, any sensor from Home Assistant, or none) and whether it counts the lights that are on. The room's icon can switch its lights, run a scene or script, or do nothing, and tapping the tile can open the room or do the same as the icon. Filling a room in from an area takes the area's temperature and humidity sensors.
+- **The room's switch**: choose which lights and switches it turns on and off, e.g. only the ceiling light, or also a plug that powers a lamp. Lights are on it by default, switches aren't.
+- **Each entity in a room** gets its own name, icon and tap action, like the widget's tiles. Without a name of its own, the room's name is left out ("Kitchen Lights" in the Kitchen shows as "Lights").
+- A pencil in the room's panel opens its settings straight away.
+
 ## v0.3.0
 
 - **Rooms**: one tile sums up several entities, like a room in Home Assistant. It shows how many lights are on, the temperature and the humidity, and is lit, in a light's color, while one of its lights is on. Tapping it opens just the room's devices, each with its switch and its usual controls; tapping its icon turns the room's lights off, or all of them on.

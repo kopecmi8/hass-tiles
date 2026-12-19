@@ -1,0 +1,4 @@
+• Room tile settings: pick the temperature and humidity sensor, whether to count lights on, and what the icon and a tap do (lights, a scene or script).
+• Choose which lights and switches the room's switch turns on and off.
+• Each entity in a room gets its own name, icon and tap action.
+• A pencil in the room's panel opens its settings.
