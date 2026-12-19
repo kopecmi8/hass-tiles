@@ -132,6 +132,7 @@ internal fun RoomTileDialogs(
                     RoomTile.HIDDEN to stringResource(R.string.room_tile_hidden),
                 ),
                 selected = current,
+                inputs = listOf(all, members.toList(), area, registry),
                 candidates = { query -> readingCandidates(all, reading, members, area, registry, query) },
                 none = stringResource(R.string.room_tile_no_sensors),
                 onDismiss = { onPick(null) },
@@ -167,6 +168,7 @@ internal fun RoomTileDialogs(
             title = stringResource(R.string.room_icon_scene),
             fixed = emptyList(),
             selected = tile.scene.takeIf { tile.iconAction == RoomIconAction.SCENE },
+            inputs = listOf(all, area, registry),
             candidates = { query -> sceneCandidates(all, area, registry, query) },
             none = stringResource(R.string.room_tile_no_scenes),
             onDismiss = { onPick(null) },
@@ -181,12 +183,15 @@ internal fun RoomTileDialogs(
 /**
  * Picks an entity from [candidates] of the search, or one of the [fixed] choices above them
  * (their value, and its label). [selected] is marked. [none] says there is nothing to pick.
+ * [inputs] are what [candidates] reads besides the query, so the list follows them: the entities
+ * and the registry may still be loading when the dialog opens.
  */
 @Composable
 private fun EntityPickerDialog(
     title: String,
     fixed: List<Pair<String?, String>>,
     selected: String?,
+    inputs: List<Any?>,
     candidates: (String) -> List<EntityState>,
     none: String,
     onDismiss: () -> Unit,
@@ -194,7 +199,7 @@ private fun EntityPickerDialog(
 ) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    val results = remember(query) { candidates(query) }
+    val results = remember(query, inputs) { candidates(query) }
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     AlertDialog(
         onDismissRequest = onDismiss,
