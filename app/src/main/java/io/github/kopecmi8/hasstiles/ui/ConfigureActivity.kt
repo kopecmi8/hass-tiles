@@ -87,7 +87,9 @@ import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
+import io.github.kopecmi8.hasstiles.ha.HaFailure
 import io.github.kopecmi8.hasstiles.ha.HaRestClient
+import io.github.kopecmi8.hasstiles.ha.TokenRules
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
 import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import io.github.kopecmi8.hasstiles.ha.Registry
@@ -206,7 +208,10 @@ private fun EntityEditor(
             // Optional: without it, entities are just ordered by domain.
             HaRegistry.load(server)?.let { registry = it }
         } catch (e: Exception) {
-            loadError = resources.getString(R.string.error_network, e.message ?: e.javaClass.simpleName)
+            loadError = when (TokenRules.of(e)) {
+                HaFailure.TOKEN_REJECTED -> resources.getString(R.string.error_token_rejected_saved)
+                else -> resources.getString(R.string.error_network, e.message ?: e.javaClass.simpleName)
+            }
         }
     }
     LaunchedEffect(server) { load() }

@@ -67,6 +67,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
+import io.github.kopecmi8.hasstiles.ui.MainActivity
 import io.github.kopecmi8.hasstiles.ui.RoomControlActivity
 import kotlin.math.roundToInt
 
@@ -121,6 +122,7 @@ private fun WidgetContent(
     ) {
         when {
             !server.isConfigured -> Message(context.getString(R.string.widget_not_connected), configure)
+            server.tokenRejected -> TokenRejectedMessage()
             config.items.isEmpty() -> Message(context.getString(R.string.widget_empty), configure)
             else -> {
                 val chips = config.items.filter { it.style == ItemStyle.CHIP }
@@ -251,32 +253,6 @@ private fun ChipLines(lines: List<List<ChipView>>) {
     }
 }
 
-/** How the tiles are laid out for the current widget size and number of tiles. */
-private data class GridLayout(val columns: Int, val tileHeight: Dp, val vertical: Boolean, val fits: Boolean)
-
-private val GAP = 8.dp
-private val MIN_TILE_WIDTH = 150.dp
-private val MIN_TILE_HEIGHT = 56.dp
-private val VERTICAL_FROM = 104.dp
-
-/** A Glance Column holds at most 10 children; more rows than that always scroll. */
-private const val MAX_FIXED_ROWS = 10
-
-/**
- * Columns are at least [MIN_TILE_WIDTH] wide, so names don't get cut off. When all rows fit, they
- * share the widget's height exactly; tall tiles switch to Mushroom's vertical layout with a big
- * icon. When there are more tiles than fit, they keep a comfortable height and scroll.
- */
-private fun gridLayout(count: Int, width: Dp, height: Dp): GridLayout {
-    val maxColumns = ((width + GAP) / (MIN_TILE_WIDTH + GAP)).toInt().coerceIn(1, 4)
-    val columns = minOf(maxColumns, count).coerceAtLeast(1)
-    val rows = (count + columns - 1) / columns
-    val fitted = (height - GAP * (rows - 1)) / rows
-    val fits = fitted >= MIN_TILE_HEIGHT && rows <= MAX_FIXED_ROWS
-    val tileHeight = if (fits) fitted else MIN_TILE_HEIGHT
-    return GridLayout(columns, tileHeight, vertical = tileHeight >= VERTICAL_FROM, fits = fits)
-}
-
 @Composable
 private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, availableHeight: Dp) {
     val width = LocalSize.current.width - 20.dp
@@ -287,7 +263,7 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
     fun TileRow(row: List<WidgetItem>, modifier: GlanceModifier) {
         Row(modifier = modifier) {
             for (column in 0 until layout.columns) {
-                if (column > 0) Spacer(GlanceModifier.width(GAP))
+                if (column > 0) Spacer(GlanceModifier.width(TILE_GAP))
                 Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
                     row.getOrNull(column)?.let { Tile(it, states, layout) }
                 }
@@ -301,7 +277,7 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
             rows.forEachIndexed { index, row ->
                 TileRow(
                     row,
-                    GlanceModifier.fillMaxWidth().defaultWeight().padding(top = if (index > 0) GAP else 0.dp),
+                    GlanceModifier.fillMaxWidth().defaultWeight().padding(top = if (index > 0) TILE_GAP else 0.dp),
                 )
             }
         }
@@ -310,8 +286,8 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
             itemsIndexed(rows) { index, row ->
                 TileRow(
                     row,
-                    GlanceModifier.fillMaxWidth().height(layout.tileHeight + if (index < rows.lastIndex) GAP else 0.dp)
-                        .padding(bottom = if (index < rows.lastIndex) GAP else 0.dp),
+                    GlanceModifier.fillMaxWidth().height(layout.tileHeight + if (index < rows.lastIndex) TILE_GAP else 0.dp)
+                        .padding(bottom = if (index < rows.lastIndex) TILE_GAP else 0.dp),
                 )
             }
         }
@@ -359,11 +335,12 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
         }
     } else {
         // Low tiles (a title above, two rows in a 4x2 widget) get a smaller icon and a one-line
-        // name, so the state below it is never cut off.
+        // name, so the state below it is never cut off. Narrow tiles (two columns on a 360dp
+        // phone) get a smaller icon and less padding, so the name keeps about 70dp.
         val compact = layout.tileHeight < 80.dp
-        val iconSize = if (compact) 36 else 42
+        val iconSize = if (compact || layout.narrow) 36 else 42
         Row(
-            modifier = modifier.padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
+            modifier = modifier.padding(horizontal = if (layout.narrow) 8.dp else 12.dp, vertical = if (compact) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(
@@ -373,7 +350,7 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
                 contentDescription = null,
                 modifier = GlanceModifier.size(iconSize.dp).clickable(quick),
             )
-            Spacer(GlanceModifier.width(if (compact) 10.dp else 12.dp))
+            Spacer(GlanceModifier.width(if (layout.narrow) 8.dp else if (compact) 10.dp else 12.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
                 // Two lines of name plus the state need about 70dp with the compact padding.
                 Text(text = name, maxLines = if (layout.tileHeight >= 70.dp) 2 else 1, style = nameStyle)
@@ -392,6 +369,38 @@ private fun Message(text: String, action: Action) {
         Text(
             text = text,
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, textAlign = TextAlign.Center),
+        )
+    }
+}
+
+/**
+ * Home Assistant rejected the token: unlike a network outage, this doesn't pass by itself, so the
+ * widget says so instead of showing stale tiles, and a tap opens the server settings.
+ */
+@Composable
+private fun TokenRejectedMessage() {
+    val context = LocalContext.current
+    Column(
+        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(MainActivity.editServerIntent(context))),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            provider = ImageProvider(MdiIcons.render(context, "key-alert-outline", AndroidColor.WHITE, dpToPx(context, 28), null)),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(GlanceTheme.colors.error),
+            modifier = GlanceModifier.size(28.dp),
+        )
+        Spacer(GlanceModifier.height(6.dp))
+        Text(
+            text = context.getString(R.string.widget_token_rejected),
+            maxLines = 2,
+            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+        )
+        Text(
+            text = context.getString(R.string.widget_token_rejected_action),
+            maxLines = 2,
+            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center),
         )
     }
 }

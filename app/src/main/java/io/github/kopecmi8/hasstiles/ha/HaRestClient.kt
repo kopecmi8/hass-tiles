@@ -54,6 +54,10 @@ class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl:
         idempotent: Boolean = true,
         parse: (String) -> T,
     ): T {
+        // Not even the address probe: each request with a rejected token is a failed login to HA.
+        // (A check of one fixed address, as when saving the settings, is the user's own try.)
+        if (server.tokenRejected) throw HaException.Unauthorized()
+        if (fixedBaseUrl == null && TokenRejection.isKnownRejected(server.token)) throw HaException.Unauthorized()
         suspend fun run(baseUrl: String): T = withContext(Dispatchers.IO) {
             val request = Request.Builder()
                 .url(baseUrl + path)
@@ -62,10 +66,13 @@ class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl:
                 .build()
             val client = if (idempotent) HaHttp.client else HaHttp.serviceClient
             client.newCall(request).execute().use { response ->
-                when {
-                    response.code == 401 -> throw HaException.Unauthorized()
-                    !response.isSuccessful -> throw HaException.Http(response.code)
-                    else -> parse(response.body.string())
+                when (TokenRules.ofHttp(response.code)) {
+                    null -> parse(response.body.string())
+                    HaFailure.TOKEN_REJECTED -> {
+                        TokenRejection.record(server)
+                        throw HaException.Unauthorized()
+                    }
+                    else -> throw HaException.Http(response.code)
                 }
             }
         }

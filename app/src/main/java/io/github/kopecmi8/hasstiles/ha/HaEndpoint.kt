@@ -54,7 +54,7 @@ object HaEndpoint {
     val networkChanges: StateFlow<Int> = _networkChanges.asStateFlow()
 
     /** Short timeouts: an address that isn't reachable from here should not hold things up. */
-    private val probeClient by lazy {
+    internal val probeClient by lazy {
         HaHttp.client.newBuilder()
             .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(5, TimeUnit.SECONDS)
@@ -99,6 +99,8 @@ object HaEndpoint {
 
     /** The address to use now; probes the candidates when none is known yet. */
     suspend fun resolve(server: ServerSettings): String = mutex.withLock {
+        // Another request probed while this one waited for the lock, and HA rejected the token.
+        if (TokenRejection.isKnownRejected(server.token)) throw HaException.Unauthorized()
         _active.value?.takeIf { activeFor == server }?.let { return it.url }
         var lastError: IOException? = null
         for (candidate in candidates(server)) {
@@ -107,6 +109,11 @@ object HaEndpoint {
                 _active.value = candidate
                 activeFor = server
                 return candidate.url
+            } catch (e: HaException.Unauthorized) {
+                // Home Assistant is there and rejected the token: another address would only be
+                // one more failed login.
+                TokenRejection.record(server)
+                throw e
             } catch (e: IOException) {
                 lastError = e
             }
@@ -160,21 +167,36 @@ object HaEndpoint {
     private fun neverConnected(e: Throwable) =
         e is ConnectException || e is UnknownHostException || e is NoRouteToHostException
 
-    private suspend fun candidates(server: ServerSettings): List<Active> {
-        val local = onLocalNetwork()
-        val home = homeCandidate(server, local)
+    private suspend fun candidates(server: ServerSettings): List<Active> =
+        candidates(server, onLocalNetwork()) { uuid -> HaDiscovery.find(app, uuid) }
+
+    /**
+     * The addresses to try, in order: on Wi-Fi or Ethernet ([local]) home first, on mobile data
+     * the remote one first. [find] looks for the instance with a uuid on this network (mDNS).
+     * Kept free of Android calls so it can be unit tested.
+     */
+    internal suspend fun candidates(
+        server: ServerSettings,
+        local: Boolean,
+        find: suspend (uuid: String) -> HaDiscovery.Instance?,
+    ): List<Active> {
+        val home = homeCandidate(server, local, find)
         val remote = server.remoteUrl.takeIf { it.isNotBlank() && it != home?.url }?.let { Active(it, Kind.REMOTE) }
         return if (local) listOfNotNull(home, remote) else listOfNotNull(remote, home)
     }
 
-    private suspend fun homeCandidate(server: ServerSettings, local: Boolean): Active? {
+    private suspend fun homeCandidate(
+        server: ServerSettings,
+        local: Boolean,
+        find: suspend (uuid: String) -> HaDiscovery.Instance?,
+    ): Active? {
         val url = server.effectiveHomeUrl
         return when {
             // The certificate proves who answers.
             url.startsWith("https://", ignoreCase = true) -> Active(url, Kind.HOME)
             // Only our own instance, where it says it is; mDNS doesn't cross into mobile data.
             server.homeUuid.isNotBlank() ->
-                if (local) HaDiscovery.find(app, server.homeUuid)?.let { Active(it.url, Kind.HOME) } else null
+                if (local) find(server.homeUuid)?.takeIf { it.uuid == server.homeUuid }?.let { Active(it.url, Kind.HOME) } else null
             // Typed in by hand and no instance found by mDNS at setup (a VPN address, zeroconf
             // turned off): the user's explicit choice. The implicit default is never tried blind.
             server.homeUrl.isNotBlank() -> Active(url, Kind.HOME)
@@ -183,17 +205,31 @@ object HaEndpoint {
     }
 
     /**
+     * Names that only mean something inside a local network: mDNS (.local), the home network
+     * domain of RFC 8375 (.home.arpa) and what routers commonly hand out (.lan, .internal,
+     * fritz.box on FRITZ!Boxes, speedport.ip on Telekom Speedports, ...).
+     */
+    private val LOCAL_SUFFIXES = listOf(
+        ".local", ".home.arpa", ".lan", ".internal", ".localdomain", ".home", ".localnet", ".intranet",
+        ".corp", ".private", ".localhost", ".fritz.box", ".speedport.ip",
+    )
+
+    /**
      * Whether a plain-http home address points into a local network, where anybody on a foreign
-     * network could answer to it: empty (the default .local name), a .local name or a private IP.
-     * Setup then records the instance's uuid from mDNS, so the token only goes to that instance.
+     * network could answer to it: empty (the default .local name), a local name (a single label
+     * like "homeassistant", or one of [LOCAL_SUFFIXES]) or a private IP. Setup then records the
+     * instance's uuid from mDNS, so the token only goes to that instance.
      */
     fun needsVerification(homeUrl: String): Boolean {
         if (homeUrl.isBlank()) return true
         if (homeUrl.startsWith("https://", ignoreCase = true)) return false
-        val host = homeUrl.toHttpUrlOrNull()?.host ?: return true
-        if (host.endsWith(".local", ignoreCase = true)) return true
+        // "homeassistant." is the same name as "homeassistant" to DNS.
+        val host = homeUrl.toHttpUrlOrNull()?.host?.trimEnd('.') ?: return true
+        // No dot: a single-label name, resolved by the local network (or an IPv6 literal).
+        if ('.' !in host) return true
+        if (LOCAL_SUFFIXES.any { host.endsWith(it, ignoreCase = true) }) return true
         val ip = host.split('.').mapNotNull { it.toIntOrNull() }
-        if (ip.size != 4) return host.contains(':')  // IPv6 literal: treat as local
+        if (ip.size != 4) return false
         return ip[0] == 10 || ip[0] == 127 ||
             (ip[0] == 172 && ip[1] in 16..31) ||
             (ip[0] == 192 && ip[1] == 168) ||
@@ -207,14 +243,21 @@ object HaEndpoint {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 
-    /** Home Assistant answers /api/ with 200, or 401 for a bad token; anything else is not it. */
+    /**
+     * Home Assistant answers /api/ with 200, or 401 for a bad token ([HaException.Unauthorized]);
+     * anything else is not it.
+     */
     private suspend fun probe(baseUrl: String, token: String) = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("$baseUrl/api/")
             .header("Authorization", "Bearer $token")
             .build()
         probeClient.newCall(request).execute().use { response ->
-            if (response.code != 200 && response.code != 401) throw IOException("Not Home Assistant: HTTP ${response.code}")
+            when (TokenRules.ofHttp(response.code)) {
+                null -> if (response.code != 200) throw IOException("Not Home Assistant: HTTP ${response.code}")
+                HaFailure.TOKEN_REJECTED -> throw HaException.Unauthorized()
+                else -> throw IOException("Not Home Assistant: HTTP ${response.code}")
+            }
         }
     }
 }

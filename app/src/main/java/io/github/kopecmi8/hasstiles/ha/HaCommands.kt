@@ -50,6 +50,10 @@ object HaCommands {
         if (entityIds.isEmpty()) return false
         val server = Settings.server(context)
         if (!server.isConfigured) return false
+        if (server.tokenRejected) {
+            TokenRejection.tellUser(context)
+            return false
+        }
         val before = entityIds.mapNotNull { StateRepository.states.value[it] }
         val shown = if (optimistic != null) before.map(optimistic) else emptyList()
         if (shown.isNotEmpty()) {
@@ -66,6 +70,8 @@ object HaCommands {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "$domain.$service failed for ${entityIds.joinToString()}: ${e.message}")
+            // Otherwise the tile just flips back, and nothing says why.
+            if (TokenRules.of(e) == HaFailure.TOKEN_REJECTED) TokenRejection.tellUser(context)
             if (shown.isNotEmpty()) {
                 shown.zip(before).forEach { (shownState, beforeState) ->
                     StateRepository.change(shownState.entityId) { current -> rolledBack(current, shownState, beforeState) }

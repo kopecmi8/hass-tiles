@@ -54,6 +54,7 @@ object HaRegistry {
      * are just no areas.
      */
     suspend fun load(server: ServerSettings): Registry? = withTimeoutOrNull(10_000) {
+        if (server.tokenRejected) return@withTimeoutOrNull null
         val baseUrl = runCatching { HaEndpoint.resolve(server) }.getOrNull() ?: return@withTimeoutOrNull null
         val results = mutableMapOf<Int, JsonElement?>()
         val done = CompletableDeferred<Boolean>()
@@ -77,7 +78,10 @@ object HaRegistry {
                             }.toString())
                         }
                     }
-                    "auth_invalid" -> done.complete(false)
+                    "auth_invalid" -> {
+                        TokenRejection.report(server)
+                        done.complete(false)
+                    }
                     "result" -> {
                         val id = (msg["id"] as? JsonPrimitive)?.intOrNull ?: return
                         // An error answer counts as answered, with nothing in it.
