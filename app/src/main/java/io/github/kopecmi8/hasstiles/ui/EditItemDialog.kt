@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,13 +36,22 @@ import io.github.kopecmi8.hasstiles.widget.MdiIcons
 
 /**
  * An entity's own name, icon and what tapping it does, for an item on the widget or a room's
- * member. [defaultName] shows what an empty name stands for.
+ * member. [defaultName] shows what an empty name stands for. For a room's member the room's switch
+ * can turn on and off, [roomSwitch] is whether it does; [onSave] gives it back as set (null when
+ * there is none to set).
  */
 @Composable
-internal fun EditItemDialog(item: WidgetItem, defaultName: String, onDismiss: () -> Unit, onSave: (WidgetItem) -> Unit) {
+internal fun EditItemDialog(
+    item: WidgetItem,
+    defaultName: String,
+    onDismiss: () -> Unit,
+    roomSwitch: Boolean? = null,
+    onSave: (WidgetItem, Boolean?) -> Unit,
+) {
     var name by remember { mutableStateOf(item.name.orEmpty()) }
     var icon by remember { mutableStateOf(item.icon.orEmpty()) }
     var tap by remember { mutableStateOf(item.tapMode) }
+    var inRoomSwitch by remember { mutableStateOf(roomSwitch) }
     val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
 
@@ -94,6 +105,26 @@ internal fun EditItemDialog(item: WidgetItem, defaultName: String, onDismiss: ()
                         }
                     }
                 }
+                inRoomSwitch?.let { on ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(value = on, role = Role.Switch) { inRoomSwitch = it },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.member_room_switch), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(R.string.member_room_switch_help),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = on, onCheckedChange = null)
+                    }
+                }
             }
         },
         confirmButton = {
@@ -104,7 +135,8 @@ internal fun EditItemDialog(item: WidgetItem, defaultName: String, onDismiss: ()
                         item.copy(
                             name = name.trim().ifBlank { null },
                             icon = icon.trim().ifBlank { null },
-                        ).withTap(tap, hasQuick)
+                        ).withTap(tap, hasQuick),
+                        inRoomSwitch,
                     )
                 },
             ) { Text(stringResource(R.string.save)) }

@@ -3,6 +3,7 @@ package io.github.kopecmi8.hasstiles.widget
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.HaJson
+import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.RoomIconAction
 import io.github.kopecmi8.hasstiles.data.RoomTile
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -81,7 +82,7 @@ class RoomPresenterTest {
             TapAction.Service("light", "turn_on", optimisticState = "on", entityIds = listOf("light.a", "light.d")),
             present(room, *states).tap,
         )
-        assertEquals(listOf("light.a", "light.d"), RoomPresenter.switchableLights(room, states.associateBy { it.entityId }))
+        assertEquals(listOf("light.a", "light.d"), RoomPresenter.roomSwitched(room, states.associateBy { it.entityId }))
     }
 
     @Test
@@ -230,5 +231,37 @@ class RoomPresenterTest {
             .copy(roomTile = RoomTile(temperature = RoomTile.HIDDEN, humidity = RoomTile.HIDDEN, showLights = false))
         assertEquals("", present(room, entity("light.a", "on"), entity("sensor.t", "21", temperature)).stateText)
         assertEquals("settings_widget_entities(2)", present(room("cover.c", "cover.d")).stateText)
+    }
+
+    @Test
+    fun `the icon switches only the members in the room's switch, a mix through Home Assistant's own turn_on`() {
+        val room = room("light.main", "light.lamp", "switch.plug").withMembers(
+            listOf("light.main", "light.lamp", "switch.plug"),
+            mapOf("light.lamp" to MemberSettings(roomSwitch = false), "switch.plug" to MemberSettings(roomSwitch = true)),
+        )
+        // The lamp alone is on: the switch is off, so the icon turns the main light and the plug on.
+        val lampOn = present(room, entity("light.main", "off"), entity("light.lamp", "on"), entity("switch.plug", "off"))
+        assertEquals(
+            TapAction.Service("homeassistant", "turn_on", optimisticState = "on", entityIds = listOf("light.main", "switch.plug")),
+            lampOn.tap,
+        )
+        // The count and the color still go by every light.
+        assertEquals("room_lights_on(1)", lampOn.stateText)
+        assertTrue(lampOn.highlight)
+
+        val mainOn = present(room, entity("light.main", "on"), entity("light.lamp", "on"), entity("switch.plug", "off"))
+        assertEquals(TapAction.Service("light", "turn_off", optimisticState = "off", entityIds = listOf("light.main")), mainOn.tap)
+        assertEquals(listOf("light.main"), RoomPresenter.roomSwitchedOn(room, mapOf("light.main" to entity("light.main", "on"))))
+    }
+
+    @Test
+    fun `with no member in the room's switch the icon only opens the room`() {
+        val room = room("light.lamp", "switch.plug").withMembers(
+            listOf("light.lamp", "switch.plug"),
+            mapOf("light.lamp" to MemberSettings(roomSwitch = false)),
+        )
+        assertFalse(RoomPresenter.hasQuickAction(room))
+        assertEquals(TapAction.OpenApp, present(room, entity("light.lamp", "on")).tap)
+        assertEquals(emptyList<String>(), RoomPresenter.roomSwitched(room, emptyMap()))
     }
 }

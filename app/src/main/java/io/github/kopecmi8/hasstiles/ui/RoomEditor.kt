@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
@@ -129,12 +130,16 @@ internal fun RoomEditor(
         return WidgetItem(entityId, name = s?.name, icon = s?.icon, tap = s?.tap)
     }
 
+    /** Whether the room's switch turns [entityId] on and off, as set or by default. */
+    fun inRoomSwitch(entityId: String): Boolean =
+        WidgetItem.roomSwitchable(entityId) && (settings[entityId]?.roomSwitch ?: WidgetItem.roomSwitchDefault(entityId))
+
     /** The room as it would be saved now, but for its name being required. */
     fun edited(): WidgetItem {
         val iconValue = icon.trim().ifBlank { null }
         val room = (initial?.copy(name = name.trim(), icon = iconValue) ?: WidgetItem.room(name.trim(), iconValue, emptyList()))
             .copy(roomTile = tile.takeUnless { it.isDefault })
-            .withMembers(members.map(::memberItem))
+            .withMembers(members.toList(), settings)
         return room.withTap(tap, hasQuickAction(room))
     }
 
@@ -305,7 +310,16 @@ internal fun RoomEditor(
                                 }
                             },
                             headlineContent = { Text(p.name, maxLines = 2) },
-                            supportingContent = { Text(p.stateText, maxLines = 1) },
+                            supportingContent = {
+                                // Where the room's switch differs from what it does by default, say so.
+                                val switched = inRoomSwitch(entityId)
+                                val note = when {
+                                    switched == WidgetItem.roomSwitchDefault(entityId) -> null
+                                    switched -> stringResource(R.string.member_in_room_switch)
+                                    else -> stringResource(R.string.member_not_in_room_switch)
+                                }
+                                Text(listOfNotNull(note, p.stateText.ifEmpty { null }).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
                             trailingContent = {
                                 IconButton(onClick = { members.remove(entityId) }) { MdiIcon("close", stringResource(R.string.remove)) }
                             },
@@ -387,8 +401,13 @@ internal fun RoomEditor(
             defaultName = RoomPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
             onDismiss = { editingMember = null },
-            onSave = { edited ->
-                val s = MemberSettings(edited.name, edited.icon, edited.tap)
+            roomSwitch = inRoomSwitch(entityId).takeIf { WidgetItem.roomSwitchable(entityId) },
+            onSave = { edited, roomSwitch ->
+                // Stored only when it differs from the default, so the default can still change.
+                val s = MemberSettings(
+                    edited.name, edited.icon, edited.tap,
+                    roomSwitch = roomSwitch?.takeIf { it != WidgetItem.roomSwitchDefault(entityId) },
+                )
                 if (s.isDefault) settings.remove(entityId) else settings[entityId] = s
                 editingMember = null
             },

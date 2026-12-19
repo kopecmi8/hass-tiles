@@ -14,7 +14,8 @@ import java.util.Locale
  * like Home Assistant's area card. The tile is lit, in the color of a light, only while one of its
  * lights is on.
  *
- * Its icon switches the room's lights: off when any is on, otherwise all on. The room's [RoomTile]
+ * Its icon switches the room's lights (or the members set to be in the room's switch instead):
+ * off when any is on, otherwise all on. The room's [RoomTile]
  * can pick the sensors shown, from the room or not, hide a reading, or have the icon run a scene
  * or do nothing.
  */
@@ -69,7 +70,7 @@ object RoomPresenter {
             color = litBy?.color ?: EntityPresenter.GRAY,
             active = litBy != null,
             tap = when (tile.iconAction) {
-                RoomIconAction.LIGHTS -> lightsAction(switchableLights(item, states), lightsOn.map { it.first })
+                RoomIconAction.LIGHTS -> lightsAction(roomSwitched(item, states), roomSwitchedOn(item, states))
                 RoomIconAction.SCENE -> sceneAction(tile.scene)
                 RoomIconAction.NONE -> TapAction.OpenApp
             },
@@ -78,15 +79,27 @@ object RoomPresenter {
     }
 
     /**
-     * The room's lights that "all on" switches: not unavailable or unknown ones, which a light's own
-     * tile doesn't switch either. HA skips an unavailable light without a word, so its optimistic
-     * "on" would never be corrected: no rollback, as the call succeeds, and no event, as nothing
-     * changed. A light without a state yet stays in; nothing is shown optimistically for it.
+     * The members the room's switch turns on ([WidgetItem.inRoomSwitch]: its lights, unless set
+     * otherwise): not unavailable or unknown ones, which an entity's own tile doesn't switch either.
+     * HA skips an unavailable light without a word, so its optimistic "on" would never be
+     * corrected: no rollback, as the call succeeds, and no event, as nothing changed. A member
+     * without a state yet stays in; nothing is shown optimistically for it.
      */
-    fun switchableLights(item: WidgetItem, states: Map<String, EntityState>): List<String> =
+    fun roomSwitched(item: WidgetItem, states: Map<String, EntityState>): List<String> =
         item.members.filter { id ->
-            id.substringBefore('.') == "light" && states[id]?.state !in setOf("unavailable", "unknown")
+            item.inRoomSwitch(id) && states[id]?.state !in setOf("unavailable", "unknown")
         }
+
+    /** The members the room's switch turns off: those of [roomSwitched] that are on. */
+    fun roomSwitchedOn(item: WidgetItem, states: Map<String, EntityState>): List<String> =
+        roomSwitched(item, states).filter { states[it]?.state == "on" }
+
+    /**
+     * The domain whose turn_on and turn_off switch [entityIds]: light for lights alone, as before
+     * switches could be in; Home Assistant's own, which hands each its domain's, for a mix.
+     */
+    fun switchDomain(entityIds: List<String>): String =
+        entityIds.map { it.substringBefore('.') }.distinct().singleOrNull() ?: "homeassistant"
 
     /**
      * [member] as the room shows it: without its own name, the one Home Assistant gives it without
@@ -115,7 +128,7 @@ object RoomPresenter {
 
     /** Whether the room's icon does something: it has lights to switch, or a scene to run. */
     fun hasQuickAction(item: WidgetItem): Boolean = when (item.tile.iconAction) {
-        RoomIconAction.LIGHTS -> item.members.any { it.startsWith("light.") }
+        RoomIconAction.LIGHTS -> item.members.any(item::inRoomSwitch)
         RoomIconAction.SCENE -> item.tile.scene != null
         RoomIconAction.NONE -> false
     }
@@ -125,9 +138,9 @@ object RoomPresenter {
         entityId?.let { TapAction.Service(it.substringBefore('.'), "turn_on", entityIds = listOf(it)) } ?: TapAction.OpenApp
 
     private fun lightsAction(switchable: List<String>, on: List<String>): TapAction = when {
-        on.isNotEmpty() -> TapAction.Service("light", "turn_off", optimisticState = "off", entityIds = on)
+        on.isNotEmpty() -> TapAction.Service(switchDomain(on), "turn_off", optimisticState = "off", entityIds = on)
         switchable.isEmpty() -> TapAction.OpenApp
-        else -> TapAction.Service("light", "turn_on", optimisticState = "on", entityIds = switchable)
+        else -> TapAction.Service(switchDomain(switchable), "turn_on", optimisticState = "on", entityIds = switchable)
     }
 
     /** The first member sensor of [deviceClass] with a number, as its tile shows it. */

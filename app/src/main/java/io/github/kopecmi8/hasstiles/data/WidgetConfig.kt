@@ -72,13 +72,21 @@ data class WidgetItem(
         return WidgetItem(entityId, name = settings?.name, icon = settings?.icon, tap = settings?.tap)
     }
 
-    /** This room with [items] as its members, in that order; only their settings that differ are kept. */
-    fun withMembers(items: List<WidgetItem>): WidgetItem = copy(
-        members = items.map { it.entityId },
-        memberSettings = items.mapNotNull { m ->
-            MemberSettings(m.name, m.icon, m.tap).takeUnless { it.isDefault }?.let { m.entityId to it }
-        }.toMap(),
+    /**
+     * This room with [ids] as its members, in that order, and their [settings]; only the settings
+     * of members that differ from the defaults are kept.
+     */
+    fun withMembers(ids: List<String>, settings: Map<String, MemberSettings>): WidgetItem = copy(
+        members = ids,
+        memberSettings = ids.mapNotNull { id -> settings[id]?.takeUnless { it.isDefault }?.let { id to it } }.toMap(),
     )
+
+    /**
+     * Whether the room's switch (in its sheet, and its tile's icon) turns [entityId] on and off:
+     * as the member is set, otherwise lights do and switches don't. Nothing else can.
+     */
+    fun inRoomSwitch(entityId: String): Boolean =
+        roomSwitchable(entityId) && (memberSettings[entityId]?.roomSwitch ?: roomSwitchDefault(entityId))
 
     companion object {
         /** Starts a room's id; a domain no Home Assistant integration uses. Never change it. */
@@ -86,6 +94,18 @@ data class WidgetItem(
 
         fun room(name: String, icon: String?, members: List<String>): WidgetItem =
             WidgetItem(ROOM_PREFIX + UUID.randomUUID().toString().take(8), name = name, icon = icon, members = members)
+
+        /** The domains a room's switch can turn on and off. */
+        private val ROOM_SWITCH_DOMAINS = setOf("light", "switch")
+
+        /** Whether a room's switch can turn [entityId] on and off, if set so. */
+        fun roomSwitchable(entityId: String): Boolean = entityId.substringBefore('.') in ROOM_SWITCH_DOMAINS
+
+        /**
+         * Whether a room's switch turns [entityId] on and off unless set otherwise: lights yes, as
+         * before this could be set; a switch may power a fridge, so only when the user says.
+         */
+        fun roomSwitchDefault(entityId: String): Boolean = entityId.substringBefore('.') == "light"
     }
 }
 
@@ -126,14 +146,18 @@ data class RoomTile(
 @Serializable
 enum class RoomIconAction { LIGHTS, SCENE, NONE }
 
-/** A room member's own name, icon and tap; null follows Home Assistant, or the default tap. */
+/**
+ * A room member's own name, icon and tap, and whether the room's switch turns it on and off; null
+ * follows Home Assistant, the default tap, or [WidgetItem.roomSwitchDefault].
+ */
 @Serializable
 data class MemberSettings(
     val name: String? = null,
     val icon: String? = null,
     val tap: TapMode? = null,
+    val roomSwitch: Boolean? = null,
 ) {
-    val isDefault: Boolean get() = name == null && icon == null && tap == null
+    val isDefault: Boolean get() = this == MemberSettings()
 }
 
 @Serializable
