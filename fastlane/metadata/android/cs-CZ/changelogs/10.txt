@@ -1,3 +1,2 @@
 • Místnosti: jedna dlaždice shrne víc entit (kolik svítí světel, teplotu, vlhkost) a po klepnutí ukáže jen tyto přístroje.
 • Místnost sestavíš ručně nebo ji předvyplníš z oblasti v Home Assistantu a entity seřadíš přetažením.
-• Ovládání otevřené hned po klepnutí už chvíli neukazuje starý stav.

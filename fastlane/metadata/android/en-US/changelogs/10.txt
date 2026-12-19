@@ -1,3 +1,2 @@
 • Rooms: one tile sums up several entities (lights on, temperature, humidity) and opens just those devices.
 • Set a room up by hand or fill it in from a Home Assistant area, then drag its entities into order.
-• A control sheet opened right after a tap no longer shows the old state for a moment.

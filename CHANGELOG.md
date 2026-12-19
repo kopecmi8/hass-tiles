@@ -4,7 +4,6 @@
 
 - **Rooms**: one tile sums up several entities, like a room in Home Assistant. It shows how many lights are on, the temperature and the humidity, and is lit, in a light's color, while one of its lights is on. Tapping it opens just the room's devices, each with its switch and its usual controls; tapping its icon turns the room's lights off, or all of them on.
 - **Add a room** in the widget settings: pick a name, an icon and the entities, or fill the room in from a Home Assistant area with one tap. Drag the entities into the order the room shows them in.
-- A control sheet opened right after switching something from the widget no longer shows the old state for a moment.
 
 ## v0.2.6
 
