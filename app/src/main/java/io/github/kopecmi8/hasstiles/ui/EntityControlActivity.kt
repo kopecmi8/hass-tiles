@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -66,7 +68,7 @@ class EntityControlActivity : ComponentActivity() {
         LiveUpdateService.start(this)
         lifecycleScope.launch { HaCommands.refresh(applicationContext, entityId) }
 
-        val openHa = haIntent(item.entityId)
+        val openHa = haMoreInfoIntent(this, item.entityId)
         setContent {
             HassTilesTheme {
                 ControlSheet(item, openHa, onDismiss = ::finish)
@@ -74,26 +76,10 @@ class EntityControlActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Opens the entity's more-info dialog in the Home Assistant app, through its documented
-     * `homeassistant://navigate` link (the app's own shortcuts use the same query). An app or
-     * frontend too old for the query just shows the default dashboard.
-     */
-    private fun haIntent(entityId: String): Intent? {
-        val pkg = HA_PACKAGES.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null } ?: return null
-        val link = Uri.Builder()
-            .scheme("homeassistant").authority("navigate").path("/")
-            .appendQueryParameter("more-info-entity-id", entityId)
-            .build()
-        val view = Intent(Intent.ACTION_VIEW, link).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return if (view.resolveActivity(packageManager) != null) view else packageManager.getLaunchIntentForPackage(pkg)
-    }
-
     companion object {
         private const val EXTRA_ENTITY = "entity"
         private const val EXTRA_NAME = "name"
         private const val EXTRA_ICON = "icon"
-        private val HA_PACKAGES = listOf("io.homeassistant.companion.android", "io.homeassistant.companion.android.minimal")
 
         fun intent(context: Context, item: WidgetItem): Intent =
             Intent(context, EntityControlActivity::class.java)
@@ -106,12 +92,44 @@ class EntityControlActivity : ComponentActivity() {
     }
 }
 
+private val HA_PACKAGES = listOf("io.homeassistant.companion.android", "io.homeassistant.companion.android.minimal")
+
+/**
+ * Opens the entity's more-info dialog in the Home Assistant app, through its documented
+ * `homeassistant://navigate` link (the app's own shortcuts use the same query). An app or
+ * frontend too old for the query just shows the default dashboard. Null without the app.
+ */
+internal fun haMoreInfoIntent(context: Context, entityId: String): Intent? {
+    val packageManager = context.packageManager
+    val pkg = HA_PACKAGES.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null } ?: return null
+    val link = Uri.Builder()
+        .scheme("homeassistant").authority("navigate").path("/")
+        .appendQueryParameter("more-info-entity-id", entityId)
+        .build()
+    val view = Intent(Intent.ACTION_VIEW, link).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return if (view.resolveActivity(packageManager) != null) view else packageManager.getLaunchIntentForPackage(pkg)
+}
+
 /** Domains a switch in the sheet's header turns on and off. */
-private val SWITCH_DOMAINS = setOf("light", "switch", "fan", "input_boolean", "automation", "humidifier", "siren")
+internal val SWITCH_DOMAINS = setOf("light", "switch", "fan", "input_boolean", "automation", "humidifier", "siren")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ControlSheet(item: WidgetItem, openHa: Intent?, onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        EntityControlContent(item, openHa, onDismiss)
+    }
+}
+
+/**
+ * One entity's controls: its icon, name and state with an on/off switch, then what it can do.
+ * [onBack], when given, puts a back arrow in front: the entity was opened from a room.
+ */
+@Composable
+internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: () -> Unit, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     val states by StateRepository.states.collectAsState()
     val server by remember { Settings.serverFlow(context) }.collectAsState(initial = null)
@@ -121,68 +139,68 @@ private fun ControlSheet(item: WidgetItem, openHa: Intent?, onDismiss: () -> Uni
         HaCommands.launch(context, item.entityId, domain, service, data)
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TileIcon(p, size = 48.dp)
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        p.name.replace(Regex("\\s+"), " "),
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(p.stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (state != null && state.domain in SWITCH_DOMAINS && state.state in setOf("on", "off")) {
-                    Switch(
-                        checked = state.state == "on",
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = Color(p.color),
-                            checkedThumbColor = Color.White,
-                            checkedBorderColor = Color.Transparent,
-                        ),
-                        onCheckedChange = { on ->
-                            HaCommands.launch(
-                                context, item.entityId, state.domain, if (on) "turn_on" else "turn_off",
-                                optimistic = { it.copy(state = if (on) "on" else "off") },
-                            )
-                        },
-                    )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                    MdiIcon("arrow-left", stringResource(R.string.back))
                 }
             }
-            Spacer(Modifier.height(24.dp))
-
-            if (server?.tokenRejected == true) {
-                // Controls would only flip back: say why, and where to fix it.
+            TileIcon(p, size = 48.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    stringResource(R.string.error_token_rejected_saved),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
+                    p.name.replace(Regex("\\s+"), " "),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Text(p.stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (state != null && state.domain in SWITCH_DOMAINS && state.state in setOf("on", "off")) {
+                Switch(
+                    checked = state.state == "on",
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = Color(p.color),
+                        checkedThumbColor = Color.White,
+                        checkedBorderColor = Color.Transparent,
+                    ),
+                    onCheckedChange = { on ->
+                        HaCommands.launch(
+                            context, item.entityId, state.domain, if (on) "turn_on" else "turn_off",
+                            optimistic = { it.copy(state = if (on) "on" else "off") },
+                        )
+                    },
+                )
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+
+        if (server?.tokenRejected == true) {
+            // Controls would only flip back: say why, and where to fix it.
+            Text(
+                stringResource(R.string.error_token_rejected_saved),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+            TextButton(onClick = {
+                context.startActivity(MainActivity.editServerIntent(context))
+                onDismiss()
+            }) { Text(stringResource(R.string.token_rejected_new)) }
+            Spacer(Modifier.height(16.dp))
+        }
+
+        if (state != null && state.state != "unavailable") {
+            Controls(state, call)
+        }
+
+        if (openHa != null) {
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = {
-                    context.startActivity(MainActivity.editServerIntent(context))
+                    context.startActivity(openHa)
                     onDismiss()
-                }) { Text(stringResource(R.string.token_rejected_new)) }
-                Spacer(Modifier.height(16.dp))
-            }
-
-            if (state != null && state.state != "unavailable") {
-                Controls(state, call)
-            }
-
-            if (openHa != null) {
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = {
-                        context.startActivity(openHa)
-                        onDismiss()
-                    }) { Text(stringResource(R.string.control_open_ha)) }
-                }
+                }) { Text(stringResource(R.string.control_open_ha)) }
             }
         }
     }

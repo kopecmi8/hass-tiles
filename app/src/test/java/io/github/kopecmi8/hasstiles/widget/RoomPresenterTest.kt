@@ -1,0 +1,138 @@
+package io.github.kopecmi8.hasstiles.widget
+
+import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.HaJson
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.widget.EntityPresenter.AMBER
+import io.github.kopecmi8.hasstiles.widget.EntityPresenter.GRAY
+import kotlinx.serialization.json.JsonObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.util.Locale
+
+class RoomPresenterTest {
+
+    private val names: Map<Int, String> =
+        (R.string::class.java.fields + R.plurals::class.java.fields).associate { it.getInt(null) to it.name }
+    private val str: (Int) -> String = { names.getValue(it) }
+    /** Plurals come back as "name(count)". */
+    private val plural: (Int, Int) -> String = { id, n -> "${names.getValue(id)}($n)" }
+
+    private val defaultLocale = Locale.getDefault()
+
+    @Before
+    fun setUp() = Locale.setDefault(Locale.US)
+
+    @After
+    fun tearDown() = Locale.setDefault(defaultLocale)
+
+    private fun entity(id: String, state: String, attributes: String = "{}") =
+        EntityState(id, state, HaJson.parseToJsonElement(attributes) as JsonObject)
+
+    private fun room(vararg members: String, name: String? = "Living room", icon: String? = null) =
+        WidgetItem.room(name ?: "", icon, members.toList()).let { if (name == null) it.copy(name = null) else it }
+
+    private fun present(room: WidgetItem, vararg states: EntityState) =
+        RoomPresenter.present(room, states.associateBy { it.entityId }, str, plural)
+
+    @Test
+    fun `lights on, temperature and humidity sum the room up`() {
+        val p = present(
+            room("light.a", "light.b", "light.c", "sensor.t", "sensor.h"),
+            entity("light.a", "on"),
+            entity("light.b", "on"),
+            entity("light.c", "off"),
+            entity("sensor.t", "21.46", """{"device_class":"temperature","unit_of_measurement":"°C"}"""),
+            entity("sensor.h", "45", """{"device_class":"humidity","unit_of_measurement":"%"}"""),
+        )
+        assertEquals("room_lights_on(2) · 21.5 °C · 45 %", p.stateText)
+        assertEquals("Living room", p.name)
+        assertEquals(RoomPresenter.DEFAULT_ICON, p.icon)
+        assertTrue(p.highlight)
+        assertEquals(AMBER, p.color)
+    }
+
+    @Test
+    fun `the icon turns off the lights that are on, or turns all of them on`() {
+        val room = room("light.a", "light.b", "switch.fan")
+        assertEquals(
+            TapAction.Service("light", "turn_off", optimisticState = "off", entityIds = listOf("light.b")),
+            present(room, entity("light.a", "off"), entity("light.b", "on")).tap,
+        )
+        assertEquals(
+            TapAction.Service("light", "turn_on", optimisticState = "on", entityIds = listOf("light.a", "light.b")),
+            present(room, entity("light.a", "off"), entity("light.b", "off")).tap,
+        )
+        assertTrue(RoomPresenter.hasQuickAction(room))
+    }
+
+    @Test
+    fun `all on leaves out unavailable and unknown lights, so their optimistic on never sticks`() {
+        val room = room("light.a", "light.b", "light.c", "light.d")
+        val states = arrayOf(entity("light.a", "off"), entity("light.b", "unavailable"), entity("light.c", "unknown"))
+        assertEquals(
+            TapAction.Service("light", "turn_on", optimisticState = "on", entityIds = listOf("light.a", "light.d")),
+            present(room, *states).tap,
+        )
+        assertEquals(listOf("light.a", "light.d"), RoomPresenter.switchableLights(room, states.associateBy { it.entityId }))
+    }
+
+    @Test
+    fun `with every light unavailable the icon opens the room instead`() {
+        assertEquals(TapAction.OpenApp, present(room("light.a"), entity("light.a", "unavailable")).tap)
+    }
+
+    @Test
+    fun `a room without lights has no quick action and says nothing about lights`() {
+        val room = room("switch.x", "sensor.t")
+        val p = present(room, entity("switch.x", "off"), entity("sensor.t", "20", """{"device_class":"temperature","unit_of_measurement":"°C"}"""))
+        assertEquals(TapAction.OpenApp, p.tap)
+        assertEquals("20 °C", p.stateText)
+        assertFalse(RoomPresenter.hasQuickAction(room))
+    }
+
+    @Test
+    fun `all lights off is said, and the room stays plain`() {
+        val p = present(room("light.a"), entity("light.a", "off"))
+        assertEquals("room_lights_off", p.stateText)
+        assertFalse(p.highlight)
+        assertEquals(GRAY, p.color)
+    }
+
+    @Test
+    fun `with no light on, an open window, open blinds, a plug that is on or a heating thermostat leave the room plain`() {
+        val p = present(
+            room("light.a", "binary_sensor.w", "cover.blinds", "switch.plug", "climate.t"),
+            entity("light.a", "off"),
+            entity("binary_sensor.w", "on", """{"device_class":"window"}"""),
+            entity("cover.blinds", "open"),
+            entity("switch.plug", "on"),
+            entity("climate.t", "heat"),
+        )
+        assertFalse(p.highlight)
+        assertEquals(GRAY, p.color)
+    }
+
+    @Test
+    fun `a thermostat stands in for a missing temperature sensor`() {
+        val p = present(room("climate.t"), entity("climate.t", "heat", """{"current_temperature":19.5}"""))
+        assertEquals("19.5°", p.stateText)
+    }
+
+    @Test
+    fun `nothing to sum up gives the number of entities, also before states arrive`() {
+        assertEquals("settings_widget_entities(2)", present(room("switch.x", "lock.y")).stateText)
+    }
+
+    @Test
+    fun `a custom icon and a missing name`() {
+        val p = present(room("switch.x", name = null, icon = "mdi:bed"))
+        assertEquals("bed", p.icon)
+        assertEquals("room", p.name)
+    }
+}

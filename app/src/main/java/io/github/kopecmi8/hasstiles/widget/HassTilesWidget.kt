@@ -68,6 +68,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
 import io.github.kopecmi8.hasstiles.ui.MainActivity
+import io.github.kopecmi8.hasstiles.ui.RoomControlActivity
 import kotlin.math.roundToInt
 
 /**
@@ -129,8 +130,8 @@ private fun WidgetContent(
 
                 if (!config.title.isNullOrBlank()) Header(config.title, configure)
                 val chipViews = chips.map { item ->
-                    val p = EntityPresenter.present(context, item, states[item.entityId])
-                    ChipView(item, p, chipText(p, item.entityId))
+                    val p = presentItem(context, item, states)
+                    ChipView(item, p, chipText(p, item))
                 }
                 val chipLines = wrapChips(chipViews, LocalSize.current.width - 20.dp)
                 if (chipLines.isNotEmpty()) {
@@ -185,9 +186,9 @@ private val NAMED_CHIP_DOMAINS = setOf(
     "script", "button", "input_button", "automation", "vacuum", "humidifier", "siren", "valve",
 )
 
-/** The name for things you switch (the tint says if they're on), the reading for sensors. */
-private fun chipText(p: Presentation, entityId: String): String =
-    (if (entityId.substringBefore('.') in NAMED_CHIP_DOMAINS) p.name else p.stateText)
+/** The name for things you switch (the tint says if they're on) and rooms, the reading for sensors. */
+private fun chipText(p: Presentation, item: WidgetItem): String =
+    (if (item.isRoom || item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS) p.name else p.stateText)
         .replace(Regex("\\s+"), " ")
 
 /** Rough width of a chip: padding, icon, gap, and about 6.7dp per character at 13sp. */
@@ -264,7 +265,7 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
             for (column in 0 until layout.columns) {
                 if (column > 0) Spacer(GlanceModifier.width(TILE_GAP))
                 Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
-                    row.getOrNull(column)?.let { Tile(it, states[it.entityId], layout) }
+                    row.getOrNull(column)?.let { Tile(it, states, layout) }
                 }
             }
         }
@@ -294,12 +295,13 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
 }
 
 @Composable
-private fun Tile(item: WidgetItem, state: EntityState?, layout: GridLayout) {
+private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: GridLayout) {
     val context = LocalContext.current
-    val p = EntityPresenter.present(context, item, state)
+    val p = presentItem(context, item, states)
     // The tile opens the entity's controls; its icon does the quick action (toggle, run, press),
     // like Mushroom cards. Things without a quick action (sensors, locks) open the controls too.
-    // The user can make the whole tile do the quick action instead.
+    // The user can make the whole tile do the quick action instead. A room's tile opens the room,
+    // its icon switches the room's lights.
     val details = detailsAction(context, item)
     val quick = p.tap.toGlanceAction(item.entityId) ?: details
     val body = if (item.tapMode == TapMode.QUICK) quick else details
@@ -404,24 +406,21 @@ private fun TokenRejectedMessage() {
 }
 
 private fun detailsAction(context: Context, item: WidgetItem): Action =
-    actionStartActivity(EntityControlActivity.intent(context, item))
+    actionStartActivity(
+        if (item.isRoom) RoomControlActivity.intent(context, item) else EntityControlActivity.intent(context, item)
+    )
 
 private fun TapAction.toGlanceAction(entityId: String): Action? = when (this) {
     is TapAction.Service -> actionRunCallback<ServiceAction>(
-        if (optimisticState != null) {
-            actionParametersOf(
+        actionParametersOf(
+            *listOfNotNull(
                 ActionKeys.entity to entityId,
                 ActionKeys.domain to domain,
                 ActionKeys.service to service,
-                ActionKeys.optimistic to optimisticState,
-            )
-        } else {
-            actionParametersOf(
-                ActionKeys.entity to entityId,
-                ActionKeys.domain to domain,
-                ActionKeys.service to service,
-            )
-        }
+                optimisticState?.let { ActionKeys.optimistic to it },
+                entityIds?.let { ActionKeys.entities to it.joinToString(",") },
+            ).toTypedArray()
+        )
     )
     TapAction.OpenApp -> null
 }

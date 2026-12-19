@@ -76,6 +76,32 @@ class WidgetConfigTest {
     }
 
     @Test
+    fun `a room reads back with its members, and widgets saved before rooms have none`() {
+        val room = WidgetItem.room("Kitchen", "mdi:fridge", listOf("light.a", "sensor.t"))
+        val config = WidgetConfig(items = listOf(room, WidgetItem("light.b")))
+        assertEquals(config, decode(WidgetConfigStore.encode(config)))
+        assertEquals(emptyList<String>(), decode("""{"items":[{"entityId":"light.x"}]}""").items.single().members)
+    }
+
+    @Test
+    fun `a room is told apart by its id and shows its members`() {
+        val room = WidgetItem.room("Kitchen", null, listOf("light.a", "sensor.t"))
+        assertEquals(true, room.isRoom)
+        assertEquals(listOf("light.a", "sensor.t"), room.entityIds)
+        assertEquals(false, WidgetItem("light.a").isRoom)
+        assertEquals(listOf("light.a"), WidgetItem("light.a").entityIds)
+        // Every room gets its own id: the widget's list and tap intents go by it.
+        assertEquals(false, room.entityId == WidgetItem.room("Kitchen", null, emptyList()).entityId)
+    }
+
+    @Test
+    fun `a room opens when tapped, as a chip too`() {
+        val room = WidgetItem.room("Kitchen", null, listOf("light.a"))
+        assertEquals(TapMode.CONTROLS, room.tapMode)
+        assertEquals(TapMode.CONTROLS, room.copy(style = ItemStyle.CHIP).tapMode)
+    }
+
+    @Test
     fun `saved names don't change, or an update would lose the settings`() {
         assertEquals("widgets", WIDGET_STORE)
         assertEquals("widget_42", WidgetConfigStore.key(42).name)

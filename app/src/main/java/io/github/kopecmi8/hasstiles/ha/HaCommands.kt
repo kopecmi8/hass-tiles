@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -18,6 +19,30 @@ import kotlinx.serialization.json.JsonPrimitive
 object HaCommands {
     /** Outlives the screen that asked: closing the sheet right after a tap must not cancel the call. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Entities with a service call in flight, and how many calls. */
+    private val inFlight = mutableMapOf<String, Int>()
+
+    internal fun begin(entityIds: List<String>) = synchronized(inFlight) {
+        entityIds.forEach { inFlight[it] = (inFlight[it] ?: 0) + 1 }
+    }
+
+    internal fun end(entityIds: List<String>) = synchronized(inFlight) {
+        entityIds.forEach { id ->
+            val left = (inFlight[id] ?: 1) - 1
+            if (left > 0) inFlight[id] = left else inFlight.remove(id)
+        }
+    }
+
+    /**
+     * [states] without the entities a service call is still busy with. A refresh while a light is
+     * turning on gets "off" from Home Assistant until the light reports back, often a second later;
+     * it would put the light back to off over the optimistic "on". The call's answer, or the live
+     * connection, brings the real state.
+     */
+    fun withoutCallsInFlight(states: Collection<EntityState>): List<EntityState> = synchronized(inFlight) {
+        states.filter { it.entityId !in inFlight }
+    }
 
     /**
      * Calls [domain].[service] on [entityId]. [optimistic] is shown at once and rolled back if the
@@ -31,34 +56,56 @@ object HaCommands {
         data: JsonObject = JsonObject(emptyMap()),
         optimistic: ((EntityState) -> EntityState)? = null,
         afterLocalChange: suspend () -> Unit = {},
+    ): Boolean = call(context, listOf(entityId), domain, service, data, optimistic, afterLocalChange)
+
+    /**
+     * [call] for several entities at once, in one service call: a room's lights, say. [optimistic]
+     * applies to each of them.
+     */
+    suspend fun call(
+        context: Context,
+        entityIds: List<String>,
+        domain: String,
+        service: String,
+        data: JsonObject = JsonObject(emptyMap()),
+        optimistic: ((EntityState) -> EntityState)? = null,
+        afterLocalChange: suspend () -> Unit = {},
     ): Boolean {
+        if (entityIds.isEmpty()) return false
         val server = Settings.server(context)
         if (!server.isConfigured) return false
         if (server.tokenRejected) {
             TokenRejection.tellUser(context)
             return false
         }
-        val before = StateRepository.states.value[entityId]
-        val shown = if (optimistic != null && before != null) optimistic(before) else null
-        if (shown != null) {
-            StateRepository.upsert(shown)
-            afterLocalChange()
-        }
+        val before = entityIds.mapNotNull { StateRepository.states.value[it] }
+        val shown = if (optimistic != null) before.map(optimistic) else emptyList()
+        begin(entityIds)
         return try {
-            val body = JsonObject(data + ("entity_id" to JsonPrimitive(entityId)))
+            if (shown.isNotEmpty()) {
+                StateRepository.upsertAll(shown)
+                afterLocalChange()
+            }
+            val target = entityIds.singleOrNull()?.let(::JsonPrimitive)
+                ?: JsonArray(entityIds.map(::JsonPrimitive))
+            val body = JsonObject(data + ("entity_id" to target))
             StateRepository.upsertAll(HaRestClient(server).callService(domain, service, body))
             true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "$domain.$service failed for $entityId: ${e.message}")
+            Log.w(TAG, "$domain.$service failed for ${entityIds.joinToString()}: ${e.message}")
             // Otherwise the tile just flips back, and nothing says why.
             if (TokenRules.of(e) == HaFailure.TOKEN_REJECTED) TokenRejection.tellUser(context)
-            if (shown != null && before != null) {
-                StateRepository.change(entityId) { current -> rolledBack(current, shown, before) }
+            if (shown.isNotEmpty()) {
+                shown.zip(before).forEach { (shownState, beforeState) ->
+                    StateRepository.change(shownState.entityId) { current -> rolledBack(current, shownState, beforeState) }
+                }
                 afterLocalChange()
             }
             false
+        } finally {
+            end(entityIds)
         }
     }
 
@@ -84,12 +131,26 @@ object HaCommands {
         return scope.launch { call(app, entityId, domain, service, data, optimistic, afterLocalChange) }
     }
 
+    /** Fire and forget for several entities, see the other [call]. */
+    fun launch(
+        context: Context,
+        entityIds: List<String>,
+        domain: String,
+        service: String,
+        data: JsonObject = JsonObject(emptyMap()),
+        optimistic: ((EntityState) -> EntityState)? = null,
+        afterLocalChange: suspend () -> Unit = {},
+    ): Job {
+        val app = context.applicationContext
+        return scope.launch { call(app, entityIds, domain, service, data, optimistic, afterLocalChange) }
+    }
+
     /** Fetches one entity, so a screen opened from the widget shows its state as it is now. */
     suspend fun refresh(context: Context, entityId: String) {
         val server = Settings.server(context)
         if (!server.isConfigured) return
         try {
-            HaRestClient(server).state(entityId)?.let(StateRepository::upsert)
+            HaRestClient(server).state(entityId)?.let { StateRepository.upsertAll(withoutCallsInFlight(listOf(it))) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

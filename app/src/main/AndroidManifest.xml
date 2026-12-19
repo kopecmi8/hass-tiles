@@ -44,9 +44,23 @@
             </intent-filter>
         </activity>
 
-        <!-- Controls for one entity, in a sheet over the home screen; opened from a widget tile. -->
+        <!-- Controls for one entity, in a sheet over the home screen; opened from a widget tile.
+             Its task goes when the sheet closes: a task left behind would show its old screenshot,
+             with stale states, the next time the sheet opens. -->
         <activity
             android:name=".ui.EntityControlActivity"
+            android:autoRemoveFromRecents="true"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.HassTiles.Sheet" />
+
+        <!-- A room's entities, in a sheet over the home screen; opened from a room tile. Its task
+             goes when the sheet closes, as above. -->
+        <activity
+            android:name=".ui.RoomControlActivity"
+            android:autoRemoveFromRecents="true"
             android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true"

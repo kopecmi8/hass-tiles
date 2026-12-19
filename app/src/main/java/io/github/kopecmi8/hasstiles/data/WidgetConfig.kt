@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.util.UUID
 
 @Serializable
 enum class ItemStyle { TILE, CHIP }
@@ -25,6 +26,10 @@ enum class TapMode { CONTROLS, QUICK }
  * One entity placed on a widget. [name] and [icon] override what Home Assistant reports.
  * [tap] null follows the style: a tile opens its controls (its icon does the quick action), a chip
  * does the quick action straight away.
+ *
+ * A room is an item of its own: [entityId] starts with [ROOM_PREFIX] (no Home Assistant entity
+ * does) and [members] are the entities the user put in it. Its tile sums them up, and tapping it,
+ * chip or tile, opens a sheet with just those.
  */
 @Serializable
 data class WidgetItem(
@@ -33,8 +38,14 @@ data class WidgetItem(
     val name: String? = null,
     val icon: String? = null,
     val tap: TapMode? = null,
+    val members: List<String> = emptyList(),
 ) {
-    val defaultTap: TapMode get() = if (style == ItemStyle.CHIP) TapMode.QUICK else TapMode.CONTROLS
+    val isRoom: Boolean get() = entityId.startsWith(ROOM_PREFIX)
+
+    /** What this item shows: the room's members, or the entity itself. */
+    val entityIds: List<String> get() = if (isRoom) members else listOf(entityId)
+
+    val defaultTap: TapMode get() = if (style == ItemStyle.CHIP && !isRoom) TapMode.QUICK else TapMode.CONTROLS
     val tapMode: TapMode get() = tap ?: defaultTap
 
     /**
@@ -43,6 +54,14 @@ data class WidgetItem(
      */
     fun withTap(mode: TapMode, hasQuickAction: Boolean): WidgetItem =
         copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
+
+    companion object {
+        /** Starts a room's id; a domain no Home Assistant integration uses. Never change it. */
+        const val ROOM_PREFIX = "hasstiles_room."
+
+        fun room(name: String, icon: String?, members: List<String>): WidgetItem =
+            WidgetItem(ROOM_PREFIX + UUID.randomUUID().toString().take(8), name = name, icon = icon, members = members)
+    }
 }
 
 @Serializable
@@ -87,7 +106,7 @@ object WidgetConfigStore {
         context.applicationContext.widgetStore.edit { prefs -> appWidgetIds.forEach { prefs.remove(key(it)) } }
     }
 
-    /** Every entity shown on any widget that is still on the home screen. */
+    /** Every entity shown on any widget that is still on the home screen, rooms' members included. */
     fun allEntityIdsFlow(context: Context): Flow<Set<String>> {
         val app = context.applicationContext
         return app.widgetStore.data
@@ -95,7 +114,7 @@ object WidgetConfigStore {
                 val placed = placedWidgetIds(app)
                 prefs.asMap().entries
                     .filter { (k, _) -> k.name.startsWith(PREFIX) && k.name.removePrefix(PREFIX).toIntOrNull() in placed }
-                    .flatMap { (_, v) -> decode(v as? String).items.map(WidgetItem::entityId) }
+                    .flatMap { (_, v) -> decode(v as? String).items.flatMap(WidgetItem::entityIds) }
                     .toSet()
             }
             .distinctUntilChanged()

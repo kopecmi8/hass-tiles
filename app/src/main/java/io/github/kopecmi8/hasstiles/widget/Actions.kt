@@ -14,6 +14,8 @@ object ActionKeys {
     val domain = ActionParameters.Key<String>("domain")
     val service = ActionParameters.Key<String>("service")
     val optimistic = ActionParameters.Key<String>("optimistic")
+    /** Comma-separated entities to call the service on instead of [entity]: a room's lights. */
+    val entities = ActionParameters.Key<String>("entities")
 }
 
 /** Tap on a tile: call the service, show the expected state at once, then the real one. */
@@ -28,8 +30,9 @@ class ServiceAction : ActionCallback {
 
         val optimisticState = parameters[ActionKeys.optimistic]
         val app = context.applicationContext
+        val targets = parameters[ActionKeys.entities]?.split(',')?.filter { it.isNotBlank() } ?: listOf(entityId)
         val call = HaCommands.launch(
-            app, entityId, domain, service,
+            app, targets, domain, service,
             optimistic = optimisticState?.let { state -> { it.copy(state = state) } },
             afterLocalChange = { HassTilesWidget().update(app, glanceId) },
         )

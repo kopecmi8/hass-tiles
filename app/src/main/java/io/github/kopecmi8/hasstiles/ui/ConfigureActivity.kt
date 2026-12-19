@@ -92,10 +92,12 @@ import io.github.kopecmi8.hasstiles.ha.HaRestClient
 import io.github.kopecmi8.hasstiles.ha.TokenRules
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
 import io.github.kopecmi8.hasstiles.ha.RefreshWorker
+import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.ha.RegistryInfo
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
+import io.github.kopecmi8.hasstiles.widget.presentItem
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -189,9 +191,11 @@ private fun EntityEditor(
     val items = remember { mutableStateListOf(*initial.items.toTypedArray()) }
     var all by remember { mutableStateOf<List<EntityState>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
-    var registry by remember { mutableStateOf<Map<String, RegistryInfo>>(emptyMap()) }
+    var registry by remember { mutableStateOf(Registry(emptyMap())) }
     var query by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Int?>(null) }
+    // The room being edited: its index in items, or NEW_ROOM.
+    var editingRoom by remember { mutableStateOf<Int?>(null) }
     val states by StateRepository.states.collectAsState()
     val scope = rememberCoroutineScope()
 
@@ -216,20 +220,7 @@ private fun EntityEditor(
     // Folded names are computed once per load, not on every keystroke.
     val searchable = remember(all) { all.orEmpty().map(::SearchEntry) }
     // Entities already on the widget stay in the results, marked, so a search never seems to miss them.
-    val candidates = remember(searchable, query, registry) {
-        val tokens = searchTokens(query)
-        searchable
-            .mapNotNull { entry -> matchRank(entry, tokens)?.let { entry.entity to it } }
-            .sortedWith(
-                compareBy(
-                    { (entity, _) -> entityTier(entity, registry[entity.entityId]) },
-                    { (_, rank) -> rank },
-                    { (entity, _) -> entity.friendlyName.lowercase() },
-                )
-            )
-            .map { it.first }
-            .take(150)
-    }
+    val candidates = remember(searchable, query, registry) { rankCandidates(searchable, query, registry) }
     // While searching, the list shows only the results.
     val searching = query.isNotBlank()
     val listState = rememberLazyListState()
@@ -248,6 +239,20 @@ private fun EntityEditor(
     // The list keeps the item that was on top in place when the results change, which leaves new,
     // better matches scrolled out of view above it; start at the top on every change instead.
     LaunchedEffect(query) { listState.scrollToItem(0) }
+
+    editingRoom?.let { index ->
+        RoomEditor(
+            initial = items.getOrNull(index)?.takeIf { it.isRoom },
+            all = all,
+            registry = registry,
+            onCancel = { editingRoom = null },
+            onSave = { room ->
+                if (index == NEW_ROOM || index !in items.indices) items.add(room) else items[index] = room
+                editingRoom = null
+            },
+        )
+        return
+    }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         // Fixed above the list: it never moves while you type, so it keeps the focus, and the
@@ -290,14 +295,14 @@ private fun EntityEditor(
             }
             if (!searching) itemsIndexed(items, key = { _, it -> "sel_" + it.entityId }) { index, item ->
                 ReorderableItem(reorderState, key = "sel_" + item.entityId) { isDragging ->
-                    val p = EntityPresenter.present(context, item, states[item.entityId])
+                    val p = presentItem(context, item, states)
                     val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
                     val moveUp = stringResource(R.string.move_up)
                     val moveDown = stringResource(R.string.move_down)
                     Surface(shadowElevation = elevation, tonalElevation = elevation) {
                         ListItem(
                             modifier = Modifier
-                                .clickable { editing = index }
+                                .clickable { if (item.isRoom) editingRoom = index else editing = index }
                                 // Hold a row to drag it; the handle on the left drags at once.
                                 .longPressDraggableHandle(onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) })
                                 // Without dragging (e.g. with TalkBack): move up / down from the actions menu.
@@ -347,6 +352,14 @@ private fun EntityEditor(
                         )
                     }
                 }
+            }
+            if (!searching) item(key = "add_room") {
+                ListItem(
+                    modifier = Modifier.clickable { editingRoom = NEW_ROOM },
+                    leadingContent = { MdiIcon("plus", null, tint = MaterialTheme.colorScheme.primary) },
+                    headlineContent = { Text(stringResource(R.string.room_add), color = MaterialTheme.colorScheme.primary) },
+                    supportingContent = { Text(stringResource(R.string.room_add_help)) },
+                )
             }
             if (!searching) item(key = "add_header") { SectionHeader(stringResource(R.string.configure_add)) }
             when {
@@ -508,13 +521,34 @@ private fun EditItemDialog(item: WidgetItem, defaultName: String, onDismiss: () 
 }
 
 @Composable
-private fun SectionHeader(text: String) {
+internal fun SectionHeader(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
     )
+}
+
+private const val NEW_ROOM = -1
+
+/**
+ * The entities matching [query], best first: things to control before sensors before config,
+ * diagnostic and hidden ones; then how well they match; then by name.
+ */
+internal fun rankCandidates(searchable: List<SearchEntry>, query: String, registry: Registry, limit: Int = 150): List<EntityState> {
+    val tokens = searchTokens(query)
+    return searchable
+        .mapNotNull { entry -> matchRank(entry, tokens)?.let { entry.entity to it } }
+        .sortedWith(
+            compareBy(
+                { (entity, _) -> entityTier(entity, registry.entities[entity.entityId]) },
+                { (_, rank) -> rank },
+                { (entity, _) -> entity.friendlyName.lowercase() },
+            )
+        )
+        .map { it.first }
+        .take(limit)
 }
 
 /** Domains you act on from a widget; offered first. */
@@ -525,7 +559,7 @@ private val ACTIONABLE_DOMAINS = setOf(
 )
 
 /** 0: things to control, 1: everything else (mostly sensors), 2: config, diagnostic or hidden. */
-private fun entityTier(entity: EntityState, info: RegistryInfo?): Int = when {
+internal fun entityTier(entity: EntityState, info: RegistryInfo?): Int = when {
     info?.secondary == true -> 2
     entity.domain in ACTIONABLE_DOMAINS -> 0
     else -> 1
