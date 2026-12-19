@@ -3,6 +3,8 @@ package io.github.kopecmi8.hasstiles.widget
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.HaJson
+import io.github.kopecmi8.hasstiles.data.RoomIconAction
+import io.github.kopecmi8.hasstiles.data.RoomTile
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter.AMBER
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter.GRAY
@@ -160,5 +162,73 @@ class RoomPresenterTest {
         assertEquals("Over the sink", RoomPresenter.shownMember("Kitchen", WidgetItem("light.k", name = "Over the sink"), lamp).name)
         assertEquals(null, RoomPresenter.shownMember("Hall", WidgetItem("light.k"), lamp).name)
         assertEquals(null, RoomPresenter.shownMember("Kitchen", WidgetItem("light.k"), null).name)
+    }
+
+    private val temperature = """{"device_class":"temperature","unit_of_measurement":"°C"}"""
+    private val humidity = """{"device_class":"humidity","unit_of_measurement":"%"}"""
+
+    @Test
+    fun `the tile shows the sensors picked for it, even ones that aren't in the room`() {
+        val room = room("light.a", "sensor.t1", "sensor.h1")
+            .copy(roomTile = RoomTile(temperature = "sensor.t2", humidity = "sensor.h2"))
+        val p = present(
+            room,
+            entity("light.a", "off"),
+            entity("sensor.t1", "19", temperature),
+            entity("sensor.h1", "40", humidity),
+            entity("sensor.t2", "22", temperature),
+            entity("sensor.h2", "55", humidity),
+        )
+        assertEquals("room_lights_off · 22 °C · 55 %", p.stateText)
+    }
+
+    @Test
+    fun `a picked thermostat shows its current temperature, and a picked sensor without a number nothing`() {
+        val room = room("light.a").copy(roomTile = RoomTile(temperature = "climate.hall", humidity = "sensor.h"))
+        val p = present(
+            room,
+            entity("light.a", "off"),
+            entity("climate.hall", "heat", """{"current_temperature":20.5}"""),
+            entity("sensor.h", "unavailable", humidity),
+        )
+        assertEquals("room_lights_off · 20.5°", p.stateText)
+    }
+
+    @Test
+    fun `a reading or the lights count can be left off the tile`() {
+        val room = room("light.a", "sensor.t", "sensor.h")
+            .copy(roomTile = RoomTile(temperature = RoomTile.HIDDEN, showLights = false))
+        val p = present(room, entity("light.a", "on"), entity("sensor.t", "21", temperature), entity("sensor.h", "45", humidity))
+        assertEquals("45 %", p.stateText)
+        // Still lit by its light.
+        assertTrue(p.highlight)
+    }
+
+    @Test
+    fun `the icon can run a scene or script, or do nothing`() {
+        val room = room("light.a")
+        val scene = room.copy(roomTile = RoomTile(iconAction = RoomIconAction.SCENE, scene = "scene.evening"))
+        assertEquals(
+            TapAction.Service("scene", "turn_on", entityIds = listOf("scene.evening")),
+            present(scene, entity("light.a", "on")).tap,
+        )
+        assertTrue(RoomPresenter.hasQuickAction(scene))
+        val script = room.copy(roomTile = RoomTile(iconAction = RoomIconAction.SCENE, scene = "script.goodnight"))
+        assertEquals(TapAction.Service("script", "turn_on", entityIds = listOf("script.goodnight")), present(script).tap)
+
+        val none = room.copy(roomTile = RoomTile(iconAction = RoomIconAction.NONE))
+        assertEquals(TapAction.OpenApp, present(none, entity("light.a", "on")).tap)
+        assertFalse(RoomPresenter.hasQuickAction(none))
+        val noScene = room.copy(roomTile = RoomTile(iconAction = RoomIconAction.SCENE))
+        assertEquals(TapAction.OpenApp, present(noScene).tap)
+        assertFalse(RoomPresenter.hasQuickAction(noScene))
+    }
+
+    @Test
+    fun `with everything turned off the tile shows nothing, while a room with nothing to sum up counts its entities`() {
+        val room = room("light.a", "sensor.t", "cover.c")
+            .copy(roomTile = RoomTile(temperature = RoomTile.HIDDEN, humidity = RoomTile.HIDDEN, showLights = false))
+        assertEquals("", present(room, entity("light.a", "on"), entity("sensor.t", "21", temperature)).stateText)
+        assertEquals("settings_widget_entities(2)", present(room("cover.c", "cover.d")).stateText)
     }
 }

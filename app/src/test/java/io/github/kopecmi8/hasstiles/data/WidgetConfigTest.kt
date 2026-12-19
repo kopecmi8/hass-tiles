@@ -124,6 +124,38 @@ class WidgetConfigTest {
     }
 
     @Test
+    fun `a room's tile settings read back, keep their saved names, and rooms saved before them get the default`() {
+        val tile = RoomTile(temperature = "sensor.t", humidity = RoomTile.HIDDEN, showLights = false, iconAction = RoomIconAction.SCENE, scene = "scene.evening")
+        val room = WidgetItem.room("Kitchen", null, listOf("light.a")).copy(roomTile = tile)
+        val config = WidgetConfig(items = listOf(room))
+        assertEquals(config, decode(WidgetConfigStore.encode(config)))
+
+        val saved = """{"items":[{"entityId":"hasstiles_room.ab12cd34","members":["light.a"],"roomTile":
+            {"temperature":"sensor.t","humidity":"none","showLights":false,"iconAction":"SCENE","scene":"scene.evening"}}]}"""
+        assertEquals(tile, decode(saved).items.single().tile)
+        val old = decode("""{"items":[{"entityId":"hasstiles_room.ab12cd34","members":["light.a"]}]}""").items.single()
+        assertEquals(null, old.roomTile)
+        assertEquals(RoomTile(), old.tile)
+        // An icon action from a newer version falls back to the lights.
+        val newer = """{"items":[{"entityId":"hasstiles_room.ab12cd34","roomTile":{"iconAction":"DANCE","temperature":"sensor.t"}}]}"""
+        assertEquals(RoomTile(temperature = "sensor.t"), decode(newer).items.single().tile)
+    }
+
+    @Test
+    fun `a room follows the sensors and scene its tile shows besides its members`() {
+        val room = WidgetItem.room("Kitchen", null, listOf("light.a", "sensor.t"))
+        assertEquals(listOf("light.a", "sensor.t"), room.copy(roomTile = RoomTile(temperature = RoomTile.HIDDEN)).entityIds)
+        assertEquals(
+            listOf("light.a", "sensor.t", "sensor.h", "scene.evening"),
+            room.copy(
+                roomTile = RoomTile(temperature = "sensor.t", humidity = "sensor.h", iconAction = RoomIconAction.SCENE, scene = "scene.evening"),
+            ).entityIds,
+        )
+        // A scene left from before the icon was set to do something else isn't followed.
+        assertEquals(listOf("light.a", "sensor.t"), room.copy(roomTile = RoomTile(scene = "scene.evening")).entityIds)
+    }
+
+    @Test
     fun `saved names don't change, or an update would lose the settings`() {
         assertEquals("widgets", WIDGET_STORE)
         assertEquals("widget_42", WidgetConfigStore.key(42).name)

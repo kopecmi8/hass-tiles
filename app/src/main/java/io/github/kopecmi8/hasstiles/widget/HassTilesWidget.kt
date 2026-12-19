@@ -331,7 +331,8 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
             )
             Spacer(GlanceModifier.height(8.dp))
             Text(text = name, maxLines = 1, style = nameStyle.copy(textAlign = TextAlign.Center))
-            Text(text = p.stateText, maxLines = 1, style = stateStyle.copy(textAlign = TextAlign.Center))
+            // A room whose summary is turned off has none.
+            if (p.stateText.isNotEmpty()) Text(text = p.stateText, maxLines = 1, style = stateStyle.copy(textAlign = TextAlign.Center))
         }
     } else {
         // Low tiles (a title above, two rows in a 4x2 widget) get a smaller icon and a one-line
@@ -354,7 +355,7 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
             Column(modifier = GlanceModifier.defaultWeight()) {
                 // Two lines of name plus the state need about 70dp with the compact padding.
                 Text(text = name, maxLines = if (layout.tileHeight >= 70.dp) 2 else 1, style = nameStyle)
-                Text(text = p.stateText, maxLines = 1, style = stateStyle)
+                if (p.stateText.isNotEmpty()) Text(text = p.stateText, maxLines = 1, style = stateStyle)
             }
         }
     }

@@ -205,10 +205,34 @@
         <item quantity="other">%1$d svítí</item>
     </plurals>
     <string name="room_from_area">Předvyplnit z oblasti v Home Assistantu</string>
+    <string name="room_areas_fewer">Méně</string>
+    <plurals name="room_areas_more">
+        <item quantity="one">Další %1$d</item>
+        <item quantity="few">Další %1$d</item>
+        <item quantity="many">Dalších %1$d</item>
+        <item quantity="other">Dalších %1$d</item>
+    </plurals>
     <string name="room_members">V místnosti</string>
     <string name="room_members_empty">Zatím nic. Vyber oblast výše nebo přidej entity ze seznamu níže.</string>
     <string name="room_search">Hledat entitu do místnosti</string>
     <string name="room_name_required">Pojmenuj místnost</string>
     <string name="room_edit">Upravit místnost</string>
+    <string name="room_tile">Nastavení dlaždice</string>
+    <string name="room_tile_temperature">Teplota</string>
+    <string name="room_tile_humidity">Vlhkost</string>
+    <string name="room_tile_auto">Automaticky</string>
+    <string name="room_tile_auto_help">První senzor v místnosti</string>
+    <string name="room_tile_hidden">Nezobrazovat</string>
+    <string name="room_tile_search">Hledat</string>
+    <string name="room_tile_lights">Ukazovat, kolik světel svítí</string>
+    <string name="room_tile_icon">Ikona</string>
+    <string name="room_icon_lights">Rozsvítí nebo zhasne světla</string>
+    <string name="room_icon_scene">Spustí scénu nebo skript</string>
+    <string name="room_icon_none">Nic, otevře místnost</string>
+    <string name="room_tile_tap">Po klepnutí na dlaždici</string>
+    <string name="room_tap_open">Otevře místnost</string>
+    <string name="room_tap_quick">Udělá totéž co ikona</string>
+    <string name="room_tile_no_sensors">Takový senzor v Home Assistantu není</string>
+    <string name="room_tile_no_scenes">V Home Assistantu zatím nejsou žádné scény ani skripty</string>
     <string name="back">Zpět</string>
 </resources>

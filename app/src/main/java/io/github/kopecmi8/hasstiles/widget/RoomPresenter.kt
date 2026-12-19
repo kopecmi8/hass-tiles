@@ -3,6 +3,8 @@ package io.github.kopecmi8.hasstiles.widget
 import android.content.Context
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.RoomIconAction
+import io.github.kopecmi8.hasstiles.data.RoomTile
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.data.double
 import java.util.Locale
@@ -12,7 +14,9 @@ import java.util.Locale
  * like Home Assistant's area card. The tile is lit, in the color of a light, only while one of its
  * lights is on.
  *
- * Its icon switches the room's lights: off when any is on, otherwise all on.
+ * Its icon switches the room's lights: off when any is on, otherwise all on. The room's [RoomTile]
+ * can pick the sensors shown, from the room or not, hide a reading, or have the icon run a scene
+ * or do nothing.
  */
 object RoomPresenter {
     const val DEFAULT_ICON = "sofa-outline"
@@ -37,23 +41,38 @@ object RoomPresenter {
         // while it is dark.
         val litBy = item.members.zip(shown).firstOrNull { (id, p) -> id.startsWith("light.") && p.highlight }?.second
 
+        val tile = item.tile
         val summary = listOfNotNull(
             when {
-                lights.isEmpty() -> null
+                !tile.showLights || lights.isEmpty() -> null
                 lightsOn.isEmpty() -> str(R.string.room_lights_off)
                 else -> plural(R.plurals.room_lights_on, lightsOn.size)
             },
-            reading(members, "temperature", str) ?: climateTemperature(members),
-            reading(members, "humidity", str),
+            when (tile.temperature) {
+                null -> reading(members, "temperature", str) ?: climateTemperature(members)
+                RoomTile.HIDDEN -> null
+                else -> chosenReading(states[tile.temperature], str)
+            },
+            when (tile.humidity) {
+                null -> reading(members, "humidity", str)
+                RoomTile.HIDDEN -> null
+                else -> chosenReading(states[tile.humidity], str)
+            },
         ).joinToString(" · ")
 
         return Presentation(
             name = item.name?.takeIf { it.isNotBlank() } ?: str(R.string.room),
-            stateText = summary.ifEmpty { plural(R.plurals.settings_widget_entities, item.members.size) },
+            // With nothing to sum up, how many entities it has; nothing at all if the user turned
+            // the summary off.
+            stateText = summary.ifEmpty { if (tile.hidesSome) "" else plural(R.plurals.settings_widget_entities, item.members.size) },
             icon = item.icon?.takeIf { it.isNotBlank() }?.removePrefix("mdi:") ?: DEFAULT_ICON,
             color = litBy?.color ?: EntityPresenter.GRAY,
             active = litBy != null,
-            tap = lightsAction(switchableLights(item, states), lightsOn.map { it.first }),
+            tap = when (tile.iconAction) {
+                RoomIconAction.LIGHTS -> lightsAction(switchableLights(item, states), lightsOn.map { it.first })
+                RoomIconAction.SCENE -> sceneAction(tile.scene)
+                RoomIconAction.NONE -> TapAction.OpenApp
+            },
             highlight = litBy != null,
         )
     }
@@ -94,8 +113,16 @@ object RoomPresenter {
     /** What may stand between a room's name and the rest of an entity's: a space, ": ", " - " and the like. */
     private val ROOM_SEPARATOR = Regex("""^(?::\s+|\s+(?:[-–—:·|]\s+)?)(\S.*)$""")
 
-    /** Whether the room's icon does something: it has lights to switch. */
-    fun hasQuickAction(item: WidgetItem): Boolean = item.members.any { it.startsWith("light.") }
+    /** Whether the room's icon does something: it has lights to switch, or a scene to run. */
+    fun hasQuickAction(item: WidgetItem): Boolean = when (item.tile.iconAction) {
+        RoomIconAction.LIGHTS -> item.members.any { it.startsWith("light.") }
+        RoomIconAction.SCENE -> item.tile.scene != null
+        RoomIconAction.NONE -> false
+    }
+
+    /** Runs [entityId], a scene or a script; both start with turn_on. */
+    private fun sceneAction(entityId: String?): TapAction =
+        entityId?.let { TapAction.Service(it.substringBefore('.'), "turn_on", entityIds = listOf(it)) } ?: TapAction.OpenApp
 
     private fun lightsAction(switchable: List<String>, on: List<String>): TapAction = when {
         on.isNotEmpty() -> TapAction.Service("light", "turn_off", optimisticState = "off", entityIds = on)
@@ -108,6 +135,17 @@ object RoomPresenter {
         members.firstNotNullOfOrNull { (_, s) ->
             s?.takeIf { it.domain == "sensor" && it.deviceClass == deviceClass && it.state.toDoubleOrNull() != null }
         }?.let { EntityPresenter.stateText(it, str) }
+
+    /**
+     * The reading of the sensor the user picked, as its tile shows it, or a thermostat's current
+     * temperature; nothing while it has no number (unavailable, or no state yet).
+     */
+    private fun chosenReading(state: EntityState?, str: (Int) -> String): String? = when {
+        state == null -> null
+        state.domain == "climate" -> state.attributes.double("current_temperature")?.let { "${EntityPresenter.formatNumber(it)}°" }
+        state.state.toDoubleOrNull() == null -> null
+        else -> EntityPresenter.stateText(state, str)
+    }
 
     /** Without a temperature sensor, the one a thermostat in the room measures. */
     private fun climateTemperature(members: List<Pair<String, EntityState?>>): String? =

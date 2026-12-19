@@ -32,7 +32,14 @@ data class RegistryInfo(val category: String?, val hidden: Boolean, val areaId: 
 }
 
 /** An area (room) as Home Assistant has it, in the order HA lists them. */
-data class Area(val id: String, val name: String, val icon: String? = null)
+data class Area(
+    val id: String,
+    val name: String,
+    val icon: String? = null,
+    /** The sensors the area's settings in Home Assistant pick for its temperature and humidity. */
+    val temperatureSensor: String? = null,
+    val humiditySensor: String? = null,
+)
 
 /** What [HaRegistry.load] found. Areas may be empty when HA didn't give them; entities never are. */
 data class Registry(val entities: Map<String, RegistryInfo>, val areas: List<Area> = emptyList()) {
@@ -143,7 +150,13 @@ object HaRegistry {
         val areaList = areas.orEmpty().mapNotNull { element ->
             val area = element as? JsonObject ?: return@mapNotNull null
             val id = area.string("area_id") ?: return@mapNotNull null
-            Area(id, area.string("name") ?: id, area.string("icon")?.takeIf { it.startsWith("mdi:") })
+            Area(
+                id,
+                area.string("name") ?: id,
+                area.string("icon")?.takeIf { it.startsWith("mdi:") },
+                temperatureSensor = area.string("temperature_entity_id"),
+                humiditySensor = area.string("humidity_entity_id"),
+            )
         }
         return Registry(infos, areaList)
     }

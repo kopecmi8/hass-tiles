@@ -202,10 +202,32 @@
         <item quantity="other">%1$d lights on</item>
     </plurals>
     <string name="room_from_area">Fill in from a Home Assistant area</string>
+    <string name="room_areas_fewer">Fewer</string>
+    <plurals name="room_areas_more">
+        <item quantity="one">%1$d more</item>
+        <item quantity="other">%1$d more</item>
+    </plurals>
     <string name="room_members">In the room</string>
     <string name="room_members_empty">Nothing yet. Pick an area above or add entities from the list below.</string>
     <string name="room_search">Search entities to add to the room</string>
     <string name="room_name_required">Give the room a name</string>
     <string name="room_edit">Edit room</string>
+    <string name="room_tile">Tile settings</string>
+    <string name="room_tile_temperature">Temperature</string>
+    <string name="room_tile_humidity">Humidity</string>
+    <string name="room_tile_auto">Automatic</string>
+    <string name="room_tile_auto_help">The first sensor in the room</string>
+    <string name="room_tile_hidden">Don\'t show</string>
+    <string name="room_tile_search">Search</string>
+    <string name="room_tile_lights">Show how many lights are on</string>
+    <string name="room_tile_icon">The icon</string>
+    <string name="room_icon_lights">Switches the room\'s lights</string>
+    <string name="room_icon_scene">Runs a scene or script</string>
+    <string name="room_icon_none">Nothing, opens the room</string>
+    <string name="room_tile_tap">When the tile is tapped</string>
+    <string name="room_tap_open">Opens the room</string>
+    <string name="room_tap_quick">Does what the icon does</string>
+    <string name="room_tile_no_sensors">No such sensor in Home Assistant</string>
+    <string name="room_tile_no_scenes">No scenes or scripts in Home Assistant yet</string>
     <string name="back">Back</string>
 </resources>
