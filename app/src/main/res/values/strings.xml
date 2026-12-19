@@ -206,5 +206,6 @@
     <string name="room_members_empty">Nothing yet. Pick an area above or add entities from the list below.</string>
     <string name="room_search">Search entities to add to the room</string>
     <string name="room_name_required">Give the room a name</string>
+    <string name="room_edit">Edit room</string>
     <string name="back">Back</string>
 </resources>

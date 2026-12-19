@@ -135,4 +135,30 @@ class RoomPresenterTest {
         assertEquals("bed", p.icon)
         assertEquals("room", p.name)
     }
+
+    @Test
+    fun `a member's name drops the room's name in front, as a whole word only`() {
+        val strip = RoomPresenter::withoutRoomName
+        assertEquals("Ceiling light", strip("Kitchen ceiling light", "Kitchen"))
+        assertEquals("Lamp", strip("Living room - lamp", "Living room"))
+        assertEquals("Lamp", strip("living room lamp", "Living Room"))
+        assertEquals("Lamp", strip("Kitchen: lamp", "Kitchen"))
+        // Not a whole word, nothing after it, another room or no room: unchanged.
+        assertEquals("Bedroom lamp", strip("Bedroom lamp", "Bed"))
+        assertEquals("Kitchen's lamp", strip("Kitchen's lamp", "Kitchen"))
+        assertEquals("Kitchen (main)", strip("Kitchen (main)", "Kitchen"))
+        assertEquals("Kitchen - ", strip("Kitchen - ", "Kitchen"))
+        assertEquals("Kitchen", strip("Kitchen", "Kitchen"))
+        assertEquals("Hall lamp", strip("Hall lamp", "Kitchen"))
+        assertEquals("Kitchen lamp", strip("Kitchen lamp", null))
+    }
+
+    @Test
+    fun `a member's own name is kept, and without one it shows Home Assistant's without the room's`() {
+        val lamp = entity("light.k", "on", """{"friendly_name":"Kitchen lamp"}""")
+        assertEquals("Lamp", RoomPresenter.shownMember("Kitchen", WidgetItem("light.k"), lamp).name)
+        assertEquals("Over the sink", RoomPresenter.shownMember("Kitchen", WidgetItem("light.k", name = "Over the sink"), lamp).name)
+        assertEquals(null, RoomPresenter.shownMember("Hall", WidgetItem("light.k"), lamp).name)
+        assertEquals(null, RoomPresenter.shownMember("Kitchen", WidgetItem("light.k"), null).name)
+    }
 }

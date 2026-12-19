@@ -5,6 +5,7 @@ import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.data.double
+import java.util.Locale
 
 /**
  * Sums a room up for its tile: how many of its lights are on, then its temperature and humidity,
@@ -67,6 +68,31 @@ object RoomPresenter {
         item.members.filter { id ->
             id.substringBefore('.') == "light" && states[id]?.state !in setOf("unavailable", "unknown")
         }
+
+    /**
+     * [member] as the room shows it: without its own name, the one Home Assistant gives it without
+     * the room's name in front, as Home Assistant's area cards do ("Kitchen ceiling light" in the
+     * Kitchen shows as "Ceiling light").
+     */
+    fun shownMember(roomName: String?, member: WidgetItem, state: EntityState?): WidgetItem =
+        if (member.name != null || state == null) member
+        else withoutRoomName(state.friendlyName, roomName).takeIf { it != state.friendlyName }
+            ?.let { member.copy(name = it) } ?: member
+
+    /**
+     * [name] without [roomName] in front, when a space, ": " or " - " follows it. Anything else
+     * leaves the name whole: "Bedroom lamp" in "Bed", "Kitchen's lamp" or "Kitchen (main)" in
+     * "Kitchen", and a name that is just the room's.
+     */
+    internal fun withoutRoomName(name: String, roomName: String?): String {
+        val room = roomName?.trim().orEmpty()
+        if (room.isEmpty() || !name.startsWith(room, ignoreCase = true)) return name
+        val rest = ROOM_SEPARATOR.find(name.substring(room.length))?.groupValues?.get(1) ?: return name
+        return if (rest.first().isLetterOrDigit()) rest.replaceFirstChar { it.titlecase(Locale.getDefault()) } else name
+    }
+
+    /** What may stand between a room's name and the rest of an entity's: a space, ": ", " - " and the like. */
+    private val ROOM_SEPARATOR = Regex("""^(?::\s+|\s+(?:[-–—:·|]\s+)?)(\S.*)$""")
 
     /** Whether the room's icon does something: it has lights to switch. */
     fun hasQuickAction(item: WidgetItem): Boolean = item.members.any { it.startsWith("light.") }

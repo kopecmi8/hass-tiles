@@ -209,5 +209,6 @@
     <string name="room_members_empty">Zatím nic. Vyber oblast výše nebo přidej entity ze seznamu níže.</string>
     <string name="room_search">Hledat entitu do místnosti</string>
     <string name="room_name_required">Pojmenuj místnost</string>
+    <string name="room_edit">Upravit místnost</string>
     <string name="back">Zpět</string>
 </resources>
