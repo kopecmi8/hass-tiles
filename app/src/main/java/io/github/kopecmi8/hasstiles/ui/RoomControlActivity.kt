@@ -132,7 +132,7 @@ private fun RoomContent(room: WidgetItem, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val states by StateRepository.states.collectAsState()
     val p = RoomPresenter.present(context, room, states)
-    val lights = room.members.filter { it.startsWith("light.") }
+    val lights = RoomPresenter.switchableLights(room, states)
     val lightsOn = lights.filter { states[it]?.state == "on" }
 
     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {

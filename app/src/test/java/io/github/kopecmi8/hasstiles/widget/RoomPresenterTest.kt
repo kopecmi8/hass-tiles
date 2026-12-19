@@ -72,6 +72,22 @@ class RoomPresenterTest {
     }
 
     @Test
+    fun `all on leaves out unavailable and unknown lights, so their optimistic on never sticks`() {
+        val room = room("light.a", "light.b", "light.c", "light.d")
+        val states = arrayOf(entity("light.a", "off"), entity("light.b", "unavailable"), entity("light.c", "unknown"))
+        assertEquals(
+            TapAction.Service("light", "turn_on", optimisticState = "on", entityIds = listOf("light.a", "light.d")),
+            present(room, *states).tap,
+        )
+        assertEquals(listOf("light.a", "light.d"), RoomPresenter.switchableLights(room, states.associateBy { it.entityId }))
+    }
+
+    @Test
+    fun `with every light unavailable the icon opens the room instead`() {
+        assertEquals(TapAction.OpenApp, present(room("light.a"), entity("light.a", "unavailable")).tap)
+    }
+
+    @Test
     fun `a room without lights has no quick action and says nothing about lights`() {
         val room = room("switch.x", "sensor.t")
         val p = present(room, entity("switch.x", "off"), entity("sensor.t", "20", """{"device_class":"temperature","unit_of_measurement":"°C"}"""))

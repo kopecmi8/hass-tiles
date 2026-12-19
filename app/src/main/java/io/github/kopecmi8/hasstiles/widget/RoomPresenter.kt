@@ -52,18 +52,29 @@ object RoomPresenter {
             icon = item.icon?.takeIf { it.isNotBlank() }?.removePrefix("mdi:") ?: DEFAULT_ICON,
             color = litBy?.color ?: EntityPresenter.GRAY,
             active = litBy != null,
-            tap = lightsAction(lights.map { it.first }, lightsOn.map { it.first }),
+            tap = lightsAction(switchableLights(item, states), lightsOn.map { it.first }),
             highlight = litBy != null,
         )
     }
 
+    /**
+     * The room's lights that "all on" switches: not unavailable or unknown ones, which a light's own
+     * tile doesn't switch either. HA skips an unavailable light without a word, so its optimistic
+     * "on" would never be corrected: no rollback, as the call succeeds, and no event, as nothing
+     * changed. A light without a state yet stays in; nothing is shown optimistically for it.
+     */
+    fun switchableLights(item: WidgetItem, states: Map<String, EntityState>): List<String> =
+        item.members.filter { id ->
+            id.substringBefore('.') == "light" && states[id]?.state !in setOf("unavailable", "unknown")
+        }
+
     /** Whether the room's icon does something: it has lights to switch. */
     fun hasQuickAction(item: WidgetItem): Boolean = item.members.any { it.startsWith("light.") }
 
-    private fun lightsAction(lights: List<String>, on: List<String>): TapAction = when {
-        lights.isEmpty() -> TapAction.OpenApp
+    private fun lightsAction(switchable: List<String>, on: List<String>): TapAction = when {
         on.isNotEmpty() -> TapAction.Service("light", "turn_off", optimisticState = "off", entityIds = on)
-        else -> TapAction.Service("light", "turn_on", optimisticState = "on", entityIds = lights)
+        switchable.isEmpty() -> TapAction.OpenApp
+        else -> TapAction.Service("light", "turn_on", optimisticState = "on", entityIds = switchable)
     }
 
     /** The first member sensor of [deviceClass] with a number, as its tile shows it. */
