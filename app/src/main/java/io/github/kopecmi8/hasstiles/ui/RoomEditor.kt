@@ -1,6 +1,7 @@
 package io.github.kopecmi8.hasstiles.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,8 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,10 +42,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
@@ -52,11 +62,14 @@ import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.RoomPresenter
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * Edits a room, or makes a new one when [initial] is null: its name, icon and entities. An area
  * from Home Assistant fills them all in, replacing what was there; after that the list is the
- * user's own, to change as they like.
+ * user's own, to change and reorder (as the widget's list: by its handle or by holding a row) as
+ * they like. The room sheet shows the entities in that order.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,6 +97,16 @@ internal fun RoomEditor(
     val listState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val haptics = LocalHapticFeedback.current
+    // Indices here count every row of the list (fields, headers, ...); go by keys instead.
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        val fromIndex = members.indexOfFirst { "member_$it" == from.key }
+        val toIndex = members.indexOfFirst { "member_$it" == to.key }
+        if (fromIndex >= 0 && toIndex >= 0) {
+            members.add(toIndex, members.removeAt(fromIndex))
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
+    }
     LaunchedEffect(query) { listState.scrollToItem(0) }
     BackHandler(onBack = onCancel)
 
@@ -183,16 +206,50 @@ internal fun RoomEditor(
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-            if (!searching) items(members.toList(), key = { "member_$it" }) { entityId ->
-                val p = EntityPresenter.present(context, WidgetItem(entityId), states[entityId])
-                ListItem(
-                    leadingContent = { TileIcon(p) },
-                    headlineContent = { Text(p.name, maxLines = 2) },
-                    supportingContent = { Text(p.stateText, maxLines = 1) },
-                    trailingContent = {
-                        IconButton(onClick = { members.remove(entityId) }) { MdiIcon("close", stringResource(R.string.remove)) }
-                    },
-                )
+            if (!searching) itemsIndexed(members, key = { _, it -> "member_$it" }) { index, entityId ->
+                ReorderableItem(reorderState, key = "member_$entityId") { isDragging ->
+                    val p = EntityPresenter.present(context, WidgetItem(entityId), states[entityId])
+                    val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
+                    val moveUp = stringResource(R.string.move_up)
+                    val moveDown = stringResource(R.string.move_down)
+                    Surface(shadowElevation = elevation, tonalElevation = elevation) {
+                        ListItem(
+                            modifier = Modifier
+                                // Hold a row to drag it; the handle on the left drags at once.
+                                .longPressDraggableHandle(onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) })
+                                // Without dragging (e.g. with TalkBack): move up / down from the actions menu.
+                                .semantics {
+                                    customActions = listOfNotNull(
+                                        if (index > 0) CustomAccessibilityAction(moveUp) {
+                                            members.add(index - 1, members.removeAt(index)); true
+                                        } else null,
+                                        if (index < members.lastIndex) CustomAccessibilityAction(moveDown) {
+                                            members.add(index + 1, members.removeAt(index)); true
+                                        } else null,
+                                    )
+                                },
+                            leadingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 32.dp, height = 48.dp)
+                                            .draggableHandle(onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) })
+                                            .clearAndSetSemantics { },
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        MdiIcon("drag", null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    TileIcon(p)
+                                }
+                            },
+                            headlineContent = { Text(p.name, maxLines = 2) },
+                            supportingContent = { Text(p.stateText, maxLines = 1) },
+                            trailingContent = {
+                                IconButton(onClick = { members.remove(entityId) }) { MdiIcon("close", stringResource(R.string.remove)) }
+                            },
+                        )
+                    }
+                }
             }
             if (!searching) item(key = "all_header") { SectionHeader(stringResource(R.string.configure_add)) }
             when {
