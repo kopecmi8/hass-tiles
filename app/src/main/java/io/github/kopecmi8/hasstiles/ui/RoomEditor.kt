@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,13 +58,16 @@ import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.MemberSettings
+import io.github.kopecmi8.hasstiles.data.RoomTile
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.RoomPresenter
+import io.github.kopecmi8.hasstiles.widget.hasQuickAction
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -72,7 +76,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * from Home Assistant fills them all in, replacing what was there; after that the list is the
  * user's own, to change and reorder (as the widget's list: by its handle or by holding a row) as
  * they like. The room sheet shows the entities in that order. Tapping one gives it its own name,
- * icon and tap, as on the widget.
+ * icon and tap, as on the widget. The tile's own settings ([RoomTileSection]) come before them.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -89,10 +93,15 @@ internal fun RoomEditor(
     val members = remember { mutableStateListOf(*initial?.members.orEmpty().toTypedArray()) }
     val settings = remember { mutableStateMapOf<String, MemberSettings>().apply { putAll(initial?.memberSettings.orEmpty()) } }
     var editingMember by remember { mutableStateOf<String?>(null) }
+    var tile by remember { mutableStateOf(initial?.tile ?: RoomTile()) }
+    var tap by remember { mutableStateOf(initial?.tapMode ?: TapMode.CONTROLS) }
+    var tilePick by remember { mutableStateOf<TilePick?>(null) }
     var query by remember { mutableStateOf("") }
     var triedToSave by remember { mutableStateOf(false) }
     // The area the room was last filled in from, shown selected.
     var pickedArea by remember { mutableStateOf<String?>(null) }
+    // With many areas only the first few show, until the user asks for all.
+    var allAreas by remember { mutableStateOf(false) }
     val states by StateRepository.states.collectAsState()
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
 
@@ -120,9 +129,19 @@ internal fun RoomEditor(
         return WidgetItem(entityId, name = s?.name, icon = s?.icon, tap = s?.tap)
     }
 
+    /** The room as it would be saved now, but for its name being required. */
+    fun edited(): WidgetItem {
+        val iconValue = icon.trim().ifBlank { null }
+        val room = (initial?.copy(name = name.trim(), icon = iconValue) ?: WidgetItem.room(name.trim(), iconValue, emptyList()))
+            .copy(roomTile = tile.takeUnless { it.isDefault })
+            .withMembers(members.map(::memberItem))
+        return room.withTap(tap, hasQuickAction(room))
+    }
+
     /**
      * Fills the room in from [area], replacing what was there: tapping another area starts over
-     * instead of piling one area's entities onto another's.
+     * instead of piling one area's entities onto another's. The sensors the area shows its
+     * temperature and humidity with go on the tile, not in the list.
      */
     fun fillFrom(area: Area) {
         pickedArea = area.id
@@ -135,9 +154,11 @@ internal fun RoomEditor(
             .mapNotNull { byId[it] }
             .filter { entityTier(it, registry.entities[it.entityId]) < 2 }
             .sortedWith(compareBy({ entityTier(it, registry.entities[it.entityId]) }, { it.friendlyName.lowercase() }))
+        val tileSensors = setOfNotNull(area.temperatureSensor, area.humiditySensor)
         members.clear()
-        members.addAll(entities.map { it.entityId })
+        members.addAll(entities.map { it.entityId }.filter { it !in tileSensors })
         settings.clear()
+        tile = tile.copy(temperature = area.temperatureSensor, humidity = area.humiditySensor)
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -197,7 +218,10 @@ internal fun RoomEditor(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        registry.areas.forEach { area ->
+                        val hidden = registry.areas.size - AREAS_SHOWN
+                        // One more fits in the space the "more" chip would take.
+                        val shown = if (allAreas || hidden <= 1) registry.areas else registry.areas.take(AREAS_SHOWN)
+                        shown.forEach { area ->
                             FilterChip(
                                 selected = pickedArea == area.id,
                                 onClick = { fillFrom(area) },
@@ -205,8 +229,33 @@ internal fun RoomEditor(
                                 leadingIcon = area.icon?.let { { MdiIcon(it, null, size = 18.dp) } },
                             )
                         }
+                        if (hidden > 1) {
+                            FilterChip(
+                                selected = false,
+                                onClick = { allAreas = !allAreas },
+                                label = {
+                                    Text(
+                                        if (allAreas) stringResource(R.string.room_areas_fewer)
+                                        else pluralStringResource(R.plurals.room_areas_more, hidden, hidden)
+                                    )
+                                },
+                                leadingIcon = { MdiIcon(if (allAreas) "chevron-up" else "chevron-down", null, size = 18.dp) },
+                            )
+                        }
                     }
                 }
+            }
+            if (!searching) item(key = "tile") {
+                RoomTileSection(
+                    tile = tile,
+                    onTile = { tile = it },
+                    tap = tap,
+                    onTap = { tap = it },
+                    hasLights = members.any { it.startsWith("light.") },
+                    hasQuickAction = hasQuickAction(edited()),
+                    states = states,
+                    onPick = { tilePick = it },
+                )
             }
             if (!searching) item(key = "members_header") { SectionHeader(stringResource(R.string.room_members)) }
             if (!searching && members.isEmpty()) item(key = "members_empty") {
@@ -312,13 +361,23 @@ internal fun RoomEditor(
                 onClick = {
                     triedToSave = true
                     if (name.isBlank()) return@Button
-                    val iconValue = icon.trim().ifBlank { null }
-                    val room = initial?.copy(name = name.trim(), icon = iconValue)
-                        ?: WidgetItem.room(name.trim(), iconValue, emptyList())
-                    onSave(room.withMembers(members.map(::memberItem)))
+                    onSave(edited())
                 },
             ) { Text(stringResource(R.string.save)) }
         }
+    }
+
+    tilePick?.let { pick ->
+        RoomTileDialogs(
+            pick = pick,
+            tile = tile,
+            onTile = { tile = it },
+            onPick = { tilePick = it },
+            all = searchable,
+            members = members,
+            area = roomArea(members, registry, pickedArea),
+            registry = registry,
+        )
     }
 
     editingMember?.let { entityId ->
@@ -336,3 +395,6 @@ internal fun RoomEditor(
         )
     }
 }
+
+/** How many areas show before the rest are folded away. */
+private const val AREAS_SHOWN = 6

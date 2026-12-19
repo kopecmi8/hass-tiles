@@ -30,7 +30,9 @@ enum class TapMode { CONTROLS, QUICK }
  * A room is an item of its own: [entityId] starts with [ROOM_PREFIX] (no Home Assistant entity
  * does) and [members] are the entities the user put in it, in the order the room shows them. Its
  * tile sums them up, and tapping it, chip or tile, opens a sheet with just those. [memberSettings]
- * holds a member's own name, icon and tap, for the members that have any.
+ * holds a member's own name, icon and tap, for the members that have any. [roomTile] says what the
+ * room's tile shows and what its icon does; null, as for a room saved before it existed, is the
+ * default.
  */
 @Serializable
 data class WidgetItem(
@@ -41,11 +43,18 @@ data class WidgetItem(
     val tap: TapMode? = null,
     val members: List<String> = emptyList(),
     val memberSettings: Map<String, MemberSettings> = emptyMap(),
+    val roomTile: RoomTile? = null,
 ) {
     val isRoom: Boolean get() = entityId.startsWith(ROOM_PREFIX)
 
-    /** What this item shows: the room's members, or the entity itself. */
-    val entityIds: List<String> get() = if (isRoom) members else listOf(entityId)
+    /** A room's tile settings, the default ones if it has none. */
+    val tile: RoomTile get() = roomTile ?: RoomTile()
+
+    /**
+     * What this item shows: the room's members and the sensors its tile shows without them being
+     * members, or the entity itself.
+     */
+    val entityIds: List<String> get() = if (isRoom) (members + tile.entityIds).distinct() else listOf(entityId)
 
     val defaultTap: TapMode get() = if (style == ItemStyle.CHIP && !isRoom) TapMode.QUICK else TapMode.CONTROLS
     val tapMode: TapMode get() = tap ?: defaultTap
@@ -79,6 +88,43 @@ data class WidgetItem(
             WidgetItem(ROOM_PREFIX + UUID.randomUUID().toString().take(8), name = name, icon = icon, members = members)
     }
 }
+
+/**
+ * What a room's tile shows and what its icon does. [temperature] and [humidity] are null for the
+ * first such sensor among the members, [HIDDEN], or the sensor to show, which needn't be a member:
+ * it shows on the tile and in the sheet's header without a row of its own. With [iconAction]
+ * [RoomIconAction.SCENE] the icon runs [scene], a scene or script.
+ */
+@Serializable
+data class RoomTile(
+    val temperature: String? = null,
+    val humidity: String? = null,
+    val showLights: Boolean = true,
+    val iconAction: RoomIconAction = RoomIconAction.LIGHTS,
+    val scene: String? = null,
+) {
+    /** The entities the tile follows besides the room's members. */
+    val entityIds: List<String>
+        get() = listOfNotNull(
+            temperature?.takeIf { it != HIDDEN },
+            humidity?.takeIf { it != HIDDEN },
+            scene?.takeIf { iconAction == RoomIconAction.SCENE },
+        )
+
+    val isDefault: Boolean get() = this == RoomTile()
+
+    /** Whether the user turned off something the tile would show. */
+    val hidesSome: Boolean get() = temperature == HIDDEN || humidity == HIDDEN || !showLights
+
+    companion object {
+        /** Not an entity id: those all have a dot. */
+        const val HIDDEN = "none"
+    }
+}
+
+/** What a room tile's icon does: switch the room's lights, run a scene, or nothing but open the room. */
+@Serializable
+enum class RoomIconAction { LIGHTS, SCENE, NONE }
 
 /** A room member's own name, icon and tap; null follows Home Assistant, or the default tap. */
 @Serializable

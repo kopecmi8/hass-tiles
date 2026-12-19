@@ -52,6 +52,17 @@ class HaRegistryTest {
     }
 
     @Test
+    fun `an area brings the sensors HA shows its temperature and humidity with`() {
+        val withSensors = arr(
+            """[{"area_id":"living","name":"Living room","temperature_entity_id":"sensor.t","humidity_entity_id":null}]"""
+        )
+        assertEquals(
+            listOf(Area("living", "Living room", temperatureSensor = "sensor.t", humiditySensor = null)),
+            HaRegistry.parse(entities, devices, withSensors).areas,
+        )
+    }
+
+    @Test
     fun `without devices and areas there are entities but no areas`() {
         val registry = HaRegistry.parse(entities, null, null)
         assertEquals(5, registry.entities.size)

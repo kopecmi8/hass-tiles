@@ -1,0 +1,291 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.RoomIconAction
+import io.github.kopecmi8.hasstiles.data.RoomTile
+import io.github.kopecmi8.hasstiles.data.TapMode
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.Registry
+import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+
+/** Which of the tile's settings has its dialog open. */
+internal enum class TilePick { TEMPERATURE, HUMIDITY, ICON, SCENE }
+
+/**
+ * The room tile's settings in the room editor: the sensors it shows (any in Home Assistant, not
+ * only the room's), whether it counts the lights on, what its icon does and what tapping it does.
+ * The dialogs [onPick] opens are [RoomTileDialogs].
+ */
+@Composable
+internal fun RoomTileSection(
+    tile: RoomTile,
+    onTile: (RoomTile) -> Unit,
+    tap: TapMode,
+    onTap: (TapMode) -> Unit,
+    hasLights: Boolean,
+    hasQuickAction: Boolean,
+    states: Map<String, EntityState>,
+    onPick: (TilePick) -> Unit,
+) {
+    val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
+    Column {
+        SectionHeader(stringResource(R.string.room_tile))
+        ListItem(
+            modifier = Modifier.clickable { onPick(TilePick.TEMPERATURE) },
+            colors = transparent,
+            leadingContent = { MdiIcon("thermometer", null) },
+            headlineContent = { Text(stringResource(R.string.room_tile_temperature)) },
+            supportingContent = { Text(readingChoice(tile.temperature, states), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        )
+        ListItem(
+            modifier = Modifier.clickable { onPick(TilePick.HUMIDITY) },
+            colors = transparent,
+            leadingContent = { MdiIcon("water-percent", null) },
+            headlineContent = { Text(stringResource(R.string.room_tile_humidity)) },
+            supportingContent = { Text(readingChoice(tile.humidity, states), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        )
+        if (hasLights) {
+            ListItem(
+                modifier = Modifier.clickable { onTile(tile.copy(showLights = !tile.showLights)) },
+                colors = transparent,
+                leadingContent = { MdiIcon("lightbulb-group-outline", null) },
+                headlineContent = { Text(stringResource(R.string.room_tile_lights)) },
+                trailingContent = { Switch(checked = tile.showLights, onCheckedChange = { onTile(tile.copy(showLights = it)) }) },
+            )
+        }
+        ListItem(
+            modifier = Modifier.clickable { onPick(TilePick.ICON) },
+            colors = transparent,
+            leadingContent = { MdiIcon("gesture-tap", null) },
+            headlineContent = { Text(stringResource(R.string.room_tile_icon)) },
+            supportingContent = { Text(iconChoice(tile, states), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        )
+        if (hasQuickAction) {
+            Column(Modifier.padding(horizontal = 16.dp).selectableGroup()) {
+                Text(stringResource(R.string.room_tile_tap), style = MaterialTheme.typography.labelLarge)
+                listOf(
+                    TapMode.CONTROLS to R.string.room_tap_open,
+                    TapMode.QUICK to R.string.room_tap_quick,
+                ).forEach { (mode, label) ->
+                    RadioRow(stringResource(label), selected = tap == mode) { onTap(mode) }
+                }
+            }
+        }
+    }
+}
+
+/** The dialog for [pick]: a sensor, what the icon does, or a scene to run. */
+@Composable
+internal fun RoomTileDialogs(
+    pick: TilePick,
+    tile: RoomTile,
+    onTile: (RoomTile) -> Unit,
+    onPick: (TilePick?) -> Unit,
+    all: List<SearchEntry>,
+    members: List<String>,
+    area: String?,
+    registry: Registry,
+) {
+    when (pick) {
+        TilePick.TEMPERATURE, TilePick.HUMIDITY -> {
+            val reading = if (pick == TilePick.TEMPERATURE) RoomReading.TEMPERATURE else RoomReading.HUMIDITY
+            val current = if (reading == RoomReading.TEMPERATURE) tile.temperature else tile.humidity
+            EntityPickerDialog(
+                title = stringResource(if (reading == RoomReading.TEMPERATURE) R.string.room_tile_temperature else R.string.room_tile_humidity),
+                fixed = listOf(
+                    null to stringResource(R.string.room_tile_auto),
+                    RoomTile.HIDDEN to stringResource(R.string.room_tile_hidden),
+                ),
+                selected = current,
+                inputs = listOf(all, members.toList(), area, registry),
+                candidates = { query -> readingCandidates(all, reading, members, area, registry, query) },
+                none = stringResource(R.string.room_tile_no_sensors),
+                onDismiss = { onPick(null) },
+                onPicked = { id ->
+                    onTile(if (reading == RoomReading.TEMPERATURE) tile.copy(temperature = id) else tile.copy(humidity = id))
+                    onPick(null)
+                },
+            )
+        }
+        TilePick.ICON -> AlertDialog(
+            onDismissRequest = { onPick(null) },
+            title = { Text(stringResource(R.string.room_tile_icon)) },
+            text = {
+                Column(Modifier.selectableGroup()) {
+                    RadioRow(stringResource(R.string.room_icon_lights), tile.iconAction == RoomIconAction.LIGHTS) {
+                        onTile(tile.copy(iconAction = RoomIconAction.LIGHTS))
+                        onPick(null)
+                    }
+                    // A scene is picked next; the choice holds only once one is.
+                    RadioRow(stringResource(R.string.room_icon_scene), tile.iconAction == RoomIconAction.SCENE) {
+                        onPick(TilePick.SCENE)
+                    }
+                    RadioRow(stringResource(R.string.room_icon_none), tile.iconAction == RoomIconAction.NONE) {
+                        onTile(tile.copy(iconAction = RoomIconAction.NONE))
+                        onPick(null)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { onPick(null) }) { Text(stringResource(R.string.cancel)) } },
+        )
+        TilePick.SCENE -> EntityPickerDialog(
+            title = stringResource(R.string.room_icon_scene),
+            fixed = emptyList(),
+            selected = tile.scene.takeIf { tile.iconAction == RoomIconAction.SCENE },
+            inputs = listOf(all, area, registry),
+            candidates = { query -> sceneCandidates(all, area, registry, query) },
+            none = stringResource(R.string.room_tile_no_scenes),
+            onDismiss = { onPick(null) },
+            onPicked = { id ->
+                onTile(tile.copy(iconAction = RoomIconAction.SCENE, scene = id))
+                onPick(null)
+            },
+        )
+    }
+}
+
+/**
+ * Picks an entity from [candidates] of the search, or one of the [fixed] choices above them
+ * (their value, and its label). [selected] is marked. [none] says there is nothing to pick.
+ * [inputs] are what [candidates] reads besides the query, so the list follows them: the entities
+ * and the registry may still be loading when the dialog opens.
+ */
+@Composable
+private fun EntityPickerDialog(
+    title: String,
+    fixed: List<Pair<String?, String>>,
+    selected: String?,
+    inputs: List<Any?>,
+    candidates: (String) -> List<EntityState>,
+    none: String,
+    onDismiss: () -> Unit,
+    onPicked: (String?) -> Unit,
+) {
+    val context = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    val results = remember(query, inputs) { candidates(query) }
+    val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(stringResource(R.string.room_tile_search)) },
+                    leadingIcon = { MdiIcon("magnify", null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyColumn(Modifier.heightIn(max = 360.dp).padding(top = 8.dp)) {
+                    if (query.isBlank()) items(fixed, key = { "fixed_${it.first}" }) { (value, label) ->
+                        ListItem(
+                            modifier = Modifier.clickable { onPicked(value) },
+                            colors = transparent,
+                            headlineContent = { Text(label) },
+                            trailingContent = picked(value == selected),
+                        )
+                    }
+                    if (results.isEmpty()) item(key = "none") {
+                        Text(
+                            if (query.isBlank()) none else stringResource(R.string.configure_no_results, query.trim()),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                    items(results, key = { it.entityId }) { entity ->
+                        val p = EntityPresenter.present(context, WidgetItem(entity.entityId), entity)
+                        ListItem(
+                            modifier = Modifier.clickable { onPicked(entity.entityId) },
+                            colors = transparent,
+                            leadingContent = { TileIcon(p) },
+                            headlineContent = { Text(p.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            supportingContent = { Text(p.stateText, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            trailingContent = picked(entity.entityId == selected),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private fun picked(selected: Boolean): (@Composable () -> Unit)? =
+    if (selected) ({ MdiIcon("check", null, tint = MaterialTheme.colorScheme.primary) }) else null
+
+@Composable
+private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** What the tile shows for a reading: the first sensor in the room, none, or the sensor picked, with its value. */
+@Composable
+private fun readingChoice(choice: String?, states: Map<String, EntityState>): String = when (choice) {
+    null -> stringResource(R.string.room_tile_auto_help)
+    RoomTile.HIDDEN -> stringResource(R.string.room_tile_hidden)
+    else -> entityLabel(choice, states)
+}
+
+@Composable
+private fun iconChoice(tile: RoomTile, states: Map<String, EntityState>): String = when (tile.iconAction) {
+    RoomIconAction.LIGHTS -> stringResource(R.string.room_icon_lights)
+    RoomIconAction.SCENE -> tile.scene?.let { states[it]?.friendlyName ?: it } ?: stringResource(R.string.room_icon_scene)
+    RoomIconAction.NONE -> stringResource(R.string.room_icon_none)
+}
+
+@Composable
+private fun entityLabel(entityId: String, states: Map<String, EntityState>): String {
+    val state = states[entityId] ?: return entityId
+    val p = EntityPresenter.present(LocalContext.current, WidgetItem(entityId), state)
+    return "${p.name} · ${p.stateText}"
+}

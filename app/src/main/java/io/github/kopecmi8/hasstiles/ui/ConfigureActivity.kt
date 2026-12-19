@@ -361,7 +361,7 @@ private fun EntityEditor(
                                 }
                             },
                             headlineContent = { Text(p.name, maxLines = 2) },
-                            supportingContent = { Text(p.stateText, maxLines = 1) },
+                            supportingContent = if (p.stateText.isEmpty()) null else ({ Text(p.stateText, maxLines = 1) }),
                             trailingContent = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     FilterChip(

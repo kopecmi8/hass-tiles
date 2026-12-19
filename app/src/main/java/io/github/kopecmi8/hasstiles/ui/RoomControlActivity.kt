@@ -89,6 +89,10 @@ class RoomControlActivity : ComponentActivity() {
         lifecycleScope.launch {
             val saved = WidgetConfigStore.findRoom(this@RoomControlActivity, id)
             val room = saved?.second ?: fromIntent
+            // The sensors the header shows that aren't members.
+            (room.tile.entityIds - members.toSet()).forEach { entityId ->
+                launch { HaCommands.refresh(applicationContext, entityId) }
+            }
             setContent {
                 HassTilesTheme {
                     RoomSheet(
@@ -168,7 +172,9 @@ private fun RoomContent(room: WidgetItem, states: Map<String, EntityState>, onOp
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f, fill = false)) {
                         Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(p.stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (p.stateText.isNotEmpty()) {
+                            Text(p.stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     if (onEdit != null) {
                         IconButton(onClick = onEdit) {
