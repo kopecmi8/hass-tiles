@@ -58,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,6 +87,7 @@ internal fun IconField(
     val valid = name.isEmpty() || MdiIcons.has(name)
     val label = stringResource(R.string.item_icon)
     val shown = if (name.isEmpty()) stringResource(R.string.item_icon_default) else name
+    val unknown = stringResource(R.string.item_icon_unknown)
     Box(modifier) {
         OutlinedTextField(
             value = shown,
@@ -95,7 +97,7 @@ internal fun IconField(
             leadingIcon = { MdiIcon(if (name.isEmpty() || !valid) defaultIcon else name, null) },
             trailingIcon = { MdiIcon("chevron-right", null) },
             isError = !valid,
-            supportingText = if (valid) null else ({ Text(stringResource(R.string.item_icon_unknown)) }),
+            supportingText = if (valid) null else ({ Text(unknown) }),
             singleLine = true,
             // Only the overlay below is focused and announced, so a keyboard or TalkBack opens the picker too.
             modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }.clearAndSetSemantics {},
@@ -106,7 +108,11 @@ internal fun IconField(
                 .matchParentSize()
                 .clip(RoundedCornerShape(4.dp))
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.icon_choose)) { picking = true }
-                .semantics { contentDescription = "$label: $shown" },
+                .semantics {
+                    contentDescription = "$label: $shown"
+                    // The field itself is hidden from TalkBack, its error with it: announced here.
+                    if (!valid) error(unknown)
+                },
         )
     }
     if (picking) {

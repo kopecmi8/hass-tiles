@@ -1,0 +1,201 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import android.app.Application
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.HaJson
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.Area
+import io.github.kopecmi8.hasstiles.ha.Registry
+import io.github.kopecmi8.hasstiles.ha.RegistryInfo
+import io.github.kopecmi8.hasstiles.widget.RoomPresenter
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertEquals
+import org.junit.After
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+
+/**
+ * The icon field and its picker as the user sees them: what the field shows, finding an icon by an
+ * everyday word, the icon picked before coming first, going back to the default icon, and a room
+ * from a Home Assistant area defaulting to that area's icon. The icons come from the app's own MDI
+ * font and lists, as on a phone.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w411dp-h914dp")
+class IconPickerTest {
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private var controller: ActivityController<ComponentActivity>? = null
+
+    @After
+    fun tearDown() {
+        controller?.pause()?.stop()?.destroy()
+    }
+
+    /** Shows [content] in an activity of its own, as a screen of the app would. */
+    private fun show(content: @Composable () -> Unit) {
+        controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().also {
+            it.get().setContent { HassTilesTheme(content) }
+        }
+    }
+
+    /** The field's stored value, as the screen holding it keeps it. */
+    private var value by mutableStateOf("")
+
+    private fun showField(initial: String, defaultIcon: String = "lightbulb", suggestions: List<String> = listOf("ceiling-light", "lamp")) {
+        value = initial
+        show { IconField(value = value, onValueChange = { value = it }, defaultIcon = defaultIcon, suggestions = { suggestions }) }
+    }
+
+    @Test
+    fun `a blank icon shows as the default, and a searched icon is stored as mdi name`() {
+        showField("")
+        field(string(R.string.item_icon_default)).performClick()
+        compose.onNodeWithText(string(R.string.icon_choose)).assertIsDisplayed()
+
+        // Found by an alias: a couch is the sofa.
+        searchField().performTextInput("couch")
+        compose.onNodeWithText(string(R.string.icon_results)).assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("sofa").onFirst().performClick()
+        compose.onNodeWithText("mdi:sofa").assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.icon_select)).performClick()
+
+        assertEquals("mdi:sofa", value)
+        field("sofa").assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.icon_choose)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `an everyday Czech word finds icons too`() {
+        showField("")
+        field(string(R.string.item_icon_default)).performClick()
+
+        searchField().performTextInput("lednice")
+        compose.onAllNodesWithContentDescription("fridge").onFirst().performClick()
+        compose.onNodeWithText(string(R.string.icon_select)).performClick()
+
+        assertEquals("mdi:fridge", value)
+    }
+
+    @Test
+    fun `the icon picked before comes first, selected, and the default icon takes it back to none`() {
+        showField("mdi:fridge")
+        field("fridge").performClick()
+
+        compose.onNodeWithText(string(R.string.icon_suggested)).assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("fridge").onFirst().assertIsSelected()
+        compose.onNodeWithText("mdi:fridge").assertIsDisplayed()
+
+        compose.onNodeWithText(string(R.string.icon_use_default)).performClick()
+        // The bar shows what the default is: here the field's default icon.
+        compose.onNodeWithText("lightbulb").assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.icon_select)).performClick()
+
+        assertEquals("", value)
+        field(string(R.string.item_icon_default)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `going back leaves the icon as it was`() {
+        showField("mdi:fridge")
+        field("fridge").performClick()
+        compose.onNodeWithContentDescription("lamp").performClick()
+
+        pickerBack().performClick()
+
+        assertEquals("mdi:fridge", value)
+        compose.onNodeWithText(string(R.string.icon_choose)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a search that finds nothing says so`() {
+        showField("")
+        field(string(R.string.item_icon_default)).performClick()
+
+        searchField().performTextInput("qqqzzzxxx")
+
+        compose.onNodeWithText(string(R.string.icon_none)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `an icon name the font doesn't have is shown as an error`() {
+        showField("mdi:no-such-icon-here")
+
+        // TalkBack reads the field as one button, its error with it.
+        field("no-such-icon-here").assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, string(R.string.item_icon_unknown)))
+        value = "mdi:fridge"
+        field("fridge").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+    }
+
+    @Test
+    fun `a room filled in from an area has no icon of its own and defaults to the area's`() {
+        val draft = RoomDraft(null)
+        val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
+        val light = EntityState("light.kitchen", "on", HaJson.parseToJsonElement("""{"friendly_name":"Kitchen light"}""") as JsonObject)
+        val registry = Registry(mapOf(light.entityId to RegistryInfo(null, false, areaId = "kitchen")), listOf(kitchen))
+        show { RoomEditor(draft, all = listOf(light), registry = registry, onCancel = {}, onSave = {}) }
+        // Before an area: the room's own default.
+        field(string(R.string.item_icon_default)).performClick()
+        compose.onNodeWithText(RoomPresenter.DEFAULT_ICON).assertIsDisplayed()
+        pickerBack().performClick()
+
+        compose.onNodeWithText("Kitchen").performClick()
+
+        val room: WidgetItem = draft.edited()
+        assertNull(room.icon)
+        assertEquals("kitchen", room.areaId)
+        assertEquals("mdi:countertop", room.areaIcon)
+        assertEquals(listOf("light.kitchen"), room.members)
+        // The picker's default is the area's icon.
+        field(string(R.string.item_icon_default)).performClick()
+        compose.onNodeWithText("countertop").assertIsDisplayed()
+    }
+
+    /** The icon field, showing [shown]: an icon's name, or Default. */
+    private fun field(shown: String): SemanticsNodeInteraction =
+        compose.onNodeWithContentDescription("${string(R.string.item_icon)}: $shown")
+
+    /** The picker's own back arrow; a screen behind it may have one too. */
+    private fun pickerBack(): SemanticsNodeInteraction =
+        compose.onNode(hasContentDescription(string(R.string.back)) and hasAnyAncestor(isDialog()))
+
+    private fun searchField(): SemanticsNodeInteraction =
+        compose.onNode(hasSetTextAction() and hasText(string(R.string.icon_search)))
+
+    private fun string(id: Int) = app.getString(id)
+}
