@@ -371,7 +371,7 @@ private fun EntityEditor(
                     Surface(shadowElevation = elevation, tonalElevation = elevation) {
                         ListItem(
                             modifier = Modifier
-                                .clickable { if (item.isRoom) editor.openRoom(item.entityId) else editing = item.entityId }
+                                .clickable { if (item.isGroup) editor.openRoom(item.entityId) else editing = item.entityId }
                                 // Hold a row to drag it; the handle on the left drags at once.
                                 .longPressDraggableHandle(onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) })
                                 // Without dragging (e.g. with TalkBack): move up / down from the actions menu.

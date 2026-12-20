@@ -4,8 +4,8 @@ import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.MemberSettings
-import io.github.kopecmi8.hasstiles.data.RoomIconAction
-import io.github.kopecmi8.hasstiles.data.RoomTile
+import io.github.kopecmi8.hasstiles.data.GroupIconAction
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter.AMBER
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter.GRAY
@@ -38,7 +38,7 @@ class RoomPresenterTest {
         EntityState(id, state, HaJson.parseToJsonElement(attributes) as JsonObject)
 
     private fun room(vararg members: String, name: String? = "Living room", icon: String? = null) =
-        WidgetItem.room(name ?: "", icon, members.toList()).let { if (name == null) it.copy(name = null) else it }
+        WidgetItem.group(name ?: "", icon, members.toList()).let { if (name == null) it.copy(name = null) else it }
 
     private fun present(room: WidgetItem, vararg states: EntityState) =
         RoomPresenter.present(room, states.associateBy { it.entityId }, str, plural)
@@ -180,7 +180,7 @@ class RoomPresenterTest {
     @Test
     fun `the tile shows the sensors picked for it, even ones that aren't in the room`() {
         val room = room("light.a", "sensor.t1", "sensor.h1")
-            .copy(roomTile = RoomTile(temperature = "sensor.t2", humidity = "sensor.h2"))
+            .copy(groupTile = GroupTile(temperature = "sensor.t2", humidity = "sensor.h2"))
         val p = present(
             room,
             entity("light.a", "off"),
@@ -194,7 +194,7 @@ class RoomPresenterTest {
 
     @Test
     fun `a picked thermostat shows its current temperature, and a picked sensor without a number nothing`() {
-        val room = room("light.a").copy(roomTile = RoomTile(temperature = "climate.hall", humidity = "sensor.h"))
+        val room = room("light.a").copy(groupTile = GroupTile(temperature = "climate.hall", humidity = "sensor.h"))
         val p = present(
             room,
             entity("light.a", "off"),
@@ -207,7 +207,7 @@ class RoomPresenterTest {
     @Test
     fun `a reading or the lights count can be left off the tile`() {
         val room = room("light.a", "sensor.t", "sensor.h")
-            .copy(roomTile = RoomTile(temperature = RoomTile.HIDDEN, showLights = false))
+            .copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN, showLights = false))
         val p = present(room, entity("light.a", "on"), entity("sensor.t", "21", temperature), entity("sensor.h", "45", humidity))
         assertEquals("45 %", p.stateText)
         // Still lit by its light.
@@ -217,19 +217,19 @@ class RoomPresenterTest {
     @Test
     fun `the icon can run a scene or script, or do nothing`() {
         val room = room("light.a")
-        val scene = room.copy(roomTile = RoomTile(iconAction = RoomIconAction.SCENE, scene = "scene.evening"))
+        val scene = room.copy(groupTile = GroupTile(iconAction = GroupIconAction.SCENE, scene = "scene.evening"))
         assertEquals(
             TapAction.Service("scene", "turn_on", entityIds = listOf("scene.evening")),
             present(scene, entity("light.a", "on")).tap,
         )
         assertTrue(RoomPresenter.hasQuickAction(scene))
-        val script = room.copy(roomTile = RoomTile(iconAction = RoomIconAction.SCENE, scene = "script.goodnight"))
+        val script = room.copy(groupTile = GroupTile(iconAction = GroupIconAction.SCENE, scene = "script.goodnight"))
         assertEquals(TapAction.Service("script", "turn_on", entityIds = listOf("script.goodnight")), present(script).tap)
 
-        val none = room.copy(roomTile = RoomTile(iconAction = RoomIconAction.NONE))
+        val none = room.copy(groupTile = GroupTile(iconAction = GroupIconAction.NONE))
         assertEquals(TapAction.OpenApp, present(none, entity("light.a", "on")).tap)
         assertFalse(RoomPresenter.hasQuickAction(none))
-        val noScene = room.copy(roomTile = RoomTile(iconAction = RoomIconAction.SCENE))
+        val noScene = room.copy(groupTile = GroupTile(iconAction = GroupIconAction.SCENE))
         assertEquals(TapAction.OpenApp, present(noScene).tap)
         assertFalse(RoomPresenter.hasQuickAction(noScene))
     }
@@ -237,7 +237,7 @@ class RoomPresenterTest {
     @Test
     fun `with everything turned off the tile shows nothing, while a room with nothing to sum up counts its entities`() {
         val room = room("light.a", "sensor.t", "cover.c")
-            .copy(roomTile = RoomTile(temperature = RoomTile.HIDDEN, humidity = RoomTile.HIDDEN, showLights = false))
+            .copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN, humidity = GroupTile.HIDDEN, showLights = false))
         assertEquals("", present(room, entity("light.a", "on"), entity("sensor.t", "21", temperature)).stateText)
         assertEquals("settings_widget_entities(2)", present(room("cover.c", "cover.d")).stateText)
     }
@@ -246,7 +246,7 @@ class RoomPresenterTest {
     fun `the icon switches only the members in the room's switch, a mix through Home Assistant's own turn_on`() {
         val room = room("light.main", "light.lamp", "switch.plug").withMembers(
             listOf("light.main", "light.lamp", "switch.plug"),
-            mapOf("light.lamp" to MemberSettings(roomSwitch = false), "switch.plug" to MemberSettings(roomSwitch = true)),
+            mapOf("light.lamp" to MemberSettings(groupSwitch = false), "switch.plug" to MemberSettings(groupSwitch = true)),
         )
         // The lamp alone is on: the switch is off, so the icon turns the main light and the plug on.
         val lampOn = present(room, entity("light.main", "off"), entity("light.lamp", "on"), entity("switch.plug", "off"))
@@ -267,7 +267,7 @@ class RoomPresenterTest {
     fun `with no member in the room's switch the icon only opens the room`() {
         val room = room("light.lamp", "switch.plug").withMembers(
             listOf("light.lamp", "switch.plug"),
-            mapOf("light.lamp" to MemberSettings(roomSwitch = false)),
+            mapOf("light.lamp" to MemberSettings(groupSwitch = false)),
         )
         assertFalse(RoomPresenter.hasQuickAction(room))
         assertEquals(TapAction.OpenApp, present(room, entity("light.lamp", "on")).tap)

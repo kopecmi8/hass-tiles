@@ -4,7 +4,7 @@ import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
-import io.github.kopecmi8.hasstiles.data.RoomTile
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import org.junit.Assert.assertEquals
@@ -67,10 +67,10 @@ class EditorDraftTest {
     fun `a room's tile setting changed elsewhere shows in its open editor`() {
         val draft = EditorDraft.open(saved, kitchen.entityId)
         assertTrue(draft.roomAlone)
-        val tile = RoomTile(temperature = RoomTile.HIDDEN)
-        draft.rebase(saved.copy(items = listOf(kitchen.copy(roomTile = tile), coffee)))
+        val tile = GroupTile(temperature = GroupTile.HIDDEN)
+        draft.rebase(saved.copy(items = listOf(kitchen.copy(groupTile = tile), coffee)))
         assertEquals(tile, draft.room!!.tile)
-        assertEquals(kitchen.copy(roomTile = tile), draft.room!!.base)
+        assertEquals(kitchen.copy(groupTile = tile), draft.room!!.base)
     }
 
     @Test
@@ -79,7 +79,7 @@ class EditorDraftTest {
         draft.title = "Home Y"
         draft.openRoom(kitchen.entityId)
         val room = draft.room!!
-        room.settings["light.a"] = MemberSettings(roomSwitch = false)
+        room.settings["light.a"] = MemberSettings(groupSwitch = false)
         val savedRoom = room.edited()
         draft.closeRoom(keep = true)
         // The room was saved at once (saveItemEdits); the editor takes that save in.
@@ -107,7 +107,7 @@ class EditorDraftTest {
         room.members.add("light.hall")
         val id = room.edited().entityId
         assertEquals(id, room.edited().entityId)
-        assertTrue(id.startsWith(WidgetItem.ROOM_PREFIX))
+        assertTrue(id.startsWith(WidgetItem.GROUP_PREFIX))
         draft.closeRoom(keep = true)
         assertEquals(WidgetItem(id, name = "Hall", members = listOf("light.hall")), draft.items.last())
     }
@@ -128,8 +128,8 @@ class EditorDraftTest {
         val room = draft.room!!
         val opened = room.settings["light.a"] ?: MemberSettings()
         draft.rebase(saved.copy(items = listOf(kitchen.copy(memberSettings = mapOf("light.a" to MemberSettings(name = "Ceiling"))), coffee)))
-        room.editMember("light.a", opened, opened.copy(roomSwitch = false))
-        assertEquals(MemberSettings(name = "Ceiling", roomSwitch = false), room.settings["light.a"])
+        room.editMember("light.a", opened, opened.copy(groupSwitch = false))
+        assertEquals(MemberSettings(name = "Ceiling", groupSwitch = false), room.settings["light.a"])
     }
 
     @Test
@@ -192,7 +192,7 @@ class EditorDraftTest {
 
     @Test
     fun `a room's area and its icon are kept, and follow what is saved elsewhere unless edited here`() {
-        val saved = WidgetItem.room("Kitchen", "mdi:countertop", listOf("light.a"))
+        val saved = WidgetItem.group("Kitchen", "mdi:countertop", listOf("light.a"))
             .copy(areaId = "kitchen", areaIcon = "mdi:countertop", iconFromArea = true)
         val draft = RoomDraft(saved)
         // It shows its area's icon: none of its own.
@@ -233,7 +233,7 @@ class EditorDraftTest {
 
     @Test
     fun `a room from an area saved by an earlier build without the area's icon as its own opens unedited`() {
-        val earlier = WidgetItem.room("Kitchen", null, listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+        val earlier = WidgetItem.group("Kitchen", null, listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:countertop")
         val draft = RoomDraft(earlier)
         assertEquals("", draft.icon)
         assertFalse(draft.hasEdits)

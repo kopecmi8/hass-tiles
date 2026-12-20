@@ -169,7 +169,7 @@ class ConfirmTriggerTest {
 
     @Test
     fun `a room's member set to ask asks in the room's sheet, the others don't`() {
-        val room = WidgetItem.room("Hall", null, emptyList()).withMembers(
+        val room = WidgetItem.group("Hall", null, emptyList()).withMembers(
             listOf(BELL, CHIME),
             mapOf(
                 BELL to MemberSettings(tap = TapMode.QUICK, confirm = ConfirmMode.DIALOG),
@@ -199,7 +199,7 @@ class ConfirmTriggerTest {
 
     @Test
     fun `a member's press button asks too, and is ready again after Cancel`() {
-        val room = WidgetItem.room("Hall", null, emptyList())
+        val room = WidgetItem.group("Hall", null, emptyList())
             .withMembers(listOf(BELL), mapOf(BELL to MemberSettings(confirm = ConfirmMode.DIALOG)))
         placeWidget(WidgetConfig(items = listOf(room)))
         launch(RoomControlActivity::class.java, RoomControlActivity.intent(app, room))

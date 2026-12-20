@@ -189,7 +189,7 @@ private val NAMED_CHIP_DOMAINS = setOf(
 
 /** The name for things you switch (the tint says if they're on) and rooms, the reading for sensors. */
 private fun chipText(p: Presentation, item: WidgetItem): String =
-    (if (item.isRoom || item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS) p.name else p.stateText)
+    (if (item.isGroup || item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS) p.name else p.stateText)
         .replace(Regex("\\s+"), " ")
 
 /** Rough width of a chip: padding, icon, gap, and about 6.7dp per character at 13sp. */
@@ -409,7 +409,7 @@ private fun TokenRejectedMessage() {
 
 private fun detailsAction(context: Context, item: WidgetItem): Action =
     actionStartActivity(
-        if (item.isRoom) RoomControlActivity.intent(context, item) else EntityControlActivity.intent(context, item)
+        if (item.isGroup) RoomControlActivity.intent(context, item) else EntityControlActivity.intent(context, item)
     )
 
 /**

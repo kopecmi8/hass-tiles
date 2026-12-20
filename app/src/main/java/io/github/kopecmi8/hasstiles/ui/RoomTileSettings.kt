@@ -36,8 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
-import io.github.kopecmi8.hasstiles.data.RoomIconAction
-import io.github.kopecmi8.hasstiles.data.RoomTile
+import io.github.kopecmi8.hasstiles.data.GroupIconAction
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Registry
@@ -53,8 +53,8 @@ internal enum class TilePick { TEMPERATURE, HUMIDITY, ICON, SCENE }
  */
 @Composable
 internal fun RoomTileSection(
-    tile: RoomTile,
-    onTile: (RoomTile) -> Unit,
+    tile: GroupTile,
+    onTile: (GroupTile) -> Unit,
     tap: TapMode,
     onTap: (TapMode) -> Unit,
     hasLights: Boolean,
@@ -113,8 +113,8 @@ internal fun RoomTileSection(
 @Composable
 internal fun RoomTileDialogs(
     pick: TilePick,
-    tile: RoomTile,
-    onTile: (RoomTile) -> Unit,
+    tile: GroupTile,
+    onTile: (GroupTile) -> Unit,
     onPick: (TilePick?) -> Unit,
     all: List<SearchEntry>,
     members: List<String>,
@@ -129,7 +129,7 @@ internal fun RoomTileDialogs(
                 title = stringResource(if (reading == RoomReading.TEMPERATURE) R.string.room_tile_temperature else R.string.room_tile_humidity),
                 fixed = listOf(
                     null to stringResource(R.string.room_tile_auto),
-                    RoomTile.HIDDEN to stringResource(R.string.room_tile_hidden),
+                    GroupTile.HIDDEN to stringResource(R.string.room_tile_hidden),
                 ),
                 selected = current,
                 inputs = listOf(all, members.toList(), area, registry),
@@ -147,16 +147,16 @@ internal fun RoomTileDialogs(
             title = { Text(stringResource(R.string.room_tile_icon)) },
             text = {
                 Column(Modifier.selectableGroup()) {
-                    RadioRow(stringResource(R.string.room_icon_lights), tile.iconAction == RoomIconAction.LIGHTS) {
-                        onTile(tile.copy(iconAction = RoomIconAction.LIGHTS))
+                    RadioRow(stringResource(R.string.room_icon_lights), tile.iconAction == GroupIconAction.LIGHTS) {
+                        onTile(tile.copy(iconAction = GroupIconAction.LIGHTS))
                         onPick(null)
                     }
                     // A scene is picked next; the choice holds only once one is.
-                    RadioRow(stringResource(R.string.room_icon_scene), tile.iconAction == RoomIconAction.SCENE) {
+                    RadioRow(stringResource(R.string.room_icon_scene), tile.iconAction == GroupIconAction.SCENE) {
                         onPick(TilePick.SCENE)
                     }
-                    RadioRow(stringResource(R.string.room_icon_none), tile.iconAction == RoomIconAction.NONE) {
-                        onTile(tile.copy(iconAction = RoomIconAction.NONE))
+                    RadioRow(stringResource(R.string.room_icon_none), tile.iconAction == GroupIconAction.NONE) {
+                        onTile(tile.copy(iconAction = GroupIconAction.NONE))
                         onPick(null)
                     }
                 }
@@ -167,13 +167,13 @@ internal fun RoomTileDialogs(
         TilePick.SCENE -> EntityPickerDialog(
             title = stringResource(R.string.room_icon_scene),
             fixed = emptyList(),
-            selected = tile.scene.takeIf { tile.iconAction == RoomIconAction.SCENE },
+            selected = tile.scene.takeIf { tile.iconAction == GroupIconAction.SCENE },
             inputs = listOf(all, area, registry),
             candidates = { query -> sceneCandidates(all, area, registry, query) },
             none = stringResource(R.string.room_tile_no_scenes),
             onDismiss = { onPick(null) },
             onPicked = { id ->
-                onTile(tile.copy(iconAction = RoomIconAction.SCENE, scene = id))
+                onTile(tile.copy(iconAction = GroupIconAction.SCENE, scene = id))
                 onPick(null)
             },
         )
@@ -272,15 +272,15 @@ private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun readingChoice(choice: String?, states: Map<String, EntityState>): String = when (choice) {
     null -> stringResource(R.string.room_tile_auto_help)
-    RoomTile.HIDDEN -> stringResource(R.string.room_tile_hidden)
+    GroupTile.HIDDEN -> stringResource(R.string.room_tile_hidden)
     else -> entityLabel(choice, states)
 }
 
 @Composable
-private fun iconChoice(tile: RoomTile, states: Map<String, EntityState>): String = when (tile.iconAction) {
-    RoomIconAction.LIGHTS -> stringResource(R.string.room_icon_lights)
-    RoomIconAction.SCENE -> tile.scene?.let { states[it]?.friendlyName ?: it } ?: stringResource(R.string.room_icon_scene)
-    RoomIconAction.NONE -> stringResource(R.string.room_icon_none)
+private fun iconChoice(tile: GroupTile, states: Map<String, EntityState>): String = when (tile.iconAction) {
+    GroupIconAction.LIGHTS -> stringResource(R.string.room_icon_lights)
+    GroupIconAction.SCENE -> tile.scene?.let { states[it]?.friendlyName ?: it } ?: stringResource(R.string.room_icon_scene)
+    GroupIconAction.NONE -> stringResource(R.string.room_icon_none)
 }
 
 @Composable

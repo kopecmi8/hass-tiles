@@ -87,7 +87,7 @@ class RoomControlActivity : ComponentActivity() {
 
         // The saved room has its members' settings, and is current if the widget isn't redrawn yet.
         lifecycleScope.launch {
-            val saved = WidgetConfigStore.findRoom(this@RoomControlActivity, id)
+            val saved = WidgetConfigStore.findGroup(this@RoomControlActivity, id)
             val room = saved?.second ?: fromIntent
             // The sensors the header shows that aren't members.
             (room.tile.entityIds - members.toSet()).forEach { entityId ->

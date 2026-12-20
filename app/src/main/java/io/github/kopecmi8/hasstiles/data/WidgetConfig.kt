@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
@@ -57,10 +58,10 @@ internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
  * [tap] null follows the style: a tile opens its controls (its icon does the quick action), a chip
  * does the quick action straight away.
  *
- * A room is an item of its own: [entityId] starts with [ROOM_PREFIX] (no Home Assistant entity
+ * A room is an item of its own: [entityId] starts with [GROUP_PREFIX] (no Home Assistant entity
  * does) and [members] are the entities the user put in it, in the order the room shows them. Its
  * tile sums them up, and tapping it, chip or tile, opens a sheet with just those. [memberSettings]
- * holds a member's own name, icon and tap, for the members that have any. [roomTile] says what the
+ * holds a member's own name, icon and tap, for the members that have any. [groupTile] says what the
  * room's tile shows and what its icon does; null, as for a room saved before it existed, is the
  * default. [confirm] is whether triggering the entity asks first ([confirmFor]). [areaId] is the
  * Home Assistant area the room was filled in from, and [areaIcon] that area's icon as last read. A
@@ -77,12 +78,12 @@ data class WidgetItem(
     val confirm: ConfirmMode = ConfirmMode.NONE,
     val members: List<String> = emptyList(),
     val memberSettings: Map<String, MemberSettings> = emptyMap(),
-    val roomTile: RoomTile? = null,
+    @SerialName("roomTile") val groupTile: GroupTile? = null,
     val areaId: String? = null,
     val areaIcon: String? = null,
     val iconFromArea: Boolean = false,
 ) {
-    val isRoom: Boolean get() = entityId.startsWith(ROOM_PREFIX)
+    val isGroup: Boolean get() = entityId.startsWith(GROUP_PREFIX)
 
     /**
      * Whether this room shows its area's icon, following it as it changes in HA: no icon of its own.
@@ -102,15 +103,15 @@ data class WidgetItem(
     }
 
     /** A room's tile settings, the default ones if it has none. */
-    val tile: RoomTile get() = roomTile ?: RoomTile()
+    val tile: GroupTile get() = groupTile ?: GroupTile()
 
     /**
      * What this item shows: the room's members and the sensors its tile shows without them being
      * members, or the entity itself.
      */
-    val entityIds: List<String> get() = if (isRoom) (members + tile.entityIds).distinct() else listOf(entityId)
+    val entityIds: List<String> get() = if (isGroup) (members + tile.entityIds).distinct() else listOf(entityId)
 
-    val defaultTap: TapMode get() = if (style == ItemStyle.CHIP && !isRoom) TapMode.QUICK else TapMode.CONTROLS
+    val defaultTap: TapMode get() = if (style == ItemStyle.CHIP && !isGroup) TapMode.QUICK else TapMode.CONTROLS
     val tapMode: TapMode get() = tap ?: defaultTap
 
     /**
@@ -151,7 +152,7 @@ data class WidgetItem(
         if (service in NEVER_CONFIRMED) return ConfirmMode.NONE
         return entityIds.filter(::confirmable).maxOfOrNull { id ->
             when {
-                isRoom -> memberSettings[id]?.confirm ?: ConfirmMode.NONE
+                isGroup -> memberSettings[id]?.confirm ?: ConfirmMode.NONE
                 id == entityId -> confirm
                 else -> ConfirmMode.NONE
             }
@@ -171,8 +172,8 @@ data class WidgetItem(
      * Whether the room's switch (in its sheet, and its tile's icon) turns [entityId] on and off:
      * as the member is set, otherwise lights do and switches don't. Nothing else can.
      */
-    fun inRoomSwitch(entityId: String): Boolean =
-        roomSwitchable(entityId) && (memberSettings[entityId]?.roomSwitch ?: roomSwitchDefault(entityId))
+    fun inGroupSwitch(entityId: String): Boolean =
+        groupSwitchable(entityId) && (memberSettings[entityId]?.groupSwitch ?: groupSwitchDefault(entityId))
 
     /**
      * The edits an editor made to this item, from [base] to [edited], applied to this item as saved
@@ -194,16 +195,16 @@ data class WidgetItem(
         val everyMember = base.members + edited.members + members
         fun form(item: WidgetItem) = HaJson.encodeToJsonElement(
             item.copy(
-                roomTile = item.tile,
+                groupTile = item.tile,
                 memberSettings = everyMember.associateWith { item.memberSettings[it] ?: MemberSettings() },
             )
         )
         val merged = mergeEdits(form(base), form(edited), form(this)) ?: return this
         val item = HaJson.decodeFromJsonElement<WidgetItem>(merged).let {
-            it.copy(roomTile = it.roomTile?.takeUnless(RoomTile::isDefault))
+            it.copy(groupTile = it.groupTile?.takeUnless(GroupTile::isDefault))
         }.let { it.withAreaEdits(base, edited) }
         // Settings only for members: one the editor removed may have got settings meanwhile.
-        return if (item.isRoom) item.withMembers(item.members, item.memberSettings) else item
+        return if (item.isGroup) item.withMembers(item.members, item.memberSettings) else item
     }
 
     /**
@@ -234,7 +235,7 @@ data class WidgetItem(
      * follows HA. The icon stays saved in [icon] either way, for versions that don't know areas.
      */
     fun withAreas(areas: List<Area>): WidgetItem {
-        if (!isRoom) return this
+        if (!isGroup) return this
         if (areaId != null) {
             val area = areas.firstOrNull { it.id == areaId } ?: return this
             val updated = copy(areaIcon = area.icon).let { if (followsArea) it.withAreaIconSaved() else it }
@@ -245,23 +246,27 @@ data class WidgetItem(
     }
 
     companion object {
-        /** Starts a room's id; a domain no Home Assistant integration uses. Never change it. */
-        const val ROOM_PREFIX = "hasstiles_room."
+        /**
+         * Starts a group's id; a domain no Home Assistant integration uses, so it can't be taken for
+         * an entity, HA's own `group.` ones included. Groups were called rooms when it was chosen:
+         * it is in every saved group's id, so never change it.
+         */
+        const val GROUP_PREFIX = "hasstiles_room."
 
-        fun room(name: String, icon: String?, members: List<String>): WidgetItem =
-            WidgetItem(ROOM_PREFIX + UUID.randomUUID().toString().take(8), name = name, icon = icon, members = members)
+        fun group(name: String, icon: String?, members: List<String>): WidgetItem =
+            WidgetItem(GROUP_PREFIX + UUID.randomUUID().toString().take(8), name = name, icon = icon, members = members)
 
         /** The domains a room's switch can turn on and off. */
-        private val ROOM_SWITCH_DOMAINS = setOf("light", "switch")
+        private val GROUP_SWITCH_DOMAINS = setOf("light", "switch")
 
         /** Whether a room's switch can turn [entityId] on and off, if set so. */
-        fun roomSwitchable(entityId: String): Boolean = entityId.substringBefore('.') in ROOM_SWITCH_DOMAINS
+        fun groupSwitchable(entityId: String): Boolean = entityId.substringBefore('.') in GROUP_SWITCH_DOMAINS
 
         /**
          * Whether a room's switch turns [entityId] on and off unless set otherwise: lights yes, as
          * before this could be set; a switch may power a fridge, so only when the user says.
          */
-        fun roomSwitchDefault(entityId: String): Boolean = entityId.substringBefore('.') == "light"
+        fun groupSwitchDefault(entityId: String): Boolean = entityId.substringBefore('.') == "light"
 
         /**
          * The domains whose entities can ask before they are triggered: what opens, unlocks, runs
@@ -281,14 +286,14 @@ data class WidgetItem(
  * What a room's tile shows and what its icon does. [temperature] and [humidity] are null for the
  * first such sensor among the members, [HIDDEN], or the sensor to show, which needn't be a member:
  * it shows on the tile and in the sheet's header without a row of its own. With [iconAction]
- * [RoomIconAction.SCENE] the icon runs [scene], a scene or script.
+ * [GroupIconAction.SCENE] the icon runs [scene], a scene or script.
  */
 @Serializable
-data class RoomTile(
+data class GroupTile(
     val temperature: String? = null,
     val humidity: String? = null,
     val showLights: Boolean = true,
-    val iconAction: RoomIconAction = RoomIconAction.LIGHTS,
+    val iconAction: GroupIconAction = GroupIconAction.LIGHTS,
     val scene: String? = null,
 ) {
     /** The entities the tile follows besides the room's members. */
@@ -296,10 +301,10 @@ data class RoomTile(
         get() = listOfNotNull(
             temperature?.takeIf { it != HIDDEN },
             humidity?.takeIf { it != HIDDEN },
-            scene?.takeIf { iconAction == RoomIconAction.SCENE },
+            scene?.takeIf { iconAction == GroupIconAction.SCENE },
         )
 
-    val isDefault: Boolean get() = this == RoomTile()
+    val isDefault: Boolean get() = this == GroupTile()
 
     /** Whether the user turned off something the tile would show. */
     val hidesSome: Boolean get() = temperature == HIDDEN || humidity == HIDDEN || !showLights
@@ -312,19 +317,19 @@ data class RoomTile(
 
 /** What a room tile's icon does: switch the room's lights, run a scene, or nothing but open the room. */
 @Serializable
-enum class RoomIconAction { LIGHTS, SCENE, NONE }
+enum class GroupIconAction { LIGHTS, SCENE, NONE }
 
 /**
  * A room member's own name, icon and tap, whether the room's switch turns it on and off, and
  * whether triggering it asks first; null follows Home Assistant, the default tap, or
- * [WidgetItem.roomSwitchDefault].
+ * [WidgetItem.groupSwitchDefault].
  */
 @Serializable
 data class MemberSettings(
     val name: String? = null,
     val icon: String? = null,
     val tap: TapMode? = null,
-    val roomSwitch: Boolean? = null,
+    @SerialName("roomSwitch") val groupSwitch: Boolean? = null,
     val confirm: ConfirmMode = ConfirmMode.NONE,
 ) {
     val isDefault: Boolean get() = this == MemberSettings()
@@ -501,9 +506,9 @@ object WidgetConfigStore {
     suspend fun allEntityIds(context: Context): Set<String> = allEntityIdsFlow(context).first()
 
     /** The room with [roomId] and the widget it is on, among the widgets on the home screen. */
-    suspend fun findRoom(context: Context, roomId: String): Pair<Int, WidgetItem>? =
+    suspend fun findGroup(context: Context, roomId: String): Pair<Int, WidgetItem>? =
         placedConfigsFlow(context).first().firstNotNullOfOrNull { (appWidgetId, config) ->
-            config.items.firstOrNull { it.isRoom && it.entityId == roomId }?.let { appWidgetId to it }
+            config.items.firstOrNull { it.isGroup && it.entityId == roomId }?.let { appWidgetId to it }
         }
 
     /** The widgets currently on the home screen with their settings, for the app's widget list. */

@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.kopecmi8.hasstiles.data.MemberSettings
-import io.github.kopecmi8.hasstiles.data.RoomTile
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -48,7 +48,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
 
     /** Opens the editor of the room [id], or of a new room when null. */
     fun openRoom(id: String?) {
-        room = RoomDraft(id?.let { roomId -> items.firstOrNull { it.entityId == roomId && it.isRoom } })
+        room = RoomDraft(id?.let { roomId -> items.firstOrNull { it.entityId == roomId && it.isGroup } })
     }
 
     /** Closes the room's editor; with [keep], its edits go into the list. */
@@ -103,7 +103,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     companion object {
         /** The editor on [saved]; with [roomId], in that room's editor alone, if the widget has it. */
         fun open(saved: WidgetConfig, roomId: String?): EditorDraft = EditorDraft(saved, saved).apply {
-            if (roomId != null && items.any { it.isRoom && it.entityId == roomId }) {
+            if (roomId != null && items.any { it.isGroup && it.entityId == roomId }) {
                 openRoom(roomId)
                 roomAlone = true
             }
@@ -128,7 +128,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         private set
 
     /** Its id: a new room gets one now, so it keeps it through every edit. */
-    private val id: String = edited?.entityId ?: WidgetItem.room("", null, emptyList()).entityId
+    private val id: String = edited?.entityId ?: WidgetItem.group("", null, emptyList()).entityId
 
     /**
      * The name and the room's own icon as typed; saved trimmed. A blank icon is the default: the
@@ -138,7 +138,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
     var icon by mutableStateOf(edited?.ownIcon.orEmpty())
     val members = mutableStateListOf(*edited?.members.orEmpty().toTypedArray())
     val settings = mutableStateMapOf<String, MemberSettings>().apply { putAll(edited?.memberSettings.orEmpty()) }
-    var tile by mutableStateOf(edited?.tile ?: RoomTile())
+    var tile by mutableStateOf(edited?.tile ?: GroupTile())
     var tap by mutableStateOf(edited?.tapMode ?: TapMode.CONTROLS)
 
     /** The Home Assistant area it was filled in from, and that area's icon as last read. */
@@ -153,7 +153,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
                 name = name.trim(),
                 icon = icon.trim().ifBlank { null } ?: areaIcon.takeIf { areaId != null },
                 iconFromArea = icon.isBlank() && areaId != null,
-                roomTile = tile.takeUnless { it.isDefault },
+                groupTile = tile.takeUnless { it.isDefault },
                 areaId = areaId,
                 areaIcon = areaIcon.takeIf { areaId != null },
             )
@@ -175,7 +175,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
             name = pick(MemberSettings::name, now),
             icon = pick(MemberSettings::icon, now),
             tap = pick(MemberSettings::tap, now),
-            roomSwitch = pick(MemberSettings::roomSwitch, now),
+            groupSwitch = pick(MemberSettings::groupSwitch, now),
             confirm = pick(MemberSettings::confirm, now),
         )
         if (merged.isDefault) settings.remove(entityId) else settings[entityId] = merged

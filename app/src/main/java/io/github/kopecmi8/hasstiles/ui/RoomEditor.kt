@@ -132,8 +132,8 @@ internal fun RoomEditor(
     }
 
     /** Whether the room's switch turns [entityId] on and off, as set or by default. */
-    fun inRoomSwitch(entityId: String): Boolean =
-        WidgetItem.roomSwitchable(entityId) && (settings[entityId]?.roomSwitch ?: WidgetItem.roomSwitchDefault(entityId))
+    fun inGroupSwitch(entityId: String): Boolean =
+        WidgetItem.groupSwitchable(entityId) && (settings[entityId]?.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId))
 
     /**
      * Fills the room in from [area], replacing what was there: tapping another area starts over
@@ -305,9 +305,9 @@ internal fun RoomEditor(
                             headlineContent = { Text(p.name, maxLines = 2) },
                             supportingContent = {
                                 // Where the room's switch differs from what it does by default, say so.
-                                val switched = inRoomSwitch(entityId)
+                                val switched = inGroupSwitch(entityId)
                                 val note = when {
-                                    switched == WidgetItem.roomSwitchDefault(entityId) -> null
+                                    switched == WidgetItem.groupSwitchDefault(entityId) -> null
                                     switched -> stringResource(R.string.member_in_room_switch)
                                     else -> stringResource(R.string.member_not_in_room_switch)
                                 }
@@ -397,12 +397,12 @@ internal fun RoomEditor(
             defaultName = RoomPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
             onDismiss = { editingMember = null },
-            roomSwitch = if (WidgetItem.roomSwitchable(entityId)) opened.roomSwitch ?: WidgetItem.roomSwitchDefault(entityId) else null,
-            onSave = { edited, roomSwitch ->
+            groupSwitch = if (WidgetItem.groupSwitchable(entityId)) opened.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId) else null,
+            onSave = { edited, groupSwitch ->
                 // Stored only when it differs from the default, so the default can still change.
                 val s = MemberSettings(
                     edited.name, edited.icon, edited.tap,
-                    roomSwitch = roomSwitch?.takeIf { it != WidgetItem.roomSwitchDefault(entityId) },
+                    groupSwitch = groupSwitch?.takeIf { it != WidgetItem.groupSwitchDefault(entityId) },
                     confirm = edited.confirm,
                 )
                 draft.editMember(entityId, opened, s)

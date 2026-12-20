@@ -56,7 +56,7 @@ class RoomControlActivityTest {
             )
         )
         val room = WidgetItem(
-            "${WidgetItem.ROOM_PREFIX}hall", name = "Hall",
+            "${WidgetItem.GROUP_PREFIX}hall", name = "Hall",
             members = listOf("light.lamp", "input_button.doorbell", "button.restart", "input_button.gone"),
         )
         controller = Robolectric.buildActivity(RoomControlActivity::class.java, RoomControlActivity.intent(app, room)).setup()
@@ -108,7 +108,7 @@ class RoomControlActivityTest {
 
     @Test
     fun `a tile's intent keeps the address and extras that widgets placed before an update have`() {
-        val room = WidgetItem("${WidgetItem.ROOM_PREFIX}hall", name = "Hall", members = listOf("light.lamp"))
+        val room = WidgetItem("${WidgetItem.GROUP_PREFIX}hall", name = "Hall", members = listOf("light.lamp"))
         val intent = RoomControlActivity.intent(app, room)
         assertEquals("hasstiles://room/hasstiles_room.hall", intent.dataString)
         assertEquals("hasstiles_room.hall", intent.getStringExtra("room"))

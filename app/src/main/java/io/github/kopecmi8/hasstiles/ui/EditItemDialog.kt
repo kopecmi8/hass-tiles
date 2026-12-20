@@ -44,7 +44,7 @@ import io.github.kopecmi8.hasstiles.widget.MdiIcons
 /**
  * An entity's own name, icon, what tapping it does and whether triggering it asks first, for an
  * item on the widget or a room's member. [defaultName] shows what an empty name stands for. For a
- * room's member the room's switch can turn on and off, [roomSwitch] is whether it does; [onSave]
+ * room's member the room's switch can turn on and off, [groupSwitch] is whether it does; [onSave]
  * gives it back as set (null when there is none to set).
  */
 @Composable
@@ -52,14 +52,14 @@ internal fun EditItemDialog(
     item: WidgetItem,
     defaultName: String,
     onDismiss: () -> Unit,
-    roomSwitch: Boolean? = null,
+    groupSwitch: Boolean? = null,
     onSave: (WidgetItem, Boolean?) -> Unit,
 ) {
     // Saved, so what was set here stays when the screen is rotated.
     var name by rememberSaveable { mutableStateOf(item.name.orEmpty()) }
     var icon by rememberSaveable { mutableStateOf(item.icon.orEmpty()) }
     var tap by rememberSaveable { mutableStateOf(item.tapMode) }
-    var inRoomSwitch by rememberSaveable { mutableStateOf(roomSwitch) }
+    var inGroupSwitch by rememberSaveable { mutableStateOf(groupSwitch) }
     var askFirst by rememberSaveable { mutableStateOf(item.confirm != ConfirmMode.NONE) }
     val confirmable = WidgetItem.confirmable(item.entityId)
     val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
@@ -121,8 +121,8 @@ internal fun EditItemDialog(
                         }
                     }
                 }
-                inRoomSwitch?.let { on ->
-                    SettingSwitch(R.string.member_room_switch, R.string.member_room_switch_help, on) { inRoomSwitch = it }
+                inGroupSwitch?.let { on ->
+                    SettingSwitch(R.string.member_room_switch, R.string.member_room_switch_help, on) { inGroupSwitch = it }
                 }
                 if (confirmable) {
                     SettingSwitch(R.string.item_confirm, R.string.item_confirm_help, askFirst) { askFirst = it }
@@ -138,7 +138,7 @@ internal fun EditItemDialog(
                             name = name.trim().ifBlank { null },
                             icon = icon.trim().ifBlank { null },
                         ).withTap(tap, hasQuick).withConfirm(askFirst),
-                        inRoomSwitch,
+                        inGroupSwitch,
                     )
                 },
             ) { Text(stringResource(R.string.save)) }

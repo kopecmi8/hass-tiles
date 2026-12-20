@@ -189,7 +189,7 @@ class IconPickerTest {
     fun `a room's editor shows the area the room was filled in from as picked, and tapping it again changes nothing`() {
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
         val dining = Area("dining", "Dining room", null)
-        val draft = RoomDraft(WidgetItem.room("Kitchen", null, listOf("light.kitchen")).copy(areaId = "kitchen", areaIcon = "mdi:countertop"))
+        val draft = RoomDraft(WidgetItem.group("Kitchen", null, listOf("light.kitchen")).copy(areaId = "kitchen", areaIcon = "mdi:countertop"))
         show { RoomEditor(draft, all = emptyList(), registry = Registry(emptyMap(), listOf(kitchen, dining)), onCancel = {}, onSave = {}) }
 
         area("Kitchen").assertIsSelected()

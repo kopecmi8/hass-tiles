@@ -125,7 +125,7 @@ class ConfigureActivityTest {
 
     @Test
     fun `a pencil for a room the widget no longer has opens the list`() {
-        launch(pencil(WidgetItem("${WidgetItem.ROOM_PREFIX}gone", name = "Gone", members = listOf("light.x"))))
+        launch(pencil(WidgetItem("${WidgetItem.GROUP_PREFIX}gone", name = "Gone", members = listOf("light.x"))))
 
         listShown()
     }
@@ -246,7 +246,7 @@ class ConfigureActivityTest {
         // On this widget a room from the kitchen area; on another, a room saved before rooms kept
         // their area, which copied the dining room's icon.
         val fromArea = KITCHEN.copy(icon = "mdi:countertop", areaId = "kitchen", areaIcon = "mdi:countertop", iconFromArea = true)
-        val copied = WidgetItem("${WidgetItem.ROOM_PREFIX}old", name = "Dining room", icon = "mdi:table-chair", members = listOf("light.dining"))
+        val copied = WidgetItem("${WidgetItem.GROUP_PREFIX}old", name = "Dining room", icon = "mdi:table-chair", members = listOf("light.dining"))
         runBlocking {
             WidgetConfigStore.save(app, W1, WidgetConfig(items = listOf(fromArea, LAMP)))
             WidgetConfigStore.save(app, W2, WidgetConfig(items = listOf(copied)))
@@ -346,7 +346,7 @@ class ConfigureActivityTest {
         // A made-up token for an address where nothing answers; never a real one.
         val SERVER = ServerSettings(homeUrl = "http://127.0.0.1:9", token = "test-token")
 
-        val KITCHEN = WidgetItem("${WidgetItem.ROOM_PREFIX}kitchen", name = "Kitchen", members = listOf("light.kitchen"))
+        val KITCHEN = WidgetItem("${WidgetItem.GROUP_PREFIX}kitchen", name = "Kitchen", members = listOf("light.kitchen"))
         val LAMP = WidgetItem("light.lamp", name = "Lamp")
     }
 }

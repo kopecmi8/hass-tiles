@@ -3,8 +3,8 @@ package io.github.kopecmi8.hasstiles.widget
 import android.content.Context
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
-import io.github.kopecmi8.hasstiles.data.RoomIconAction
-import io.github.kopecmi8.hasstiles.data.RoomTile
+import io.github.kopecmi8.hasstiles.data.GroupIconAction
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.data.double
 import java.util.Locale
@@ -15,7 +15,7 @@ import java.util.Locale
  * lights is on.
  *
  * Its icon switches the room's lights (or the members set to be in the room's switch instead):
- * off when any is on, otherwise all on. The room's [RoomTile]
+ * off when any is on, otherwise all on. The room's [GroupTile]
  * can pick the sensors shown, from the room or not, hide a reading, or have the icon run a scene
  * or do nothing.
  */
@@ -51,12 +51,12 @@ object RoomPresenter {
             },
             when (tile.temperature) {
                 null -> reading(members, "temperature", str) ?: climateTemperature(members)
-                RoomTile.HIDDEN -> null
+                GroupTile.HIDDEN -> null
                 else -> chosenReading(states[tile.temperature], str)
             },
             when (tile.humidity) {
                 null -> reading(members, "humidity", str)
-                RoomTile.HIDDEN -> null
+                GroupTile.HIDDEN -> null
                 else -> chosenReading(states[tile.humidity], str)
             },
         ).joinToString(" · ")
@@ -70,16 +70,16 @@ object RoomPresenter {
             color = litBy?.color ?: EntityPresenter.GRAY,
             active = litBy != null,
             tap = when (tile.iconAction) {
-                RoomIconAction.LIGHTS -> lightsAction(roomSwitched(item, states), roomSwitchedOn(item, states))
-                RoomIconAction.SCENE -> sceneAction(tile.scene)
-                RoomIconAction.NONE -> TapAction.OpenApp
+                GroupIconAction.LIGHTS -> lightsAction(roomSwitched(item, states), roomSwitchedOn(item, states))
+                GroupIconAction.SCENE -> sceneAction(tile.scene)
+                GroupIconAction.NONE -> TapAction.OpenApp
             },
             highlight = litBy != null,
         )
     }
 
     /**
-     * The members the room's switch turns on ([WidgetItem.inRoomSwitch]: its lights, unless set
+     * The members the room's switch turns on ([WidgetItem.inGroupSwitch]: its lights, unless set
      * otherwise): not unavailable or unknown ones, which an entity's own tile doesn't switch either.
      * HA skips an unavailable light without a word, so its optimistic "on" would never be
      * corrected: no rollback, as the call succeeds, and no event, as nothing changed. A member
@@ -87,7 +87,7 @@ object RoomPresenter {
      */
     fun roomSwitched(item: WidgetItem, states: Map<String, EntityState>): List<String> =
         item.members.filter { id ->
-            item.inRoomSwitch(id) && states[id]?.state !in setOf("unavailable", "unknown")
+            item.inGroupSwitch(id) && states[id]?.state !in setOf("unavailable", "unknown")
         }
 
     /** The members the room's switch turns off: those of [roomSwitched] that are on. */
@@ -132,9 +132,9 @@ object RoomPresenter {
 
     /** Whether the room's icon does something: it has lights to switch, or a scene to run. */
     fun hasQuickAction(item: WidgetItem): Boolean = when (item.tile.iconAction) {
-        RoomIconAction.LIGHTS -> item.members.any(item::inRoomSwitch)
-        RoomIconAction.SCENE -> item.tile.scene != null
-        RoomIconAction.NONE -> false
+        GroupIconAction.LIGHTS -> item.members.any(item::inGroupSwitch)
+        GroupIconAction.SCENE -> item.tile.scene != null
+        GroupIconAction.NONE -> false
     }
 
     /** Runs [entityId], a scene or a script; both start with turn_on. */
@@ -172,8 +172,8 @@ object RoomPresenter {
 
 /** What a widget item shows: a room's summary, or its entity. */
 fun presentItem(context: Context, item: WidgetItem, states: Map<String, EntityState>): Presentation =
-    if (item.isRoom) RoomPresenter.present(context, item, states) else EntityPresenter.present(context, item, states[item.entityId])
+    if (item.isGroup) RoomPresenter.present(context, item, states) else EntityPresenter.present(context, item, states[item.entityId])
 
 /** Whether tapping the item's icon (or the item itself, if set so) does something besides open it. */
 fun hasQuickAction(item: WidgetItem): Boolean =
-    if (item.isRoom) RoomPresenter.hasQuickAction(item) else EntityPresenter.hasQuickAction(item.entityId)
+    if (item.isGroup) RoomPresenter.hasQuickAction(item) else EntityPresenter.hasQuickAction(item.entityId)
