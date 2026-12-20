@@ -93,8 +93,14 @@ class EntityControlActivity : ComponentActivity() {
 
         fun intent(context: Context, item: WidgetItem): Intent =
             Intent(context, EntityControlActivity::class.java)
-                // A distinct URI per entity, so the widget's tap intents don't replace one another.
-                .setData("hasstiles://entity/${item.entityId}".toUri())
+                // A distinct URI per entity, so the widget's tap intents don't replace one another;
+                // and per confirmation, since Android keeps one intent per URI, with the extras of
+                // the widget drawn last: the same entity asking on one widget and not on another
+                // would otherwise open the asking one's sheet without asking.
+                .setData(
+                    ("hasstiles://entity/${item.entityId}" +
+                        if (item.confirm == ConfirmMode.NONE) "" else "?confirm=${item.confirm.name}").toUri()
+                )
                 .putExtra(EXTRA_ENTITY, item.entityId)
                 .putExtra(EXTRA_NAME, item.name)
                 .putExtra(EXTRA_ICON, item.icon)

@@ -202,6 +202,9 @@ private const val DIM_AMOUNT = 0.6f
  */
 class ConfirmTriggerActivity : ComponentActivity() {
 
+    /** Whether the call went: a quick second tap on Confirm, before the screen goes, sends nothing. */
+    private var sent = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val trigger = Trigger.from(intent)
@@ -213,7 +216,9 @@ class ConfirmTriggerActivity : ComponentActivity() {
             HassTilesTheme {
                 ConfirmTriggerDialog(
                     trigger.name,
-                    onConfirm = {
+                    onConfirm = confirm@{
+                        if (sent) return@confirm
+                        sent = true
                         val app = applicationContext
                         // The user is interacting with the app, so live updates may (re)start.
                         LiveUpdateService.start(app)

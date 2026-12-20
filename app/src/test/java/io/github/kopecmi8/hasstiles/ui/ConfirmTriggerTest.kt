@@ -96,6 +96,28 @@ class ConfirmTriggerTest {
     }
 
     @Test
+    fun `a quick second tap on Confirm sends the call only once`() {
+        val activity = launch(ConfirmTriggerActivity::class.java, OPEN_GARAGE.confirmIntent(app))
+        dialogShown("Garage")
+
+        // A garage door's toggle sent twice would open it and close it again.
+        compose.onNodeWithText(string(R.string.confirm_trigger_ok)).performClick()
+        compose.onNodeWithText(string(R.string.confirm_trigger_ok)).performClick()
+
+        await { activity.isFinishing }
+        assertEquals(listOf(OPEN_GARAGE), sent.toList())
+    }
+
+    @Test
+    fun `the same entity asking on one widget and not on another gets sheet intents of its own`() {
+        // Android keeps one PendingIntent per intent that filterEquals (by URI, not extras), with
+        // the extras of the widget drawn last; the asking widget's sheet must still ask.
+        val asks = EntityControlActivity.intent(app, WidgetItem(GARAGE, confirm = ConfirmMode.DIALOG))
+        val doesNot = EntityControlActivity.intent(app, WidgetItem(GARAGE))
+        assertTrue(!asks.filterEquals(doesNot))
+    }
+
+    @Test
     fun `the widget's tap carries the whole call to the screen that asks`() {
         val call = Trigger(
             "Hall", listOf("switch.a", "switch.b"), "switch", "turn_on",
