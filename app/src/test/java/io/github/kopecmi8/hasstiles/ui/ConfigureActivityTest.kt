@@ -1,0 +1,287 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import android.app.Activity
+import android.app.Application
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.os.Bundle
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.testing.WorkManagerTestInitHelper
+import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.data.WidgetConfig
+import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The widget editor as the user sees it: what it opens on, what it shows when the widget is saved
+ * elsewhere while it is open, what it keeps when rotated or after the process was gone, and what
+ * it saves.
+ *
+ * Android's tasks (Recents, the room's sheet over the home screen) are not simulated here; that the
+ * sheet comes back is checked by the activity started. The server is a fake address with a made-up
+ * token, so loading entities fails and the editor shows the widget as saved.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w411dp-h914dp")
+class ConfigureActivityTest {
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private var controller: ActivityController<ConfigureActivity>? = null
+
+    // The widget as saved, kept up to date off the main thread. The editor saves from the main
+    // thread, and DataStore runs a save's changes in the saver's context: a test blocking the main
+    // thread to read the store would wait for a save that waits for it.
+    private val saved = ConcurrentHashMap<Int, WidgetConfig>()
+    private val watching = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @Before
+    fun setUp() {
+        FakeAndroidKeyStore.install()
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        runBlocking {
+            Settings.saveServer(app, SERVER)
+            WidgetConfigStore.save(app, W1, WidgetConfig(items = listOf(KITCHEN, LAMP)))
+        }
+        watching.launch { WidgetConfigStore.flow(app, W1).collect { saved[W1] = it } }
+        while (saved[W1] == null) Thread.sleep(10)
+    }
+
+    @After
+    fun tearDown() {
+        controller?.pause()?.stop()?.destroy()
+        watching.cancel()
+    }
+
+    // --- Opened from a room's sheet (the pencil) ---
+
+    @Test
+    fun `a room's pencil opens just that room's editor, and saving it saves just the room`() {
+        launch(pencil(KITCHEN))
+        roomEditorShown("Kitchen")
+        nameField("Kitchen").performTextReplacement("Kitchen 2")
+        // Meanwhile, from another editor: a title, and the lamp renamed.
+        saveElsewhere(WidgetConfig("Elsewhere", listOf(KITCHEN, LAMP.copy(name = "Lamp 2"))))
+
+        clickSave()
+
+        await { stored().items.first().name == "Kitchen 2" }
+        assertEquals(WidgetConfig("Elsewhere", listOf(KITCHEN.copy(name = "Kitchen 2"), LAMP.copy(name = "Lamp 2"))), stored())
+        // Back to the room's sheet, without the editor.
+        assertEquals(RoomControlActivity::class.java.name, nextStarted().component?.className)
+        await { activity().isFinishing }
+    }
+
+    @Test
+    fun `cancelling a room's pencil saves nothing, and goes back to the room's sheet`() {
+        launch(pencil(KITCHEN))
+        roomEditorShown("Kitchen")
+        nameField("Kitchen").performTextReplacement("Kitchen 2")
+
+        compose.onNodeWithText(string(R.string.cancel)).performClick()
+
+        assertEquals(RoomControlActivity::class.java.name, nextStarted().component?.className)
+        await { activity().isFinishing }
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+    }
+
+    @Test
+    fun `a pencil for a room the widget no longer has opens the list`() {
+        launch(pencil(WidgetItem("${WidgetItem.ROOM_PREFIX}gone", name = "Gone", members = listOf("light.x"))))
+
+        listShown()
+    }
+
+    // --- Following what is saved elsewhere ---
+
+    @Test
+    fun `the list shows what was saved elsewhere meanwhile, with its own edits on top, and saves just its edits`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Mine")
+        // Meanwhile, from the room's sheet and another editor: the room renamed, an entity added.
+        val added = WidgetItem("light.added")
+        saveElsewhere(WidgetConfig(items = listOf(KITCHEN.copy(name = "Kitchen 2"), LAMP, added)))
+
+        await { exists(hasText("Kitchen 2")) }
+        titleField().assert(hasText("Mine"))
+        clickSave()
+
+        await { stored().title == "Mine" }
+        assertEquals(WidgetConfig("Mine", listOf(KITCHEN.copy(name = "Kitchen 2"), LAMP, added)), stored())
+        await { activity().isFinishing }
+        assertEquals(Activity.RESULT_OK, shadowOf(activity()).resultCode)
+    }
+
+    @Test
+    fun `a room's editor opened from the list follows the room as saved elsewhere, and its Save saves just the room`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Not saved")
+        compose.onNodeWithText("Kitchen").performClick()
+        roomEditorShown("Kitchen")
+
+        saveElsewhere(WidgetConfig(items = listOf(KITCHEN.copy(name = "Kitchen 2"), LAMP)))
+        roomEditorShown("Kitchen 2")
+        nameField("Kitchen 2").performTextReplacement("Kitchen 3")
+        clickSave()
+
+        // The room is saved at once, and the editor goes back to the list, whose own edits stay
+        // unsaved until its Save.
+        await { stored().items.first().name == "Kitchen 3" }
+        assertEquals(WidgetConfig(items = listOf(KITCHEN.copy(name = "Kitchen 3"), LAMP)), stored())
+        listShown()
+        compose.onNodeWithText("Kitchen 3").assertExists()
+        titleField().assert(hasText("Not saved"))
+        assertFalse(activity().isFinishing)
+    }
+
+    // --- Rotated, or after the process was gone ---
+
+    @Test
+    fun `rotated, the editor keeps its edits and the room's editor open`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Mine")
+        compose.onNodeWithText("Kitchen").performClick()
+        nameField("Kitchen").performTextReplacement("Kitchen 2")
+
+        controller = controller!!.recreate()
+
+        roomEditorShown("Kitchen 2")
+        compose.onNodeWithText(string(R.string.cancel)).performClick()
+        listShown()
+        titleField().assert(hasText("Mine"))
+    }
+
+    @Test
+    fun `after the process was gone, the editor comes back with its edits, on top of what was saved meanwhile`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Mine")
+        compose.onNodeWithText("Kitchen").performClick()
+        nameField("Kitchen").performTextReplacement("Kitchen 2")
+        val state = Bundle()
+        controller!!.pause().saveInstanceState(state).stop().destroy()
+        controller = null
+        saveElsewhere(WidgetConfig(items = listOf(KITCHEN, LAMP.copy(name = "Lamp 2"))))
+
+        // A new activity and model, from the saved state alone.
+        controller = Robolectric.buildActivity(ConfigureActivity::class.java, fromLauncher()).setup(state)
+
+        roomEditorShown("Kitchen 2")
+        clickSave()
+        listShown()
+        titleField().assert(hasText("Mine"))
+        compose.onNodeWithText("Lamp 2").assertExists()
+        clickSave()
+        await { stored().title == "Mine" }
+        assertEquals(WidgetConfig("Mine", listOf(KITCHEN.copy(name = "Kitchen 2"), LAMP.copy(name = "Lamp 2"))), stored())
+    }
+
+    // --- Helpers ---
+
+    private fun launch(intent: Intent) {
+        controller = Robolectric.buildActivity(ConfigureActivity::class.java, intent).setup()
+    }
+
+    private fun activity(): ConfigureActivity = controller!!.get()
+
+    /** What the launcher opens the editor with. */
+    private fun fromLauncher() = Intent(app, ConfigureActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, W1)
+
+    private fun pencil(room: WidgetItem) = ConfigureActivity.editRoomIntent(app, W1, room.entityId)
+
+    private fun string(id: Int) = app.getString(id)
+
+    /** Saves [config] as another editor or a room's sheet would, while this editor is open. */
+    private fun saveElsewhere(config: WidgetConfig) {
+        runBlocking { WidgetConfigStore.save(app, W1, config) }
+        await { stored() == config }
+    }
+
+    /** Save, in the list or the room's editor, whichever is open (each has one). */
+    private fun clickSave() = compose.onNodeWithText(string(R.string.save)).performClick()
+
+    /**
+     * Waits for [condition], letting the main thread run what was posted to it meanwhile (the next
+     * step of a save, say), which waitUntil alone doesn't under Robolectric.
+     */
+    private fun await(condition: () -> Boolean) = compose.waitUntil(timeoutMillis = TIMEOUT) {
+        compose.waitForIdle()
+        condition()
+    }
+
+    private fun exists(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+
+    /** The widget's title field: only the list has it. */
+    private fun titleField(): SemanticsNodeInteraction =
+        compose.onNode(hasSetTextAction() and hasText(string(R.string.configure_widget_title)))
+
+    /** The room editor's name field, holding [name]. */
+    private fun nameField(name: String): SemanticsNodeInteraction =
+        compose.onNode(hasSetTextAction() and hasText(string(R.string.item_name)) and hasText(name))
+
+    private fun listShown() {
+        await { exists(hasSetTextAction() and hasText(string(R.string.configure_widget_title))) }
+        compose.onNodeWithText(string(R.string.room)).assertDoesNotExist()
+    }
+
+    private fun roomEditorShown(name: String) {
+        await { exists(hasSetTextAction() and hasText(string(R.string.item_name)) and hasText(name)) }
+        titleField().assertDoesNotExist()
+    }
+
+    private fun stored(): WidgetConfig = saved.getValue(W1)
+
+    /** The next activity started, once something has started one. */
+    private fun nextStarted(): Intent {
+        val started = shadowOf(app)
+        await { started.peekNextStartedActivity() != null }
+        return started.nextStartedActivity
+    }
+
+    private companion object {
+        const val W1 = 101
+        const val TIMEOUT = 5_000L
+
+        // A made-up token for an address where nothing answers; never a real one.
+        val SERVER = ServerSettings(homeUrl = "http://127.0.0.1:9", token = "test-token")
+
+        val KITCHEN = WidgetItem("${WidgetItem.ROOM_PREFIX}kitchen", name = "Kitchen", members = listOf("light.kitchen"))
+        val LAMP = WidgetItem("light.lamp", name = "Lamp")
+    }
+}

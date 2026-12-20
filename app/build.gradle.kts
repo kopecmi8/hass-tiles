@@ -98,6 +98,12 @@ android {
         compose = true
     }
 
+    // UI tests run on the JVM with Robolectric (in testDebugUnitTest, no emulator), which needs the
+    // app's resources and assets (strings, the MDI font).
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     // F-Droid rejects the encrypted dependency blob Google adds to APKs.
     dependenciesInfo {
         includeInApk = false
@@ -127,4 +133,10 @@ dependencies {
     implementation(libs.okhttp)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.work.testing)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 }
