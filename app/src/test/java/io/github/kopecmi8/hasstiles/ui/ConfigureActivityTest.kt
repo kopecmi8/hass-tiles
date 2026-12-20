@@ -106,7 +106,7 @@ class ConfigureActivityTest {
         await { stored().items.first().name == "Kitchen 2" }
         assertEquals(WidgetConfig("Elsewhere", listOf(KITCHEN.copy(name = "Kitchen 2"), LAMP.copy(name = "Lamp 2"))), stored())
         // Back to the room's sheet, without the editor.
-        assertEquals(RoomControlActivity::class.java.name, nextStarted().component?.className)
+        assertEquals(GroupControlActivity::class.java.name, nextStarted().component?.className)
         await { activity().isFinishing }
     }
 
@@ -118,7 +118,7 @@ class ConfigureActivityTest {
 
         compose.onNodeWithText(string(R.string.cancel)).performClick()
 
-        assertEquals(RoomControlActivity::class.java.name, nextStarted().component?.className)
+        assertEquals(GroupControlActivity::class.java.name, nextStarted().component?.className)
         await { activity().isFinishing }
         assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
     }

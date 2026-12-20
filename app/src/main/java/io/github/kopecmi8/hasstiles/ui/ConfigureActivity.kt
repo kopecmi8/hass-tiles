@@ -175,7 +175,7 @@ class ConfigureActivity : ComponentActivity() {
         lifecycleScope.launch {
             val room = WidgetConfigStore.get(this@ConfigureActivity, appWidgetId).items
                 .firstOrNull { it.entityId == model.editRoom }
-            room?.let { startActivity(RoomControlActivity.intent(this@ConfigureActivity, it)) }
+            room?.let { startActivity(GroupControlActivity.intent(this@ConfigureActivity, it)) }
             finish()
         }
     }

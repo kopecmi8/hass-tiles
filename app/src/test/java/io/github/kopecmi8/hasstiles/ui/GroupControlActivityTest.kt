@@ -37,13 +37,13 @@ import org.robolectric.annotation.Config
  */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h914dp")
-class RoomControlActivityTest {
+class GroupControlActivityTest {
 
     @get:Rule
     val compose = createEmptyComposeRule()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
-    private var controller: ActivityController<RoomControlActivity>? = null
+    private var controller: ActivityController<GroupControlActivity>? = null
 
     @Before
     fun setUp() {
@@ -59,7 +59,7 @@ class RoomControlActivityTest {
             "${WidgetItem.GROUP_PREFIX}hall", name = "Hall",
             members = listOf("light.lamp", "input_button.doorbell", "button.restart", "input_button.gone"),
         )
-        controller = Robolectric.buildActivity(RoomControlActivity::class.java, RoomControlActivity.intent(app, room)).setup()
+        controller = Robolectric.buildActivity(GroupControlActivity::class.java, GroupControlActivity.intent(app, room)).setup()
         // The sheet slides in, and the rows come with it; the last one is there when all are.
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.waitForIdle()
@@ -109,7 +109,7 @@ class RoomControlActivityTest {
     @Test
     fun `a tile's intent keeps the address and extras that widgets placed before an update have`() {
         val room = WidgetItem("${WidgetItem.GROUP_PREFIX}hall", name = "Hall", members = listOf("light.lamp"))
-        val intent = RoomControlActivity.intent(app, room)
+        val intent = GroupControlActivity.intent(app, room)
         assertEquals("hasstiles://room/hasstiles_room.hall", intent.dataString)
         assertEquals("hasstiles_room.hall", intent.getStringExtra("room"))
         assertEquals("Hall", intent.getStringExtra("name"))

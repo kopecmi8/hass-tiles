@@ -64,7 +64,7 @@ import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
-import io.github.kopecmi8.hasstiles.widget.RoomPresenter
+import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import io.github.kopecmi8.hasstiles.widget.hasQuickAction
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -200,7 +200,7 @@ internal fun RoomEditor(
                     IconField(
                         value = icon,
                         onValueChange = { icon = it },
-                        defaultIcon = areaIcon?.removePrefix("mdi:") ?: RoomPresenter.DEFAULT_ICON,
+                        defaultIcon = areaIcon?.removePrefix("mdi:") ?: GroupPresenter.DEFAULT_ICON,
                         suggestions = { IconSuggestions.forRoom(name) },
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -267,7 +267,7 @@ internal fun RoomEditor(
             if (!searching) itemsIndexed(members, key = { _, it -> "member_$it" }) { index, entityId ->
                 ReorderableItem(reorderState, key = "member_$entityId") { isDragging ->
                     val state = states[entityId]
-                    val p = EntityPresenter.present(context, RoomPresenter.shownMember(name, memberItem(entityId), state), state)
+                    val p = EntityPresenter.present(context, GroupPresenter.shownMember(name, memberItem(entityId), state), state)
                     val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
                     val moveUp = stringResource(R.string.move_up)
                     val moveDown = stringResource(R.string.move_down)
@@ -394,7 +394,7 @@ internal fun RoomEditor(
         val opened = remember(entityId) { settings[entityId] ?: MemberSettings() }
         EditItemDialog(
             item = WidgetItem(entityId, name = opened.name, icon = opened.icon, tap = opened.tap, confirm = opened.confirm),
-            defaultName = RoomPresenter.shownMember(name, WidgetItem(entityId), state).name
+            defaultName = GroupPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
             onDismiss = { editingMember = null },
             groupSwitch = if (WidgetItem.groupSwitchable(entityId)) opened.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId) else null,

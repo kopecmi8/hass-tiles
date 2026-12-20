@@ -68,7 +68,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
 import io.github.kopecmi8.hasstiles.ui.MainActivity
-import io.github.kopecmi8.hasstiles.ui.RoomControlActivity
+import io.github.kopecmi8.hasstiles.ui.GroupControlActivity
 import io.github.kopecmi8.hasstiles.ui.Trigger
 import kotlin.math.roundToInt
 
@@ -409,7 +409,7 @@ private fun TokenRejectedMessage() {
 
 private fun detailsAction(context: Context, item: WidgetItem): Action =
     actionStartActivity(
-        if (item.isGroup) RoomControlActivity.intent(context, item) else EntityControlActivity.intent(context, item)
+        if (item.isGroup) GroupControlActivity.intent(context, item) else EntityControlActivity.intent(context, item)
     )
 
 /**

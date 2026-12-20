@@ -38,7 +38,7 @@ import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.ha.RegistryInfo
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
-import io.github.kopecmi8.hasstiles.widget.RoomPresenter
+import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.After
@@ -223,7 +223,7 @@ class IconPickerTest {
         show { RoomEditor(draft, all = listOf(light), registry = registry, onCancel = {}, onSave = {}) }
         // Before an area: the room's own default.
         field(string(R.string.item_icon_default)).performClick()
-        compose.onNodeWithText(RoomPresenter.DEFAULT_ICON).assertIsDisplayed()
+        compose.onNodeWithText(GroupPresenter.DEFAULT_ICON).assertIsDisplayed()
         pickerBack().performClick()
 
         compose.onNodeWithText("Kitchen").performClick()

@@ -18,7 +18,7 @@ import org.junit.Before
 import org.junit.Test
 import java.util.Locale
 
-class RoomPresenterTest {
+class GroupPresenterTest {
 
     private val names: Map<Int, String> =
         (R.string::class.java.fields + R.plurals::class.java.fields).associate { it.getInt(null) to it.name }
@@ -41,15 +41,15 @@ class RoomPresenterTest {
         WidgetItem.group(name ?: "", icon, members.toList()).let { if (name == null) it.copy(name = null) else it }
 
     private fun present(room: WidgetItem, vararg states: EntityState) =
-        RoomPresenter.present(room, states.associateBy { it.entityId }, str, plural)
+        GroupPresenter.present(room, states.associateBy { it.entityId }, str, plural)
 
     @Test
     fun `a room without its own icon shows its area's, and the sofa without either`() {
         val fromArea = room("light.a").copy(areaId = "kitchen", areaIcon = "mdi:countertop")
         assertEquals("countertop", present(fromArea).icon)
         assertEquals("fridge", present(fromArea.copy(icon = "mdi:fridge")).icon)
-        assertEquals(RoomPresenter.DEFAULT_ICON, present(fromArea.copy(areaIcon = null)).icon)
-        assertEquals(RoomPresenter.DEFAULT_ICON, present(room("light.a", icon = " ")).icon)
+        assertEquals(GroupPresenter.DEFAULT_ICON, present(fromArea.copy(areaIcon = null)).icon)
+        assertEquals(GroupPresenter.DEFAULT_ICON, present(room("light.a", icon = " ")).icon)
     }
 
     @Test
@@ -64,7 +64,7 @@ class RoomPresenterTest {
         )
         assertEquals("room_lights_on(2) · 21.5 °C · 45 %", p.stateText)
         assertEquals("Living room", p.name)
-        assertEquals(RoomPresenter.DEFAULT_ICON, p.icon)
+        assertEquals(GroupPresenter.DEFAULT_ICON, p.icon)
         assertTrue(p.highlight)
         assertEquals(AMBER, p.color)
     }
@@ -80,7 +80,7 @@ class RoomPresenterTest {
             TapAction.Service("light", "turn_on", optimisticState = "on", entityIds = listOf("light.a", "light.b")),
             present(room, entity("light.a", "off"), entity("light.b", "off")).tap,
         )
-        assertTrue(RoomPresenter.hasQuickAction(room))
+        assertTrue(GroupPresenter.hasQuickAction(room))
     }
 
     @Test
@@ -91,7 +91,7 @@ class RoomPresenterTest {
             TapAction.Service("light", "turn_on", optimisticState = "on", entityIds = listOf("light.a", "light.d")),
             present(room, *states).tap,
         )
-        assertEquals(listOf("light.a", "light.d"), RoomPresenter.roomSwitched(room, states.associateBy { it.entityId }))
+        assertEquals(listOf("light.a", "light.d"), GroupPresenter.groupSwitched(room, states.associateBy { it.entityId }))
     }
 
     @Test
@@ -105,7 +105,7 @@ class RoomPresenterTest {
         val p = present(room, entity("switch.x", "off"), entity("sensor.t", "20", """{"device_class":"temperature","unit_of_measurement":"°C"}"""))
         assertEquals(TapAction.OpenApp, p.tap)
         assertEquals("20 °C", p.stateText)
-        assertFalse(RoomPresenter.hasQuickAction(room))
+        assertFalse(GroupPresenter.hasQuickAction(room))
     }
 
     @Test
@@ -150,7 +150,7 @@ class RoomPresenterTest {
 
     @Test
     fun `a member's name drops the room's name in front, as a whole word only`() {
-        val strip = RoomPresenter::withoutRoomName
+        val strip = GroupPresenter::withoutGroupName
         assertEquals("Ceiling light", strip("Kitchen ceiling light", "Kitchen"))
         assertEquals("Lamp", strip("Living room - lamp", "Living room"))
         assertEquals("Lamp", strip("living room lamp", "Living Room"))
@@ -168,10 +168,10 @@ class RoomPresenterTest {
     @Test
     fun `a member's own name is kept, and without one it shows Home Assistant's without the room's`() {
         val lamp = entity("light.k", "on", """{"friendly_name":"Kitchen lamp"}""")
-        assertEquals("Lamp", RoomPresenter.shownMember("Kitchen", WidgetItem("light.k"), lamp).name)
-        assertEquals("Over the sink", RoomPresenter.shownMember("Kitchen", WidgetItem("light.k", name = "Over the sink"), lamp).name)
-        assertEquals(null, RoomPresenter.shownMember("Hall", WidgetItem("light.k"), lamp).name)
-        assertEquals(null, RoomPresenter.shownMember("Kitchen", WidgetItem("light.k"), null).name)
+        assertEquals("Lamp", GroupPresenter.shownMember("Kitchen", WidgetItem("light.k"), lamp).name)
+        assertEquals("Over the sink", GroupPresenter.shownMember("Kitchen", WidgetItem("light.k", name = "Over the sink"), lamp).name)
+        assertEquals(null, GroupPresenter.shownMember("Hall", WidgetItem("light.k"), lamp).name)
+        assertEquals(null, GroupPresenter.shownMember("Kitchen", WidgetItem("light.k"), null).name)
     }
 
     private val temperature = """{"device_class":"temperature","unit_of_measurement":"°C"}"""
@@ -222,16 +222,16 @@ class RoomPresenterTest {
             TapAction.Service("scene", "turn_on", entityIds = listOf("scene.evening")),
             present(scene, entity("light.a", "on")).tap,
         )
-        assertTrue(RoomPresenter.hasQuickAction(scene))
+        assertTrue(GroupPresenter.hasQuickAction(scene))
         val script = room.copy(groupTile = GroupTile(iconAction = GroupIconAction.SCENE, scene = "script.goodnight"))
         assertEquals(TapAction.Service("script", "turn_on", entityIds = listOf("script.goodnight")), present(script).tap)
 
         val none = room.copy(groupTile = GroupTile(iconAction = GroupIconAction.NONE))
         assertEquals(TapAction.OpenApp, present(none, entity("light.a", "on")).tap)
-        assertFalse(RoomPresenter.hasQuickAction(none))
+        assertFalse(GroupPresenter.hasQuickAction(none))
         val noScene = room.copy(groupTile = GroupTile(iconAction = GroupIconAction.SCENE))
         assertEquals(TapAction.OpenApp, present(noScene).tap)
-        assertFalse(RoomPresenter.hasQuickAction(noScene))
+        assertFalse(GroupPresenter.hasQuickAction(noScene))
     }
 
     @Test
@@ -260,7 +260,7 @@ class RoomPresenterTest {
 
         val mainOn = present(room, entity("light.main", "on"), entity("light.lamp", "on"), entity("switch.plug", "off"))
         assertEquals(TapAction.Service("light", "turn_off", optimisticState = "off", entityIds = listOf("light.main")), mainOn.tap)
-        assertEquals(listOf("light.main"), RoomPresenter.roomSwitchedOn(room, mapOf("light.main" to entity("light.main", "on"))))
+        assertEquals(listOf("light.main"), GroupPresenter.groupSwitchedOn(room, mapOf("light.main" to entity("light.main", "on"))))
     }
 
     @Test
@@ -269,8 +269,8 @@ class RoomPresenterTest {
             listOf("light.lamp", "switch.plug"),
             mapOf("light.lamp" to MemberSettings(groupSwitch = false)),
         )
-        assertFalse(RoomPresenter.hasQuickAction(room))
+        assertFalse(GroupPresenter.hasQuickAction(room))
         assertEquals(TapAction.OpenApp, present(room, entity("light.lamp", "on")).tap)
-        assertEquals(emptyList<String>(), RoomPresenter.roomSwitched(room, emptyMap()))
+        assertEquals(emptyList<String>(), GroupPresenter.groupSwitched(room, emptyMap()))
     }
 }

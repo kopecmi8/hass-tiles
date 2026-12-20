@@ -19,7 +19,7 @@ import java.util.Locale
  * can pick the sensors shown, from the room or not, hide a reading, or have the icon run a scene
  * or do nothing.
  */
-object RoomPresenter {
+object GroupPresenter {
     const val DEFAULT_ICON = "sofa-outline"
 
     fun present(context: Context, item: WidgetItem, states: Map<String, EntityState>): Presentation =
@@ -70,7 +70,7 @@ object RoomPresenter {
             color = litBy?.color ?: EntityPresenter.GRAY,
             active = litBy != null,
             tap = when (tile.iconAction) {
-                GroupIconAction.LIGHTS -> lightsAction(roomSwitched(item, states), roomSwitchedOn(item, states))
+                GroupIconAction.LIGHTS -> lightsAction(groupSwitched(item, states), groupSwitchedOn(item, states))
                 GroupIconAction.SCENE -> sceneAction(tile.scene)
                 GroupIconAction.NONE -> TapAction.OpenApp
             },
@@ -85,14 +85,14 @@ object RoomPresenter {
      * corrected: no rollback, as the call succeeds, and no event, as nothing changed. A member
      * without a state yet stays in; nothing is shown optimistically for it.
      */
-    fun roomSwitched(item: WidgetItem, states: Map<String, EntityState>): List<String> =
+    fun groupSwitched(item: WidgetItem, states: Map<String, EntityState>): List<String> =
         item.members.filter { id ->
             item.inGroupSwitch(id) && states[id]?.state !in setOf("unavailable", "unknown")
         }
 
-    /** The members the room's switch turns off: those of [roomSwitched] that are on. */
-    fun roomSwitchedOn(item: WidgetItem, states: Map<String, EntityState>): List<String> =
-        roomSwitched(item, states).filter { states[it]?.state == "on" }
+    /** The members the room's switch turns off: those of [groupSwitched] that are on. */
+    fun groupSwitchedOn(item: WidgetItem, states: Map<String, EntityState>): List<String> =
+        groupSwitched(item, states).filter { states[it]?.state == "on" }
 
     /**
      * The domain whose turn_on and turn_off switch [entityIds]: light for lights alone, as before
@@ -106,25 +106,25 @@ object RoomPresenter {
      * the room's name in front, as Home Assistant's area cards do ("Kitchen ceiling light" in the
      * Kitchen shows as "Ceiling light").
      */
-    fun shownMember(roomName: String?, member: WidgetItem, state: EntityState?): WidgetItem =
+    fun shownMember(groupName: String?, member: WidgetItem, state: EntityState?): WidgetItem =
         if (member.name != null || state == null) member
-        else withoutRoomName(state.friendlyName, roomName).takeIf { it != state.friendlyName }
+        else withoutGroupName(state.friendlyName, groupName).takeIf { it != state.friendlyName }
             ?.let { member.copy(name = it) } ?: member
 
     /**
-     * [name] without [roomName] in front, when a space, ": " or " - " follows it. Anything else
+     * [name] without [groupName] in front, when a space, ": " or " - " follows it. Anything else
      * leaves the name whole: "Bedroom lamp" in "Bed", "Kitchen's lamp" or "Kitchen (main)" in
      * "Kitchen", and a name that is just the room's.
      */
-    internal fun withoutRoomName(name: String, roomName: String?): String {
-        val room = roomName?.trim().orEmpty()
+    internal fun withoutGroupName(name: String, groupName: String?): String {
+        val room = groupName?.trim().orEmpty()
         if (room.isEmpty() || !name.startsWith(room, ignoreCase = true)) return name
-        val rest = ROOM_SEPARATOR.find(name.substring(room.length))?.groupValues?.get(1) ?: return name
+        val rest = GROUP_SEPARATOR.find(name.substring(room.length))?.groupValues?.get(1) ?: return name
         return if (rest.first().isLetterOrDigit()) rest.replaceFirstChar { it.titlecase(Locale.getDefault()) } else name
     }
 
     /** What may stand between a room's name and the rest of an entity's: a space, ": ", " - " and the like. */
-    private val ROOM_SEPARATOR = Regex("""^(?::\s+|\s+(?:[-–—:·|]\s+)?)(\S.*)$""")
+    private val GROUP_SEPARATOR = Regex("""^(?::\s+|\s+(?:[-–—:·|]\s+)?)(\S.*)$""")
 
     /** The room's own icon, else its Home Assistant area's, else [DEFAULT_ICON]. */
     fun icon(item: WidgetItem): String =
@@ -172,8 +172,8 @@ object RoomPresenter {
 
 /** What a widget item shows: a room's summary, or its entity. */
 fun presentItem(context: Context, item: WidgetItem, states: Map<String, EntityState>): Presentation =
-    if (item.isGroup) RoomPresenter.present(context, item, states) else EntityPresenter.present(context, item, states[item.entityId])
+    if (item.isGroup) GroupPresenter.present(context, item, states) else EntityPresenter.present(context, item, states[item.entityId])
 
 /** Whether tapping the item's icon (or the item itself, if set so) does something besides open it. */
 fun hasQuickAction(item: WidgetItem): Boolean =
-    if (item.isGroup) RoomPresenter.hasQuickAction(item) else EntityPresenter.hasQuickAction(item.entityId)
+    if (item.isGroup) GroupPresenter.hasQuickAction(item) else EntityPresenter.hasQuickAction(item.entityId)

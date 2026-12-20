@@ -177,7 +177,7 @@ class ConfirmTriggerTest {
             ),
         )
         placeWidget(WidgetConfig(items = listOf(room)))
-        launch(RoomControlActivity::class.java, RoomControlActivity.intent(app, room))
+        launch(GroupControlActivity::class.java, GroupControlActivity.intent(app, room))
         await { exists(hasText("Bell")) }
 
         compose.onNodeWithText("Bell").performClick()
@@ -202,7 +202,7 @@ class ConfirmTriggerTest {
         val room = WidgetItem.group("Hall", null, emptyList())
             .withMembers(listOf(BELL), mapOf(BELL to MemberSettings(confirm = ConfirmMode.DIALOG)))
         placeWidget(WidgetConfig(items = listOf(room)))
-        launch(RoomControlActivity::class.java, RoomControlActivity.intent(app, room))
+        launch(GroupControlActivity::class.java, GroupControlActivity.intent(app, room))
         val press = compose.onNodeWithContentDescription(app.getString(R.string.press_entity, "Bell"))
         await { exists(hasContentDescription(app.getString(R.string.press_entity, "Bell"))) }
 

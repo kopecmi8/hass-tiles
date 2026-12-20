@@ -1,7 +1,7 @@
 package io.github.kopecmi8.hasstiles.data
 
 import io.github.kopecmi8.hasstiles.ha.Area
-import io.github.kopecmi8.hasstiles.widget.RoomPresenter
+import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -224,7 +224,7 @@ class WidgetConfigTest {
         // A version that doesn't know areas, saving the room, drops its area but keeps the area's
         // icon as the room's; this one then links the room to its area again.
         val older = updated.items[0].copy(areaId = null, areaIcon = null, iconFromArea = false)
-        assertEquals("stove", RoomPresenter.icon(older))
+        assertEquals("stove", GroupPresenter.icon(older))
         assertEquals(updated.items[0], older.withAreas(listOf(kitchen)))
     }
 

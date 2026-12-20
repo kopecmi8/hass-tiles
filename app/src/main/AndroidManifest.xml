@@ -59,13 +59,21 @@
         <!-- A room's entities, in a sheet over the home screen; opened from a room tile. Its task
              goes when the sheet closes, as above. -->
         <activity
-            android:name=".ui.RoomControlActivity"
+            android:name=".ui.GroupControlActivity"
             android:autoRemoveFromRecents="true"
             android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@style/Theme.HassTiles.Sheet" />
+
+        <!-- The name the sheet had up to 0.4.0. A widget keeps the tap intents it was drawn with
+             until it is drawn again (after an update, as soon as it refreshes), and those name
+             this one: kept, they still open the sheet in the meantime. -->
+        <activity-alias
+            android:name=".ui.RoomControlActivity"
+            android:exported="false"
+            android:targetActivity=".ui.GroupControlActivity" />
 
         <!-- Asks before a widget tap triggers something set to ask first (a garage door, say): a
              widget can't show a dialog. See-through, gone with its task once answered, as above. -->
