@@ -1,0 +1,4 @@
+• Ikony se vybírají z mřížky s vyhledáváním místo psaní názvu. Skupina z oblasti v Home Assistantu ukazuje ikonu oblasti.
+• Potvrzení před spuštěním: entita jako garážová vrata, zámek nebo tlačítko se může nejdřív zeptat.
+• Tlačítka mají v panelu skupiny tlačítko Stisknout.
+• Místnosti se teď jmenují skupiny, protože mohou obsahovat libovolné entity. Uložené widgety zůstávají beze změny.

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.0
+
+- **Pick icons from a grid.** The icon of an entity or a group is picked from every Material Design Icon instead of typing its name: search by name, by alias or by everyday Czech or English words, with suggestions for the entity's kind or the group's name. A group filled in from a Home Assistant area shows the area's icon by default.
+- **Ask before triggering.** An entity that triggers something (a garage door, lock, switch, button, scene or script) can be set to ask for confirmation first, on the widget and in the panels. It's off by default, and stopping a cover or valve never asks.
+- **A Press button for buttons.** `input_button` and `button` entities in a group's panel have a **Press** button where lights have their switch. A button that was never pressed now presses when tapped instead of opening the Home Assistant app.
+- **Rooms are now groups.** What the app called a room is now a group, since it can hold any entities you pick. Saved widgets stay as they are.
+
 ## v0.3.2
 
 - **Vacuum: clean by area.** A vacuum that supports Home Assistant's clean by area (HA 2026.3 or later, e.g. Roborock, Ecovacs, Matter, Valetudo) shows its areas in its controls: pick one or more and tap **Clean selected**. The vacuum's segments have to be matched to areas once in its Home Assistant settings.
