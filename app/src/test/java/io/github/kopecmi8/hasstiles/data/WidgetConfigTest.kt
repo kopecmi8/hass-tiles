@@ -1,6 +1,7 @@
 package io.github.kopecmi8.hasstiles.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -363,5 +364,118 @@ class WidgetConfigTest {
             room.withMembers(room.members, mapOf("light.a" to MemberSettings(roomSwitch = false))),
             fromSheet.withEdits(room, fromEditor),
         )
+    }
+
+    // --- Asking before triggering ---
+
+    @Test
+    fun `widgets and room members saved before confirmations read back without them`() {
+        // As 0.3.2 saved them: every field it had, none for confirming.
+        val saved = """{"title":null,"items":[""" +
+            """{"entityId":"cover.garage","style":"TILE","name":null,"icon":null,"tap":"QUICK","members":[],"memberSettings":{},"roomTile":null},""" +
+            """{"entityId":"hasstiles_room.ab12cd34","style":"TILE","name":"Hall","icon":null,"tap":null,"members":["lock.door"],""" +
+            """"memberSettings":{"lock.door":{"name":"Door","icon":null,"tap":null,"roomSwitch":null}},"roomTile":null}]}"""
+        val items = decode(saved).items
+        assertEquals(WidgetItem("cover.garage", tap = TapMode.QUICK), items[0])
+        assertEquals(ConfirmMode.NONE, items[0].confirm)
+        assertEquals(MemberSettings(name = "Door"), items[1].memberSettings["lock.door"])
+        assertEquals(ConfirmMode.NONE, items[1].member("lock.door").confirm)
+    }
+
+    @Test
+    fun `an item's and a member's confirmation read back`() {
+        val room = WidgetItem.room("Hall", null, emptyList())
+            .withMembers(listOf("lock.door"), mapOf("lock.door" to MemberSettings(confirm = ConfirmMode.DIALOG)))
+        val config = WidgetConfig(items = listOf(WidgetItem("cover.garage", confirm = ConfirmMode.DIALOG), room))
+        assertEquals(config, decode(WidgetConfigStore.encode(config)))
+        assertEquals(ConfirmMode.DIALOG, decode(WidgetConfigStore.encode(config)).items[1].member("lock.door").confirm)
+    }
+
+    @Test
+    fun `a confirmation this version doesn't know still asks, with a dialog`() {
+        // A newer version's mode (e.g. one asking for the screen lock), after a downgrade.
+        val saved = """{"items":[{"entityId":"cover.garage","confirm":"UNLOCK"},""" +
+            """{"entityId":"hasstiles_room.ab12cd34","members":["lock.door"],"memberSettings":{"lock.door":{"confirm":"UNLOCK"}}}]}"""
+        val items = decode(saved).items
+        assertEquals(WidgetItem("cover.garage", confirm = ConfirmMode.DIALOG), items[0])
+        assertEquals(MemberSettings(confirm = ConfirmMode.DIALOG), items[1].memberSettings["lock.door"])
+        // A damaged value (null) is the default, not a lost widget.
+        assertEquals(WidgetItem("cover.garage"), decode("""{"items":[{"entityId":"cover.garage","confirm":null}]}""").items.single())
+    }
+
+    @Test
+    fun `the confirmation's saved names don't change`() {
+        assertEquals(listOf("NONE", "DIALOG"), ConfirmMode.entries.map { it.name })
+        val encoded = WidgetConfigStore.encode(WidgetConfig(items = listOf(WidgetItem("cover.garage", confirm = ConfirmMode.DIALOG))))
+        assertTrue(encoded, encoded.contains(""""confirm":"DIALOG""""))
+    }
+
+    @Test
+    fun `only entities that trigger something can ask first`() {
+        listOf("cover.garage", "valve.water", "lock.door", "switch.relay", "button.b", "input_button.b", "scene.s", "script.s")
+            .forEach { assertTrue(it, WidgetItem.confirmable(it)) }
+        listOf("light.lamp", "sensor.t", "climate.c", "vacuum.v", "media_player.tv", "hasstiles_room.ab12cd34")
+            .forEach { assertFalse(it, WidgetItem.confirmable(it)) }
+    }
+
+    @Test
+    fun `an entity set to ask asks for its own calls, but never to stop`() {
+        val garage = WidgetItem("cover.garage", confirm = ConfirmMode.DIALOG)
+        assertEquals(ConfirmMode.DIALOG, garage.confirmFor(listOf("cover.garage"), "toggle"))
+        assertEquals(ConfirmMode.DIALOG, garage.confirmFor(listOf("cover.garage"), "set_cover_position"))
+        assertEquals(ConfirmMode.NONE, garage.confirmFor(listOf("cover.garage"), "stop_cover"))
+        assertEquals(ConfirmMode.NONE, WidgetItem("cover.garage").confirmFor(listOf("cover.garage"), "toggle"))
+        // Set on something that can't ask (by hand, or a domain dropped later): it doesn't.
+        assertEquals(ConfirmMode.NONE, WidgetItem("light.lamp", confirm = ConfirmMode.DIALOG).confirmFor(listOf("light.lamp"), "toggle"))
+    }
+
+    @Test
+    fun `a room asks when a member it calls is set to ask`() {
+        val room = WidgetItem.room("Garage", null, emptyList()).withMembers(
+            listOf("switch.opener", "light.a", "scene.leave"),
+            mapOf(
+                "switch.opener" to MemberSettings(roomSwitch = true, confirm = ConfirmMode.DIALOG),
+                "scene.leave" to MemberSettings(confirm = ConfirmMode.DIALOG),
+            ),
+        )
+        // The room's switch, with the opener in it; without it, the lights alone don't ask.
+        assertEquals(ConfirmMode.DIALOG, room.confirmFor(listOf("light.a", "switch.opener"), "turn_on"))
+        assertEquals(ConfirmMode.NONE, room.confirmFor(listOf("light.a"), "turn_on"))
+        // Its tile's icon running a scene that is a member set to ask.
+        assertEquals(ConfirmMode.DIALOG, room.confirmFor(listOf("scene.leave"), "turn_on"))
+        // A member opened on its own keeps its setting.
+        assertEquals(ConfirmMode.DIALOG, room.member("switch.opener").confirmFor(listOf("switch.opener"), "toggle"))
+    }
+
+    @Test
+    fun `an editor's confirmation goes in, a name given elsewhere stays`() {
+        val garage = WidgetItem("cover.garage")
+        val base = WidgetConfig(items = listOf(garage))
+        val edited = WidgetConfig(items = listOf(garage.copy(confirm = ConfirmMode.DIALOG)))
+        val now = WidgetConfig(items = listOf(garage.copy(name = "Garage")))
+        assertEquals(
+            WidgetConfig(items = listOf(WidgetItem("cover.garage", name = "Garage", confirm = ConfirmMode.DIALOG))),
+            now.withEdits(base, edited),
+        )
+        // And the other way: turned on elsewhere, an editor that only renamed keeps it on.
+        val renamed = WidgetConfig(items = listOf(garage.copy(name = "Garage")))
+        assertEquals(
+            WidgetConfig(items = listOf(WidgetItem("cover.garage", name = "Garage", confirm = ConfirmMode.DIALOG))),
+            edited.withEdits(base, renamed),
+        )
+    }
+
+    @Test
+    fun `a member's confirmation merges with its other settings`() {
+        val room = WidgetItem.room("Hall", null, listOf("lock.door", "switch.relay"))
+        val fromEditor = room.withMembers(room.members, mapOf("lock.door" to MemberSettings(confirm = ConfirmMode.DIALOG)))
+        val fromSheet = room.withMembers(room.members, mapOf("lock.door" to MemberSettings(name = "Door")))
+        assertEquals(
+            room.withMembers(room.members, mapOf("lock.door" to MemberSettings(name = "Door", confirm = ConfirmMode.DIALOG))),
+            fromSheet.withEdits(room, fromEditor),
+        )
+        // Turned off in the editor, it doesn't stay on because it was on when the editor opened.
+        val asking = room.withMembers(room.members, mapOf("lock.door" to MemberSettings(confirm = ConfirmMode.DIALOG)))
+        assertEquals(room.withMembers(room.members, emptyMap()), asking.withEdits(asking, room.withMembers(room.members, emptyMap())))
     }
 }

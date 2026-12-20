@@ -388,7 +388,7 @@ internal fun RoomEditor(
         // are when it closes, which may have been saved elsewhere meanwhile.
         val opened = remember(entityId) { settings[entityId] ?: MemberSettings() }
         EditItemDialog(
-            item = WidgetItem(entityId, name = opened.name, icon = opened.icon, tap = opened.tap),
+            item = WidgetItem(entityId, name = opened.name, icon = opened.icon, tap = opened.tap, confirm = opened.confirm),
             defaultName = RoomPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
             onDismiss = { editingMember = null },
@@ -398,6 +398,7 @@ internal fun RoomEditor(
                 val s = MemberSettings(
                     edited.name, edited.icon, edited.tap,
                     roomSwitch = roomSwitch?.takeIf { it != WidgetItem.roomSwitchDefault(entityId) },
+                    confirm = edited.confirm,
                 )
                 draft.editMember(entityId, opened, s)
                 editingMember = null

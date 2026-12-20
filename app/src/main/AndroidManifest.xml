@@ -67,6 +67,17 @@
             android:taskAffinity=""
             android:theme="@style/Theme.HassTiles.Sheet" />
 
+        <!-- Asks before a widget tap triggers something set to ask first (a garage door, say): a
+             widget can't show a dialog. See-through, gone with its task once answered, as above. -->
+        <activity
+            android:name=".ui.ConfirmTriggerActivity"
+            android:autoRemoveFromRecents="true"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.HassTiles.Sheet" />
+
         <receiver
             android:name=".widget.HassTilesWidgetReceiver"
             android:exported="true">

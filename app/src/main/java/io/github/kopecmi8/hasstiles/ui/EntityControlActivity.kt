@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
@@ -63,7 +64,13 @@ class EntityControlActivity : ComponentActivity() {
             finish()
             return
         }
-        val item = WidgetItem(entityId, name = intent.getStringExtra(EXTRA_NAME), icon = intent.getStringExtra(EXTRA_ICON))
+        val item = WidgetItem(
+            entityId,
+            name = intent.getStringExtra(EXTRA_NAME),
+            icon = intent.getStringExtra(EXTRA_ICON),
+            confirm = intent.getStringExtra(EXTRA_CONFIRM)
+                ?.let { name -> ConfirmMode.entries.firstOrNull { it.name == name } } ?: ConfirmMode.NONE,
+        )
 
         // Opening this is the user interacting with the app, so live updates may (re)start; the
         // sheet then follows changes made elsewhere while it's open.
@@ -73,7 +80,7 @@ class EntityControlActivity : ComponentActivity() {
         val openHa = haMoreInfoIntent(this, item.entityId)
         setContent {
             HassTilesTheme {
-                ControlSheet(item, openHa, onDismiss = ::finish)
+                ConfirmationHost { ControlSheet(item, openHa, onDismiss = ::finish) }
             }
         }
     }
@@ -82,6 +89,7 @@ class EntityControlActivity : ComponentActivity() {
         private const val EXTRA_ENTITY = "entity"
         private const val EXTRA_NAME = "name"
         private const val EXTRA_ICON = "icon"
+        private const val EXTRA_CONFIRM = "confirm"
 
         fun intent(context: Context, item: WidgetItem): Intent =
             Intent(context, EntityControlActivity::class.java)
@@ -90,6 +98,7 @@ class EntityControlActivity : ComponentActivity() {
                 .putExtra(EXTRA_ENTITY, item.entityId)
                 .putExtra(EXTRA_NAME, item.name)
                 .putExtra(EXTRA_ICON, item.icon)
+                .putExtra(EXTRA_CONFIRM, item.confirm.name)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
 }
@@ -137,8 +146,10 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
     val server by remember { Settings.serverFlow(context) }.collectAsState(initial = null)
     val state = states[item.entityId]
     val p = EntityPresenter.present(context, item, state)
+    // Every control here triggers through the sheet's confirmations, which ask first if set so.
+    val confirmations = LocalConfirmations.current
     val call: (String, String, JsonObject) -> Unit = { domain, service, data ->
-        HaCommands.launch(context, item.entityId, domain, service, data)
+        confirmations.run(item, Trigger(p.name, listOf(item.entityId), domain, service, data))
     }
 
     // Scrolls when the controls outgrow the screen: a vacuum with many fan speeds and areas, say.
@@ -169,9 +180,12 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
                         checkedBorderColor = Color.Transparent,
                     ),
                     onCheckedChange = { on ->
-                        HaCommands.launch(
-                            context, item.entityId, state.domain, if (on) "turn_on" else "turn_off",
-                            optimistic = { it.copy(state = if (on) "on" else "off") },
+                        confirmations.run(
+                            item,
+                            Trigger(
+                                p.name, listOf(item.entityId), state.domain, if (on) "turn_on" else "turn_off",
+                                optimisticState = if (on) "on" else "off",
+                            ),
                         )
                     },
                 )

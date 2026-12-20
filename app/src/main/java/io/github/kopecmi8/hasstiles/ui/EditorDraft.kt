@@ -161,6 +161,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
             icon = pick(MemberSettings::icon, now),
             tap = pick(MemberSettings::tap, now),
             roomSwitch = pick(MemberSettings::roomSwitch, now),
+            confirm = pick(MemberSettings::confirm, now),
         )
         if (merged.isDefault) settings.remove(entityId) else settings[entityId] = merged
     }

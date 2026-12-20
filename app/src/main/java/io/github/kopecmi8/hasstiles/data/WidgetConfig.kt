@@ -11,7 +11,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -27,6 +32,26 @@ enum class ItemStyle { TILE, CHIP }
 enum class TapMode { CONTROLS, QUICK }
 
 /**
+ * Whether triggering an entity (a tap's quick action, a button or switch in its controls) asks the
+ * user first: not at all, or in a dialog. Kept a mode rather than a yes/no so a stronger one (the
+ * screen lock, say) can be added; it goes last, since [WidgetItem.confirmFor] takes the strictest.
+ * A version that doesn't know a saved mode asks with a dialog ([ConfirmModeSerializer]).
+ */
+@Serializable(with = ConfirmModeSerializer::class)
+enum class ConfirmMode { NONE, DIALOG }
+
+/**
+ * Saves a [ConfirmMode] by its name. A name this version doesn't know (a stronger mode saved by a
+ * newer version, before a downgrade) reads as [ConfirmMode.DIALOG]: still asking, never less.
+ */
+internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
+    override val descriptor = PrimitiveSerialDescriptor("ConfirmMode", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: ConfirmMode) = encoder.encodeString(value.name)
+    override fun deserialize(decoder: Decoder): ConfirmMode =
+        decoder.decodeString().let { name -> ConfirmMode.entries.firstOrNull { it.name == name } } ?: ConfirmMode.DIALOG
+}
+
+/**
  * One entity placed on a widget. [name] and [icon] override what Home Assistant reports.
  * [tap] null follows the style: a tile opens its controls (its icon does the quick action), a chip
  * does the quick action straight away.
@@ -36,7 +61,7 @@ enum class TapMode { CONTROLS, QUICK }
  * tile sums them up, and tapping it, chip or tile, opens a sheet with just those. [memberSettings]
  * holds a member's own name, icon and tap, for the members that have any. [roomTile] says what the
  * room's tile shows and what its icon does; null, as for a room saved before it existed, is the
- * default.
+ * default. [confirm] is whether triggering the entity asks first ([confirmFor]).
  */
 @Serializable
 data class WidgetItem(
@@ -45,6 +70,7 @@ data class WidgetItem(
     val name: String? = null,
     val icon: String? = null,
     val tap: TapMode? = null,
+    val confirm: ConfirmMode = ConfirmMode.NONE,
     val members: List<String> = emptyList(),
     val memberSettings: Map<String, MemberSettings> = emptyMap(),
     val roomTile: RoomTile? = null,
@@ -70,10 +96,42 @@ data class WidgetItem(
     fun withTap(mode: TapMode, hasQuickAction: Boolean): WidgetItem =
         copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
 
-    /** A member of this room as an item of its own, with its name, icon and tap. */
+    /** A member of this room as an item of its own, with its name, icon, tap and confirmation. */
     fun member(entityId: String): WidgetItem {
         val settings = memberSettings[entityId]
-        return WidgetItem(entityId, name = settings?.name, icon = settings?.icon, tap = settings?.tap)
+        return WidgetItem(
+            entityId, name = settings?.name, icon = settings?.icon, tap = settings?.tap,
+            confirm = settings?.confirm ?: ConfirmMode.NONE,
+        )
+    }
+
+    /**
+     * This item asking before it is triggered, or not, as an editor's switch says: on keeps a mode
+     * the switch doesn't offer (a stronger one), off is [ConfirmMode.NONE]; an entity [confirmable]
+     * says can't ask never does.
+     */
+    fun withConfirm(askFirst: Boolean): WidgetItem = copy(
+        confirm = when {
+            !askFirst || !confirmable(entityId) -> ConfirmMode.NONE
+            confirm != ConfirmMode.NONE -> confirm
+            else -> ConfirmMode.DIALOG
+        },
+    )
+
+    /**
+     * How the user confirms [service] called on [entityIds] from this item: as the entity is set,
+     * or for a room (its switch, its tile's icon) as the strictest of the members called on. Only
+     * entities that [confirmable] says can ask; stopping a cover or valve never does.
+     */
+    fun confirmFor(entityIds: List<String>, service: String): ConfirmMode {
+        if (service in NEVER_CONFIRMED) return ConfirmMode.NONE
+        return entityIds.filter(::confirmable).maxOfOrNull { id ->
+            when {
+                isRoom -> memberSettings[id]?.confirm ?: ConfirmMode.NONE
+                id == entityId -> confirm
+                else -> ConfirmMode.NONE
+            }
+        } ?: ConfirmMode.NONE
     }
 
     /**
@@ -137,6 +195,18 @@ data class WidgetItem(
          * before this could be set; a switch may power a fridge, so only when the user says.
          */
         fun roomSwitchDefault(entityId: String): Boolean = entityId.substringBefore('.') == "light"
+
+        /**
+         * The domains whose entities can ask before they are triggered: what opens, unlocks, runs
+         * or presses something. A switch is there too: a garage door is often a relay's switch.
+         */
+        private val CONFIRM_DOMAINS = setOf("cover", "valve", "lock", "switch", "button", "input_button", "scene", "script")
+
+        /** Services that never ask: stopping a moving door must not wait for a dialog. */
+        private val NEVER_CONFIRMED = setOf("stop_cover", "stop_valve")
+
+        /** Whether [entityId] can be set to ask before it is triggered. */
+        fun confirmable(entityId: String): Boolean = entityId.substringBefore('.') in CONFIRM_DOMAINS
     }
 }
 
@@ -178,8 +248,9 @@ data class RoomTile(
 enum class RoomIconAction { LIGHTS, SCENE, NONE }
 
 /**
- * A room member's own name, icon and tap, and whether the room's switch turns it on and off; null
- * follows Home Assistant, the default tap, or [WidgetItem.roomSwitchDefault].
+ * A room member's own name, icon and tap, whether the room's switch turns it on and off, and
+ * whether triggering it asks first; null follows Home Assistant, the default tap, or
+ * [WidgetItem.roomSwitchDefault].
  */
 @Serializable
 data class MemberSettings(
@@ -187,6 +258,7 @@ data class MemberSettings(
     val icon: String? = null,
     val tap: TapMode? = null,
     val roomSwitch: Boolean? = null,
+    val confirm: ConfirmMode = ConfirmMode.NONE,
 ) {
     val isDefault: Boolean get() = this == MemberSettings()
 }

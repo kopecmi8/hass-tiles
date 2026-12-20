@@ -95,16 +95,18 @@ class RoomControlActivity : ComponentActivity() {
             }
             setContent {
                 HassTilesTheme {
-                    RoomSheet(
-                        room,
-                        onDismiss = ::finish,
-                        onEdit = saved?.let { (appWidgetId, _) ->
-                            {
-                                startActivity(ConfigureActivity.editRoomIntent(this@RoomControlActivity, appWidgetId, id))
-                                finish()
-                            }
-                        },
-                    )
+                    ConfirmationHost {
+                        RoomSheet(
+                            room,
+                            onDismiss = ::finish,
+                            onEdit = saved?.let { (appWidgetId, _) ->
+                                {
+                                    startActivity(ConfigureActivity.editRoomIntent(this@RoomControlActivity, appWidgetId, id))
+                                    finish()
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -159,6 +161,7 @@ private fun RoomContent(room: WidgetItem, states: Map<String, EntityState>, onOp
     val p = RoomPresenter.present(context, room, states)
     val switched = RoomPresenter.roomSwitched(room, states)
     val switchedOn = RoomPresenter.roomSwitchedOn(room, states)
+    val confirmations = LocalConfirmations.current
 
     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "header") {
@@ -193,9 +196,13 @@ private fun RoomContent(room: WidgetItem, states: Map<String, EntityState>, onOp
                         ),
                         onCheckedChange = { on ->
                             val targets = if (on) switched else switchedOn
-                            HaCommands.launch(
-                                context, targets, RoomPresenter.switchDomain(targets), if (on) "turn_on" else "turn_off",
-                                optimistic = { it.copy(state = if (on) "on" else "off") },
+                            // Asks first if a member it switches is set so.
+                            confirmations.run(
+                                room,
+                                Trigger(
+                                    p.name, targets, RoomPresenter.switchDomain(targets), if (on) "turn_on" else "turn_off",
+                                    optimisticState = if (on) "on" else "off",
+                                ),
                             )
                         },
                     )
@@ -221,12 +228,13 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Uni
     val entityId = member.entityId
     val p: Presentation = EntityPresenter.present(context, member, state)
     val quick = p.tap as? TapAction.Service
+    // Every trigger in the row (its icon, the row, the press button) goes through the sheet's
+    // confirmations, which ask first if set so; a cancelled one reports onDone(false).
+    val confirmations = LocalConfirmations.current
     fun runQuick(onDone: suspend (Boolean) -> Unit = {}) {
         quick?.let {
-            HaCommands.launch(
-                context, entityId, it.domain, it.service,
-                optimistic = it.optimisticState?.let { s -> { e: EntityState -> e.copy(state = s) } },
-                onDone = onDone,
+            confirmations.run(
+                member, Trigger(p.name, listOf(entityId), it.domain, it.service, optimisticState = it.optimisticState), onDone,
             )
         }
     }
@@ -263,9 +271,12 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Uni
                         checkedBorderColor = Color.Transparent,
                     ),
                     onCheckedChange = { on ->
-                        HaCommands.launch(
-                            context, entityId, state.domain, if (on) "turn_on" else "turn_off",
-                            optimistic = { it.copy(state = if (on) "on" else "off") },
+                        confirmations.run(
+                            member,
+                            Trigger(
+                                p.name, listOf(entityId), state.domain, if (on) "turn_on" else "turn_off",
+                                optimisticState = if (on) "on" else "off",
+                            ),
                         )
                     },
                 )
