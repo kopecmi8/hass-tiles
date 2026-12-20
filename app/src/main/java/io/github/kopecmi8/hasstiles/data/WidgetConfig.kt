@@ -13,6 +13,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import java.util.UUID
 
 @Serializable
@@ -87,6 +92,24 @@ data class WidgetItem(
      */
     fun inRoomSwitch(entityId: String): Boolean =
         roomSwitchable(entityId) && (memberSettings[entityId]?.roomSwitch ?: roomSwitchDefault(entityId))
+
+    /**
+     * The edits an editor made to this item, from [base] to [edited], applied to this item as saved
+     * now: each setting (style, name, icon, tap, members, ...) the editor changed is as it has it, the
+     * rest as saved, e.g. a room the editor made a chip keeps the members its sheet gave it meanwhile.
+     * Goes by the saved form, so a setting added later is merged too.
+     */
+    fun withEdits(base: WidgetItem, edited: WidgetItem): WidgetItem {
+        if (edited == base) return this
+        val was = HaJson.encodeToJsonElement(base).jsonObject
+        val wants = HaJson.encodeToJsonElement(edited).jsonObject
+        val now = HaJson.encodeToJsonElement(this).jsonObject
+        val merged = JsonObject((now.keys + wants.keys).associateWith { key ->
+            val mine = wants[key] ?: JsonNull
+            if (mine != (was[key] ?: JsonNull)) mine else now[key] ?: JsonNull
+        })
+        return HaJson.decodeFromJsonElement(merged)
+    }
 
     companion object {
         /** Starts a room's id; a domain no Home Assistant integration uses. Never change it. */
@@ -165,34 +188,56 @@ data class WidgetConfig(
     val title: String? = null,
     val items: List<WidgetItem> = emptyList(),
 ) {
-    /** This widget with [item] in place of the item with its id; unchanged if it has none (removed meanwhile). */
-    fun withItem(item: WidgetItem): WidgetConfig =
-        copy(items = items.map { if (it.entityId == item.entityId) item else it })
+    /**
+     * This widget with the edits made to one of its items, from [base] to [edited], applied to it as
+     * saved now ([WidgetItem.withEdits]); unchanged if it has no such item (removed meanwhile).
+     */
+    fun withItemEdits(base: WidgetItem, edited: WidgetItem): WidgetConfig =
+        copy(items = items.map { if (it.entityId == base.entityId) it.withEdits(base, edited) else it })
 
     /**
      * The edits an editor made, from [base] (the widget as it was when the editor took it) to
      * [edited], applied to this widget as saved now. What the editor didn't touch comes from here,
      * so nothing saved elsewhere meanwhile (e.g. a room edited from its sheet) is undone:
-     * - an item the editor left as it was takes its saved version, and goes if it was removed;
-     * - an item the editor changed, added or removed is as the editor has it;
-     * - items added elsewhere stay, after the editor's; the editor's order wins;
-     * - the title likewise: the editor's if it changed it, otherwise the saved one.
+     * - an item on both takes the editor's changes, setting by setting ([WidgetItem.withEdits]);
+     * - an item removed, here or in the editor, stays removed;
+     * - an item added in the editor comes after the item before it there; one added elsewhere stays;
+     * - the order is the editor's if it reordered, otherwise the saved one;
+     * - the title is the editor's if it changed it, otherwise the saved one.
      */
     fun withEdits(base: WidgetConfig, edited: WidgetConfig): WidgetConfig {
         val before = base.items.associateBy { it.entityId }
-        val now = items.associateBy { it.entityId }
-        val kept = edited.items.mapNotNull { item ->
-            val original = before[item.entityId]
-            when {
-                original == null || item != original -> item
-                else -> now[item.entityId]
-            }
+        val wanted = edited.items.associateBy { it.entityId }
+        // An item on all three takes the editor's changes; one removed on either side is gone.
+        fun merged(item: WidgetItem): WidgetItem? {
+            val id = item.entityId
+            val was = before[id] ?: return null
+            val mine = wanted[id] ?: return null
+            val saved = items.firstOrNull { it.entityId == id } ?: return null
+            return saved.withEdits(was, mine)
         }
-        val ids = edited.items.map { it.entityId }.toSet()
-        val addedElsewhere = items.filter { it.entityId !in before && it.entityId !in ids }
+        val reordered = edited.items.map { it.entityId }.filter { it in before } !=
+            base.items.map { it.entityId }.filter { it in wanted }
+        val result = if (reordered) {
+            edited.items.mapNotNull { merged(it) ?: it.takeIf { it.entityId !in before } }.toMutableList()
+                .apply { addAll(items.filter { it.entityId !in before && it.entityId !in wanted }) }
+        } else {
+            items.mapNotNull { if (it.entityId in before) merged(it) else it.takeIf { it.entityId !in wanted } }
+                .toMutableList()
+                .apply {
+                    // Added in the editor: after the item before it there, or first.
+                    edited.items.forEachIndexed { index, item ->
+                        if (item.entityId in before) return@forEachIndexed
+                        removeAll { it.entityId == item.entityId }
+                        val after = edited.items.take(index).asReversed()
+                            .firstNotNullOfOrNull { prev -> indexOfFirst { it.entityId == prev.entityId }.takeIf { it >= 0 } }
+                        add(if (after == null) 0 else after + 1, item)
+                    }
+                }
+        }
         return WidgetConfig(
             title = if (edited.title != base.title) edited.title else title,
-            items = kept + addedElsewhere,
+            items = result,
         )
     }
 }
@@ -240,14 +285,14 @@ object WidgetConfigStore {
     }
 
     /**
-     * Saves just [item] (e.g. a room edited from its sheet) into the widget as it is saved now, in one
-     * step: whatever else was saved meanwhile stays. An item removed meanwhile, or a widget removed
-     * from the home screen, is left so.
+     * Saves the edits made to one item (e.g. a room edited from its sheet), from [base] to [edited],
+     * into the widget as it is saved now, in one step: whatever else was saved meanwhile stays. An
+     * item removed meanwhile, or a widget removed from the home screen, is left so.
      */
-    suspend fun saveItem(context: Context, appWidgetId: Int, item: WidgetItem) {
+    suspend fun saveItemEdits(context: Context, appWidgetId: Int, base: WidgetItem, edited: WidgetItem) {
         context.applicationContext.widgetStore.edit { prefs ->
             val raw = prefs[key(appWidgetId)] ?: return@edit
-            prefs[key(appWidgetId)] = encode(decode(raw).withItem(item))
+            prefs[key(appWidgetId)] = encode(decode(raw).withItemEdits(base, edited))
         }
     }
 

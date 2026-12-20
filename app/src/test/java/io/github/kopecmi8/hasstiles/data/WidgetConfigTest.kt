@@ -199,33 +199,45 @@ class WidgetConfigTest {
         )
     }
 
+    // A widget edited in two places: an editor left open in the app, and a room's sheet (issue #12).
+    private val kitchen = WidgetItem.room("Kitchen", null, listOf("light.kitchen"))
+    private val opened = WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), kitchen, WidgetItem("sensor.t")))
+    private val kitchenFromSheet = kitchen.copy(members = listOf("light.kitchen", "light.strip"))
+    private val savedSince = opened.withItemEdits(kitchen, kitchenFromSheet)
+
     @Test
-    fun `a room saved from its sheet replaces just that room`() {
-        val kitchen = WidgetItem.room("Kitchen", null, listOf("light.kitchen"))
-        val saved = WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), kitchen, WidgetItem("sensor.t")))
-        val edited = kitchen.copy(members = listOf("light.kitchen", "light.strip"))
+    fun `a room saved from its sheet changes just that room`() {
         assertEquals(
-            WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), edited, WidgetItem("sensor.t"))),
-            saved.withItem(edited),
+            WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), kitchenFromSheet, WidgetItem("sensor.t"))),
+            savedSince,
         )
     }
 
     @Test
     fun `a room removed meanwhile is not brought back`() {
-        val kitchen = WidgetItem.room("Kitchen", null, listOf("light.kitchen"))
         val saved = WidgetConfig(items = listOf(WidgetItem("light.hall")))
-        assertEquals(saved, saved.withItem(kitchen))
+        assertEquals(saved, saved.withItemEdits(kitchen, kitchenFromSheet))
     }
 
-    // An editor left open while a room was edited from its sheet (issue #12).
-    private val kitchen = WidgetItem.room("Kitchen", null, listOf("light.kitchen"))
-    private val opened = WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), kitchen, WidgetItem("sensor.t")))
-    private val kitchenFromSheet = kitchen.copy(members = listOf("light.kitchen", "light.strip"))
-    private val savedSince = opened.withItem(kitchenFromSheet)
+    @Test
+    fun `an old copy of a room undoes nothing else saved since`() {
+        // The sheet's editor took the room before it was made a chip elsewhere.
+        val chip = opened.copy(items = opened.items.map { if (it == kitchen) kitchen.copy(style = ItemStyle.CHIP) else it })
+        assertEquals(
+            kitchenFromSheet.copy(style = ItemStyle.CHIP),
+            chip.withItemEdits(kitchen, kitchenFromSheet).items[1],
+        )
+    }
 
     @Test
     fun `an editor without edits undoes nothing saved since`() {
         assertEquals(savedSince, savedSince.withEdits(base = opened, edited = opened))
+    }
+
+    @Test
+    fun `an editor without edits keeps the order saved since`() {
+        val reordered = opened.copy(items = listOf(WidgetItem("sensor.t"), WidgetItem("light.new"), WidgetItem("light.hall"), kitchen))
+        assertEquals(reordered, reordered.withEdits(base = opened, edited = opened))
     }
 
     @Test
@@ -244,12 +256,27 @@ class WidgetConfigTest {
     }
 
     @Test
-    fun `an item changed in both is as the editor has it`() {
-        val inEditor = kitchen.copy(name = "Kuchyň")
-        val edited = opened.copy(items = listOf(WidgetItem("light.hall"), inEditor, WidgetItem("sensor.t")))
+    fun `an item changed in both takes each side's changes`() {
+        val edited = opened.copy(items = opened.items.map { if (it == kitchen) kitchen.copy(style = ItemStyle.CHIP) else it })
         assertEquals(
-            opened.copy(items = listOf(WidgetItem("light.hall"), inEditor, WidgetItem("sensor.t"))),
-            savedSince.withEdits(base = opened, edited = edited),
+            kitchenFromSheet.copy(style = ItemStyle.CHIP),
+            savedSince.withEdits(base = opened, edited = edited).items[1],
+        )
+    }
+
+    @Test
+    fun `a setting changed in both is as the editor has it`() {
+        val edited = opened.copy(items = opened.items.map { if (it == kitchen) kitchen.copy(members = listOf("light.lamp")) else it })
+        assertEquals(listOf("light.lamp"), savedSince.withEdits(base = opened, edited = edited).items[1].members)
+    }
+
+    @Test
+    fun `an item added in the editor comes after the one before it there`() {
+        val reordered = opened.copy(items = listOf(WidgetItem("sensor.t"), WidgetItem("light.hall"), kitchen))
+        val edited = opened.copy(items = listOf(WidgetItem("light.hall"), WidgetItem("light.new"), kitchen, WidgetItem("sensor.t")))
+        assertEquals(
+            listOf("sensor.t", "light.hall", "light.new", kitchen.entityId),
+            reordered.withEdits(base = opened, edited = edited).items.map { it.entityId },
         )
     }
 
@@ -267,14 +294,31 @@ class WidgetConfigTest {
     }
 
     @Test
+    fun `an item removed elsewhere stays removed, even if the editor changed it`() {
+        val saved = opened.copy(items = listOf(WidgetItem("light.hall"), WidgetItem("sensor.t")))
+        val edited = opened.copy(items = opened.items.map { if (it == kitchen) kitchen.copy(style = ItemStyle.CHIP) else it })
+        assertEquals(saved, saved.withEdits(base = opened, edited = edited))
+    }
+
+    @Test
     fun `an item the editor removed goes, even if changed elsewhere`() {
         val edited = opened.copy(items = listOf(WidgetItem("light.hall"), WidgetItem("sensor.t")))
         assertEquals(edited, savedSince.withEdits(base = opened, edited = edited))
     }
 
     @Test
+    fun `an editor's order wins when it reordered`() {
+        val edited = opened.copy(items = opened.items.reversed())
+        val saved = savedSince.copy(items = savedSince.items + WidgetItem("light.added"))
+        assertEquals(
+            listOf("sensor.t", kitchen.entityId, "light.hall", "light.added"),
+            saved.withEdits(base = opened, edited = edited).items.map { it.entityId },
+        )
+    }
+
+    @Test
     fun `a new widget saves just what its editor has`() {
-        val edited = WidgetConfig(title = "New", items = listOf(WidgetItem("light.hall")))
+        val edited = WidgetConfig(title = "New", items = listOf(WidgetItem("light.hall"), kitchen))
         assertEquals(edited, WidgetConfig().withEdits(base = WidgetConfig(), edited = edited))
     }
 }

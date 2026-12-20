@@ -143,8 +143,9 @@ class ConfigureActivity : ComponentActivity() {
     private fun save(base: WidgetConfig, edited: WidgetConfig) =
         persist { WidgetConfigStore.saveEdits(this, appWidgetId, base, edited) }
 
-    /** Saves just the room opened from its sheet, leaving the rest of the widget as it is saved. */
-    private fun saveRoom(room: WidgetItem) = persist { WidgetConfigStore.saveItem(this, appWidgetId, room) }
+    /** Saves just the edits to the room opened from its sheet, leaving the rest as it is saved. */
+    private fun saveRoom(base: WidgetItem, room: WidgetItem) =
+        persist { WidgetConfigStore.saveItemEdits(this, appWidgetId, base, room) }
 
     private fun persist(write: suspend () -> Unit) {
         lifecycleScope.launch {
@@ -188,7 +189,7 @@ private fun ConfigureScreen(
     saved: WidgetConfig,
     editRoom: String?,
     onSave: (base: WidgetConfig, edited: WidgetConfig) -> Unit,
-    onSaveRoom: (WidgetItem) -> Unit,
+    onSaveRoom: (base: WidgetItem, edited: WidgetItem) -> Unit,
     onCancelRoom: () -> Unit,
 ) {
     var editingServer by remember { mutableStateOf(false) }
@@ -224,7 +225,7 @@ private fun EntityEditor(
     saved: WidgetConfig,
     editRoom: String?,
     onSave: (base: WidgetConfig, edited: WidgetConfig) -> Unit,
-    onSaveRoom: (WidgetItem) -> Unit,
+    onSaveRoom: (base: WidgetItem, edited: WidgetItem) -> Unit,
     onCancelRoom: () -> Unit,
     onChangeServer: () -> Unit,
 ) {
@@ -254,7 +255,8 @@ private fun EntityEditor(
         if (saved != base && editing == null && editingRoom == null) {
             val merged = saved.withEdits(base, edited())
             base = saved
-            title = merged.title.orEmpty()
+            // Typed text stays as it is (a trailing space, say) unless the title itself changed.
+            if (merged.title != edited().title) title = merged.title.orEmpty()
             items.clear()
             items.addAll(merged.items)
         }
@@ -308,9 +310,10 @@ private fun EntityEditor(
             registry = registry,
             onCancel = { if (roomOnly != null) onCancelRoom() else editingRoom = null },
             onSave = { room ->
-                if (roomOnly != null) {
-                    // Just this room, into the widget as saved now; never the rest from this copy.
-                    onSaveRoom(room)
+                val opened = items.getOrNull(index)
+                if (roomOnly != null && opened != null) {
+                    // Just the edits to this room, into the widget as saved now; never the rest.
+                    onSaveRoom(opened, room)
                 } else {
                     if (index == NEW_ROOM || index !in items.indices) items.add(room) else items[index] = room
                     editingRoom = null
