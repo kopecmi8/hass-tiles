@@ -65,7 +65,7 @@ class IconCatalogTest {
     }
 
     @Test
-    fun `rooms get icons for their name first, then the usual ones`() {
+    fun `groups get icons for their name first, then the usual ones`() {
         assertEquals("sofa-outline", IconSuggestions.forGroup("Obývací pokoj").first())
         assertEquals("bed-outline", IconSuggestions.forGroup("Ložnice").first())
         assertEquals("stove", IconSuggestions.forGroup("Kitchen").first())

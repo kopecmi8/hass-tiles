@@ -69,7 +69,7 @@ internal class IconCatalog(names: Collection<String>, private val aliases: Map<S
     }
 }
 
-/** Icons worth offering first: for an entity's kind, or for a room by its name. */
+/** Icons worth offering first: for an entity's kind, or for a group by its name. */
 internal object IconSuggestions {
 
     /** Everyday words (diacritics left out, matched as word beginnings) and icons that go with them. */
@@ -166,7 +166,7 @@ internal object IconSuggestions {
         listOf("vanoc", "christmas", "stromek") to listOf("pine-tree", "string-lights", "gift-outline", "snowflake"),
     )
 
-    /** Common room icons, after those matching the room's name. */
+    /** Common room icons, after those matching the group's name. */
     private val ROOMS = listOf(
         "sofa-outline", "bed-outline", "stove", "silverware-fork-knife", "shower-head", "toilet", "desk",
         "teddy-bear", "door", "stairs", "garage", "flower", "balcony", "washing-machine", "home-floor-negative-1",
@@ -176,7 +176,7 @@ internal object IconSuggestions {
     /** Every icon suggested anywhere, so tests can check the font has them all. */
     internal val all: Set<String> get() = (KEYWORDS.flatMap { it.second } + ROOMS).toSet()
 
-    /** Icons for the words in [text] (a room's name, a search): those of each matching word, in order. */
+    /** Icons for the words in [text] (a group's name, a search): those of each matching word, in order. */
     fun forWords(text: String): List<String> {
         val words = IconCatalog.normalize(text).split(Regex("[^a-z0-9]+")).filter { it.length >= 2 }
         return KEYWORDS.filter { (stems, _) ->
@@ -184,7 +184,7 @@ internal object IconSuggestions {
         }.flatMap { it.second }.distinct()
     }
 
-    /** For a room: icons matching its name first, then the usual room icons. */
+    /** For a group: icons matching its name first, then the usual room icons. */
     fun forGroup(name: String): List<String> = (forWords(name) + ROOMS).distinct()
 
     /** For an entity: icons for its kind ([domain] and [deviceClass]), then for the words in its [name]. */

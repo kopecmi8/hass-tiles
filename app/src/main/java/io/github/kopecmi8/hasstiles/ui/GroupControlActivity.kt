@@ -61,10 +61,10 @@ import io.github.kopecmi8.hasstiles.widget.TapAction
 import kotlinx.coroutines.launch
 
 /**
- * A room in a sheet over the home screen, opened by tapping its tile: its summary with a switch
+ * A group in a sheet over the home screen, opened by tapping its tile: its summary with a switch
  * for its lights (or the members set to be in it), then each of its entities, with their own names, icons and taps. Tapping one
  * opens its own controls in the same sheet (or does its quick action, if set so); back returns to
- * the room. The pencil opens the room's editor, which comes back here when done.
+ * the group. The pencil opens the group's editor, which comes back here when done.
  */
 class GroupControlActivity : ComponentActivity() {
 
@@ -85,19 +85,19 @@ class GroupControlActivity : ComponentActivity() {
             lifecycleScope.launch { HaCommands.refresh(applicationContext, entityId) }
         }
 
-        // The saved room has its members' settings, and is current if the widget isn't redrawn yet.
+        // The saved group has its members' settings, and is current if the widget isn't redrawn yet.
         lifecycleScope.launch {
             val saved = WidgetConfigStore.findGroup(this@GroupControlActivity, id)
-            val room = saved?.second ?: fromIntent
+            val group = saved?.second ?: fromIntent
             // The sensors the header shows that aren't members.
-            (room.tile.entityIds - members.toSet()).forEach { entityId ->
+            (group.tile.entityIds - members.toSet()).forEach { entityId ->
                 launch { HaCommands.refresh(applicationContext, entityId) }
             }
             setContent {
                 HassTilesTheme {
                     ConfirmationHost {
                         GroupSheet(
-                            room,
+                            group,
                             onDismiss = ::finish,
                             onEdit = saved?.let { (appWidgetId, _) ->
                                 {
@@ -117,24 +117,24 @@ class GroupControlActivity : ComponentActivity() {
         private const val EXTRA_NAME = "name"
         private const val EXTRA_ICON = "icon"
         private const val EXTRA_MEMBERS = "members"
-        /** A room with more members than that gets the rest from the live connection only. */
+        /** A group with more members than that gets the rest from the live connection only. */
         private const val MAX_REFRESHED = 20
 
-        fun intent(context: Context, room: WidgetItem): Intent =
+        fun intent(context: Context, group: WidgetItem): Intent =
             Intent(context, GroupControlActivity::class.java)
-                // A distinct URI per room, so the widget's tap intents don't replace one another.
-                .setData("hasstiles://room/${room.entityId}".toUri())
-                .putExtra(EXTRA_GROUP, room.entityId)
-                .putExtra(EXTRA_NAME, room.name)
-                .putExtra(EXTRA_ICON, GroupPresenter.icon(room))
-                .putExtra(EXTRA_MEMBERS, room.members.toTypedArray())
+                // A distinct URI per group, so the widget's tap intents don't replace one another.
+                .setData("hasstiles://room/${group.entityId}".toUri())
+                .putExtra(EXTRA_GROUP, group.entityId)
+                .putExtra(EXTRA_NAME, group.name)
+                .putExtra(EXTRA_ICON, GroupPresenter.icon(group))
+                .putExtra(EXTRA_MEMBERS, group.members.toTypedArray())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GroupSheet(room: WidgetItem, onDismiss: () -> Unit, onEdit: (() -> Unit)?) {
+private fun GroupSheet(group: WidgetItem, onDismiss: () -> Unit, onEdit: (() -> Unit)?) {
     val context = LocalContext.current
     val states by StateRepository.states.collectAsState()
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
@@ -144,11 +144,11 @@ private fun GroupSheet(room: WidgetItem, onDismiss: () -> Unit, onEdit: (() -> U
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         when (val entityId = opened) {
-            null -> GroupContent(room, states, onOpen = { opened = it }, onEdit = onEdit)
+            null -> GroupContent(group, states, onOpen = { opened = it }, onEdit = onEdit)
             else -> {
                 BackHandler { opened = null }
                 val openHa = remember(entityId) { haMoreInfoIntent(context, entityId) }
-                val member = GroupPresenter.shownMember(room.name, room.member(entityId), states[entityId])
+                val member = GroupPresenter.shownMember(group.name, group.member(entityId), states[entityId])
                 EntityControlContent(member, openHa, onDismiss, onBack = { opened = null })
             }
         }
@@ -156,11 +156,11 @@ private fun GroupSheet(room: WidgetItem, onDismiss: () -> Unit, onEdit: (() -> U
 }
 
 @Composable
-private fun GroupContent(room: WidgetItem, states: Map<String, EntityState>, onOpen: (String) -> Unit, onEdit: (() -> Unit)?) {
+private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, onOpen: (String) -> Unit, onEdit: (() -> Unit)?) {
     val context = LocalContext.current
-    val p = GroupPresenter.present(context, room, states)
-    val switched = GroupPresenter.groupSwitched(room, states)
-    val switchedOn = GroupPresenter.groupSwitchedOn(room, states)
+    val p = GroupPresenter.present(context, group, states)
+    val switched = GroupPresenter.groupSwitched(group, states)
+    val switchedOn = GroupPresenter.groupSwitchedOn(group, states)
     val confirmations = LocalConfirmations.current
 
     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -186,7 +186,7 @@ private fun GroupContent(room: WidgetItem, states: Map<String, EntityState>, onO
                     }
                 }
                 if (switched.isNotEmpty()) {
-                    // The room's lights, or those set to be in it: off when any is on, like the tile's icon.
+                    // The group's lights, or those set to be in it: off when any is on, like the tile's icon.
                     Switch(
                         checked = switchedOn.isNotEmpty(),
                         colors = SwitchDefaults.colors(
@@ -198,7 +198,7 @@ private fun GroupContent(room: WidgetItem, states: Map<String, EntityState>, onO
                             val targets = if (on) switched else switchedOn
                             // Asks first if a member it switches is set so.
                             confirmations.run(
-                                room,
+                                group,
                                 Trigger(
                                     p.name, targets, GroupPresenter.switchDomain(targets), if (on) "turn_on" else "turn_off",
                                     optimisticState = if (on) "on" else "off",
@@ -210,15 +210,15 @@ private fun GroupContent(room: WidgetItem, states: Map<String, EntityState>, onO
             }
             Spacer(Modifier.height(16.dp))
         }
-        items(room.members, key = { it }) { entityId ->
+        items(group.members, key = { it }) { entityId ->
             val state = states[entityId]
-            MemberRow(GroupPresenter.shownMember(room.name, room.member(entityId), state), state, onOpen = { onOpen(entityId) })
+            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, onOpen = { onOpen(entityId) })
         }
     }
 }
 
 /**
- * One of the room's entities: its icon does the quick action, the row opens its controls, or does
+ * One of the group's entities: its icon does the quick action, the row opens its controls, or does
  * the quick action too if the member is set so. Lights and the like have a switch at the end,
  * buttons a press button.
  */

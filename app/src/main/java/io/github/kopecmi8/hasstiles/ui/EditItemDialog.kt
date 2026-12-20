@@ -43,8 +43,8 @@ import io.github.kopecmi8.hasstiles.widget.MdiIcons
 
 /**
  * An entity's own name, icon, what tapping it does and whether triggering it asks first, for an
- * item on the widget or a room's member. [defaultName] shows what an empty name stands for. For a
- * room's member the room's switch can turn on and off, [groupSwitch] is whether it does; [onSave]
+ * item on the widget or a group's member. [defaultName] shows what an empty name stands for. For a
+ * group's member the group's switch can turn on and off, [groupSwitch] is whether it does; [onSave]
  * gives it back as set (null when there is none to set).
  */
 @Composable

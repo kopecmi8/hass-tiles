@@ -47,8 +47,8 @@ import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 internal enum class TilePick { TEMPERATURE, HUMIDITY, ICON, SCENE }
 
 /**
- * The room tile's settings in the room editor: the sensors it shows (any in Home Assistant, not
- * only the room's), whether it counts the lights on, what its icon does and what tapping it does.
+ * The group tile's settings in the group editor: the sensors it shows (any in Home Assistant, not
+ * only the group's), whether it counts the lights on, what its icon does and what tapping it does.
  * The dialogs [onPick] opens are [GroupTileDialogs].
  */
 @Composable
@@ -268,7 +268,7 @@ private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** What the tile shows for a reading: the first sensor in the room, none, or the sensor picked, with its value. */
+/** What the tile shows for a reading: the first sensor in the group, none, or the sensor picked, with its value. */
 @Composable
 private fun readingChoice(choice: String?, states: Map<String, EntityState>): String = when (choice) {
     null -> stringResource(R.string.group_tile_auto_help)

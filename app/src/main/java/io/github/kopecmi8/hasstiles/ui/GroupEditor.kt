@@ -70,10 +70,10 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
- * Edits a room, or makes a new one when its [draft] has no base: its name, icon and entities. An area
+ * Edits a group, or makes a new one when its [draft] has no base: its name, icon and entities. An area
  * from Home Assistant fills them all in, replacing what was there; after that the list is the
  * user's own, to change and reorder (as the widget's list: by its handle or by holding a row) as
- * they like. The room sheet shows the entities in that order. Tapping one gives it its own name,
+ * they like. The group sheet shows the entities in that order. Tapping one gives it its own name,
  * icon and tap, as on the widget. The tile's own settings ([GroupTileSection]) come before them.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -86,7 +86,7 @@ internal fun GroupEditor(
     onSave: () -> Unit,
 ) {
     val context = LocalContext.current
-    // The room's fields live in the editor's draft, which follows the room as saved elsewhere.
+    // The group's fields live in the editor's draft, which follows the group as saved elsewhere.
     var name by draft::name
     var icon by draft::icon
     val members = draft.members
@@ -102,7 +102,7 @@ internal fun GroupEditor(
     var allAreas by remember { mutableStateOf(false) }
     val states by StateRepository.states.collectAsState()
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
-    // Without an icon of its own the room shows its area's: as HA has it now, until the areas
+    // Without an icon of its own the group shows its area's: as HA has it now, until the areas
     // load as it was last read.
     val linkedArea = registry.areas.firstOrNull { it.id == draft.areaId }
     val areaIcon = if (linkedArea != null) linkedArea.icon else draft.areaIcon.takeIf { draft.areaId != null }
@@ -131,12 +131,12 @@ internal fun GroupEditor(
         return WidgetItem(entityId, name = s?.name, icon = s?.icon, tap = s?.tap)
     }
 
-    /** Whether the room's switch turns [entityId] on and off, as set or by default. */
+    /** Whether the group's switch turns [entityId] on and off, as set or by default. */
     fun inGroupSwitch(entityId: String): Boolean =
         WidgetItem.groupSwitchable(entityId) && (settings[entityId]?.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId))
 
     /**
-     * Fills the room in from [area], replacing what was there: tapping another area starts over
+     * Fills the group in from [area], replacing what was there: tapping another area starts over
      * instead of piling one area's entities onto another's. The sensors the area shows its
      * temperature and humidity with go on the tile, not in the list.
      */
@@ -218,9 +218,9 @@ internal fun GroupEditor(
                         val shown = if (allAreas || hidden <= 1) registry.areas else registry.areas.take(AREAS_SHOWN)
                         shown.forEach { area ->
                             FilterChip(
-                                // The area the room was filled in from, kept in the draft like the rest.
+                                // The area the group was filled in from, kept in the draft like the rest.
                                 selected = draft.areaId == area.id,
-                                // Tapping it again leaves the room as it is: refilling would undo
+                                // Tapping it again leaves the group as it is: refilling would undo
                                 // what was changed since (members, their settings, the icon).
                                 onClick = { if (draft.areaId != area.id) fillFrom(area) },
                                 label = { Text(area.name) },
@@ -304,7 +304,7 @@ internal fun GroupEditor(
                             },
                             headlineContent = { Text(p.name, maxLines = 2) },
                             supportingContent = {
-                                // Where the room's switch differs from what it does by default, say so.
+                                // Where the group's switch differs from what it does by default, say so.
                                 val switched = inGroupSwitch(entityId)
                                 val note = when {
                                     switched == WidgetItem.groupSwitchDefault(entityId) -> null

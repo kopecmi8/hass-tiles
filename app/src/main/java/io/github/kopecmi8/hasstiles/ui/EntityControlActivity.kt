@@ -143,7 +143,7 @@ private fun ControlSheet(item: WidgetItem, openHa: Intent?, onDismiss: () -> Uni
 
 /**
  * One entity's controls: its icon, name and state with an on/off switch, then what it can do.
- * [onBack], when given, puts a back arrow in front: the entity was opened from a room.
+ * [onBack], when given, puts a back arrow in front: the entity was opened from a group.
  */
 @Composable
 internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: () -> Unit, onBack: (() -> Unit)? = null) {

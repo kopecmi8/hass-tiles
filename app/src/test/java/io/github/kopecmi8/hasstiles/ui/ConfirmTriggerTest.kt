@@ -44,7 +44,7 @@ import java.util.Collections
 
 /**
  * Asking before triggering, as the user sees it: the screen a widget tap opens, the entity's sheet
- * and the room's sheet. What would be sent to Home Assistant is caught instead ([Triggers.send]).
+ * and the group's sheet. What would be sent to Home Assistant is caught instead ([Triggers.send]).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h914dp")
@@ -165,19 +165,19 @@ class ConfirmTriggerTest {
         compose.onNodeWithText(title("Garage")).assertDoesNotExist()
     }
 
-    // --- The room's sheet ---
+    // --- The group's sheet ---
 
     @Test
-    fun `a room's member set to ask asks in the room's sheet, the others don't`() {
-        val room = WidgetItem.group("Hall", null, emptyList()).withMembers(
+    fun `a group's member set to ask asks in the group's sheet, the others don't`() {
+        val group = WidgetItem.group("Hall", null, emptyList()).withMembers(
             listOf(BELL, CHIME),
             mapOf(
                 BELL to MemberSettings(tap = TapMode.QUICK, confirm = ConfirmMode.DIALOG),
                 CHIME to MemberSettings(tap = TapMode.QUICK),
             ),
         )
-        placeWidget(WidgetConfig(items = listOf(room)))
-        launch(GroupControlActivity::class.java, GroupControlActivity.intent(app, room))
+        placeWidget(WidgetConfig(items = listOf(group)))
+        launch(GroupControlActivity::class.java, GroupControlActivity.intent(app, group))
         await { exists(hasText("Bell")) }
 
         compose.onNodeWithText("Bell").performClick()
@@ -199,10 +199,10 @@ class ConfirmTriggerTest {
 
     @Test
     fun `a member's press button asks too, and is ready again after Cancel`() {
-        val room = WidgetItem.group("Hall", null, emptyList())
+        val group = WidgetItem.group("Hall", null, emptyList())
             .withMembers(listOf(BELL), mapOf(BELL to MemberSettings(confirm = ConfirmMode.DIALOG)))
-        placeWidget(WidgetConfig(items = listOf(room)))
-        launch(GroupControlActivity::class.java, GroupControlActivity.intent(app, room))
+        placeWidget(WidgetConfig(items = listOf(group)))
+        launch(GroupControlActivity::class.java, GroupControlActivity.intent(app, group))
         val press = compose.onNodeWithContentDescription(app.getString(R.string.press_entity, "Bell"))
         await { exists(hasContentDescription(app.getString(R.string.press_entity, "Bell"))) }
 
@@ -228,7 +228,7 @@ class ConfirmTriggerTest {
         return c.get()
     }
 
-    /** Puts a widget with [config] on the home screen, so a room's sheet finds its saved settings. */
+    /** Puts a widget with [config] on the home screen, so a group's sheet finds its saved settings. */
     private fun placeWidget(config: WidgetConfig) {
         val manager = AppWidgetManager.getInstance(app)
         shadowOf(manager).setAllowedToBindAppWidgets(true)

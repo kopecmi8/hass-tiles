@@ -63,7 +63,7 @@ object HaRegistry {
     /**
      * Reads the registries over the WebSocket API: entities (`config/entity_registry/list_for_display`),
      * devices and areas, which non-admin users may all call too. Returns null if the entities can't
-     * be read; callers then do without. Devices and areas are only for rooms, so without them there
+     * be read; callers then do without. Devices and areas are only for groups, so without them there
      * are just no areas.
      */
     suspend fun load(server: ServerSettings): Registry? {

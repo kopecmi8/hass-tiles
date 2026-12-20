@@ -53,7 +53,7 @@ import java.util.concurrent.ConcurrentHashMap
  * elsewhere while it is open, what it keeps when rotated or after the process was gone, and what
  * it saves.
  *
- * Android's tasks (Recents, the room's sheet over the home screen) are not simulated here; that the
+ * Android's tasks (Recents, the group's sheet over the home screen) are not simulated here; that the
  * sheet comes back is checked by the activity started. The server is a fake address with a made-up
  * token, so loading entities fails and the editor shows the widget as saved.
  */
@@ -91,10 +91,10 @@ class ConfigureActivityTest {
         watching.cancel()
     }
 
-    // --- Opened from a room's sheet (the pencil) ---
+    // --- Opened from a group's sheet (the pencil) ---
 
     @Test
-    fun `a room's pencil opens just that room's editor, and saving it saves just the room`() {
+    fun `a group's pencil opens just that group's editor, and saving it saves just the group`() {
         launch(pencil(KITCHEN))
         groupEditorShown("Kitchen")
         nameField("Kitchen").performTextReplacement("Kitchen 2")
@@ -105,13 +105,13 @@ class ConfigureActivityTest {
 
         await { stored().items.first().name == "Kitchen 2" }
         assertEquals(WidgetConfig("Elsewhere", listOf(KITCHEN.copy(name = "Kitchen 2"), LAMP.copy(name = "Lamp 2"))), stored())
-        // Back to the room's sheet, without the editor.
+        // Back to the group's sheet, without the editor.
         assertEquals(GroupControlActivity::class.java.name, nextStarted().component?.className)
         await { activity().isFinishing }
     }
 
     @Test
-    fun `cancelling a room's pencil saves nothing, and goes back to the room's sheet`() {
+    fun `cancelling a group's pencil saves nothing, and goes back to the group's sheet`() {
         launch(pencil(KITCHEN))
         groupEditorShown("Kitchen")
         nameField("Kitchen").performTextReplacement("Kitchen 2")
@@ -124,7 +124,7 @@ class ConfigureActivityTest {
     }
 
     @Test
-    fun `a pencil for a room the widget no longer has opens the list`() {
+    fun `a pencil for a group the widget no longer has opens the list`() {
         launch(pencil(WidgetItem("${WidgetItem.GROUP_PREFIX}gone", name = "Gone", members = listOf("light.x"))))
 
         listShown()
@@ -137,7 +137,7 @@ class ConfigureActivityTest {
         launch(fromLauncher())
         listShown()
         titleField().performTextReplacement("Mine")
-        // Meanwhile, from the room's sheet and another editor: the room renamed, an entity added.
+        // Meanwhile, from the group's sheet and another editor: the group renamed, an entity added.
         val added = WidgetItem("light.added")
         saveElsewhere(WidgetConfig(items = listOf(KITCHEN.copy(name = "Kitchen 2"), LAMP, added)))
 
@@ -152,7 +152,7 @@ class ConfigureActivityTest {
     }
 
     @Test
-    fun `a room's editor opened from the list follows the room as saved elsewhere, and its Save saves just the room`() {
+    fun `a group's editor opened from the list follows the group as saved elsewhere, and its Save saves just the group`() {
         launch(fromLauncher())
         listShown()
         titleField().performTextReplacement("Not saved")
@@ -164,7 +164,7 @@ class ConfigureActivityTest {
         nameField("Kitchen 2").performTextReplacement("Kitchen 3")
         clickSave()
 
-        // The room is saved at once, and the editor goes back to the list, whose own edits stay
+        // The group is saved at once, and the editor goes back to the list, whose own edits stay
         // unsaved until its Save.
         await { stored().items.first().name == "Kitchen 3" }
         assertEquals(WidgetConfig(items = listOf(KITCHEN.copy(name = "Kitchen 3"), LAMP)), stored())
@@ -177,7 +177,7 @@ class ConfigureActivityTest {
     // --- Rotated, or after the process was gone ---
 
     @Test
-    fun `rotated, the editor keeps its edits and the room's editor open`() {
+    fun `rotated, the editor keeps its edits and the group's editor open`() {
         launch(fromLauncher())
         listShown()
         titleField().performTextReplacement("Mine")
@@ -220,7 +220,7 @@ class ConfigureActivityTest {
     // --- Icons ---
 
     @Test
-    fun `rotated, the icon picker stays open with what was picked, and the room saves it as an mdi icon`() {
+    fun `rotated, the icon picker stays open with what was picked, and the group saves it as an mdi icon`() {
         launch(pencil(KITCHEN))
         groupEditorShown("Kitchen")
         iconField(string(R.string.item_icon_default)).performClick()
@@ -242,8 +242,8 @@ class ConfigureActivityTest {
     }
 
     @Test
-    fun `areas read from Home Assistant update the rooms on every widget, and the open room's editor follows`() {
-        // On this widget a room from the kitchen area; on another, a room saved before rooms kept
+    fun `areas read from Home Assistant update the groups on every widget, and the open group's editor follows`() {
+        // On this widget a group from the kitchen area; on another, a group saved before groups kept
         // their area, which copied the dining room's icon.
         val fromArea = KITCHEN.copy(icon = "mdi:countertop", areaId = "kitchen", areaIcon = "mdi:countertop", iconFromArea = true)
         val copied = WidgetItem("${WidgetItem.GROUP_PREFIX}old", name = "Dining room", icon = "mdi:table-chair", members = listOf("light.dining"))
@@ -283,17 +283,17 @@ class ConfigureActivityTest {
     /** What the launcher opens the editor with. */
     private fun fromLauncher() = Intent(app, ConfigureActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, W1)
 
-    private fun pencil(room: WidgetItem) = ConfigureActivity.editGroupIntent(app, W1, room.entityId)
+    private fun pencil(group: WidgetItem) = ConfigureActivity.editGroupIntent(app, W1, group.entityId)
 
     private fun string(id: Int) = app.getString(id)
 
-    /** Saves [config] as another editor or a room's sheet would, while this editor is open. */
+    /** Saves [config] as another editor or a group's sheet would, while this editor is open. */
     private fun saveElsewhere(config: WidgetConfig) {
         runBlocking { WidgetConfigStore.save(app, W1, config) }
         await { stored() == config }
     }
 
-    /** Save, in the list or the room's editor, whichever is open (each has one). */
+    /** Save, in the list or the group's editor, whichever is open (each has one). */
     private fun clickSave() = compose.onNodeWithText(string(R.string.save)).performClick()
 
     /**
@@ -315,7 +315,7 @@ class ConfigureActivityTest {
     private fun iconField(shown: String): SemanticsNodeInteraction =
         compose.onNodeWithContentDescription("${string(R.string.item_icon)}: $shown")
 
-    /** The room editor's name field, holding [name]. */
+    /** The group editor's name field, holding [name]. */
     private fun nameField(name: String): SemanticsNodeInteraction =
         compose.onNode(hasSetTextAction() and hasText(string(R.string.item_name)) and hasText(name))
 

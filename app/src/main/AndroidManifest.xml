@@ -56,7 +56,7 @@
             android:taskAffinity=""
             android:theme="@style/Theme.HassTiles.Sheet" />
 
-        <!-- A room's entities, in a sheet over the home screen; opened from a room tile. Its task
+        <!-- A group's entities, in a sheet over the home screen; opened from a group tile. Its task
              goes when the sheet closes, as above. -->
         <activity
             android:name=".ui.GroupControlActivity"

@@ -98,7 +98,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * Opens when a widget is added (and on "Reconfigure"): pick entities, their order and look. From a
- * room's sheet it opens straight in that room's editor, and goes back to the sheet when done.
+ * group's sheet it opens straight in that group's editor, and goes back to the sheet when done.
  *
  * What is being edited lives in [ConfigureViewModel], which follows the widget as saved: an editor
  * left open while the widget was saved elsewhere shows that, with its own edits on top.
@@ -135,7 +135,7 @@ class ConfigureActivity : ComponentActivity() {
 
     private fun resultIntent() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
 
-    /** Saves the edits made here; what was saved elsewhere meanwhile (a room edited from its sheet, say) stays. */
+    /** Saves the edits made here; what was saved elsewhere meanwhile (a group edited from its sheet, say) stays. */
     private fun save() {
         lifecycleScope.launch {
             model.save()
@@ -144,7 +144,7 @@ class ConfigureActivity : ComponentActivity() {
         }
     }
 
-    /** Saves just the edits to the room opened from its sheet, and goes back to the sheet. */
+    /** Saves just the edits to the group opened from its sheet, and goes back to the sheet. */
     private fun saveGroup() {
         lifecycleScope.launch {
             model.saveGroup()
@@ -153,7 +153,7 @@ class ConfigureActivity : ComponentActivity() {
         }
     }
 
-    /** Saves just the edits to a room opened from the widget's list, and goes back to the list. */
+    /** Saves just the edits to a group opened from the widget's list, and goes back to the list. */
     private fun saveGroupToList() {
         lifecycleScope.launch {
             if (model.saveGroupToList()) saved()
@@ -170,12 +170,12 @@ class ConfigureActivity : ComponentActivity() {
         setResult(Activity.RESULT_OK, resultIntent())
     }
 
-    /** Back to the sheet of the room that was opened for editing, as it is saved now. */
+    /** Back to the sheet of the group that was opened for editing, as it is saved now. */
     private fun backToGroup() {
         lifecycleScope.launch {
-            val room = WidgetConfigStore.get(this@ConfigureActivity, appWidgetId).items
+            val group = WidgetConfigStore.get(this@ConfigureActivity, appWidgetId).items
                 .firstOrNull { it.entityId == model.editGroup }
-            room?.let { startActivity(GroupControlActivity.intent(this@ConfigureActivity, it)) }
+            group?.let { startActivity(GroupControlActivity.intent(this@ConfigureActivity, it)) }
             finish()
         }
     }
@@ -183,7 +183,7 @@ class ConfigureActivity : ComponentActivity() {
     companion object {
         internal const val EXTRA_EDIT_GROUP = "edit_room"
 
-        /** Opens straight in the editor of the room [groupId] on the widget [appWidgetId]. */
+        /** Opens straight in the editor of the group [groupId] on the widget [appWidgetId]. */
         fun editGroupIntent(context: Context, appWidgetId: Int, groupId: String): Intent =
             Intent(context, ConfigureActivity::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -206,7 +206,7 @@ private fun ConfigureScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     Scaffold(
-        // Opened for a room, the room's editor has its own title.
+        // Opened for a group, the group's editor has its own title.
         topBar = { if (!editor.groupAlone) TopAppBar(title = { Text(stringResource(R.string.configure_title)) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -302,19 +302,19 @@ private fun EntityEditor(
     // better matches scrolled out of view above it; start at the top on every change instead.
     LaunchedEffect(query) { listState.scrollToItem(0) }
 
-    editor.room?.let { room ->
-        // A room's Save saves just that room, at once: opened from its sheet, it goes back to the
-        // sheet; from the list, back to the list. A new room joins the list, saved with it.
-        key(room) {
+    editor.group?.let { group ->
+        // A group's Save saves just that group, at once: opened from its sheet, it goes back to the
+        // sheet; from the list, back to the list. A new group joins the list, saved with it.
+        key(group) {
             GroupEditor(
-                draft = room,
+                draft = group,
                 all = all,
                 registry = registry,
                 onCancel = { if (editor.groupAlone) onCancelGroup() else editor.closeGroup(keep = false) },
                 onSave = {
                     when {
                         editor.groupAlone -> onSaveGroup()
-                        room.base != null -> onSaveGroupToList()
+                        group.base != null -> onSaveGroupToList()
                         else -> editor.closeGroup(keep = true)
                     }
                 },

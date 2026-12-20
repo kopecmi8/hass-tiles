@@ -32,7 +32,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
 /**
- * A room's sheet as the user sees it: what each member's row has at its end. No server is set up,
+ * A group's sheet as the user sees it: what each member's row has at its end. No server is set up,
  * so the states are the ones put in [StateRepository] here.
  */
 @RunWith(AndroidJUnit4::class)
@@ -55,11 +55,11 @@ class GroupControlActivityTest {
                 state("input_button.gone", "unavailable", "Gone"),
             )
         )
-        val room = WidgetItem(
+        val group = WidgetItem(
             "${WidgetItem.GROUP_PREFIX}hall", name = "Hall",
             members = listOf("light.lamp", "input_button.doorbell", "button.restart", "input_button.gone"),
         )
-        controller = Robolectric.buildActivity(GroupControlActivity::class.java, GroupControlActivity.intent(app, room)).setup()
+        controller = Robolectric.buildActivity(GroupControlActivity::class.java, GroupControlActivity.intent(app, group)).setup()
         // The sheet slides in, and the rows come with it; the last one is there when all are.
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.waitForIdle()
@@ -100,7 +100,7 @@ class GroupControlActivityTest {
 
     @Test
     fun `a light keeps its switch`() {
-        // The room's own switch in its header, and the lamp's.
+        // The group's own switch in its header, and the lamp's.
         compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertCountEquals(2)
         compose.onNodeWithText("Lamp").assertExists()
         compose.onAllNodes(hasText(app.getString(R.string.state_on), substring = true)).assertCountEquals(1)
@@ -108,12 +108,12 @@ class GroupControlActivityTest {
 
     @Test
     fun `a tile's intent keeps the address and extras that widgets placed before an update have`() {
-        val room = WidgetItem("${WidgetItem.GROUP_PREFIX}hall", name = "Hall", members = listOf("light.lamp"))
-        val intent = GroupControlActivity.intent(app, room)
+        val group = WidgetItem("${WidgetItem.GROUP_PREFIX}hall", name = "Hall", members = listOf("light.lamp"))
+        val intent = GroupControlActivity.intent(app, group)
         assertEquals("hasstiles://room/hasstiles_room.hall", intent.dataString)
         assertEquals("hasstiles_room.hall", intent.getStringExtra("room"))
         assertEquals("Hall", intent.getStringExtra("name"))
         assertArrayEquals(arrayOf("light.lamp"), intent.getStringArrayExtra("members"))
-        assertEquals("hasstiles_room.hall", ConfigureActivity.editGroupIntent(app, 7, room.entityId).getStringExtra("edit_room"))
+        assertEquals("hasstiles_room.hall", ConfigureActivity.editGroupIntent(app, 7, group.entityId).getStringExtra("edit_room"))
     }
 }

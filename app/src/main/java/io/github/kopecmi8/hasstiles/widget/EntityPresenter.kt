@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 sealed interface TapAction {
     /**
      * Calls a Home Assistant service; [optimisticState] is shown before HA confirms. [entityIds]
-     * are the entities to call it on when they aren't just the tile's own: a room's lights.
+     * are the entities to call it on when they aren't just the tile's own: a group's lights.
      */
     data class Service(
         val domain: String,

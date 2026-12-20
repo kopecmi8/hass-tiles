@@ -31,7 +31,7 @@ internal val PRESS_DOMAINS = setOf("button", "input_button")
 internal const val PRESS_DONE_MILLIS = 1_200L
 
 /**
- * A small "Press" button for a room's row, where lights have their switch. [press] makes the call
+ * A small "Press" button for a group's row, where lights have their switch. [press] makes the call
  * and reports whether it went through. While it runs the button is disabled, and while the check
  * mark shows after it a tap does nothing, so a double tap presses once. The call itself is the
  * caller's, so it still finishes when the sheet closes right after the tap.

@@ -71,7 +71,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The icon of an item or room, as it will look, opening [IconPickerDialog] when tapped. [value] is
+ * The icon of an item or group, as it will look, opening [IconPickerDialog] when tapped. [value] is
  * what is stored: `mdi:name`, a bare name from older versions, or blank for [defaultIcon].
  * [suggestions] are worked out when the picker opens.
  */
