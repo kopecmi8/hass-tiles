@@ -111,7 +111,7 @@ private fun WidgetContent(
         Intent(context, ConfigureActivity::class.java)
             .setData("hasstiles://configure/$appWidgetId".toUri())
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-            .addFlags(ConfigureActivity.REUSE_EDITOR)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     )
 
     Column(
