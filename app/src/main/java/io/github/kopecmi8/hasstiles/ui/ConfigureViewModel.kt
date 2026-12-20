@@ -63,6 +63,21 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
         WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, base, room.edited())
     }
 
+    /**
+     * Saves the room open now, as [saveRoom], and goes back to the widget's list with it: a room's
+     * Save saves it, wherever its editor was opened from. The rest of the list's edits stay unsaved,
+     * and so does a room that isn't saved yet (new to the list), which is saved with the list.
+     * Returns whether the room was saved.
+     */
+    internal suspend fun saveRoomToList(): Boolean {
+        val open = editor ?: return false
+        val id = open.room?.base?.entityId
+        val onWidget = id != null && open.base.items.any { it.entityId == id }
+        if (onWidget) saveRoom()
+        open.closeRoom(keep = true)
+        return onWidget
+    }
+
     private companion object {
         const val KEY_DRAFT = "draft"
     }

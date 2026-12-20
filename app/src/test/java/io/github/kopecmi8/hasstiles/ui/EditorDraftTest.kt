@@ -73,6 +73,21 @@ class EditorDraftTest {
     }
 
     @Test
+    fun `a room saved from the list's editor leaves nothing unsaved but the list's own edits`() {
+        val draft = EditorDraft.open(saved, null)
+        draft.title = "Home Y"
+        draft.openRoom(kitchen.entityId)
+        val room = draft.room!!
+        room.settings["light.a"] = MemberSettings(roomSwitch = false)
+        val savedRoom = room.edited()
+        draft.closeRoom(keep = true)
+        // The room was saved at once (saveItemEdits); the editor takes that save in.
+        draft.rebase(saved.copy(items = listOf(savedRoom, coffee)))
+        assertEquals(WidgetConfig("Home Y", listOf(savedRoom, coffee)), draft.edited())
+        assertEquals(listOf(savedRoom, coffee), draft.base.items)
+    }
+
+    @Test
     fun `a cancelled room's editor leaves the list as it was`() {
         val draft = EditorDraft.open(saved, null)
         draft.openRoom(kitchen.entityId)

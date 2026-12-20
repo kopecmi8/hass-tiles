@@ -121,7 +121,10 @@ class ConfigureActivity : ComponentActivity() {
                 val serverFlow = remember { Settings.serverFlow(this@ConfigureActivity) }
                 val server by serverFlow.collectAsState(initial = null)
                 model.editor?.let { editor ->
-                    ConfigureScreen(server, editor, onSave = ::save, onSaveRoom = ::saveRoom, onCancelRoom = ::backToRoom)
+                    ConfigureScreen(
+                        server, editor,
+                        onSave = ::save, onSaveRoom = ::saveRoom, onSaveRoomToList = ::saveRoomToList, onCancelRoom = ::backToRoom,
+                    )
                 }
             }
         }
@@ -144,6 +147,13 @@ class ConfigureActivity : ComponentActivity() {
             model.saveRoom()
             saved()
             backToRoom()
+        }
+    }
+
+    /** Saves just the edits to a room opened from the widget's list, and goes back to the list. */
+    private fun saveRoomToList() {
+        lifecycleScope.launch {
+            if (model.saveRoomToList()) saved()
         }
     }
 
@@ -185,6 +195,7 @@ private fun ConfigureScreen(
     editor: EditorDraft,
     onSave: () -> Unit,
     onSaveRoom: () -> Unit,
+    onSaveRoomToList: () -> Unit,
     onCancelRoom: () -> Unit,
 ) {
     var editingServer by remember { mutableStateOf(false) }
@@ -207,7 +218,7 @@ private fun ConfigureScreen(
                     },
                     modifier = Modifier.padding(16.dp),
                 )
-                else -> EntityEditor(server, editor, onSave, onSaveRoom, onCancelRoom, onChangeServer = { editingServer = true })
+                else -> EntityEditor(server, editor, onSave, onSaveRoom, onSaveRoomToList, onCancelRoom, onChangeServer = { editingServer = true })
             }
         }
     }
@@ -220,6 +231,7 @@ private fun EntityEditor(
     editor: EditorDraft,
     onSave: () -> Unit,
     onSaveRoom: () -> Unit,
+    onSaveRoomToList: () -> Unit,
     onCancelRoom: () -> Unit,
     onChangeServer: () -> Unit,
 ) {
@@ -279,15 +291,21 @@ private fun EntityEditor(
     LaunchedEffect(query) { listState.scrollToItem(0) }
 
     editor.room?.let { room ->
-        // Opened from a room's sheet, the room's editor alone saves just that room, and goes back
-        // to the sheet; otherwise it goes back to the list, with its edits in it.
+        // A room's Save saves just that room, at once: opened from its sheet, it goes back to the
+        // sheet; from the list, back to the list. A new room joins the list, saved with it.
         key(room) {
             RoomEditor(
                 draft = room,
                 all = all,
                 registry = registry,
                 onCancel = { if (editor.roomAlone) onCancelRoom() else editor.closeRoom(keep = false) },
-                onSave = { if (editor.roomAlone) onSaveRoom() else editor.closeRoom(keep = true) },
+                onSave = {
+                    when {
+                        editor.roomAlone -> onSaveRoom()
+                        room.base != null -> onSaveRoomToList()
+                        else -> editor.closeRoom(keep = true)
+                    }
+                },
             )
         }
         return
