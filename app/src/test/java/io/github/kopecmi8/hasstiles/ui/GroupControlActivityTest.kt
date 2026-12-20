@@ -1,6 +1,8 @@
 package io.github.kopecmi8.hasstiles.ui
 
 import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -115,5 +117,15 @@ class GroupControlActivityTest {
         assertEquals("Hall", intent.getStringExtra("name"))
         assertArrayEquals(arrayOf("light.lamp"), intent.getStringArrayExtra("members"))
         assertEquals("hasstiles_room.hall", ConfigureActivity.editGroupIntent(app, 7, group.entityId).getStringExtra("edit_room"))
+    }
+
+    @Test
+    fun `the sheet's name up to 0_4 still opens it, for widgets not drawn again since the update`() {
+        // A widget's tap intents name the activity they were drawn with: .ui.RoomControlActivity
+        // up to 0.4.0. The manifest keeps that name as an alias of this one.
+        val old = ComponentName(app, "io.github.kopecmi8.hasstiles.ui.RoomControlActivity")
+        assertEquals(GroupControlActivity::class.java.name, app.packageManager.getActivityInfo(old, 0).targetActivity)
+        val resolved = app.packageManager.resolveActivity(Intent().setComponent(old), 0)
+        assertEquals(GroupControlActivity::class.java.name, resolved?.activityInfo?.targetActivity)
     }
 }
