@@ -214,6 +214,75 @@ class GroupPresenterTest {
         assertTrue(p.highlight)
     }
 
+    private fun readings(group: WidgetItem, vararg states: EntityState) =
+        GroupPresenter.readings(group, states.associateBy { it.entityId }, str)
+
+    private fun sheetStateText(group: WidgetItem, vararg states: EntityState) =
+        GroupPresenter.sheetStateText(group, states.associateBy { it.entityId }, str, plural)
+
+    @Test
+    fun `each reading names the member sensor it comes from, the first with a number`() {
+        val group = group("light.a", "sensor.t0", "sensor.t1", "sensor.h1")
+        assertEquals(
+            listOf(
+                GroupPresenter.Reading(GroupPresenter.ReadingKind.TEMPERATURE, "21 °C", "sensor.t1"),
+                GroupPresenter.Reading(GroupPresenter.ReadingKind.HUMIDITY, "45 %", "sensor.h1"),
+            ),
+            readings(
+                group,
+                entity("light.a", "on"),
+                entity("sensor.t0", "unavailable", temperature),
+                entity("sensor.t1", "21", temperature),
+                entity("sensor.h1", "45", humidity),
+            ),
+        )
+    }
+
+    @Test
+    fun `a reading from a picked sensor outside the group or a thermostat names that entity`() {
+        val picked = group("light.a", "sensor.t1").copy(groupTile = GroupTile(temperature = "sensor.outside", humidity = "sensor.h2"))
+        assertEquals(
+            listOf(
+                GroupPresenter.Reading(GroupPresenter.ReadingKind.TEMPERATURE, "22 °C", "sensor.outside"),
+                GroupPresenter.Reading(GroupPresenter.ReadingKind.HUMIDITY, "55 %", "sensor.h2"),
+            ),
+            readings(
+                picked,
+                entity("sensor.t1", "19", temperature),
+                entity("sensor.outside", "22", temperature),
+                entity("sensor.h2", "55", humidity),
+            ),
+        )
+
+        val climate = """{"current_temperature":20.5}"""
+        val thermostat = GroupPresenter.Reading(GroupPresenter.ReadingKind.TEMPERATURE, "20.5°", "climate.hall")
+        // Picked, or standing in for a missing temperature sensor in the group.
+        assertEquals(
+            listOf(thermostat),
+            readings(group("light.a").copy(groupTile = GroupTile(temperature = "climate.hall")), entity("climate.hall", "heat", climate)),
+        )
+        assertEquals(listOf(thermostat), readings(group("light.a", "climate.hall"), entity("climate.hall", "heat", climate)))
+    }
+
+    @Test
+    fun `a hidden reading or one without a number has nothing to open`() {
+        val group = group("sensor.t", "sensor.h").copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN, humidity = "sensor.gone"))
+        assertEquals(emptyList<GroupPresenter.Reading>(), readings(group, entity("sensor.t", "21", temperature), entity("sensor.h", "45", humidity)))
+        assertEquals(emptyList<GroupPresenter.Reading>(), readings(group, entity("sensor.gone", "unavailable", humidity)))
+    }
+
+    @Test
+    fun `the sheet writes the lights under the group's name and leaves the readings to their buttons`() {
+        val states = arrayOf(entity("light.a", "on"), entity("sensor.t", "21", temperature))
+        assertEquals("group_lights_on(1)", sheetStateText(group("light.a", "sensor.t"), *states))
+        // Readings only: nothing written, not the number of entities.
+        assertEquals("", sheetStateText(group("switch.x", "sensor.t"), entity("sensor.t", "21", temperature)))
+        // Nothing to sum up: as on the tile.
+        assertEquals("settings_widget_entities(2)", sheetStateText(group("cover.c", "cover.d")))
+        val off = group("light.a", "sensor.t").copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN, showLights = false))
+        assertEquals("", sheetStateText(off, *states))
+    }
+
     @Test
     fun `the icon can run a scene or script, or do nothing`() {
         val group = group("light.a")

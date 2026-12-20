@@ -7,8 +7,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -42,6 +47,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -64,7 +72,7 @@ import kotlinx.coroutines.launch
  * A group in a sheet over the home screen, opened by tapping its tile: its summary with a switch
  * for its lights (or the members set to be in it), then each of its entities, with their own names, icons and taps. Tapping one
  * opens its own controls in the same sheet (or does its quick action, if set so); back returns to
- * the group. The pencil opens the group's editor, which comes back here when done.
+ * the group. So do the temperature and humidity under its name, even from a sensor that isn't in it. The pencil opens the group's editor, which comes back here when done.
  */
 class GroupControlActivity : ComponentActivity() {
 
@@ -155,6 +163,7 @@ private fun GroupSheet(group: WidgetItem, onDismiss: () -> Unit, onEdit: (() -> 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, onOpen: (String) -> Unit, onEdit: (() -> Unit)?) {
     val context = LocalContext.current
@@ -162,6 +171,9 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
     val switched = GroupPresenter.groupSwitched(group, states)
     val switchedOn = GroupPresenter.groupSwitchedOn(group, states)
     val confirmations = LocalConfirmations.current
+    // The temperature and humidity get buttons of their own, which open the entity they come from.
+    val stateText = GroupPresenter.sheetStateText(context, group, states)
+    val readings = GroupPresenter.readings(context, group, states)
 
     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "header") {
@@ -175,8 +187,8 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f, fill = false)) {
                         Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (p.stateText.isNotEmpty()) {
-                            Text(p.stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (stateText.isNotEmpty()) {
+                            Text(stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (onEdit != null) {
@@ -208,13 +220,46 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            if (readings.isNotEmpty()) {
+                // Under the name, clear of the pencil and the switch.
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(start = 24.dp + 48.dp + 16.dp, end = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    readings.forEach { reading -> ReadingChip(reading, onOpen = { onOpen(reading.entityId) }) }
+                }
+            } else {
+                Spacer(Modifier.height(16.dp))
+            }
         }
         items(group.members, key = { it }) { entityId ->
             val state = states[entityId]
             MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, onOpen = { onOpen(entityId) })
         }
     }
+}
+
+/**
+ * The group's temperature or humidity, as a button that opens the entity it is read from: a member,
+ * a sensor picked from outside the group, which isn't in the list below, or a thermostat.
+ */
+@Composable
+private fun ReadingChip(reading: GroupPresenter.Reading, onOpen: () -> Unit) {
+    val (icon, label) = when (reading.kind) {
+        GroupPresenter.ReadingKind.TEMPERATURE -> "thermometer" to R.string.group_tile_temperature
+        GroupPresenter.ReadingKind.HUMIDITY -> "water-percent" to R.string.group_tile_humidity
+    }
+    val description = stringResource(R.string.group_reading, stringResource(label), reading.text)
+    val openLabel = stringResource(R.string.group_reading_open)
+    AssistChip(
+        onClick = onOpen,
+        label = { Text(reading.text) },
+        leadingIcon = { MdiIcon(icon, null, size = AssistChipDefaults.IconSize) },
+        modifier = Modifier.semantics {
+            contentDescription = description
+            onClick(label = openLabel) { onOpen(); true }
+        },
+    )
 }
 
 /**

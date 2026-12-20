@@ -240,6 +240,9 @@
     <string name="group_tile">Tile settings</string>
     <string name="group_tile_temperature">Temperature</string>
     <string name="group_tile_humidity">Humidity</string>
+    <!-- A temperature or humidity in a group's sheet, read by TalkBack: "Temperature: 21.5 °C". -->
+    <string name="group_reading" translatable="false">%1$s: %2$s</string>
+    <string name="group_reading_open">Show details</string>
     <string name="group_tile_auto">Automatic</string>
     <string name="group_tile_auto_help">The first sensor in the group</string>
     <string name="group_tile_hidden">Don\'t show</string>

@@ -34,8 +34,6 @@ object GroupPresenter {
     ): Presentation {
         val members = item.members.map { id -> id to states[id] }
         val shown = members.map { (id, s) -> EntityPresenter.present(WidgetItem(id), s, str) }
-        val lights = members.filter { (id, _) -> id.substringBefore('.') == "light" }
-        val lightsOn = lights.filter { (_, s) -> s?.state == "on" }
 
         // Only a light that is on lights the group up, in its color. Not everything an entity tile
         // lights up for: with a window open, the blinds up or a plug on, the group would look lit
@@ -43,23 +41,8 @@ object GroupPresenter {
         val litBy = item.members.zip(shown).firstOrNull { (id, p) -> id.startsWith("light.") && p.highlight }?.second
 
         val tile = item.tile
-        val summary = listOfNotNull(
-            when {
-                !tile.showLights || lights.isEmpty() -> null
-                lightsOn.isEmpty() -> str(R.string.group_lights_off)
-                else -> plural(R.plurals.group_lights_on, lightsOn.size)
-            },
-            when (tile.temperature) {
-                null -> reading(members, "temperature", str) ?: climateTemperature(members)
-                GroupTile.HIDDEN -> null
-                else -> chosenReading(states[tile.temperature], str)
-            },
-            when (tile.humidity) {
-                null -> reading(members, "humidity", str)
-                GroupTile.HIDDEN -> null
-                else -> chosenReading(states[tile.humidity], str)
-            },
-        ).joinToString(" · ")
+        val summary = (listOfNotNull(lightsSummary(item, states, str, plural)) + readings(item, states, str).map { it.text })
+            .joinToString(" · ")
 
         return Presentation(
             name = item.name?.takeIf { it.isNotBlank() } ?: str(R.string.group),
@@ -76,6 +59,63 @@ object GroupPresenter {
             },
             highlight = litBy != null,
         )
+    }
+
+    /** A temperature or humidity the group's tile shows, and the entity it is read from. */
+    data class Reading(val kind: ReadingKind, val text: String, val entityId: String)
+
+    enum class ReadingKind { TEMPERATURE, HUMIDITY }
+
+    /**
+     * The group's temperature and humidity as its tile shows them, each with the entity it comes
+     * from, so the group's sheet can open that: a member, a sensor picked from outside the group, or
+     * a thermostat.
+     */
+    fun readings(context: Context, item: WidgetItem, states: Map<String, EntityState>): List<Reading> =
+        readings(item, states, context::getString)
+
+    internal fun readings(item: WidgetItem, states: Map<String, EntityState>, str: (Int) -> String): List<Reading> {
+        val members = item.members.map { id -> id to states[id] }
+        val tile = item.tile
+        return listOfNotNull(
+            when (tile.temperature) {
+                null -> reading(members, "temperature", str) ?: climateTemperature(members)
+                GroupTile.HIDDEN -> null
+                else -> chosenReading(tile.temperature, states[tile.temperature], str)
+            }?.let { (id, text) -> Reading(ReadingKind.TEMPERATURE, text, id) },
+            when (tile.humidity) {
+                null -> reading(members, "humidity", str)
+                GroupTile.HIDDEN -> null
+                else -> chosenReading(tile.humidity, states[tile.humidity], str)
+            }?.let { (id, text) -> Reading(ReadingKind.HUMIDITY, text, id) },
+        )
+    }
+
+    /**
+     * What the group's sheet writes under its name: the tile's summary without the [readings], which
+     * the sheet shows as buttons of their own.
+     */
+    fun sheetStateText(context: Context, item: WidgetItem, states: Map<String, EntityState>): String =
+        sheetStateText(item, states, context::getString) { id, n -> context.resources.getQuantityString(id, n, n) }
+
+    internal fun sheetStateText(
+        item: WidgetItem,
+        states: Map<String, EntityState>,
+        str: (Int) -> String,
+        plural: (Int, Int) -> String,
+    ): String = lightsSummary(item, states, str, plural)
+        // With neither lights nor readings, what the tile says: how many entities, or nothing.
+        ?: if (readings(item, states, str).isNotEmpty()) "" else present(item, states, str, plural).stateText
+
+    /** How many of the group's lights are on; nothing without lights, or if the user turned it off. */
+    private fun lightsSummary(item: WidgetItem, states: Map<String, EntityState>, str: (Int) -> String, plural: (Int, Int) -> String): String? {
+        val lights = item.members.filter { id -> id.substringBefore('.') == "light" }
+        val lightsOn = lights.count { id -> states[id]?.state == "on" }
+        return when {
+            !item.tile.showLights || lights.isEmpty() -> null
+            lightsOn == 0 -> str(R.string.group_lights_off)
+            else -> plural(R.plurals.group_lights_on, lightsOn)
+        }
     }
 
     /**
@@ -147,27 +187,29 @@ object GroupPresenter {
         else -> TapAction.Service(switchDomain(switchable), "turn_on", optimisticState = "on", entityIds = switchable)
     }
 
-    /** The first member sensor of [deviceClass] with a number, as its tile shows it. */
-    private fun reading(members: List<Pair<String, EntityState?>>, deviceClass: String, str: (Int) -> String): String? =
-        members.firstNotNullOfOrNull { (_, s) ->
+    /** The first member sensor of [deviceClass] with a number, and its reading as its tile shows it. */
+    private fun reading(members: List<Pair<String, EntityState?>>, deviceClass: String, str: (Int) -> String): Pair<String, String>? =
+        members.firstNotNullOfOrNull { (id, s) ->
             s?.takeIf { it.domain == "sensor" && it.deviceClass == deviceClass && it.state.toDoubleOrNull() != null }
-        }?.let { EntityPresenter.stateText(it, str) }
+                ?.let { id to EntityPresenter.stateText(it, str) }
+        }
 
     /**
-     * The reading of the sensor the user picked, as its tile shows it, or a thermostat's current
-     * temperature; nothing while it has no number (unavailable, or no state yet).
+     * The sensor the user picked, [entityId], and its reading as its tile shows it, or a
+     * thermostat's current temperature; nothing while it has no number (unavailable, or no state yet).
      */
-    private fun chosenReading(state: EntityState?, str: (Int) -> String): String? = when {
+    private fun chosenReading(entityId: String, state: EntityState?, str: (Int) -> String): Pair<String, String>? = when {
         state == null -> null
         state.domain == "climate" -> state.attributes.double("current_temperature")?.let { "${EntityPresenter.formatNumber(it)}°" }
         state.state.toDoubleOrNull() == null -> null
         else -> EntityPresenter.stateText(state, str)
-    }
+    }?.let { entityId to it }
 
-    /** Without a temperature sensor, the one a thermostat in the group measures. */
-    private fun climateTemperature(members: List<Pair<String, EntityState?>>): String? =
-        members.firstNotNullOfOrNull { (_, s) -> s?.takeIf { it.domain == "climate" }?.attributes?.double("current_temperature") }
-            ?.let { "${EntityPresenter.formatNumber(it)}°" }
+    /** Without a temperature sensor, a thermostat in the group and the temperature it measures. */
+    private fun climateTemperature(members: List<Pair<String, EntityState?>>): Pair<String, String>? =
+        members.firstNotNullOfOrNull { (id, s) ->
+            s?.takeIf { it.domain == "climate" }?.attributes?.double("current_temperature")?.let { id to "${EntityPresenter.formatNumber(it)}°" }
+        }
 }
 
 /** What a widget item shows: a group's summary, or its entity. */

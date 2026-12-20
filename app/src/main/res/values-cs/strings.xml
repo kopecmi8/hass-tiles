@@ -245,6 +245,7 @@
     <string name="group_tile">Nastavení dlaždice</string>
     <string name="group_tile_temperature">Teplota</string>
     <string name="group_tile_humidity">Vlhkost</string>
+    <string name="group_reading_open">Zobrazit podrobnosti</string>
     <string name="group_tile_auto">Automaticky</string>
     <string name="group_tile_auto_help">První senzor ve skupině</string>
     <string name="group_tile_hidden">Nezobrazovat</string>
