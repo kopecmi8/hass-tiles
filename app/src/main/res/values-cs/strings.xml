@@ -40,10 +40,10 @@
     <string name="item_tap_controls">Otevře ovládání</string>
     <string name="item_tap_quick">Přepne nebo spustí</string>
     <string name="item_tap_help">Ikona vždy přepne nebo spustí.</string>
-    <string name="member_room_switch">Ovládá ji přepínač místnosti</string>
-    <string name="member_room_switch_help">Přepínač v panelu místnosti a ikona dlaždice, když rozsvěcí světla.</string>
-    <string name="member_in_room_switch">V přepínači místnosti</string>
-    <string name="member_not_in_room_switch">Mimo přepínač místnosti</string>
+    <string name="member_room_switch">Ovládá ji přepínač skupiny</string>
+    <string name="member_room_switch_help">Přepínač v panelu skupiny a ikona dlaždice, když rozsvěcí světla.</string>
+    <string name="member_in_room_switch">V přepínači skupiny</string>
+    <string name="member_not_in_room_switch">Mimo přepínač skupiny</string>
 
     <string name="settings_server">Home Assistant</string>
     <string name="settings_live">Živé aktualizace</string>
@@ -203,11 +203,11 @@
     <string name="error_token_rejected_saved">Home Assistant uložený token odmítl, nejspíš byl smazán nebo odvolán. Změň nastavení serveru a vlož nový.</string>
     <string name="history_token_rejected">Historii nelze načíst: Home Assistant odmítl token</string>
 
-    <!-- Místnosti -->
-    <string name="room">Místnost</string>
-    <string name="room_new">Nová místnost</string>
-    <string name="room_add">Přidat místnost</string>
-    <string name="room_add_help">Dlaždice, která shrne víc entit a po klepnutí je ukáže</string>
+    <!-- Skupiny: dlaždice nad entitami, které vybere uživatel (ne pomocník Skupina v Home Assistantu) -->
+    <string name="room">Skupina</string>
+    <string name="room_new">Nová skupina</string>
+    <string name="room_add">Přidat skupinu entit</string>
+    <string name="room_add_help">Dlaždice, která shrne vybrané entity a po klepnutí je ukáže</string>
     <string name="room_lights_off">Zhasnuto</string>
     <plurals name="room_lights_on">
         <item quantity="one">%1$d svítí</item>
@@ -223,25 +223,25 @@
         <item quantity="many">Dalších %1$d</item>
         <item quantity="other">Dalších %1$d</item>
     </plurals>
-    <string name="room_members">V místnosti</string>
+    <string name="room_members">Ve skupině</string>
     <string name="room_members_empty">Zatím nic. Vyber oblast výše nebo přidej entity ze seznamu níže.</string>
-    <string name="room_search">Hledat entitu do místnosti</string>
-    <string name="room_name_required">Pojmenuj místnost</string>
-    <string name="room_edit">Upravit místnost</string>
+    <string name="room_search">Hledat entitu do skupiny</string>
+    <string name="room_name_required">Pojmenuj skupinu</string>
+    <string name="room_edit">Upravit skupinu</string>
     <string name="room_tile">Nastavení dlaždice</string>
     <string name="room_tile_temperature">Teplota</string>
     <string name="room_tile_humidity">Vlhkost</string>
     <string name="room_tile_auto">Automaticky</string>
-    <string name="room_tile_auto_help">První senzor v místnosti</string>
+    <string name="room_tile_auto_help">První senzor ve skupině</string>
     <string name="room_tile_hidden">Nezobrazovat</string>
     <string name="room_tile_search">Hledat</string>
     <string name="room_tile_lights">Ukazovat, kolik světel svítí</string>
     <string name="room_tile_icon">Ikona</string>
     <string name="room_icon_lights">Rozsvítí nebo zhasne světla</string>
     <string name="room_icon_scene">Spustí scénu nebo skript</string>
-    <string name="room_icon_none">Nic, otevře místnost</string>
+    <string name="room_icon_none">Nic, otevře skupinu</string>
     <string name="room_tile_tap">Po klepnutí na dlaždici</string>
-    <string name="room_tap_open">Otevře místnost</string>
+    <string name="room_tap_open">Otevře skupinu</string>
     <string name="room_tap_quick">Udělá totéž co ikona</string>
     <string name="room_tile_no_sensors">Takový senzor v Home Assistantu není</string>
     <string name="room_tile_no_scenes">V Home Assistantu zatím nejsou žádné scény ani skripty</string>

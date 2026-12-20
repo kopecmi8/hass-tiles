@@ -28,12 +28,12 @@ Live Android home-screen widgets for Home Assistant: many entities in one widget
 
 <p align="center">
   <a href="../fastlane/metadata/android/en-US/images/phoneScreenshots/7.png"><img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" width="270" alt="Your entities, your way: the widget settings with search, names, icons and drag to reorder"></a>
-  <a href="../fastlane/metadata/android/en-US/images/phoneScreenshots/8.png"><img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="270" alt="Rooms on your widget: room tiles with how many lights are on, lit in a light's color"></a>
+  <a href="../fastlane/metadata/android/en-US/images/phoneScreenshots/8.png"><img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="270" alt="Groups on your widget: group tiles with how many lights are on, lit in a light's color"></a>
 </p>
 
 **Your entities, your way.** Search for entities, rename them, pick any `mdi:` icon, choose what a tap does and drag them into order.
 
-**Rooms on your widget.** A room tile sums up several entities: how many lights are on, the temperature and the humidity. Tap it for the room's devices, or tap its icon to switch its lights. Fill a room in from a Home Assistant area, then change it as you like.
+**Groups on your widget.** A group tile sums up the entities you pick: how many lights are on, the temperature and the humidity. Tap it for the group's devices, or tap its icon to switch its lights. Fill a group in from a Home Assistant area, then change it as you like.
 
 ---
 
