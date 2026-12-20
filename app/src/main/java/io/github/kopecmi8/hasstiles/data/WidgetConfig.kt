@@ -164,7 +164,13 @@ data class MemberSettings(
 data class WidgetConfig(
     val title: String? = null,
     val items: List<WidgetItem> = emptyList(),
-)
+) {
+    /** This widget with [item] in place of the item with its id, or added at the end if it has none. */
+    fun withItem(item: WidgetItem): WidgetConfig {
+        val index = items.indexOfFirst { it.entityId == item.entityId }
+        return copy(items = if (index < 0) items + item else items.toMutableList().apply { set(index, item) })
+    }
+}
 
 /** The DataStore file and key names are what an update finds saved: never rename them. */
 internal const val WIDGET_STORE = "widgets"
@@ -196,6 +202,16 @@ object WidgetConfigStore {
 
     suspend fun save(context: Context, appWidgetId: Int, config: WidgetConfig) {
         context.applicationContext.widgetStore.edit { it[key(appWidgetId)] = encode(config) }
+    }
+
+    /**
+     * Saves just [item] (e.g. a room edited from its sheet) into the widget as it is saved now, in one
+     * step: whatever else was saved meanwhile stays.
+     */
+    suspend fun saveItem(context: Context, appWidgetId: Int, item: WidgetItem) {
+        context.applicationContext.widgetStore.edit { prefs ->
+            prefs[key(appWidgetId)] = encode(decode(prefs[key(appWidgetId)]).withItem(item))
+        }
     }
 
     suspend fun delete(context: Context, appWidgetIds: IntArray) {

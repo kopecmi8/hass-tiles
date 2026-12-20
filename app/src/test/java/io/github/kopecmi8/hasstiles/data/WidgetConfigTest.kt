@@ -198,4 +198,22 @@ class WidgetConfigTest {
                 .map { it.name },
         )
     }
+
+    @Test
+    fun `a room saved from its sheet replaces just that room`() {
+        val kitchen = WidgetItem.room("Kitchen", null, listOf("light.kitchen"))
+        val saved = WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), kitchen, WidgetItem("sensor.t")))
+        val edited = kitchen.copy(members = listOf("light.kitchen", "light.strip"))
+        assertEquals(
+            WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), edited, WidgetItem("sensor.t"))),
+            saved.withItem(edited),
+        )
+    }
+
+    @Test
+    fun `a room no longer on the widget is added back at the end`() {
+        val kitchen = WidgetItem.room("Kitchen", null, listOf("light.kitchen"))
+        val saved = WidgetConfig(items = listOf(WidgetItem("light.hall")))
+        assertEquals(WidgetConfig(items = listOf(WidgetItem("light.hall"), kitchen)), saved.withItem(kitchen))
+    }
 }
