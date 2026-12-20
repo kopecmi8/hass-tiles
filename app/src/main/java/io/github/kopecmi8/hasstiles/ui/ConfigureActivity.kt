@@ -46,7 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -104,9 +103,6 @@ class ConfigureActivity : ComponentActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var editRoom: String? = null
-    /** The widget's editor shows (not the server form, which may need a trip to Home Assistant for a token). */
-    private var editorShown = false
-    private var saving = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -128,39 +124,29 @@ class ConfigureActivity : ComponentActivity() {
                 HassTilesTheme {
                     val serverFlow = remember { Settings.serverFlow(this@ConfigureActivity) }
                     val server by serverFlow.collectAsState(initial = null)
-                    // The editor starts from the widget as saved when it shows, which may be after
-                    // the server form, kept open while the user was away fetching a token.
+                    // The widget as saved, kept current: a room's sheet may save it while this
+                    // screen waits in the background.
                     val savedFlow = remember { WidgetConfigStore.flow(this@ConfigureActivity, appWidgetId) }
                     val saved by savedFlow.collectAsState(initial = config)
                     ConfigureScreen(
                         server, saved, editRoom,
                         onSave = ::save, onSaveRoom = ::saveRoom, onCancelRoom = ::backToRoom,
-                        onEditorShown = { editorShown = it },
                     )
                 }
             }
         }
     }
 
-    /**
-     * Left for another app or the home screen (not for a call, or the screen going off): the editor
-     * closes. Left open, the app's icon would bring it back later with the widget as it was when it
-     * opened, and its Save would undo what was saved since, e.g. a room edited from its sheet.
-     */
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (editorShown && !saving) finish()
-    }
-
     private fun resultIntent() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
 
-    private fun save(config: WidgetConfig) = persist { WidgetConfigStore.save(this, appWidgetId, config) }
+    /** Saves the edits from [base] to [edited], over whatever was saved meanwhile. */
+    private fun save(base: WidgetConfig, edited: WidgetConfig) =
+        persist { WidgetConfigStore.saveEdits(this, appWidgetId, base, edited) }
 
     /** Saves just the room opened from its sheet, leaving the rest of the widget as it is saved. */
     private fun saveRoom(room: WidgetItem) = persist { WidgetConfigStore.saveItem(this, appWidgetId, room) }
 
     private fun persist(write: suspend () -> Unit) {
-        saving = true
         lifecycleScope.launch {
             write()
             RefreshWorker.schedulePeriodic(this@ConfigureActivity)
@@ -201,10 +187,9 @@ private fun ConfigureScreen(
     server: ServerSettings?,
     saved: WidgetConfig,
     editRoom: String?,
-    onSave: (WidgetConfig) -> Unit,
+    onSave: (base: WidgetConfig, edited: WidgetConfig) -> Unit,
     onSaveRoom: (WidgetItem) -> Unit,
     onCancelRoom: () -> Unit,
-    onEditorShown: (Boolean) -> Unit,
 ) {
     var editingServer by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -226,13 +211,7 @@ private fun ConfigureScreen(
                     },
                     modifier = Modifier.padding(16.dp),
                 )
-                else -> {
-                    DisposableEffect(Unit) {
-                        onEditorShown(true)
-                        onDispose { onEditorShown(false) }
-                    }
-                    EntityEditor(server, saved, editRoom, onSave, onSaveRoom, onCancelRoom, onChangeServer = { editingServer = true })
-                }
+                else -> EntityEditor(server, saved, editRoom, onSave, onSaveRoom, onCancelRoom, onChangeServer = { editingServer = true })
             }
         }
     }
@@ -242,17 +221,20 @@ private fun ConfigureScreen(
 @Composable
 private fun EntityEditor(
     server: ServerSettings,
-    initial: WidgetConfig,
+    saved: WidgetConfig,
     editRoom: String?,
-    onSave: (WidgetConfig) -> Unit,
+    onSave: (base: WidgetConfig, edited: WidgetConfig) -> Unit,
     onSaveRoom: (WidgetItem) -> Unit,
     onCancelRoom: () -> Unit,
     onChangeServer: () -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    var title by remember { mutableStateOf(initial.title.orEmpty()) }
-    val items = remember { mutableStateListOf(*initial.items.toTypedArray()) }
+    // The widget as saved when the edits here started; Save applies just the edits from it.
+    var base by remember { mutableStateOf(saved) }
+    var title by remember { mutableStateOf(base.title.orEmpty()) }
+    val items = remember { mutableStateListOf(*base.items.toTypedArray()) }
+    fun edited() = WidgetConfig(title.trim().ifBlank { null }, items.toList())
     var all by remember { mutableStateOf<List<EntityState>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var registry by remember { mutableStateOf(Registry(emptyMap())) }
@@ -260,10 +242,23 @@ private fun EntityEditor(
     var editing by remember { mutableStateOf<Int?>(null) }
     // The room being edited: its index in items, or NEW_ROOM.
     // Opened from a room's sheet: that room's editor, which saves just that room as soon as it is done.
-    val roomOnly = remember { initial.items.indexOfFirst { it.isRoom && it.entityId == editRoom }.takeIf { it >= 0 } }
+    val roomOnly = remember { base.items.indexOfFirst { it.isRoom && it.entityId == editRoom }.takeIf { it >= 0 } }
     var editingRoom by remember { mutableStateOf(roomOnly) }
     val states by StateRepository.states.collectAsState()
     val scope = rememberCoroutineScope()
+
+    // Saved elsewhere meanwhile (e.g. a room edited from its sheet while this waited in the
+    // background): show it, with the edits made here on top. Not while a dialog or the room editor
+    // holds an index into the list.
+    LaunchedEffect(saved, editing, editingRoom) {
+        if (saved != base && editing == null && editingRoom == null) {
+            val merged = saved.withEdits(base, edited())
+            base = saved
+            title = merged.title.orEmpty()
+            items.clear()
+            items.addAll(merged.items)
+        }
+    }
 
     fun load() = scope.launch {
         loadError = null
@@ -496,7 +491,7 @@ private fun EntityEditor(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
             TextButton(onClick = onChangeServer) { Text(stringResource(R.string.change_server)) }
-            Button(onClick = { onSave(WidgetConfig(title.trim().ifBlank { null }, items.toList())) }) {
+            Button(onClick = { onSave(base, edited()) }) {
                 Text(stringResource(R.string.save))
             }
         }

@@ -165,10 +165,35 @@ data class WidgetConfig(
     val title: String? = null,
     val items: List<WidgetItem> = emptyList(),
 ) {
-    /** This widget with [item] in place of the item with its id, or added at the end if it has none. */
-    fun withItem(item: WidgetItem): WidgetConfig {
-        val index = items.indexOfFirst { it.entityId == item.entityId }
-        return copy(items = if (index < 0) items + item else items.toMutableList().apply { set(index, item) })
+    /** This widget with [item] in place of the item with its id; unchanged if it has none (removed meanwhile). */
+    fun withItem(item: WidgetItem): WidgetConfig =
+        copy(items = items.map { if (it.entityId == item.entityId) item else it })
+
+    /**
+     * The edits an editor made, from [base] (the widget as it was when the editor took it) to
+     * [edited], applied to this widget as saved now. What the editor didn't touch comes from here,
+     * so nothing saved elsewhere meanwhile (e.g. a room edited from its sheet) is undone:
+     * - an item the editor left as it was takes its saved version, and goes if it was removed;
+     * - an item the editor changed, added or removed is as the editor has it;
+     * - items added elsewhere stay, after the editor's; the editor's order wins;
+     * - the title likewise: the editor's if it changed it, otherwise the saved one.
+     */
+    fun withEdits(base: WidgetConfig, edited: WidgetConfig): WidgetConfig {
+        val before = base.items.associateBy { it.entityId }
+        val now = items.associateBy { it.entityId }
+        val kept = edited.items.mapNotNull { item ->
+            val original = before[item.entityId]
+            when {
+                original == null || item != original -> item
+                else -> now[item.entityId]
+            }
+        }
+        val ids = edited.items.map { it.entityId }.toSet()
+        val addedElsewhere = items.filter { it.entityId !in before && it.entityId !in ids }
+        return WidgetConfig(
+            title = if (edited.title != base.title) edited.title else title,
+            items = kept + addedElsewhere,
+        )
     }
 }
 
@@ -205,12 +230,24 @@ object WidgetConfigStore {
     }
 
     /**
+     * Saves an editor's edits, from [base] to [edited], into the widget as it is saved now, in one
+     * step ([WidgetConfig.withEdits]): an editor left open for long undoes nothing saved since.
+     */
+    suspend fun saveEdits(context: Context, appWidgetId: Int, base: WidgetConfig, edited: WidgetConfig) {
+        context.applicationContext.widgetStore.edit { prefs ->
+            prefs[key(appWidgetId)] = encode(decode(prefs[key(appWidgetId)]).withEdits(base, edited))
+        }
+    }
+
+    /**
      * Saves just [item] (e.g. a room edited from its sheet) into the widget as it is saved now, in one
-     * step: whatever else was saved meanwhile stays.
+     * step: whatever else was saved meanwhile stays. An item removed meanwhile, or a widget removed
+     * from the home screen, is left so.
      */
     suspend fun saveItem(context: Context, appWidgetId: Int, item: WidgetItem) {
         context.applicationContext.widgetStore.edit { prefs ->
-            prefs[key(appWidgetId)] = encode(decode(prefs[key(appWidgetId)]).withItem(item))
+            val raw = prefs[key(appWidgetId)] ?: return@edit
+            prefs[key(appWidgetId)] = encode(decode(raw).withItem(item))
         }
     }
 

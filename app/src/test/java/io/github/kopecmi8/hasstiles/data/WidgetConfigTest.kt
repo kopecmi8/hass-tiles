@@ -211,9 +211,70 @@ class WidgetConfigTest {
     }
 
     @Test
-    fun `a room no longer on the widget is added back at the end`() {
+    fun `a room removed meanwhile is not brought back`() {
         val kitchen = WidgetItem.room("Kitchen", null, listOf("light.kitchen"))
         val saved = WidgetConfig(items = listOf(WidgetItem("light.hall")))
-        assertEquals(WidgetConfig(items = listOf(WidgetItem("light.hall"), kitchen)), saved.withItem(kitchen))
+        assertEquals(saved, saved.withItem(kitchen))
+    }
+
+    // An editor left open while a room was edited from its sheet (issue #12).
+    private val kitchen = WidgetItem.room("Kitchen", null, listOf("light.kitchen"))
+    private val opened = WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), kitchen, WidgetItem("sensor.t")))
+    private val kitchenFromSheet = kitchen.copy(members = listOf("light.kitchen", "light.strip"))
+    private val savedSince = opened.withItem(kitchenFromSheet)
+
+    @Test
+    fun `an editor without edits undoes nothing saved since`() {
+        assertEquals(savedSince, savedSince.withEdits(base = opened, edited = opened))
+    }
+
+    @Test
+    fun `an editor's edits go in, the room edited elsewhere stays`() {
+        val edited = opened.copy(
+            title = "House",
+            items = listOf(WidgetItem("sensor.t", ItemStyle.CHIP), kitchen, WidgetItem("light.new")),
+        )
+        assertEquals(
+            WidgetConfig(
+                title = "House",
+                items = listOf(WidgetItem("sensor.t", ItemStyle.CHIP), kitchenFromSheet, WidgetItem("light.new")),
+            ),
+            savedSince.withEdits(base = opened, edited = edited),
+        )
+    }
+
+    @Test
+    fun `an item changed in both is as the editor has it`() {
+        val inEditor = kitchen.copy(name = "Kuchyň")
+        val edited = opened.copy(items = listOf(WidgetItem("light.hall"), inEditor, WidgetItem("sensor.t")))
+        assertEquals(
+            opened.copy(items = listOf(WidgetItem("light.hall"), inEditor, WidgetItem("sensor.t"))),
+            savedSince.withEdits(base = opened, edited = edited),
+        )
+    }
+
+    @Test
+    fun `what was added or removed elsewhere stays so`() {
+        val saved = opened.copy(title = "Elsewhere", items = listOf(kitchen, WidgetItem("sensor.t"), WidgetItem("light.added")))
+        val edited = opened.copy(items = opened.items.map { if (it.entityId == "sensor.t") it.copy(style = ItemStyle.CHIP) else it })
+        assertEquals(
+            WidgetConfig(
+                title = "Elsewhere",
+                items = listOf(kitchen, WidgetItem("sensor.t", ItemStyle.CHIP), WidgetItem("light.added")),
+            ),
+            saved.withEdits(base = opened, edited = edited),
+        )
+    }
+
+    @Test
+    fun `an item the editor removed goes, even if changed elsewhere`() {
+        val edited = opened.copy(items = listOf(WidgetItem("light.hall"), WidgetItem("sensor.t")))
+        assertEquals(edited, savedSince.withEdits(base = opened, edited = edited))
+    }
+
+    @Test
+    fun `a new widget saves just what its editor has`() {
+        val edited = WidgetConfig(title = "New", items = listOf(WidgetItem("light.hall")))
+        assertEquals(edited, WidgetConfig().withEdits(base = WidgetConfig(), edited = edited))
     }
 }
