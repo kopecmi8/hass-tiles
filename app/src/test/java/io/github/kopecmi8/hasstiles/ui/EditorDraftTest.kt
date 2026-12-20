@@ -182,6 +182,16 @@ class EditorDraftTest {
     }
 
     @Test
+    fun `a member's dialog hiding its row button keeps a name given elsewhere`() {
+        val group = GroupDraft(kitchen.copy(members = listOf("cover.blind")))
+        val opened = group.settings["cover.blind"] ?: MemberSettings()
+        group.settings["cover.blind"] = MemberSettings(name = "Blind")
+        group.editMember("cover.blind", opened, opened.copy(rowButton = false))
+        assertEquals(MemberSettings(name = "Blind", rowButton = false), group.settings["cover.blind"])
+        assertFalse(group.edited().showsRowButton("cover.blind"))
+    }
+
+    @Test
     fun `an item's dialog turning on its confirmation applies onto the item as it is when it closes`() {
         val draft = EditorDraft.open(saved, null)
         val opened = draft.items[1]

@@ -51,6 +51,8 @@
     <string name="item_tap_help">The icon always toggles or runs it.</string>
     <string name="member_group_switch">Switched by the group\'s switch</string>
     <string name="member_group_switch_help">The switch in the group\'s sheet, and the tile\'s icon when it switches the lights.</string>
+    <string name="member_row_button">Button in the row</string>
+    <string name="member_row_button_help">Play or pause, start cleaning or send home, open or close, or press, right in the group\'s sheet.</string>
     <string name="item_confirm">Ask before triggering</string>
     <string name="item_confirm_help">The widget and the sheet ask first, so the action doesn\'t run by mistake.</string>
     <string name="confirm_trigger_title">Really trigger %1$s?</string>
@@ -176,9 +178,12 @@
     <string name="control_run">Run</string>
     <string name="control_press">Press</string>
     <string name="press_entity">Press %1$s</string>
+    <string name="row_action_entity">%1$s %2$s</string>
+    <string name="state_sent">Sent</string>
     <string name="state_pressed">Pressed</string>
     <string name="control_previous">Previous</string>
     <string name="control_next">Next</string>
+    <string name="control_play">Play</string>
     <string name="control_play_pause">Play / pause</string>
     <string name="control_volume">Volume</string>
     <string name="history_day">24 h</string>
@@ -192,6 +197,7 @@
     <string name="control_start">Start</string>
     <string name="control_pause">Pause</string>
     <string name="control_resume">Resume</string>
+    <string name="control_start_cleaning">Start cleaning</string>
     <string name="control_start_pause">Start / pause</string>
     <string name="control_return_home">Return home</string>
     <string name="control_locate">Locate</string>

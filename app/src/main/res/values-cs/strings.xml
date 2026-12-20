@@ -50,6 +50,8 @@
     <string name="item_tap_help">Ikona vždy přepne nebo spustí.</string>
     <string name="member_group_switch">Ovládá ji přepínač skupiny</string>
     <string name="member_group_switch_help">Přepínač v panelu skupiny a ikona dlaždice, když rozsvěcí světla.</string>
+    <string name="member_row_button">Tlačítko v řádku</string>
+    <string name="member_row_button_help">Přehrát či pozastavit, spustit úklid či poslat domů, otevřít či zavřít nebo stisknout přímo v panelu skupiny.</string>
     <string name="item_confirm">Před spuštěním se zeptat</string>
     <string name="item_confirm_help">Widget i panel se nejdřív zeptají, aby se akce neprovedla omylem.</string>
     <string name="confirm_trigger_title">Opravdu spustit %1$s?</string>
@@ -177,9 +179,12 @@
     <string name="control_run">Spustit</string>
     <string name="control_press">Stisknout</string>
     <string name="press_entity">Stisknout: %1$s</string>
+    <string name="row_action_entity">%1$s: %2$s</string>
+    <string name="state_sent">Odesláno</string>
     <string name="state_pressed">Stisknuto</string>
     <string name="control_previous">Předchozí</string>
     <string name="control_next">Další</string>
+    <string name="control_play">Přehrát</string>
     <string name="control_play_pause">Přehrát / pozastavit</string>
     <string name="control_volume">Hlasitost</string>
     <string name="history_day">24 h</string>
@@ -193,6 +198,7 @@
     <string name="control_start">Spustit</string>
     <string name="control_pause">Pozastavit</string>
     <string name="control_resume">Pokračovat</string>
+    <string name="control_start_cleaning">Spustit úklid</string>
     <string name="control_start_pause">Spustit / pozastavit</string>
     <string name="control_return_home">Domů</string>
     <string name="control_locate">Najít</string>

@@ -541,9 +541,9 @@ class WidgetConfigTest {
 
     @Test
     fun `only entities that trigger something can ask first`() {
-        listOf("cover.garage", "valve.water", "lock.door", "switch.relay", "button.b", "input_button.b", "scene.s", "script.s")
+        listOf("cover.garage", "valve.water", "lock.door", "switch.relay", "button.b", "input_button.b", "scene.s", "script.s", "vacuum.v")
             .forEach { assertTrue(it, WidgetItem.confirmable(it)) }
-        listOf("light.lamp", "sensor.t", "climate.c", "vacuum.v", "media_player.tv", "hasstiles_room.ab12cd34")
+        listOf("light.lamp", "sensor.t", "climate.c", "media_player.tv", "hasstiles_room.ab12cd34")
             .forEach { assertFalse(it, WidgetItem.confirmable(it)) }
     }
 
@@ -556,6 +556,66 @@ class WidgetConfigTest {
         assertEquals(ConfirmMode.NONE, WidgetItem("cover.garage").confirmFor(listOf("cover.garage"), "toggle"))
         // Set on something that can't ask (by hand, or a domain dropped later): it doesn't.
         assertEquals(ConfirmMode.NONE, WidgetItem("light.lamp", confirm = ConfirmMode.DIALOG).confirmFor(listOf("light.lamp"), "toggle"))
+    }
+
+    @Test
+    fun `a vacuum set to ask asks to start cleaning, never to stop, pause or go home`() {
+        val robot = WidgetItem("vacuum.robot", confirm = ConfirmMode.DIALOG)
+        listOf("start", "start_pause", "clean_spot", "clean_area").forEach {
+            assertEquals(it, ConfirmMode.DIALOG, robot.confirmFor(listOf("vacuum.robot"), it))
+        }
+        listOf("stop", "pause", "return_to_base", "locate", "set_fan_speed").forEach {
+            assertEquals(it, ConfirmMode.NONE, robot.confirmFor(listOf("vacuum.robot"), it))
+        }
+        // A group member's row button goes by the member's setting.
+        val group = WidgetItem.group("Home", null, emptyList())
+            .withMembers(listOf("vacuum.robot"), mapOf("vacuum.robot" to MemberSettings(confirm = ConfirmMode.DIALOG)))
+        assertEquals(ConfirmMode.DIALOG, group.member("vacuum.robot").confirmFor(listOf("vacuum.robot"), "start"))
+        assertEquals(ConfirmMode.NONE, group.member("vacuum.robot").confirmFor(listOf("vacuum.robot"), "return_to_base"))
+    }
+
+    @Test
+    fun `a service that never asks for one domain still asks for another`() {
+        // "stop" is a vacuum's, not a cover's: a cover's own stop is stop_cover.
+        val garage = WidgetItem("cover.garage", confirm = ConfirmMode.DIALOG)
+        assertEquals(ConfirmMode.DIALOG, garage.confirmFor(listOf("cover.garage"), "stop"))
+        assertEquals(ConfirmMode.NONE, WidgetItem("valve.water", confirm = ConfirmMode.DIALOG).confirmFor(listOf("valve.water"), "stop_valve"))
+    }
+
+    @Test
+    fun `a member's row button shows unless it is set not to, and that is saved only then`() {
+        val group = WidgetItem.group("Living room", null, emptyList()).withMembers(
+            listOf("media_player.tv", "cover.blind"),
+            mapOf("cover.blind" to MemberSettings(rowButton = false), "media_player.tv" to MemberSettings(rowButton = null)),
+        )
+        assertTrue(group.showsRowButton("media_player.tv"))
+        assertFalse(group.showsRowButton("cover.blind"))
+        // The default isn't a setting of its own.
+        assertEquals(setOf("cover.blind"), group.memberSettings.keys)
+
+        val encoded = WidgetConfigStore.encode(WidgetConfig(items = listOf(group)))
+        assertTrue(encoded, encoded.contains(""""cover.blind":{"name":null,"icon":null,"tap":null,"roomSwitch":null,"confirm":"NONE","rowButton":false}"""))
+        val back = decode(encoded).items.single()
+        assertFalse(back.showsRowButton("cover.blind"))
+        assertTrue(back.showsRowButton("media_player.tv"))
+        // Settings saved without it (or a member set back to the default) don't write it.
+        val named = WidgetConfigStore.encode(
+            WidgetConfig(items = listOf(group.withMembers(group.members, mapOf("cover.blind" to MemberSettings(name = "Blind"))))),
+        )
+        assertFalse(named, named.contains("rowButton"))
+    }
+
+    @Test
+    fun `hiding a member's row button in the editor merges with what was saved meanwhile`() {
+        val saved = WidgetItem.group("Living room", null, emptyList()).withMembers(listOf("cover.blind"), emptyMap())
+        val base = saved
+        val edited = base.withMembers(base.members, mapOf("cover.blind" to MemberSettings(rowButton = false)))
+        // Meanwhile the blind got a name from elsewhere.
+        val now = saved.withMembers(saved.members, mapOf("cover.blind" to MemberSettings(name = "Blind")))
+        assertEquals(MemberSettings(name = "Blind", rowButton = false), now.withEdits(base, edited).memberSettings["cover.blind"])
+        // Shown again: back to the default, the name stays.
+        val hidden = now.withEdits(base, edited)
+        assertEquals(MemberSettings(name = "Blind"), hidden.withEdits(edited, base).memberSettings["cover.blind"])
     }
 
     @Test

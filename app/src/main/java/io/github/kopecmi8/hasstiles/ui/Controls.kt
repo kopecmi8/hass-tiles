@@ -536,7 +536,7 @@ fun MediaControl(s: EntityState, call: Call) {
 // ---- vacuum ----
 
 /** Bits of a vacuum's supported_features, as in Home Assistant's VacuumEntityFeature. */
-private object VacuumFeature {
+internal object VacuumFeature {
     const val PAUSE = 4
     const val STOP = 8
     const val RETURN_HOME = 16
