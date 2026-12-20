@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -163,6 +164,34 @@ class IconPickerTest {
     }
 
     @Test
+    fun `a bare name from older versions shows as that icon, and picking it again stores it as mdi name`() {
+        showField("fridge")
+        field("fridge").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error)).performClick()
+
+        compose.onAllNodesWithContentDescription("fridge").onFirst().assertIsSelected()
+        compose.onNodeWithText(string(R.string.icon_select)).performClick()
+
+        assertEquals("mdi:fridge", value)
+    }
+
+    @Test
+    fun `a room's editor shows the area the room was filled in from as picked, as its draft has it`() {
+        val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
+        val dining = Area("dining", "Dining room", null)
+        val draft = RoomDraft(WidgetItem.room("Kitchen", null, listOf("light.kitchen")).copy(areaId = "kitchen", areaIcon = "mdi:countertop"))
+        show { RoomEditor(draft, all = emptyList(), registry = Registry(emptyMap(), listOf(kitchen, dining)), onCancel = {}, onSave = {}) }
+
+        area("Kitchen").assertIsSelected()
+        area("Dining room").assertIsNotSelected()
+
+        area("Dining room").performClick()
+
+        area("Dining room").assertIsSelected()
+        area("Kitchen").assertIsNotSelected()
+        assertEquals("dining", draft.areaId)
+    }
+
+    @Test
     fun `a room filled in from an area has no icon of its own and defaults to the area's`() {
         val draft = RoomDraft(null)
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
@@ -189,6 +218,10 @@ class IconPickerTest {
     /** The icon field, showing [shown]: an icon's name, or Default. */
     private fun field(shown: String): SemanticsNodeInteraction =
         compose.onNodeWithContentDescription("${string(R.string.item_icon)}: $shown")
+
+    /** An area's chip in a room's editor. */
+    private fun area(name: String): SemanticsNodeInteraction =
+        compose.onNode(hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
 
     /** The picker's own back arrow; a screen behind it may have one too. */
     private fun pickerBack(): SemanticsNodeInteraction =

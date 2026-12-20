@@ -7,12 +7,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.os.bundleOf
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
+import io.github.kopecmi8.hasstiles.ha.Area
+import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
@@ -47,6 +51,21 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
                     else -> editor = EditorDraft.open(saved, editRoom)
                 }
             }
+        }
+        // The icon picker's catalog (every icon's name and aliases), built off the main thread
+        // before the picker is first opened.
+        viewModelScope.launch(Dispatchers.Default) { IconCatalog.shared(app) }
+    }
+
+    /**
+     * Gives the rooms on every widget their area's icon as [areas], Home Assistant's now, have it
+     * ([WidgetConfigStore.updateAreas]), and redraws the widgets if any changed. Here rather than in
+     * the screen, so rotating it doesn't cut the save short; the editor follows what is saved.
+     */
+    internal fun updateAreas(areas: List<Area>) {
+        if (areas.isEmpty()) return
+        viewModelScope.launch {
+            if (WidgetConfigStore.updateAreas(getApplication(), areas)) HassTilesWidget().updateAll(getApplication())
         }
     }
 

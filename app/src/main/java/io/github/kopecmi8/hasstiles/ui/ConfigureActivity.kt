@@ -70,7 +70,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.lifecycleScope
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
@@ -80,6 +79,7 @@ import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.HaFailure
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.HaRestClient
@@ -125,6 +125,7 @@ class ConfigureActivity : ComponentActivity() {
                     ConfigureScreen(
                         server, editor,
                         onSave = ::save, onSaveRoom = ::saveRoom, onSaveRoomToList = ::saveRoomToList, onCancelRoom = ::backToRoom,
+                        onAreasLoaded = model::updateAreas,
                     )
                 }
             }
@@ -198,6 +199,7 @@ private fun ConfigureScreen(
     onSaveRoom: () -> Unit,
     onSaveRoomToList: () -> Unit,
     onCancelRoom: () -> Unit,
+    onAreasLoaded: (List<Area>) -> Unit,
 ) {
     var editingServer by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -219,7 +221,10 @@ private fun ConfigureScreen(
                     },
                     modifier = Modifier.padding(16.dp),
                 )
-                else -> EntityEditor(server, editor, onSave, onSaveRoom, onSaveRoomToList, onCancelRoom, onChangeServer = { editingServer = true })
+                else -> EntityEditor(
+                    server, editor, onSave, onSaveRoom, onSaveRoomToList, onCancelRoom, onAreasLoaded,
+                    onChangeServer = { editingServer = true },
+                )
             }
         }
     }
@@ -234,6 +239,7 @@ private fun EntityEditor(
     onSaveRoom: () -> Unit,
     onSaveRoomToList: () -> Unit,
     onCancelRoom: () -> Unit,
+    onAreasLoaded: (List<Area>) -> Unit,
     onChangeServer: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -259,11 +265,7 @@ private fun EntityEditor(
             // Optional: without it, entities are just ordered by domain.
             HaRegistry.load(server)?.let { loaded ->
                 registry = loaded
-                // Rooms from an area show its icon as HA has it now, on every widget; the editor
-                // follows what is saved.
-                if (loaded.areas.isNotEmpty() && WidgetConfigStore.updateAreas(context, loaded.areas)) {
-                    HassTilesWidget().updateAll(context)
-                }
+                onAreasLoaded(loaded.areas)
             }
         } catch (e: Exception) {
             loadError = when (TokenRules.of(e)) {

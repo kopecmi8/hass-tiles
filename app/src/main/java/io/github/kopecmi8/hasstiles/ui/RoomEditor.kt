@@ -96,8 +96,6 @@ internal fun RoomEditor(
     var tilePick by remember { mutableStateOf<TilePick?>(null) }
     var query by remember { mutableStateOf("") }
     var triedToSave by remember { mutableStateOf(false) }
-    // The area the room was last filled in from, shown selected.
-    var pickedArea by remember { mutableStateOf<String?>(null) }
     // With many areas only the first few show, until the user asks for all.
     var allAreas by remember { mutableStateOf(false) }
     val states by StateRepository.states.collectAsState()
@@ -141,7 +139,6 @@ internal fun RoomEditor(
      * temperature and humidity with go on the tile, not in the list.
      */
     fun fillFrom(area: Area) {
-        pickedArea = area.id
         name = area.name
         // No icon of its own: it shows the area's, and follows it when it changes in HA.
         icon = ""
@@ -219,7 +216,8 @@ internal fun RoomEditor(
                         val shown = if (allAreas || hidden <= 1) registry.areas else registry.areas.take(AREAS_SHOWN)
                         shown.forEach { area ->
                             FilterChip(
-                                selected = pickedArea == area.id,
+                                // The area the room was filled in from, kept in the draft like the rest.
+                                selected = draft.areaId == area.id,
                                 onClick = { fillFrom(area) },
                                 label = { Text(area.name) },
                                 leadingIcon = area.icon?.let { { MdiIcon(it, null, size = 18.dp) } },
@@ -380,7 +378,7 @@ internal fun RoomEditor(
             onPick = { tilePick = it },
             all = searchable,
             members = members,
-            area = roomArea(members, registry, pickedArea),
+            area = roomArea(members, registry, draft.areaId),
             registry = registry,
         )
     }

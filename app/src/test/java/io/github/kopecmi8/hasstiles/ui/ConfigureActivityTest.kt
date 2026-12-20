@@ -8,12 +8,16 @@ import android.os.Bundle
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -23,6 +27,7 @@ import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -212,6 +217,60 @@ class ConfigureActivityTest {
         assertEquals(WidgetConfig("Mine", listOf(KITCHEN.copy(name = "Kitchen 2"), LAMP.copy(name = "Lamp 2"))), stored())
     }
 
+    // --- Icons ---
+
+    @Test
+    fun `rotated, the icon picker stays open with what was picked, and the room saves it as an mdi icon`() {
+        launch(pencil(KITCHEN))
+        roomEditorShown("Kitchen")
+        iconField(string(R.string.item_icon_default)).performClick()
+        compose.onNode(hasSetTextAction() and hasText(string(R.string.icon_search))).performTextInput("fridge")
+        compose.onNodeWithContentDescription("fridge").performClick()
+
+        controller = controller!!.recreate()
+
+        // Still open, with the search and the icon picked.
+        await { exists(hasText("mdi:fridge")) }
+        compose.onNodeWithContentDescription("fridge").assertIsSelected()
+        compose.onNodeWithText(string(R.string.icon_select)).performClick()
+        iconField("fridge").assertExists()
+        clickSave()
+
+        await { stored().items.first().icon == "mdi:fridge" }
+        assertEquals(WidgetConfig(items = listOf(KITCHEN.copy(icon = "mdi:fridge"), LAMP)), stored())
+    }
+
+    @Test
+    fun `areas read from Home Assistant update the rooms on every widget, and the open room's editor follows`() {
+        // On this widget a room from the kitchen area; on another, a room saved before rooms kept
+        // their area, which copied the dining room's icon.
+        val fromArea = KITCHEN.copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+        val copied = WidgetItem("${WidgetItem.ROOM_PREFIX}old", name = "Dining room", icon = "mdi:table-chair", members = listOf("light.dining"))
+        runBlocking {
+            WidgetConfigStore.save(app, W1, WidgetConfig(items = listOf(fromArea, LAMP)))
+            WidgetConfigStore.save(app, W2, WidgetConfig(items = listOf(copied)))
+        }
+        watching.launch { WidgetConfigStore.flow(app, W2).collect { saved[W2] = it } }
+        await { stored() == WidgetConfig(items = listOf(fromArea, LAMP)) && saved[W2] != null }
+        launch(pencil(fromArea))
+        roomEditorShown("Kitchen")
+        nameField("Kitchen").performTextReplacement("Kitchen 2")
+
+        // The kitchen's icon was changed in Home Assistant; the dining room's wasn't.
+        val areas = listOf(Area("kitchen", "Kitchen", "mdi:stove"), Area("dining", "Dining room", "mdi:table-chair"))
+        ViewModelProvider(activity())[ConfigureViewModel::class.java].updateAreas(areas)
+
+        await { stored().items.first().areaIcon == "mdi:stove" }
+        await { saved.getValue(W2).items.single().areaId == "dining" }
+        assertEquals(copied.copy(icon = null, areaId = "dining", areaIcon = "mdi:table-chair"), saved.getValue(W2).items.single())
+        // Nothing left to change.
+        assertFalse(runBlocking { WidgetConfigStore.updateAreas(app, areas) })
+        // The editor took the area's new icon and kept its own edit; saving undoes neither.
+        clickSave()
+        await { stored().items.first().name == "Kitchen 2" }
+        assertEquals(fromArea.copy(name = "Kitchen 2", areaIcon = "mdi:stove"), stored().items.first())
+    }
+
     // --- Helpers ---
 
     private fun launch(intent: Intent) {
@@ -251,6 +310,10 @@ class ConfigureActivityTest {
     private fun titleField(): SemanticsNodeInteraction =
         compose.onNode(hasSetTextAction() and hasText(string(R.string.configure_widget_title)))
 
+    /** The icon field, showing [shown]: an icon's name, or Default. */
+    private fun iconField(shown: String): SemanticsNodeInteraction =
+        compose.onNodeWithContentDescription("${string(R.string.item_icon)}: $shown")
+
     /** The room editor's name field, holding [name]. */
     private fun nameField(name: String): SemanticsNodeInteraction =
         compose.onNode(hasSetTextAction() and hasText(string(R.string.item_name)) and hasText(name))
@@ -276,6 +339,7 @@ class ConfigureActivityTest {
 
     private companion object {
         const val W1 = 101
+        const val W2 = 102
         const val TIMEOUT = 5_000L
 
         // A made-up token for an address where nothing answers; never a real one.

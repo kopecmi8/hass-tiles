@@ -1,5 +1,7 @@
 package io.github.kopecmi8.hasstiles.ui
 
+import android.content.Context
+import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import java.text.Normalizer
 
 /**
@@ -45,6 +47,22 @@ internal class IconCatalog(names: Collection<String>, private val aliases: Map<S
     }
 
     companion object {
+        @Volatile private var shared: IconCatalog? = null
+
+        /**
+         * The catalog of the icons the app ships, built once: reading the aliases and sorting every
+         * name takes a moment, so [ConfigureViewModel] builds it off the main thread beforehand.
+         */
+        fun shared(context: Context): IconCatalog = shared ?: synchronized(this) {
+            shared ?: run {
+                MdiIcons.ensureLoaded(context)
+                val built = IconCatalog(MdiIcons.allNames, MdiIcons.aliases(context))
+                // Not kept without the font's names, so a later call can try again.
+                if (built.names.isNotEmpty()) shared = built
+                built
+            }
+        }
+
         /** Lower case without diacritics: "Kuchyň" → "kuchyn". */
         fun normalize(text: String): String =
             Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")

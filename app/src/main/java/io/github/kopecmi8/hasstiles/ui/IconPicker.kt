@@ -1,6 +1,5 @@
 package io.github.kopecmi8.hasstiles.ui
 
-import android.content.Context
 import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -82,7 +81,8 @@ internal fun IconField(
     suggestions: () -> List<String>,
     modifier: Modifier = Modifier,
 ) {
-    var picking by remember { mutableStateOf(false) }
+    // Saved, so the picker stays open when the screen is rotated, with what was searched and picked.
+    var picking by rememberSaveable { mutableStateOf(false) }
     val name = value.trim().removePrefix("mdi:")
     val valid = name.isEmpty() || MdiIcons.has(name)
     val label = stringResource(R.string.item_icon)
@@ -129,14 +129,6 @@ internal fun IconField(
     }
 }
 
-/** Built once: sorting and indexing ~7,500 icons is cheap but needn't happen on every open. */
-private var catalog: IconCatalog? = null
-
-private fun catalog(context: Context): IconCatalog = catalog ?: run {
-    MdiIcons.ensureLoaded(context)
-    IconCatalog(MdiIcons.allNames, MdiIcons.aliases(context)).also { catalog = it }
-}
-
 /**
  * Picks one of all the Material Design Icons: searched by name, alias or everyday word, with
  * [suggestions] first. [onPick] gets the icon's name, or null to go back to [defaultIcon].
@@ -150,7 +142,8 @@ internal fun IconPickerDialog(
     onPick: (String?) -> Unit,
 ) {
     val context = LocalContext.current
-    val icons = remember { catalog(context) }
+    // Built beforehand off the main thread; here only if the picker opens before that's done.
+    val icons = remember { IconCatalog.shared(context) }
     // The icon picked before comes first, so it shows selected without searching for it.
     val suggested = remember(suggestions) { (listOfNotNull(current) + suggestions).distinct().filter(icons::has) }
     var query by rememberSaveable { mutableStateOf("") }
