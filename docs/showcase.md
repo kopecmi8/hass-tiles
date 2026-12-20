@@ -20,7 +20,7 @@ Live Android home-screen widgets for Home Assistant: many entities in one widget
   <a href="../fastlane/metadata/android/en-US/images/phoneScreenshots/6.png"><img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="270" alt="As many widgets as you like: a garden widget with valves and lights in dark mode"></a>
 </p>
 
-**Vacuums and more.** Robot vacuums get start, pause, return home and fan speed with the battery level, showing only the commands your device supports.
+**Vacuums and more.** Robot vacuums get start, pause, return home and fan speed with the battery level, and cleaning chosen areas where Home Assistant supports it, showing only the commands your device supports.
 
 **Sensor history.** Sensors show a graph of the last 24 hours, 7 days or 30 days, from Home Assistant's history and long-term statistics.
 
@@ -31,9 +31,9 @@ Live Android home-screen widgets for Home Assistant: many entities in one widget
   <a href="../fastlane/metadata/android/en-US/images/phoneScreenshots/8.png"><img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="270" alt="Groups on your widget: group tiles with how many lights are on, lit in a light's color"></a>
 </p>
 
-**Your entities, your way.** Search for entities, rename them, pick any `mdi:` icon, choose what a tap does and drag them into order.
+**Your entities, your way.** Search for entities, rename them, pick any `mdi:` icon from a searchable grid, choose what a tap does and drag them into order. A garage door, a lock or a button can ask before it does anything, so a stray tap opens nothing.
 
-**Groups on your widget.** A group tile sums up the entities you pick: how many lights are on, the temperature and the humidity. Tap it for the group's devices, or tap its icon to switch its lights. Fill a group in from a Home Assistant area, then change it as you like.
+**Groups on your widget.** A group tile sums up the entities you pick: how many lights are on, the temperature and the humidity. Tap it for the group's devices, where buttons have a **Press** button, or tap its icon to switch its lights. Fill a group in from a Home Assistant area, then change it as you like.
 
 ---
 

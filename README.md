@@ -13,11 +13,12 @@
 - Pick any entities per widget, put several widgets on your home screen, each with its own set.
 - Tiles with a round colored icon, name and state, sized to fill the widget. Compact chips in rows above them: the name for lights and switches, the reading for sensors like temperature.
 - **Real-time:** while the screen is on, the app keeps a WebSocket open to Home Assistant, so a light switched anywhere changes on the widget at once. It disconnects when the screen turns off.
-- Tap a tile to open its controls over the home screen: a thermostat dial with modes, brightness, color temperature and colors for lights, fan speed, cover and valve position, open and close, lock and unlock, media buttons and volume, for robot vacuums start, pause, return home and fan speed with the battery level, and for sensors a history graph of the last day, week or month. **Open in Home Assistant** goes straight to the entity's details in the Home Assistant app.
-- Tap a tile's icon to toggle lights, switches and fans, run scenes and scripts, press buttons. Per entity you can make the whole tile do that instead; chips do it by default. Locks, alarms and thermostats have no one-tap action, so an accidental tap can't unlock a door.
+- Tap a tile to open its controls over the home screen: a thermostat dial with modes, brightness, color temperature and colors for lights, fan speed, cover and valve position, open and close, lock and unlock, media buttons and volume, for robot vacuums start, pause, return home, fan speed and cleaning chosen areas with the battery level, and for sensors a history graph of the last day, week or month. **Open in Home Assistant** goes straight to the entity's details in the Home Assistant app.
+- Tap a tile's icon to toggle lights, switches and fans, run scenes and scripts, press buttons. Per entity you can make the whole tile do that instead; chips do it by default. Locks, alarms and thermostats have no one-tap action, so an accidental tap can't unlock a door. Anything that triggers something, like a garage door, a lock or a button, can be set to ask before it does.
+- **Groups:** a group tile sums up entities you pick: how many lights are on, the temperature and the humidity. Tap it for a panel with its entities, where buttons have a **Press** button and lights their switch, or tap its icon to switch its lights. Fill a group in from a Home Assistant area, then change it as you like.
 - Entities that are on (a light shining, a door open) get a tile tinted in their color, the light's own color for RGB lights.
 - Home and away address: connects directly at home and through Nabu Casa or your own domain elsewhere, switching by itself when the phone changes network. A plain-http home address is used only where the Home Assistant found at setup answers, so the token doesn't go to whoever answers to that address on a stranger's Wi-Fi.
-- Any `mdi:` icon, exactly as in Home Assistant, plus your own names.
+- Any `mdi:` icon, exactly as in Home Assistant, picked from a searchable grid (by name or everyday words, in English or Czech), plus your own names.
 - Material You colors, light and dark mode. English and Czech.
 
 Hass Tiles is an independent community project, not affiliated with Home Assistant, Nabu Casa or the Open Home Foundation.
@@ -34,7 +35,7 @@ Hass Tiles is an independent community project, not affiliated with Home Assista
    - **Home address** is optional: left empty, the app uses `http://homeassistant.local:8123`. Enter it if your Home Assistant runs elsewhere, e.g. `http://192.168.1.10:8123`. On saving, the app finds your Home Assistant on the network and remembers it; an `http://` home address is then used only where that same instance answers.
    - **Away address** is optional too: your Nabu Casa or own-domain URL (`https://`), so the widget keeps working when you're out. On your home Wi-Fi the home address is tried first, elsewhere the away one.
 4. Search for entities to add. Things you control (lights, switches, covers, scenes, ...) come first; words match in any order.
-5. Drag entities by their handle (or hold a row) to set the order. Tap one to rename it, give it another icon or choose what tapping it does (open the controls, or toggle / run). Turn on **Chip** to show it in the compact rows at the top.
+5. Drag entities by their handle (or hold a row) to set the order. Tap one to rename it, pick another icon, choose what tapping it does (open the controls, or toggle / run) or make it ask before triggering. Turn on **Chip** to show it in the compact rows at the top. **Add a group of entities** adds a group tile.
 
 To change a widget later, open the Hass Tiles app and pick it under **Your widgets**. On Android 12+ you can also long-press the widget and choose **Reconfigure**.
 
@@ -96,7 +97,10 @@ Pushing a tag like `v0.1.1` builds a signed APK with a build provenance attestat
 | Live connection (`subscribe_entities`) | `ha/HaLiveConnection.kt`, `ha/LiveUpdateService.kt` |
 | Home or away address, finding Home Assistant via mDNS | `ha/HaEndpoint.kt`, `ha/HaDiscovery.kt` |
 | REST calls and 15-minute fallback refresh | `ha/HaRestClient.kt`, `ha/RefreshWorker.kt` |
-| Entity picker and its ordering (entity registry for config / diagnostic entities) | `ui/ConfigureActivity.kt`, `ha/HaRegistry.kt` |
+| Group tile and its panel | `widget/RoomPresenter.kt`, `ui/RoomControlActivity.kt` |
+| Entity picker and its ordering (entity registry for config / diagnostic entities) | `ui/ConfigureActivity.kt`, `ui/ConfigureViewModel.kt`, `ha/HaRegistry.kt` |
+| Icon picker | `ui/IconPicker.kt`, `ui/IconCatalog.kt` |
+| Asking before triggering | `ui/ConfirmTrigger.kt` |
 | Token encryption (Android Keystore) | `data/TokenCipher.kt`, `data/Settings.kt` |
 
 ## Credits

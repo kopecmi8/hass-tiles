@@ -75,8 +75,8 @@ android {
         applicationId = "io.github.kopecmi8.hasstiles"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.3.2"
+        versionCode = 13
+        versionName = "0.4.0"
     }
 
     signingConfigs {

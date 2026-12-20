@@ -1,0 +1,4 @@
+• Pick icons from a searchable grid instead of typing their names. A group from a Home Assistant area shows the area's icon.
+• Ask before triggering: an entity such as a garage door, lock or button can ask for confirmation first.
+• Buttons have a Press button in a group's panel.
+• Rooms are now called groups, since they can hold any entities you pick. Saved widgets stay as they are.
