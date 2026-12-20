@@ -63,6 +63,13 @@ object EntityPresenter {
     private val QUICK_DOMAINS = TOGGLE_DOMAINS + setOf("cover", "valve", "media_player", "scene", "script", "button", "input_button")
 
     fun hasQuickAction(entityId: String): Boolean = entityId.substringBefore('.') in QUICK_DOMAINS
+    /**
+     * Domains whose state is when they were last used: "unknown" only means not yet (a button
+     * never pressed), and they work as ever.
+     */
+    private val LAST_USED_DOMAINS = setOf("scene", "button", "input_button")
+
+    private fun unknown(s: EntityState) = s.state == "unknown" && s.domain !in LAST_USED_DOMAINS
     /** Domains whose "on" is worth seeing at a glance; sensors stay plain or everything would glow. */
     private val HIGHLIGHT_DOMAINS = setOf(
         "light", "switch", "input_boolean", "fan", "cover", "valve", "climate", "media_player", "vacuum",
@@ -90,7 +97,7 @@ object EntityPresenter {
                 GRAY, false, TapAction.OpenApp,
             )
         }
-        val unavailable = s.state == "unavailable" || s.state == "unknown"
+        val unavailable = s.state == "unavailable" || unknown(s)
         val active = !unavailable && isActive(s)
         val icon = customIcon
             ?: s.attributes.string("icon")?.takeIf { it.startsWith("mdi:") }?.removePrefix("mdi:")
@@ -280,7 +287,7 @@ object EntityPresenter {
         fun translate(state: String) = translate(state, str)
         val st = s.state
         if (st == "unavailable") return str(R.string.state_unavailable)
-        if (st == "unknown") return str(R.string.state_unknown)
+        if (unknown(s)) return str(R.string.state_unknown)
         val a = s.attributes
         return when (s.domain) {
             "light" -> {

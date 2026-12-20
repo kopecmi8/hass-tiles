@@ -1,0 +1,106 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import android.app.Application
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+
+/**
+ * A room's sheet as the user sees it: what each member's row has at its end. No server is set up,
+ * so the states are the ones put in [StateRepository] here.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w411dp-h914dp")
+class RoomControlActivityTest {
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private var controller: ActivityController<RoomControlActivity>? = null
+
+    @Before
+    fun setUp() {
+        StateRepository.upsertAll(
+            listOf(
+                state("light.lamp", "on", "Lamp"),
+                state("input_button.doorbell", "unknown", "Doorbell"),
+                state("button.restart", "2026-12-01T10:00:00+00:00", "Restart router"),
+                state("input_button.gone", "unavailable", "Gone"),
+            )
+        )
+        val room = WidgetItem(
+            "${WidgetItem.ROOM_PREFIX}hall", name = "Hall",
+            members = listOf("light.lamp", "input_button.doorbell", "button.restart", "input_button.gone"),
+        )
+        controller = Robolectric.buildActivity(RoomControlActivity::class.java, RoomControlActivity.intent(app, room)).setup()
+        // The sheet slides in, and the rows come with it; the last one is there when all are.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.waitForIdle()
+            compose.onAllNodesWithText("Gone").fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithContentDescription(pressOf("Restart router")).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @After
+    fun tearDown() {
+        controller?.pause()?.stop()?.destroy()
+        listOf("light.lamp", "input_button.doorbell", "button.restart", "input_button.gone").forEach(StateRepository::remove)
+    }
+
+    private fun state(entityId: String, state: String, name: String) =
+        EntityState(entityId, state, buildJsonObject { put("friendly_name", JsonPrimitive(name)) })
+
+    private fun pressOf(name: String) = app.getString(R.string.press_entity, name)
+
+    @Test
+    fun `input_button and button rows have a press button named for TalkBack`() {
+        compose.onNodeWithContentDescription(pressOf("Doorbell")).assertIsEnabled()
+        compose.onNodeWithContentDescription(pressOf("Restart router")).assertIsEnabled()
+    }
+
+    @Test
+    fun `a button's row doesn't repeat Press or say Unknown under its name`() {
+        // The two press buttons' labels, nothing else.
+        compose.onAllNodesWithText(app.getString(R.string.control_press), useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithText(app.getString(R.string.state_unknown)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `an unavailable button has no press button and says so`() {
+        compose.onAllNodesWithContentDescription(pressOf("Gone")).assertCountEquals(0)
+        compose.onNodeWithText(app.getString(R.string.state_unavailable)).assertExists()
+    }
+
+    @Test
+    fun `a light keeps its switch`() {
+        // The room's own switch in its header, and the lamp's.
+        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertCountEquals(2)
+        compose.onNodeWithText("Lamp").assertExists()
+        compose.onAllNodes(hasText(app.getString(R.string.state_on), substring = true)).assertCountEquals(1)
+    }
+}

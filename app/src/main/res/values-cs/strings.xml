@@ -164,6 +164,8 @@
     <string name="control_activate">Aktivovat</string>
     <string name="control_run">Spustit</string>
     <string name="control_press">Stisknout</string>
+    <string name="press_entity">Stisknout: %1$s</string>
+    <string name="state_pressed">Stisknuto</string>
     <string name="control_previous">Předchozí</string>
     <string name="control_next">Další</string>
     <string name="control_play_pause">Přehrát / pozastavit</string>

@@ -212,7 +212,8 @@ private fun RoomContent(room: WidgetItem, states: Map<String, EntityState>, onOp
 
 /**
  * One of the room's entities: its icon does the quick action, the row opens its controls, or does
- * the quick action too if the member is set so.
+ * the quick action too if the member is set so. Lights and the like have a switch at the end,
+ * buttons a press button.
  */
 @Composable
 private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Unit) {
@@ -220,14 +221,20 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Uni
     val entityId = member.entityId
     val p: Presentation = EntityPresenter.present(context, member, state)
     val quick = p.tap as? TapAction.Service
-    val runQuick = {
+    fun runQuick(onDone: suspend (Boolean) -> Unit = {}) {
         quick?.let {
             HaCommands.launch(
                 context, entityId, it.domain, it.service,
                 optimistic = it.optimisticState?.let { s -> { e: EntityState -> e.copy(state = s) } },
+                onDone = onDone,
             )
         }
     }
+    val name = p.name.replace(Regex("\\s+"), " ")
+    // A button's state is when it was last pressed, which the row says nothing about: "Press" is
+    // on the button, so the line under the name would only repeat it (or say "Unknown" for one
+    // never pressed).
+    val pressable = state != null && state.domain in PRESS_DOMAINS && state.state != "unavailable" && quick != null
     ListItem(
         modifier = Modifier
             .clickable { if (member.tapMode == TapMode.QUICK && quick != null) runQuick() else onOpen() }
@@ -242,8 +249,10 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Uni
                     },
             ) { TileIcon(p) }
         },
-        headlineContent = { Text(p.name.replace(Regex("\\s+"), " "), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(p.stateText, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        supportingContent = if (pressable) null else {
+            { Text(p.stateText, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        },
         trailingContent = if (state != null && state.domain in SWITCH_DOMAINS && state.state in setOf("on", "off")) {
             {
                 Switch(
@@ -261,6 +270,8 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Uni
                     },
                 )
             }
+        } else if (pressable) {
+            { PressButton(name, press = { onDone -> runQuick { onDone(it) } }) }
         } else {
             null
         },
