@@ -285,6 +285,48 @@ class WidgetConfigTest {
             listOf(Settings.KEY_URL, Settings.KEY_REMOTE_URL, Settings.KEY_HOME_UUID, Settings.KEY_TOKEN, Settings.KEY_LIVE)
                 .map { it.name },
         )
+        // Saved in every room's (now group's) id: a new prefix would make saved ones plain entities.
+        assertEquals("hasstiles_room.", WidgetItem.ROOM_PREFIX)
+    }
+
+    @Test
+    fun `a widget with a room saved by 0_4 reads back and saves byte for byte the same`() {
+        // As 0.4.0 saved it: HaJson writes defaults and nulls, so every field is there, in this order.
+        val saved = """{"title":"Home","items":[""" +
+            """{"entityId":"cover.garage","style":"TILE","name":null,"icon":null,"tap":"QUICK","confirm":"DIALOG",""" +
+            """"members":[],"memberSettings":{},"roomTile":null,"areaId":null,"areaIcon":null,"iconFromArea":false},""" +
+            """{"entityId":"hasstiles_room.ab12cd34","style":"CHIP","name":"Kitchen","icon":"mdi:countertop","tap":null,""" +
+            """"confirm":"NONE","members":["light.kitchen","switch.kettle","cover.blind"],"memberSettings":{""" +
+            """"switch.kettle":{"name":"Kettle","icon":null,"tap":"QUICK","roomSwitch":true,"confirm":"DIALOG"},""" +
+            """"cover.blind":{"name":null,"icon":"mdi:blinds","tap":null,"roomSwitch":null,"confirm":"DIALOG"}},""" +
+            """"roomTile":{"temperature":"sensor.kitchen_t","humidity":"none","showLights":false,""" +
+            """"iconAction":"SCENE","scene":"scene.cooking"},""" +
+            """"areaId":"kitchen","areaIcon":"mdi:countertop","iconFromArea":true}]}"""
+        val config = decode(saved)
+
+        val (garage, room) = config.items
+        assertEquals(WidgetItem("cover.garage", tap = TapMode.QUICK, confirm = ConfirmMode.DIALOG), garage)
+        assertFalse(garage.isRoom)
+        assertTrue(room.isRoom)
+        assertEquals("Kitchen", room.name)
+        assertEquals(ItemStyle.CHIP, room.style)
+        assertEquals(listOf("light.kitchen", "switch.kettle", "cover.blind"), room.members)
+        assertEquals(
+            RoomTile(temperature = "sensor.kitchen_t", humidity = RoomTile.HIDDEN, showLights = false, iconAction = RoomIconAction.SCENE, scene = "scene.cooking"),
+            room.roomTile,
+        )
+        assertEquals(MemberSettings(name = "Kettle", tap = TapMode.QUICK, roomSwitch = true, confirm = ConfirmMode.DIALOG), room.memberSettings["switch.kettle"])
+        assertEquals(MemberSettings(icon = "mdi:blinds", confirm = ConfirmMode.DIALOG), room.memberSettings["cover.blind"])
+        assertTrue(room.inRoomSwitch("light.kitchen"))
+        assertTrue(room.inRoomSwitch("switch.kettle"))
+        assertEquals(ConfirmMode.DIALOG, room.confirmFor(listOf("cover.blind"), "open_cover"))
+        assertEquals("kitchen", room.areaId)
+        assertEquals("mdi:countertop", room.areaIcon)
+        assertTrue(room.iconFromArea)
+        assertTrue(room.followsArea)
+
+        // Saved again, it is what 0.4.0 wrote, key for key: 0.4.0 and older read it after a downgrade.
+        assertEquals(saved, WidgetConfigStore.encode(config))
     }
 
     // A widget edited in two places: an editor left open in the app, and a room's sheet (issue #12).

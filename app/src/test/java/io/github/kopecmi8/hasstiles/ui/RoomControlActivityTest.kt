@@ -21,6 +21,8 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -102,5 +104,16 @@ class RoomControlActivityTest {
         compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertCountEquals(2)
         compose.onNodeWithText("Lamp").assertExists()
         compose.onAllNodes(hasText(app.getString(R.string.state_on), substring = true)).assertCountEquals(1)
+    }
+
+    @Test
+    fun `a tile's intent keeps the address and extras that widgets placed before an update have`() {
+        val room = WidgetItem("${WidgetItem.ROOM_PREFIX}hall", name = "Hall", members = listOf("light.lamp"))
+        val intent = RoomControlActivity.intent(app, room)
+        assertEquals("hasstiles://room/hasstiles_room.hall", intent.dataString)
+        assertEquals("hasstiles_room.hall", intent.getStringExtra("room"))
+        assertEquals("Hall", intent.getStringExtra("name"))
+        assertArrayEquals(arrayOf("light.lamp"), intent.getStringArrayExtra("members"))
+        assertEquals("hasstiles_room.hall", ConfigureActivity.editRoomIntent(app, 7, room.entityId).getStringExtra("edit_room"))
     }
 }
