@@ -177,6 +177,10 @@ data class WidgetItem(
         val merged = mergeEdits(form(base), form(edited), form(this)) ?: return this
         val item = HaJson.decodeFromJsonElement<WidgetItem>(merged).let {
             it.copy(roomTile = it.roomTile?.takeUnless(RoomTile::isDefault))
+        }.let {
+            // A room's area and that area's icon go together: one filled in from another area here
+            // takes that area's icon too, not the old area's as refreshed meanwhile.
+            if (edited.areaId != base.areaId) it.copy(areaIcon = edited.areaIcon) else it
         }
         // Settings only for members: one the editor removed may have got settings meanwhile.
         return if (item.isRoom) item.withMembers(item.members, item.memberSettings) else item

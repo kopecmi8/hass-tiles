@@ -218,7 +218,9 @@ internal fun RoomEditor(
                             FilterChip(
                                 // The area the room was filled in from, kept in the draft like the rest.
                                 selected = draft.areaId == area.id,
-                                onClick = { fillFrom(area) },
+                                // Tapping it again leaves the room as it is: refilling would undo
+                                // what was changed since (members, their settings, the icon).
+                                onClick = { if (draft.areaId != area.id) fillFrom(area) },
                                 label = { Text(area.name) },
                                 leadingIcon = area.icon?.let { { MdiIcon(it, null, size = 18.dp) } },
                             )

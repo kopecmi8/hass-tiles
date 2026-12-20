@@ -31,15 +31,18 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.HaJson
+import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.ha.RegistryInfo
+import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.RoomPresenter
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.After
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +65,13 @@ class IconPickerTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()
     private var controller: ActivityController<ComponentActivity>? = null
+
+    // The editor loads the font before it shows (ConfigureViewModel); so does every test here, so
+    // none depends on another having loaded it first.
+    @Before
+    fun setUp() {
+        MdiIcons.ensureLoaded(app)
+    }
 
     @After
     fun tearDown() {
@@ -175,7 +185,7 @@ class IconPickerTest {
     }
 
     @Test
-    fun `a room's editor shows the area the room was filled in from as picked, as its draft has it`() {
+    fun `a room's editor shows the area the room was filled in from as picked, and tapping it again changes nothing`() {
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
         val dining = Area("dining", "Dining room", null)
         val draft = RoomDraft(WidgetItem.room("Kitchen", null, listOf("light.kitchen")).copy(areaId = "kitchen", areaIcon = "mdi:countertop"))
@@ -183,6 +193,18 @@ class IconPickerTest {
 
         area("Kitchen").assertIsSelected()
         area("Dining room").assertIsNotSelected()
+        // Changed since it was filled in: its own name, a member and that member's settings.
+        draft.name = "Kitchen + bar"
+        draft.members.add("light.bar")
+        draft.settings["light.bar"] = MemberSettings(name = "Bar")
+
+        // Tapping the area it was filled in from leaves all that as it is.
+        area("Kitchen").performClick()
+        compose.waitForIdle()
+        assertEquals("Kitchen + bar", draft.name)
+        assertEquals(listOf("light.kitchen", "light.bar"), draft.members.toList())
+        assertEquals(MemberSettings(name = "Bar"), draft.settings["light.bar"])
+        area("Kitchen").assertIsSelected()
 
         area("Dining room").performClick()
 

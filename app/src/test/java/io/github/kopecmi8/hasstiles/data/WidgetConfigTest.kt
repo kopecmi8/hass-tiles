@@ -207,6 +207,19 @@ class WidgetConfigTest {
     }
 
     @Test
+    fun `a room's area and its icon are merged together`() {
+        val base = WidgetItem.room("Living room", null, listOf("light.a")).copy(areaId = "a", areaIcon = "mdi:sofa")
+        // Filled in from area b here, whose icon happens to be the same; meanwhile area a's icon
+        // was refreshed from HA.
+        val edited = base.copy(areaId = "b")
+        val saved = base.copy(areaIcon = "mdi:stove")
+        assertEquals(base.copy(areaId = "b", areaIcon = "mdi:sofa"), saved.withEdits(base, edited))
+        // The area left as it was: its icon as refreshed meanwhile.
+        val renamed = base.copy(name = "Lounge")
+        assertEquals(saved.copy(name = "Lounge"), saved.withEdits(base, renamed))
+    }
+
+    @Test
     fun `a room that copied its area's icon before is linked to the area, others are left alone`() {
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
         val copied = WidgetItem.room("Kitchen", "mdi:countertop", listOf("light.a"))
