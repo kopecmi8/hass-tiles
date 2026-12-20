@@ -83,12 +83,18 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @Composable
 internal fun RoomEditor(
     initial: WidgetItem?,
+    base: WidgetItem?,
+    saved: WidgetItem?,
     all: List<EntityState>?,
     registry: Registry,
     onCancel: () -> Unit,
     onSave: (WidgetItem) -> Unit,
 ) {
     val context = LocalContext.current
+    // The room the edits here go on (what [edited] copies the rest from), and the room as saved
+    // that they started from; both move on when the room is saved elsewhere meanwhile.
+    var origin by remember { mutableStateOf(initial) }
+    var from by remember { mutableStateOf(base) }
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
     var icon by remember { mutableStateOf(initial?.icon.orEmpty()) }
     val members = remember { mutableStateListOf(*initial?.members.orEmpty().toTypedArray()) }
@@ -137,10 +143,31 @@ internal fun RoomEditor(
     /** The room as it would be saved now, but for its name being required. */
     fun edited(): WidgetItem {
         val iconValue = icon.trim().ifBlank { null }
-        val room = (initial?.copy(name = name.trim(), icon = iconValue) ?: WidgetItem.room(name.trim(), iconValue, emptyList()))
+        val room = (origin?.copy(name = name.trim(), icon = iconValue) ?: WidgetItem.room(name.trim(), iconValue, emptyList()))
             .copy(roomTile = tile.takeUnless { it.isDefault })
             .withMembers(members.toList(), settings)
         return room.withTap(tap, hasQuickAction(room))
+    }
+
+    // Saved elsewhere meanwhile (e.g. from the room's sheet while this waited in the background):
+    // show it, with the edits made here on top. Not while a dialog holds a member or tile setting.
+    LaunchedEffect(saved, editingMember, tilePick) {
+        val was = from ?: return@LaunchedEffect
+        if (saved == null || saved == was || editingMember != null || tilePick != null) return@LaunchedEffect
+        val merged = saved.withEdits(was, edited())
+        origin = merged
+        from = saved
+        // Typed text stays as it is unless it changed.
+        if (merged.name.orEmpty() != name.trim()) name = merged.name.orEmpty()
+        if (merged.icon.orEmpty() != icon.trim()) icon = merged.icon.orEmpty()
+        if (merged.members != members.toList()) {
+            members.clear()
+            members.addAll(merged.members)
+        }
+        settings.clear()
+        settings.putAll(merged.memberSettings)
+        tile = merged.tile
+        tap = merged.tapMode
     }
 
     /**

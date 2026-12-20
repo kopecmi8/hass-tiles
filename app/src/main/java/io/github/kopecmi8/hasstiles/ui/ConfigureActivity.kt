@@ -304,8 +304,13 @@ private fun EntityEditor(
     LaunchedEffect(query) { listState.scrollToItem(0) }
 
     editingRoom?.let { index ->
+        val current = items.getOrNull(index)?.takeIf { it.isRoom }
         RoomEditor(
-            initial = items.getOrNull(index)?.takeIf { it.isRoom },
+            initial = current,
+            // What the widget's edits started from, and what is saved now, so a change saved
+            // elsewhere shows in the room editor too.
+            base = current?.let { r -> base.items.firstOrNull { it.entityId == r.entityId } },
+            saved = current?.let { r -> saved.items.firstOrNull { it.entityId == r.entityId } },
             all = all,
             registry = registry,
             onCancel = { if (roomOnly != null) onCancelRoom() else editingRoom = null },
