@@ -33,12 +33,13 @@
             </intent-filter>
         </activity>
 
+        <!-- The widget editor. It goes in the app's task (no affinity of its own), so a room's
+             pencil can come back to the editor open there instead of starting another. -->
         <activity
             android:name=".ui.ConfigureActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize"
-            android:excludeFromRecents="true"
-            android:taskAffinity="">
+            android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
