@@ -198,4 +198,170 @@ class WidgetConfigTest {
                 .map { it.name },
         )
     }
+
+    // A widget edited in two places: an editor left open in the app, and a room's sheet (issue #12).
+    private val kitchen = WidgetItem.room("Kitchen", null, listOf("light.kitchen"))
+    private val opened = WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), kitchen, WidgetItem("sensor.t")))
+    private val kitchenFromSheet = kitchen.copy(members = listOf("light.kitchen", "light.strip"))
+    private val savedSince = opened.withItemEdits(kitchen, kitchenFromSheet)
+
+    @Test
+    fun `a room saved from its sheet changes just that room`() {
+        assertEquals(
+            WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), kitchenFromSheet, WidgetItem("sensor.t"))),
+            savedSince,
+        )
+    }
+
+    @Test
+    fun `a room removed meanwhile is not brought back`() {
+        val saved = WidgetConfig(items = listOf(WidgetItem("light.hall")))
+        assertEquals(saved, saved.withItemEdits(kitchen, kitchenFromSheet))
+    }
+
+    @Test
+    fun `an old copy of a room undoes nothing else saved since`() {
+        // The sheet's editor took the room before it was made a chip elsewhere.
+        val chip = opened.copy(items = opened.items.map { if (it == kitchen) kitchen.copy(style = ItemStyle.CHIP) else it })
+        assertEquals(
+            kitchenFromSheet.copy(style = ItemStyle.CHIP),
+            chip.withItemEdits(kitchen, kitchenFromSheet).items[1],
+        )
+    }
+
+    @Test
+    fun `an editor without edits undoes nothing saved since`() {
+        assertEquals(savedSince, savedSince.withEdits(base = opened, edited = opened))
+    }
+
+    @Test
+    fun `an editor without edits keeps the order saved since`() {
+        val reordered = opened.copy(items = listOf(WidgetItem("sensor.t"), WidgetItem("light.new"), WidgetItem("light.hall"), kitchen))
+        assertEquals(reordered, reordered.withEdits(base = opened, edited = opened))
+    }
+
+    @Test
+    fun `an editor's edits go in, the room edited elsewhere stays`() {
+        val edited = opened.copy(
+            title = "House",
+            items = listOf(WidgetItem("sensor.t", ItemStyle.CHIP), kitchen, WidgetItem("light.new")),
+        )
+        assertEquals(
+            WidgetConfig(
+                title = "House",
+                items = listOf(WidgetItem("sensor.t", ItemStyle.CHIP), kitchenFromSheet, WidgetItem("light.new")),
+            ),
+            savedSince.withEdits(base = opened, edited = edited),
+        )
+    }
+
+    @Test
+    fun `an item changed in both takes each side's changes`() {
+        val edited = opened.copy(items = opened.items.map { if (it == kitchen) kitchen.copy(style = ItemStyle.CHIP) else it })
+        assertEquals(
+            kitchenFromSheet.copy(style = ItemStyle.CHIP),
+            savedSince.withEdits(base = opened, edited = edited).items[1],
+        )
+    }
+
+    @Test
+    fun `a setting changed in both is as the editor has it`() {
+        val edited = opened.copy(items = opened.items.map { if (it == kitchen) kitchen.copy(members = listOf("light.lamp")) else it })
+        assertEquals(listOf("light.lamp"), savedSince.withEdits(base = opened, edited = edited).items[1].members)
+    }
+
+    @Test
+    fun `an item added in the editor comes after the one before it there`() {
+        val reordered = opened.copy(items = listOf(WidgetItem("sensor.t"), WidgetItem("light.hall"), kitchen))
+        val edited = opened.copy(items = listOf(WidgetItem("light.hall"), WidgetItem("light.new"), kitchen, WidgetItem("sensor.t")))
+        assertEquals(
+            listOf("sensor.t", "light.hall", "light.new", kitchen.entityId),
+            reordered.withEdits(base = opened, edited = edited).items.map { it.entityId },
+        )
+    }
+
+    @Test
+    fun `what was added or removed elsewhere stays so`() {
+        val saved = opened.copy(title = "Elsewhere", items = listOf(kitchen, WidgetItem("sensor.t"), WidgetItem("light.added")))
+        val edited = opened.copy(items = opened.items.map { if (it.entityId == "sensor.t") it.copy(style = ItemStyle.CHIP) else it })
+        assertEquals(
+            WidgetConfig(
+                title = "Elsewhere",
+                items = listOf(kitchen, WidgetItem("sensor.t", ItemStyle.CHIP), WidgetItem("light.added")),
+            ),
+            saved.withEdits(base = opened, edited = edited),
+        )
+    }
+
+    @Test
+    fun `an item removed elsewhere stays removed, even if the editor changed it`() {
+        val saved = opened.copy(items = listOf(WidgetItem("light.hall"), WidgetItem("sensor.t")))
+        val edited = opened.copy(items = opened.items.map { if (it == kitchen) kitchen.copy(style = ItemStyle.CHIP) else it })
+        assertEquals(saved, saved.withEdits(base = opened, edited = edited))
+    }
+
+    @Test
+    fun `an item the editor removed goes, even if changed elsewhere`() {
+        val edited = opened.copy(items = listOf(WidgetItem("light.hall"), WidgetItem("sensor.t")))
+        assertEquals(edited, savedSince.withEdits(base = opened, edited = edited))
+    }
+
+    @Test
+    fun `an editor's order wins when it reordered`() {
+        val edited = opened.copy(items = opened.items.reversed())
+        val saved = savedSince.copy(items = savedSince.items + WidgetItem("light.added"))
+        assertEquals(
+            listOf("sensor.t", kitchen.entityId, "light.hall", "light.added"),
+            saved.withEdits(base = opened, edited = edited).items.map { it.entityId },
+        )
+    }
+
+    @Test
+    fun `a new widget saves just what its editor has`() {
+        val edited = WidgetConfig(title = "New", items = listOf(WidgetItem("light.hall"), kitchen))
+        assertEquals(edited, WidgetConfig().withEdits(base = WidgetConfig(), edited = edited))
+    }
+
+    @Test
+    fun `members' own settings merge member by member`() {
+        // The editor renamed light.b; the sheet meanwhile added light.c with a name of its own.
+        val room = WidgetItem.room("Kuchyň", null, listOf("light.a", "light.b"))
+        val fromEditor = room.withMembers(room.members, mapOf("light.b" to MemberSettings(name = "Pásek")))
+        val fromSheet = room.withMembers(listOf("light.a", "light.b", "light.c"), mapOf("light.c" to MemberSettings(name = "Lampa")))
+        assertEquals(
+            room.withMembers(
+                listOf("light.a", "light.b", "light.c"),
+                mapOf("light.b" to MemberSettings(name = "Pásek"), "light.c" to MemberSettings(name = "Lampa")),
+            ),
+            fromSheet.withEdits(room, fromEditor),
+        )
+    }
+
+    @Test
+    fun `the room tile's settings merge one by one`() {
+        val room = WidgetItem.room("Kuchyň", null, listOf("light.a"))
+        val fromEditor = room.copy(roomTile = RoomTile(temperature = "sensor.t"))
+        val fromSheet = room.copy(roomTile = RoomTile(showLights = false))
+        assertEquals(RoomTile(temperature = "sensor.t", showLights = false), fromSheet.withEdits(room, fromEditor).roomTile)
+    }
+
+    @Test
+    fun `a member removed in the editor leaves no settings behind`() {
+        val room = WidgetItem.room("Kuchyň", null, listOf("light.a", "light.b"))
+        val fromEditor = room.withMembers(listOf("light.a"), emptyMap())
+        val fromSheet = room.withMembers(room.members, mapOf("light.b" to MemberSettings(name = "Pásek")))
+        assertEquals(room.withMembers(listOf("light.a"), emptyMap()), fromSheet.withEdits(room, fromEditor))
+    }
+
+    @Test
+    fun `a member's settings put back to default don't undo a setting changed elsewhere`() {
+        val room = WidgetItem.room("Kuchyň", null, listOf("light.a"))
+            .let { it.withMembers(it.members, mapOf("light.a" to MemberSettings(name = "Strop"))) }
+        val fromEditor = room.withMembers(room.members, emptyMap())
+        val fromSheet = room.withMembers(room.members, mapOf("light.a" to MemberSettings(name = "Strop", roomSwitch = false)))
+        assertEquals(
+            room.withMembers(room.members, mapOf("light.a" to MemberSettings(roomSwitch = false))),
+            fromSheet.withEdits(room, fromEditor),
+        )
+    }
 }

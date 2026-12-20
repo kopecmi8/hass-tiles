@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 import java.util.UUID
 
 @Serializable
@@ -87,6 +91,33 @@ data class WidgetItem(
      */
     fun inRoomSwitch(entityId: String): Boolean =
         roomSwitchable(entityId) && (memberSettings[entityId]?.roomSwitch ?: roomSwitchDefault(entityId))
+
+    /**
+     * The edits an editor made to this item, from [base] to [edited], applied to this item as saved
+     * now: each setting the editor changed is as it has it, the rest as saved, down to a room
+     * member's own settings and the room tile's; e.g. a room made a chip in the editor keeps the
+     * members its sheet gave it meanwhile, with their names. Goes by the saved form, so a setting
+     * added later is merged too.
+     */
+    fun withEdits(base: WidgetItem, edited: WidgetItem): WidgetItem {
+        if (edited == base) return this
+        // Defaults aren't saved: a default room tile is null, and a member with default settings
+        // has none. Spelled out (for every member any side has), their settings merge one by one
+        // too, and settings put back to default aren't taken as removed.
+        val everyMember = base.members + edited.members + members
+        fun form(item: WidgetItem) = HaJson.encodeToJsonElement(
+            item.copy(
+                roomTile = item.tile,
+                memberSettings = everyMember.associateWith { item.memberSettings[it] ?: MemberSettings() },
+            )
+        )
+        val merged = mergeEdits(form(base), form(edited), form(this)) ?: return this
+        val item = HaJson.decodeFromJsonElement<WidgetItem>(merged).let {
+            it.copy(roomTile = it.roomTile?.takeUnless(RoomTile::isDefault))
+        }
+        // Settings only for members: one the editor removed may have got settings meanwhile.
+        return if (item.isRoom) item.withMembers(item.members, item.memberSettings) else item
+    }
 
     companion object {
         /** Starts a room's id; a domain no Home Assistant integration uses. Never change it. */
@@ -164,7 +195,74 @@ data class MemberSettings(
 data class WidgetConfig(
     val title: String? = null,
     val items: List<WidgetItem> = emptyList(),
-)
+) {
+    /**
+     * This widget with the edits made to one of its items, from [base] to [edited], applied to it as
+     * saved now ([WidgetItem.withEdits]); unchanged if it has no such item (removed meanwhile).
+     */
+    fun withItemEdits(base: WidgetItem, edited: WidgetItem): WidgetConfig =
+        copy(items = items.map { if (it.entityId == base.entityId) it.withEdits(base, edited) else it })
+
+    /**
+     * The edits an editor made, from [base] (the widget as it was when the editor took it) to
+     * [edited], applied to this widget as saved now. What the editor didn't touch comes from here,
+     * so nothing saved elsewhere meanwhile (e.g. a room edited from its sheet) is undone:
+     * - an item on both takes the editor's changes, setting by setting ([WidgetItem.withEdits]);
+     * - an item removed, here or in the editor, stays removed;
+     * - an item added in the editor comes after the item before it there; one added elsewhere stays;
+     * - the order is the editor's if it reordered, otherwise the saved one;
+     * - the title is the editor's if it changed it, otherwise the saved one.
+     */
+    fun withEdits(base: WidgetConfig, edited: WidgetConfig): WidgetConfig {
+        val before = base.items.associateBy { it.entityId }
+        val wanted = edited.items.associateBy { it.entityId }
+        // An item on all three takes the editor's changes; one removed on either side is gone.
+        fun merged(item: WidgetItem): WidgetItem? {
+            val id = item.entityId
+            val was = before[id] ?: return null
+            val mine = wanted[id] ?: return null
+            val saved = items.firstOrNull { it.entityId == id } ?: return null
+            return saved.withEdits(was, mine)
+        }
+        val reordered = edited.items.map { it.entityId }.filter { it in before } !=
+            base.items.map { it.entityId }.filter { it in wanted }
+        val result = if (reordered) {
+            edited.items.mapNotNull { merged(it) ?: it.takeIf { it.entityId !in before } }.toMutableList()
+                .apply { addAll(items.filter { it.entityId !in before && it.entityId !in wanted }) }
+        } else {
+            items.mapNotNull { if (it.entityId in before) merged(it) else it.takeIf { it.entityId !in wanted } }
+                .toMutableList()
+                .apply {
+                    // Added in the editor: after the item before it there, or first.
+                    edited.items.forEachIndexed { index, item ->
+                        if (item.entityId in before) return@forEachIndexed
+                        removeAll { it.entityId == item.entityId }
+                        val after = edited.items.take(index).asReversed()
+                            .firstNotNullOfOrNull { prev -> indexOfFirst { it.entityId == prev.entityId }.takeIf { it >= 0 } }
+                        add(if (after == null) 0 else after + 1, item)
+                    }
+                }
+        }
+        return WidgetConfig(
+            title = if (edited.title != base.title) edited.title else title,
+            items = result,
+        )
+    }
+}
+
+/**
+ * Three-way merge of saved forms: what changed from [was] to [wants] wins over [now]; the rest is
+ * as [now] has it. Objects on all three sides (a room tile, members' settings) are merged key by
+ * key, so a key one side added or removed stays so; anything else is taken whole.
+ */
+private fun mergeEdits(was: JsonElement?, wants: JsonElement?, now: JsonElement?): JsonElement? = when {
+    wants == was -> now
+    wants is JsonObject && was is JsonObject && now is JsonObject ->
+        JsonObject((was.keys + wants.keys + now.keys).mapNotNull { key ->
+            mergeEdits(was[key], wants[key], now[key])?.let { key to it }
+        }.toMap())
+    else -> wants
+}
 
 /** The DataStore file and key names are what an update finds saved: never rename them. */
 internal const val WIDGET_STORE = "widgets"
@@ -196,6 +294,28 @@ object WidgetConfigStore {
 
     suspend fun save(context: Context, appWidgetId: Int, config: WidgetConfig) {
         context.applicationContext.widgetStore.edit { it[key(appWidgetId)] = encode(config) }
+    }
+
+    /**
+     * Saves an editor's edits, from [base] to [edited], into the widget as it is saved now, in one
+     * step ([WidgetConfig.withEdits]): an editor left open for long undoes nothing saved since.
+     */
+    suspend fun saveEdits(context: Context, appWidgetId: Int, base: WidgetConfig, edited: WidgetConfig) {
+        context.applicationContext.widgetStore.edit { prefs ->
+            prefs[key(appWidgetId)] = encode(decode(prefs[key(appWidgetId)]).withEdits(base, edited))
+        }
+    }
+
+    /**
+     * Saves the edits made to one item (e.g. a room edited from its sheet), from [base] to [edited],
+     * into the widget as it is saved now, in one step: whatever else was saved meanwhile stays. An
+     * item removed meanwhile, or a widget removed from the home screen, is left so.
+     */
+    suspend fun saveItemEdits(context: Context, appWidgetId: Int, base: WidgetItem, edited: WidgetItem) {
+        context.applicationContext.widgetStore.edit { prefs ->
+            val raw = prefs[key(appWidgetId)] ?: return@edit
+            prefs[key(appWidgetId)] = encode(decode(raw).withItemEdits(base, edited))
+        }
     }
 
     suspend fun delete(context: Context, appWidgetIds: IntArray) {

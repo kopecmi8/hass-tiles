@@ -124,7 +124,7 @@ class ConfigureActivity : ComponentActivity() {
                 HassTilesTheme {
                     val serverFlow = remember { Settings.serverFlow(this@ConfigureActivity) }
                     val server by serverFlow.collectAsState(initial = null)
-                    ConfigureScreen(server, config, editRoom, onSave = ::save, onCancelRoom = ::backToRoom)
+                    ConfigureScreen(server, config, editRoom, onSave = ::save, onSaveRoom = ::saveRoom, onCancelRoom = ::backToRoom)
                 }
             }
         }
@@ -132,18 +132,35 @@ class ConfigureActivity : ComponentActivity() {
 
     private fun resultIntent() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
 
-    private fun save(config: WidgetConfig) {
+    /**
+     * Saves the edits from [base] (the widget as it was when the editor opened) to [edited], into the
+     * widget as saved now: what was saved elsewhere meanwhile (a room edited from its sheet, say) stays.
+     */
+    private fun save(base: WidgetConfig, edited: WidgetConfig) {
         lifecycleScope.launch {
-            WidgetConfigStore.save(this@ConfigureActivity, appWidgetId, config)
-            RefreshWorker.schedulePeriodic(this@ConfigureActivity)
-            LiveUpdateService.start(this@ConfigureActivity)
-            runCatching {
-                val glanceId = GlanceAppWidgetManager(this@ConfigureActivity).getGlanceIdBy(appWidgetId)
-                HassTilesWidget().update(this@ConfigureActivity, glanceId)
-            }
-            setResult(Activity.RESULT_OK, resultIntent())
-            if (editRoom != null) backToRoom() else finish()
+            WidgetConfigStore.saveEdits(this@ConfigureActivity, appWidgetId, base, edited)
+            saved()
+            finish()
         }
+    }
+
+    /** Saves just the edits to the room opened from its sheet, from [base] to [room], and goes back to the sheet. */
+    private fun saveRoom(base: WidgetItem, room: WidgetItem) {
+        lifecycleScope.launch {
+            WidgetConfigStore.saveItemEdits(this@ConfigureActivity, appWidgetId, base, room)
+            saved()
+            backToRoom()
+        }
+    }
+
+    private suspend fun saved() {
+        RefreshWorker.schedulePeriodic(this)
+        LiveUpdateService.start(this)
+        runCatching {
+            val glanceId = GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId)
+            HassTilesWidget().update(this, glanceId)
+        }
+        setResult(Activity.RESULT_OK, resultIntent())
     }
 
     /** Back to the sheet of the room that was opened for editing, as it is saved now. */
@@ -173,7 +190,8 @@ private fun ConfigureScreen(
     server: ServerSettings?,
     initial: WidgetConfig,
     editRoom: String?,
-    onSave: (WidgetConfig) -> Unit,
+    onSave: (base: WidgetConfig, edited: WidgetConfig) -> Unit,
+    onSaveRoom: (base: WidgetItem, edited: WidgetItem) -> Unit,
     onCancelRoom: () -> Unit,
 ) {
     var editingServer by remember { mutableStateOf(false) }
@@ -196,7 +214,7 @@ private fun ConfigureScreen(
                     },
                     modifier = Modifier.padding(16.dp),
                 )
-                else -> EntityEditor(server, initial, editRoom, onSave, onCancelRoom, onChangeServer = { editingServer = true })
+                else -> EntityEditor(server, initial, editRoom, onSave, onSaveRoom, onCancelRoom, onChangeServer = { editingServer = true })
             }
         }
     }
@@ -208,7 +226,8 @@ private fun EntityEditor(
     server: ServerSettings,
     initial: WidgetConfig,
     editRoom: String?,
-    onSave: (WidgetConfig) -> Unit,
+    onSave: (base: WidgetConfig, edited: WidgetConfig) -> Unit,
+    onSaveRoom: (base: WidgetItem, edited: WidgetItem) -> Unit,
     onCancelRoom: () -> Unit,
     onChangeServer: () -> Unit,
 ) {
@@ -222,7 +241,7 @@ private fun EntityEditor(
     var query by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Int?>(null) }
     // The room being edited: its index in items, or NEW_ROOM.
-    // Opened from a room's sheet: that room's editor, which saves the widget as soon as it is done.
+    // Opened from a room's sheet: that room's editor alone, which saves just that room when done.
     val roomOnly = remember { initial.items.indexOfFirst { it.isRoom && it.entityId == editRoom }.takeIf { it >= 0 } }
     var editingRoom by remember { mutableStateOf(roomOnly) }
     val states by StateRepository.states.collectAsState()
@@ -276,8 +295,14 @@ private fun EntityEditor(
             registry = registry,
             onCancel = { if (roomOnly != null) onCancelRoom() else editingRoom = null },
             onSave = { room ->
-                if (index == NEW_ROOM || index !in items.indices) items.add(room) else items[index] = room
-                if (roomOnly != null) onSave(WidgetConfig(title.trim().ifBlank { null }, items.toList())) else editingRoom = null
+                val opened = items.getOrNull(index)
+                if (roomOnly != null && opened != null) {
+                    // Just the edits to this room, into the widget as saved; never the rest.
+                    onSaveRoom(opened, room)
+                } else {
+                    if (index == NEW_ROOM || index !in items.indices) items.add(room) else items[index] = room
+                    editingRoom = null
+                }
             },
         )
         return
@@ -454,7 +479,7 @@ private fun EntityEditor(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
             TextButton(onClick = onChangeServer) { Text(stringResource(R.string.change_server)) }
-            Button(onClick = { onSave(WidgetConfig(title.trim().ifBlank { null }, items.toList())) }) {
+            Button(onClick = { onSave(initial, WidgetConfig(title.trim().ifBlank { null }, items.toList())) }) {
                 Text(stringResource(R.string.save))
             }
         }
