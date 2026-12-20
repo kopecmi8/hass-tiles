@@ -119,15 +119,20 @@ internal class Confirmations(private val context: Context, private val scope: Co
     var pending by mutableStateOf<Pending?>(null)
         private set
 
-    class Pending(val trigger: Trigger, val onDone: suspend (Boolean) -> Unit)
+    class Pending(val trigger: Trigger, val onCancel: (suspend () -> Unit)?, val onDone: suspend (Boolean) -> Unit)
 
     /**
      * Sends [trigger], tapped on [item]: at once, or once the user confirms it, if [item] asks
-     * for that ([WidgetItem.confirmFor]). [onDone] gets whether the call went through; false if
-     * the user cancelled.
+     * for that ([WidgetItem.confirmFor]). [onDone] gets whether the call went through; if the user
+     * cancelled, [onCancel] is called instead, or without one [onDone] gets false.
      */
-    fun run(item: WidgetItem, trigger: Trigger, onDone: suspend (Boolean) -> Unit = {}) {
-        if (trigger.needsConfirmation(item)) pending = Pending(trigger, onDone)
+    fun run(
+        item: WidgetItem,
+        trigger: Trigger,
+        onCancel: (suspend () -> Unit)? = null,
+        onDone: suspend (Boolean) -> Unit = {},
+    ) {
+        if (trigger.needsConfirmation(item)) pending = Pending(trigger, onCancel, onDone)
         else Triggers.send(context, trigger, {}, onDone)
     }
 
@@ -140,7 +145,7 @@ internal class Confirmations(private val context: Context, private val scope: Co
     fun cancel() {
         val asked = pending ?: return
         pending = null
-        scope.launch { asked.onDone(false) }
+        scope.launch { asked.onCancel?.invoke() ?: asked.onDone(false) }
     }
 }
 

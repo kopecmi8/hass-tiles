@@ -238,7 +238,7 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, showButton: Boole
     fun runQuick(onDone: suspend (Boolean) -> Unit = {}) {
         quick?.let {
             confirmations.run(
-                member, Trigger(p.name, listOf(entityId), it.domain, it.service, optimisticState = it.optimisticState), onDone,
+                member, Trigger(p.name, listOf(entityId), it.domain, it.service, optimisticState = it.optimisticState), onDone = onDone,
             )
         }
     }
