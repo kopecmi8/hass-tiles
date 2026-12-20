@@ -54,6 +54,9 @@ data class Registry(val entities: Map<String, RegistryInfo>, val areas: List<Are
  */
 data class VacuumAreas(val mapped: List<Area>, val configured: Boolean)
 
+/** One command's answer over the WebSocket: its result, or Home Assistant's error code. */
+internal data class Answer(val result: JsonElement?, val error: String? = null)
+
 object HaRegistry {
     private const val TAG = "HaRegistry"
 
@@ -69,7 +72,7 @@ object HaRegistry {
             listOf("config/entity_registry/list_for_display", "config/device_registry/list", "config/area_registry/list")
                 .map { type -> buildJsonObject { put("type", type) } },
         ) ?: return null
-        val (entities, devices, areas) = results
+        val (entities, devices, areas) = results.map { it?.result }
         return (entities as? JsonObject)?.let { parse(it, devices as? JsonArray, areas as? JsonArray) }?.also { registry ->
             val infos = registry.entities.values
             Log.i(TAG, "Registry: ${infos.size} entities, ${infos.count { it.secondary }} config, diagnostic or hidden, ${registry.areas.size} areas")
@@ -79,8 +82,8 @@ object HaRegistry {
     /**
      * The areas [entityId], a vacuum, can clean: its entity registry entry (`config/entity_registry/get`,
      * open to non-admin users too) keeps which of its segments are in which area, under
-     * `options.vacuum.area_mapping`, and the area registry has their names. Null if the areas
-     * can't be read. A vacuum missing from the entity registry has no mapping.
+     * `options.vacuum.area_mapping`, and the area registry has their names. Null if either can't
+     * be read; a vacuum missing from the entity registry just has no mapping.
      */
     suspend fun vacuumAreas(server: ServerSettings, entityId: String): VacuumAreas? {
         val results = ask(
@@ -94,17 +97,27 @@ object HaRegistry {
             ),
         ) ?: return null
         val (entry, areas) = results
-        return parseVacuumAreas(entry as? JsonObject ?: JsonObject(emptyMap()), areas as? JsonArray ?: return null)
+        return vacuumAreasFrom(entry, areas)
+    }
+
+    /** [vacuumAreas] from the answers to its two commands. */
+    internal fun vacuumAreasFrom(entry: Answer?, areas: Answer?): VacuumAreas? {
+        val areaList = areas?.result as? JsonArray ?: return null
+        val entryObject = entry?.result as? JsonObject
+            ?: if (entry?.error == "not_found") JsonObject(emptyMap()) else return null
+        return parseVacuumAreas(entryObject, areaList)
     }
 
     /**
-     * Sends [commands] over a WebSocket of its own and returns their results in the same order, an
-     * error answer as null. Null when the connection or the login fails, or it takes over 10 s.
+     * Sends [commands] over a WebSocket of its own and returns their answers in the same order;
+     * null for one that got none, as when the connection drops partway (what did come is kept)
+     * or the login fails (nothing came). Null in all when there's no address or it takes over 10 s.
      */
-    private suspend fun ask(server: ServerSettings, commands: List<JsonObject>): List<JsonElement?>? = withTimeoutOrNull(10_000) {
+    private suspend fun ask(server: ServerSettings, commands: List<JsonObject>): List<Answer?>? = withTimeoutOrNull(10_000) {
+        if (commands.isEmpty()) return@withTimeoutOrNull emptyList()
         if (server.tokenRejected) return@withTimeoutOrNull null
         val baseUrl = runCatching { HaEndpoint.resolve(server) }.getOrNull() ?: return@withTimeoutOrNull null
-        val results = mutableMapOf<Int, JsonElement?>()
+        val results = mutableMapOf<Int, Answer>()
         val done = CompletableDeferred<Boolean>()
         val listener = object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -123,10 +136,11 @@ object HaRegistry {
                     }
                     "result" -> {
                         val id = (msg["id"] as? JsonPrimitive)?.intOrNull ?: return
-                        // An error answer counts as answered, with nothing in it.
+                        // An error answer counts as answered, with its code instead of a result.
                         val ok = (msg["success"] as? JsonPrimitive)?.booleanOrNull == true
+                        val answer = if (ok) Answer(msg["result"]) else Answer(null, (msg["error"] as? JsonObject)?.string("code") ?: "")
                         synchronized(results) {
-                            results[id] = if (ok) msg["result"] else null
+                            results[id] = answer
                             if (results.size == commands.size) done.complete(true)
                         }
                     }
@@ -144,7 +158,7 @@ object HaRegistry {
         }
         val socket = HaHttp.client.newWebSocket(Request.Builder().url(webSocketUrl(baseUrl)).build(), listener)
         try {
-            if (!done.await()) return@withTimeoutOrNull null
+            done.await()
             synchronized(results) { commands.indices.map { results[it + 1] } }
         } finally {
             socket.close(1000, null)

@@ -1,5 +1,6 @@
 package io.github.kopecmi8.hasstiles.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,9 +40,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +73,7 @@ import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.data.int
 import io.github.kopecmi8.hasstiles.data.intList
 import io.github.kopecmi8.hasstiles.data.string
+import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.VacuumAreas
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
@@ -81,7 +83,9 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -672,7 +676,7 @@ fun VacuumControl(s: EntityState, call: Call) {
     }
     if (has(VacuumFeature.CLEAN_AREA)) {
         Spacer(Modifier.height(20.dp))
-        VacuumAreasSection(s.entityId, enabled = !unavailable, color = color, call = call)
+        VacuumAreasSection(s.entityId, color)
     }
 }
 
@@ -681,22 +685,35 @@ internal fun cleanAreaData(areaIds: List<String>): JsonObject = buildJsonObject 
     putJsonArray("cleaning_area_id") { areaIds.forEach { add(JsonPrimitive(it)) } }
 }
 
+/** [picked] after a tap on [areaId]: picked last, or no longer picked. */
+internal fun togglePicked(picked: List<String>, areaId: String): List<String> =
+    if (areaId in picked) picked - areaId else picked + areaId
+
 /**
  * Cleaning by area, as in Home Assistant's "Clean areas" view: the areas the vacuum's segments are
  * matched to in HA, picked in the order to clean them, and a button that sends it off. The areas
- * come from the registries when the sheet opens; until then only the heading shows.
+ * are read from the registries when the sheet opens (it closes once left, so the next time reads
+ * them again); until then only the heading shows.
  */
 @Composable
-private fun VacuumAreasSection(entityId: String, enabled: Boolean, color: Color, call: Call) {
+private fun VacuumAreasSection(entityId: String, color: Color) {
     val context = LocalContext.current
     // null while loading; failed when HA couldn't be asked.
     var areas by remember(entityId) { mutableStateOf<VacuumAreas?>(null) }
     var failed by remember(entityId) { mutableStateOf(false) }
+    // Kept over rotation; HA's area ids, in the order picked.
+    var picked by rememberSaveable(entityId) { mutableStateOf(listOf<String>()) }
+    var sending by remember(entityId) { mutableStateOf(false) }
     LaunchedEffect(entityId) {
         val result = HaRegistry.vacuumAreas(Settings.server(context), entityId)
-        if (result == null) failed = true else areas = result
+        if (result == null) {
+            failed = true
+        } else {
+            areas = result
+            // After a rotation, what's no longer mapped can't be cleaned.
+            picked = picked.filter { id -> result.mapped.any { it.id == id } }
+        }
     }
-    val picked = remember(entityId) { mutableStateListOf<String>() }
 
     Text(stringResource(R.string.control_clean_areas), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(8.dp))
@@ -714,8 +731,7 @@ private fun VacuumAreasSection(entityId: String, enabled: Boolean, color: Color,
                     val order = picked.indexOf(area.id)
                     FilterChip(
                         selected = order >= 0,
-                        enabled = enabled,
-                        onClick = { if (order >= 0) picked.remove(area.id) else picked.add(area.id) },
+                        onClick = { picked = togglePicked(picked, area.id) },
                         label = { Text(area.name) },
                         leadingIcon = {
                             if (order >= 0) {
@@ -735,15 +751,28 @@ private fun VacuumAreasSection(entityId: String, enabled: Boolean, color: Color,
                 }
             }
             if (loaded.mapped.size > 1) {
+                Spacer(Modifier.height(4.dp))
                 Text(stringResource(R.string.control_clean_areas_order), style = hint, color = hintColor)
             }
             Spacer(Modifier.height(8.dp))
             FilledTonalButton(
                 onClick = {
-                    call("vacuum", "clean_area", cleanAreaData(picked.toList()))
-                    picked.clear()
+                    val sent = picked
+                    sending = true
+                    HaCommands.launch(context, entityId, "vacuum", "clean_area", cleanAreaData(sent)) { ok ->
+                        withContext(Dispatchers.Main) {
+                            sending = false
+                            // Kept on failure, to try again; HA says why only in its log.
+                            if (ok) {
+                                picked = picked - sent.toSet()
+                            } else if (!Settings.server(context).tokenRejected) {
+                                // A rejected token has its own message already.
+                                Toast.makeText(context.applicationContext, R.string.control_clean_areas_send_failed, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
                 },
-                enabled = enabled && picked.isNotEmpty(),
+                enabled = picked.isNotEmpty() && !sending,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = color.copy(alpha = 0.16f),

@@ -117,7 +117,10 @@ object HaCommands {
     internal fun rolledBack(current: EntityState?, shown: EntityState, before: EntityState): EntityState? =
         if (current == shown) before else current
 
-    /** Fire and forget, for UI callbacks. */
+    /**
+     * Fire and forget, for UI callbacks. [onDone] gets whether the call went through, even after
+     * the screen that asked has closed.
+     */
     fun launch(
         context: Context,
         entityId: String,
@@ -126,9 +129,10 @@ object HaCommands {
         data: JsonObject = JsonObject(emptyMap()),
         optimistic: ((EntityState) -> EntityState)? = null,
         afterLocalChange: suspend () -> Unit = {},
+        onDone: suspend (Boolean) -> Unit = {},
     ): Job {
         val app = context.applicationContext
-        return scope.launch { call(app, entityId, domain, service, data, optimistic, afterLocalChange) }
+        return scope.launch { onDone(call(app, entityId, domain, service, data, optimistic, afterLocalChange)) }
     }
 
     /** Fire and forget for several entities, see the other [call]. */

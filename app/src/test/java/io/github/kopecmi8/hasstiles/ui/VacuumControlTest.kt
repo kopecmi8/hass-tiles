@@ -12,4 +12,11 @@ class VacuumControlTest {
             cleanAreaData(listOf("living", "kitchen", "bedroom")).toString(),
         )
     }
+
+    @Test
+    fun `a tap picks an area last, a second tap unpicks it and the rest move up`() {
+        val picked = togglePicked(togglePicked(togglePicked(emptyList(), "living"), "kitchen"), "bedroom")
+        assertEquals(listOf("living", "kitchen", "bedroom"), picked)
+        assertEquals(listOf("living", "bedroom"), togglePicked(picked, "kitchen"))
+    }
 }

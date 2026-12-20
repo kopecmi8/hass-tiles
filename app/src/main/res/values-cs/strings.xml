@@ -186,8 +186,9 @@
     <string name="control_fan_speed">Výkon sání</string>
     <string name="control_clean_areas">Úklid podle oblastí</string>
     <string name="control_clean_areas_order">Oblasti se uklidí v pořadí, v jakém je vybereš, pokud to vysavač podporuje.</string>
-    <string name="control_clean_areas_not_set_up">Nejdřív v Home Assistantu přiřaď místnosti vysavače k oblastem, v nastavení vysavače.</string>
+    <string name="control_clean_areas_not_set_up">Vysavač zatím nemá v Home Assistantu úseky své mapy přiřazené k oblastem. Udělat to může správce v nastavení vysavače.</string>
     <string name="control_clean_areas_failed">Oblasti se nepodařilo načíst z Home Assistantu.</string>
+    <string name="control_clean_areas_send_failed">Úklid se nepodařilo spustit. Zkontroluj oblasti vysavače v HA.</string>
     <string name="control_clean_selected_none">Vyber oblasti k úklidu</string>
     <string name="control_clean_selected">Uklidit vybrané (%1$d)</string>
 
