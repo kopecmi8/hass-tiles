@@ -1,0 +1,3 @@
+• Vacuum: clean by area. With Home Assistant 2026.3 or later and a supported vacuum, pick areas in its controls and start cleaning them.
+• Room settings changed from the room's panel are no longer overwritten by settings left open in the app.
+• Saving a room saves it at once; unsaved settings survive rotating the phone.
