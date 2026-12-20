@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.VisibleForTesting
@@ -12,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,7 +21,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.glance.appwidget.updateAll
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ConfirmMode
@@ -164,11 +168,32 @@ internal fun ConfirmationHost(content: @Composable () -> Unit) {
 internal fun ConfirmTriggerDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.confirm_trigger_title, name.replace(Regex("\\s+"), " "))) },
+        title = {
+            DimBehind()
+            Text(stringResource(R.string.confirm_trigger_title, name.replace(Regex("\\s+"), " ")))
+        },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.confirm_trigger_ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+/**
+ * Dims what is behind the dialog it is in. The sheets and the widget's dialog screen are
+ * see-through windows that turn dimming off, and a dialog over them takes that over, so it would
+ * float over the home screen or the sheet with nothing setting it apart.
+ */
+@Composable
+private fun DimBehind() {
+    val view = LocalView.current
+    val window = ((view as? DialogWindowProvider) ?: (view.parent as? DialogWindowProvider))?.window
+    SideEffect {
+        window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window?.setDimAmount(DIM_AMOUNT)
+    }
+}
+
+/** How dark the dim behind the dialog is: as behind Android's own dialogs. */
+private const val DIM_AMOUNT = 0.6f
 
 /**
  * Asks before a widget tap triggers something set to ask first: a widget can't show a dialog, so
