@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -107,14 +108,22 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 class ConfigureActivity : ComponentActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    // The room the editor was opened for alone, if so; kept with appWidgetId across recreation.
+    private var editRoom: String? = null
     // The widget being edited, as saved when the editor started on it. Another widget starts over.
     private var opened by mutableStateOf<Opened?>(null)
     // A room's pencil, tapped while this editor was already open.
     private var roomRequest by mutableStateOf<RoomRequest?>(null)
+    // Whether the editor has edits that starting over would lose.
+    private var unsaved = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        appWidgetId = widgetId(intent)
+        // Recreated (rotated, or after the process was gone), it goes on with the widget and room it
+        // last had, which a later pencil may have changed from those of the intent it started with.
+        val restored = savedInstanceState?.getInt(KEY_WIDGET, AppWidgetManager.INVALID_APPWIDGET_ID)
+            ?.takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID }
+        appWidgetId = restored ?: widgetId(intent)
         // If the user backs out, the launcher must not add the widget.
         setResult(Activity.RESULT_CANCELED, resultIntent())
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -123,7 +132,7 @@ class ConfigureActivity : ComponentActivity() {
         }
 
         enableEdgeToEdge()
-        open(intent?.getStringExtra(EXTRA_EDIT_ROOM))
+        open(if (restored != null) savedInstanceState?.getString(KEY_ROOM) else intent?.getStringExtra(EXTRA_EDIT_ROOM))
         setContent {
             HassTilesTheme {
                 val serverFlow = remember { Settings.serverFlow(this@ConfigureActivity) }
@@ -133,11 +142,19 @@ class ConfigureActivity : ComponentActivity() {
                         ConfigureScreen(
                             server, widget.config, widget.room, roomRequest,
                             onSave = ::save, onSaveRoom = ::saveRoom, onCancelRoom = ::backToRoom,
+                            onUnsaved = { unsaved = it },
+                            onRoomRequestDone = ::roomRequestDone,
                         )
                     }
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_WIDGET, appWidgetId)
+        outState.putString(KEY_ROOM, editRoom)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -147,26 +164,58 @@ class ConfigureActivity : ComponentActivity() {
         val room = intent.getStringExtra(EXTRA_EDIT_ROOM)
         val current = opened
         when {
-            id != appWidgetId || current == null -> {
-                appWidgetId = id
-                setIntent(intent)
-                open(room)
-            }
+            // Another widget, while this one's list has unsaved edits: an editor of its own, over
+            // this one, so they aren't lost. Two widgets' editors never hold the same widget.
+            id != appWidgetId && current != null && current.room == null && unsaved -> startSeparate(id, room)
+            id != appWidgetId || current == null -> startOver(intent, id, room)
+            // Opened for a room alone: another room's pencil opens that one instead, and the
+            // widget's own "set up" its list.
+            current.room != null -> if (room != current.room) startOver(intent, id, room)
             // Just brought back, as it was.
             room == null -> Unit
-            // Opened for a room alone: another room's pencil opens that one instead.
-            current.room != null -> if (room != current.room) open(room)
             // The editor with its list: the room's editor opens in it, unsaved edits and all.
             else -> roomRequest = RoomRequest(room)
         }
     }
 
+    private fun startOver(intent: Intent, id: Int, room: String?) {
+        appWidgetId = id
+        setIntent(intent)
+        open(room)
+    }
+
+    /** Another editor, over this one in the app's task, for [id]; with [room], that room's alone. */
+    private fun startSeparate(id: Int, room: String?) {
+        startActivity(
+            Intent(this, ConfigureActivity::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .apply { room?.let { putExtra(EXTRA_EDIT_ROOM, it) } }
+        )
+    }
+
+    /**
+     * A room's pencil has been dealt with. A room not on the list here (removed among the unsaved
+     * edits) opens in an editor of its own, if it is still saved.
+     */
+    private fun roomRequestDone(missing: String?) {
+        roomRequest = null
+        missing ?: return
+        val id = appWidgetId
+        lifecycleScope.launch {
+            if (WidgetConfigStore.get(this@ConfigureActivity, id).items.any { it.isRoom && it.entityId == missing }) {
+                startSeparate(id, missing)
+            }
+        }
+    }
+
     /** Starts the editor on the widget as saved; with [room], in that room's editor alone. */
     private fun open(room: String?) {
+        editRoom = room
+        unsaved = false
+        roomRequest = null
         lifecycleScope.launch {
             val config = WidgetConfigStore.get(this@ConfigureActivity, appWidgetId)
             MdiIcons.ensureLoaded(this@ConfigureActivity)
-            roomRequest = null
             opened = Opened(config, room)
         }
     }
@@ -223,6 +272,8 @@ class ConfigureActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_EDIT_ROOM = "edit_room"
+        private const val KEY_WIDGET = "widget"
+        private const val KEY_ROOM = "room"
 
         private fun widgetId(intent: Intent?) =
             intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -257,6 +308,8 @@ private fun ConfigureScreen(
     onSave: (base: WidgetConfig, edited: WidgetConfig) -> Unit,
     onSaveRoom: (base: WidgetItem, edited: WidgetItem, alone: Boolean) -> Unit,
     onCancelRoom: (roomId: String, alone: Boolean) -> Unit,
+    onUnsaved: (Boolean) -> Unit,
+    onRoomRequestDone: (missing: String?) -> Unit,
 ) {
     var editingServer by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -278,7 +331,10 @@ private fun ConfigureScreen(
                     },
                     modifier = Modifier.padding(16.dp),
                 )
-                else -> EntityEditor(server, config, editRoom, roomRequest, onSave, onSaveRoom, onCancelRoom, onChangeServer = { editingServer = true })
+                else -> EntityEditor(
+                    server, config, editRoom, roomRequest, onSave, onSaveRoom, onCancelRoom, onUnsaved, onRoomRequestDone,
+                    onChangeServer = { editingServer = true },
+                )
             }
         }
     }
@@ -294,6 +350,8 @@ private fun EntityEditor(
     onSave: (base: WidgetConfig, edited: WidgetConfig) -> Unit,
     onSaveRoom: (base: WidgetItem, edited: WidgetItem, alone: Boolean) -> Unit,
     onCancelRoom: (roomId: String, alone: Boolean) -> Unit,
+    onUnsaved: (Boolean) -> Unit,
+    onRoomRequestDone: (missing: String?) -> Unit,
     onChangeServer: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -328,6 +386,12 @@ private fun EntityEditor(
             editingRoom = index
             fromSheet = true
         }
+        // Once: not again when this comes back (from the server form, say).
+        onRoomRequestDone(id.takeIf { index < 0 })
+    }
+    // Whether starting over would lose anything: edits to the list, or a dialog or room's editor open.
+    LaunchedEffect(Unit) {
+        snapshotFlow { edited() != base || editing != null || editingRoom != null }.collect(onUnsaved)
     }
 
     fun load() = scope.launch {

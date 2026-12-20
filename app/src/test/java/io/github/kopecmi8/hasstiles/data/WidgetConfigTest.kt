@@ -352,4 +352,16 @@ class WidgetConfigTest {
         val fromSheet = room.withMembers(room.members, mapOf("light.b" to MemberSettings(name = "Pásek")))
         assertEquals(room.withMembers(listOf("light.a"), emptyMap()), fromSheet.withEdits(room, fromEditor))
     }
+
+    @Test
+    fun `a member's settings put back to default don't undo a setting changed elsewhere`() {
+        val room = WidgetItem.room("Kuchyň", null, listOf("light.a"))
+            .let { it.withMembers(it.members, mapOf("light.a" to MemberSettings(name = "Strop"))) }
+        val fromEditor = room.withMembers(room.members, emptyMap())
+        val fromSheet = room.withMembers(room.members, mapOf("light.a" to MemberSettings(name = "Strop", roomSwitch = false)))
+        assertEquals(
+            room.withMembers(room.members, mapOf("light.a" to MemberSettings(roomSwitch = false))),
+            fromSheet.withEdits(room, fromEditor),
+        )
+    }
 }

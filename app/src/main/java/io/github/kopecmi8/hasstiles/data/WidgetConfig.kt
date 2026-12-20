@@ -101,8 +101,16 @@ data class WidgetItem(
      */
     fun withEdits(base: WidgetItem, edited: WidgetItem): WidgetItem {
         if (edited == base) return this
-        // A default room tile is saved as null; spelled out, its settings merge one by one too.
-        fun form(item: WidgetItem) = HaJson.encodeToJsonElement(item.copy(roomTile = item.tile))
+        // Defaults aren't saved: a default room tile is null, and a member with default settings
+        // has none. Spelled out (for every member any side has), their settings merge one by one
+        // too, and settings put back to default aren't taken as removed.
+        val everyMember = base.members + edited.members + members
+        fun form(item: WidgetItem) = HaJson.encodeToJsonElement(
+            item.copy(
+                roomTile = item.tile,
+                memberSettings = everyMember.associateWith { item.memberSettings[it] ?: MemberSettings() },
+            )
+        )
         val merged = mergeEdits(form(base), form(edited), form(this)) ?: return this
         val item = HaJson.decodeFromJsonElement<WidgetItem>(merged).let {
             it.copy(roomTile = it.roomTile?.takeUnless(RoomTile::isDefault))
