@@ -143,10 +143,6 @@
     <string name="server_home_other_instance">Saved without the home address: a different Home Assistant answered on this network than the one verified at setup, so the token didn\'t go to it. If you replaced your Home Assistant, enter its home address to set it up again.</string>
     <string name="server_token_lost">Paste the token again: for safety it isn\'t kept when the screen rotates.</string>
     <string name="configure_no_results">No results found for “%1$s”</string>
-    <string name="configure_saved_elsewhere_title">Changed elsewhere</string>
-    <string name="configure_saved_elsewhere_text">This widget was saved elsewhere since you opened it here, e.g. a room edited from its sheet. Saving these edits would replace that.</string>
-    <string name="configure_saved_elsewhere_load">Show the saved one</string>
-    <string name="configure_saved_elsewhere_replace">Save mine</string>
     <string name="state_heat_cool">Heat/Cool</string>
     <string name="state_preheating">Preheating</string>
     <string name="state_defrosting">Defrosting</string>

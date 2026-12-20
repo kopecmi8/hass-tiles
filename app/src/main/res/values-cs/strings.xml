@@ -144,10 +144,6 @@
     <string name="server_home_other_instance">Uloženo bez domácí adresy: v této síti odpověděl jiný Home Assistant než ten ověřený při nastavení, takže token k němu nešel. Pokud je to tvůj nový Home Assistant, zadej jeho domácí adresu a nastav ho znovu.</string>
     <string name="server_token_lost">Vlož token znovu: z bezpečnostních důvodů se při otočení displeje nepamatuje.</string>
     <string name="configure_no_results">Pro „%1$s“ jsem nic nenašel</string>
-    <string name="configure_saved_elsewhere_title">Změněno jinde</string>
-    <string name="configure_saved_elsewhere_text">Od otevření tady byl widget uložen jinde, třeba místnost upravená z jejího panelu. Uložení těchto úprav by to přepsalo.</string>
-    <string name="configure_saved_elsewhere_load">Ukázat uložené</string>
-    <string name="configure_saved_elsewhere_replace">Uložit moje</string>
     <string name="state_heat_cool">Topení/chlazení</string>
     <string name="state_preheating">Předehřívá</string>
     <string name="state_defrosting">Odmrazuje</string>
