@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -38,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,11 +66,14 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.data.int
 import io.github.kopecmi8.hasstiles.data.intList
 import io.github.kopecmi8.hasstiles.data.string
+import io.github.kopecmi8.hasstiles.ha.HaRegistry
+import io.github.kopecmi8.hasstiles.ha.VacuumAreas
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import java.util.Locale
 import kotlin.math.abs
@@ -80,6 +85,7 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
@@ -536,11 +542,13 @@ private object VacuumFeature {
     const val CLEAN_SPOT = 1024
     const val STATE = 4096
     const val START = 8192
+    const val CLEAN_AREA = 16384
 }
 
 /**
  * Like Home Assistant's vacuum dialog: the status with the battery, a row of commands the vacuum
- * supports (start / pause, stop, return home, locate, spot clean) and its fan speeds.
+ * supports (start / pause, stop, return home, locate, spot clean), its fan speeds and the areas it
+ * can clean.
  */
 @Composable
 fun VacuumControl(s: EntityState, call: Call) {
@@ -658,6 +666,93 @@ fun VacuumControl(s: EntityState, call: Call) {
                     onClick = { call("vacuum", "set_fan_speed", buildJsonObject { put("fan_speed", speed) }) },
                     label = { Text(speedLabel(speed)) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = color.copy(alpha = 0.2f)),
+                )
+            }
+        }
+    }
+    if (has(VacuumFeature.CLEAN_AREA)) {
+        Spacer(Modifier.height(20.dp))
+        VacuumAreasSection(s.entityId, enabled = !unavailable, color = color, call = call)
+    }
+}
+
+/** The data for `vacuum.clean_area`: the areas in the order picked, which HA passes on to the vacuum. */
+internal fun cleanAreaData(areaIds: List<String>): JsonObject = buildJsonObject {
+    putJsonArray("cleaning_area_id") { areaIds.forEach { add(JsonPrimitive(it)) } }
+}
+
+/**
+ * Cleaning by area, as in Home Assistant's "Clean areas" view: the areas the vacuum's segments are
+ * matched to in HA, picked in the order to clean them, and a button that sends it off. The areas
+ * come from the registries when the sheet opens; until then only the heading shows.
+ */
+@Composable
+private fun VacuumAreasSection(entityId: String, enabled: Boolean, color: Color, call: Call) {
+    val context = LocalContext.current
+    // null while loading; failed when HA couldn't be asked.
+    var areas by remember(entityId) { mutableStateOf<VacuumAreas?>(null) }
+    var failed by remember(entityId) { mutableStateOf(false) }
+    LaunchedEffect(entityId) {
+        val result = HaRegistry.vacuumAreas(Settings.server(context), entityId)
+        if (result == null) failed = true else areas = result
+    }
+    val picked = remember(entityId) { mutableStateListOf<String>() }
+
+    Text(stringResource(R.string.control_clean_areas), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(8.dp))
+    val loaded = areas
+    val hint = MaterialTheme.typography.bodySmall
+    val hintColor = MaterialTheme.colorScheme.onSurfaceVariant
+    when {
+        failed -> Text(stringResource(R.string.control_clean_areas_failed), style = hint, color = hintColor)
+        loaded == null -> Unit
+        !loaded.configured || loaded.mapped.isEmpty() ->
+            Text(stringResource(R.string.control_clean_areas_not_set_up), style = hint, color = hintColor)
+        else -> {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                loaded.mapped.forEach { area ->
+                    val order = picked.indexOf(area.id)
+                    FilterChip(
+                        selected = order >= 0,
+                        enabled = enabled,
+                        onClick = { if (order >= 0) picked.remove(area.id) else picked.add(area.id) },
+                        label = { Text(area.name) },
+                        leadingIcon = {
+                            if (order >= 0) {
+                                // The order it will be cleaned in, as HA's view numbers them.
+                                Box(
+                                    Modifier.size(18.dp).clip(CircleShape).background(color),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("${order + 1}", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                                }
+                            } else {
+                                MdiIcon(area.icon ?: "texture-box", null, size = 18.dp)
+                            }
+                        },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = color.copy(alpha = 0.2f)),
+                    )
+                }
+            }
+            if (loaded.mapped.size > 1) {
+                Text(stringResource(R.string.control_clean_areas_order), style = hint, color = hintColor)
+            }
+            Spacer(Modifier.height(8.dp))
+            FilledTonalButton(
+                onClick = {
+                    call("vacuum", "clean_area", cleanAreaData(picked.toList()))
+                    picked.clear()
+                },
+                enabled = enabled && picked.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = color.copy(alpha = 0.16f),
+                    contentColor = color,
+                ),
+            ) {
+                Text(
+                    if (picked.isEmpty()) stringResource(R.string.control_clean_selected_none)
+                    else stringResource(R.string.control_clean_selected, picked.size)
                 )
             }
         }

@@ -47,12 +47,15 @@ data class Registry(val entities: Map<String, RegistryInfo>, val areas: List<Are
     fun entitiesIn(areaId: String): List<String> = entities.filterValues { it.areaId == areaId }.keys.toList()
 }
 
+/**
+ * The areas a vacuum can clean ([VacuumAreas.mapped]), in the order Home Assistant lists areas.
+ * [configured] is false when the vacuum supports cleaning by area but nobody has matched its
+ * segments to areas in Home Assistant yet: there is nothing to pick then.
+ */
+data class VacuumAreas(val mapped: List<Area>, val configured: Boolean)
+
 object HaRegistry {
     private const val TAG = "HaRegistry"
-
-    private const val ENTITIES = 1
-    private const val DEVICES = 2
-    private const val AREAS = 3
 
     /**
      * Reads the registries over the WebSocket API: entities (`config/entity_registry/list_for_display`),
@@ -60,7 +63,45 @@ object HaRegistry {
      * be read; callers then do without. Devices and areas are only for rooms, so without them there
      * are just no areas.
      */
-    suspend fun load(server: ServerSettings): Registry? = withTimeoutOrNull(10_000) {
+    suspend fun load(server: ServerSettings): Registry? {
+        val results = ask(
+            server,
+            listOf("config/entity_registry/list_for_display", "config/device_registry/list", "config/area_registry/list")
+                .map { type -> buildJsonObject { put("type", type) } },
+        ) ?: return null
+        val (entities, devices, areas) = results
+        return (entities as? JsonObject)?.let { parse(it, devices as? JsonArray, areas as? JsonArray) }?.also { registry ->
+            val infos = registry.entities.values
+            Log.i(TAG, "Registry: ${infos.size} entities, ${infos.count { it.secondary }} config, diagnostic or hidden, ${registry.areas.size} areas")
+        }
+    }
+
+    /**
+     * The areas [entityId], a vacuum, can clean: its entity registry entry (`config/entity_registry/get`,
+     * open to non-admin users too) keeps which of its segments are in which area, under
+     * `options.vacuum.area_mapping`, and the area registry has their names. Null if the areas
+     * can't be read. A vacuum missing from the entity registry has no mapping.
+     */
+    suspend fun vacuumAreas(server: ServerSettings, entityId: String): VacuumAreas? {
+        val results = ask(
+            server,
+            listOf(
+                buildJsonObject {
+                    put("type", "config/entity_registry/get")
+                    put("entity_id", entityId)
+                },
+                buildJsonObject { put("type", "config/area_registry/list") },
+            ),
+        ) ?: return null
+        val (entry, areas) = results
+        return parseVacuumAreas(entry as? JsonObject ?: JsonObject(emptyMap()), areas as? JsonArray ?: return null)
+    }
+
+    /**
+     * Sends [commands] over a WebSocket of its own and returns their results in the same order, an
+     * error answer as null. Null when the connection or the login fails, or it takes over 10 s.
+     */
+    private suspend fun ask(server: ServerSettings, commands: List<JsonObject>): List<JsonElement?>? = withTimeoutOrNull(10_000) {
         if (server.tokenRejected) return@withTimeoutOrNull null
         val baseUrl = runCatching { HaEndpoint.resolve(server) }.getOrNull() ?: return@withTimeoutOrNull null
         val results = mutableMapOf<Int, JsonElement?>()
@@ -73,17 +114,8 @@ object HaRegistry {
                         put("type", "auth")
                         put("access_token", server.token)
                     }.toString())
-                    "auth_ok" -> {
-                        mapOf(
-                            ENTITIES to "config/entity_registry/list_for_display",
-                            DEVICES to "config/device_registry/list",
-                            AREAS to "config/area_registry/list",
-                        ).forEach { (id, type) ->
-                            webSocket.send(buildJsonObject {
-                                put("id", id)
-                                put("type", type)
-                            }.toString())
-                        }
+                    "auth_ok" -> commands.forEachIndexed { index, command ->
+                        webSocket.send(JsonObject(command + ("id" to JsonPrimitive(index + 1))).toString())
                     }
                     "auth_invalid" -> {
                         TokenRejection.report(server)
@@ -95,7 +127,7 @@ object HaRegistry {
                         val ok = (msg["success"] as? JsonPrimitive)?.booleanOrNull == true
                         synchronized(results) {
                             results[id] = if (ok) msg["result"] else null
-                            if (results.size == 3) done.complete(true)
+                            if (results.size == commands.size) done.complete(true)
                         }
                     }
                 }
@@ -112,17 +144,24 @@ object HaRegistry {
         }
         val socket = HaHttp.client.newWebSocket(Request.Builder().url(webSocketUrl(baseUrl)).build(), listener)
         try {
-            done.await()
-            val (entities, devices, areas) = synchronized(results) {
-                Triple(results[ENTITIES] as? JsonObject, results[DEVICES] as? JsonArray, results[AREAS] as? JsonArray)
-            }
-            entities?.let { parse(it, devices, areas) }?.also { registry ->
-                val infos = registry.entities.values
-                Log.i(TAG, "Registry: ${infos.size} entities, ${infos.count { it.secondary }} config, diagnostic or hidden, ${registry.areas.size} areas")
-            }
+            if (!done.await()) return@withTimeoutOrNull null
+            synchronized(results) { commands.indices.map { results[it + 1] } }
         } finally {
             socket.close(1000, null)
         }
+    }
+
+    /**
+     * [entry] is the vacuum's extended registry entry: {"options": {"vacuum": {"area_mapping":
+     * {area_id: [segment ids], ...}}}}. Areas mapped to no segment, or since removed from Home
+     * Assistant, are left out.
+     */
+    internal fun parseVacuumAreas(entry: JsonObject, areas: JsonArray): VacuumAreas {
+        val mapping = ((entry["options"] as? JsonObject)?.get("vacuum") as? JsonObject)?.get("area_mapping") as? JsonObject
+            ?: return VacuumAreas(emptyList(), configured = false)
+        val withSegments = mapping.filterValues { (it as? JsonArray)?.isNotEmpty() == true }.keys
+        val all = parseAreas(areas)
+        return VacuumAreas(all.filter { it.id in withSegments }, configured = true)
     }
 
     /**
@@ -147,17 +186,18 @@ object HaRegistry {
             val area = entity.string("ai") ?: entity.string("di")?.let(deviceAreas::get)
             id to RegistryInfo(category, hidden, area)
         }.toMap()
-        val areaList = areas.orEmpty().mapNotNull { element ->
-            val area = element as? JsonObject ?: return@mapNotNull null
-            val id = area.string("area_id") ?: return@mapNotNull null
-            Area(
-                id,
-                area.string("name") ?: id,
-                area.string("icon")?.takeIf { it.startsWith("mdi:") },
-                temperatureSensor = area.string("temperature_entity_id"),
-                humiditySensor = area.string("humidity_entity_id"),
-            )
-        }
-        return Registry(infos, areaList)
+        return Registry(infos, parseAreas(areas))
+    }
+
+    private fun parseAreas(areas: JsonArray?): List<Area> = areas.orEmpty().mapNotNull { element ->
+        val area = element as? JsonObject ?: return@mapNotNull null
+        val id = area.string("area_id") ?: return@mapNotNull null
+        Area(
+            id,
+            area.string("name") ?: id,
+            area.string("icon")?.takeIf { it.startsWith("mdi:") },
+            temperatureSensor = area.string("temperature_entity_id"),
+            humiditySensor = area.string("humidity_entity_id"),
+        )
     }
 }

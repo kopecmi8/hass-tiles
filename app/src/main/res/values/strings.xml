@@ -183,6 +183,12 @@
     <string name="control_locate">Locate</string>
     <string name="control_clean_spot">Clean spot</string>
     <string name="control_fan_speed">Fan speed</string>
+    <string name="control_clean_areas">Clean areas</string>
+    <string name="control_clean_areas_order">Areas are cleaned in the order you pick them, if the vacuum supports it.</string>
+    <string name="control_clean_areas_not_set_up">Match the vacuum\'s rooms to areas first, in its settings in Home Assistant.</string>
+    <string name="control_clean_areas_failed">Couldn\'t load the areas from Home Assistant.</string>
+    <string name="control_clean_selected_none">Pick areas to clean</string>
+    <string name="control_clean_selected">Clean selected (%1$d)</string>
 
     <!-- Home Assistant rejected the token (deleted or revoked) -->
     <string name="widget_token_rejected">Token invalid or revoked</string>
