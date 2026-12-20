@@ -1,0 +1,3 @@
+• Vysavač: úklid podle oblastí. S Home Assistantem 2026.3 a novějším a podporovaným vysavačem vybereš v jeho ovládání oblasti a spustíš jejich úklid.
+• Nastavení místnosti změněné z jejího panelu už nepřepíše nastavení otevřené v aplikaci.
+• Uložení místnosti ji uloží hned a neuložené nastavení přežije otočení telefonu.

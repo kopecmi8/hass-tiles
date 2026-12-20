@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.2
+
+- **Vacuum: clean by area.** A vacuum that supports Home Assistant's clean by area (HA 2026.3 or later, e.g. Roborock, Ecovacs, Matter, Valetudo) shows its areas in its controls: pick one or more and tap **Clean selected**. The vacuum's segments have to be matched to areas once in its Home Assistant settings.
+- **Room settings are no longer lost.** Editing a room from its panel (the pencil) while the widget's settings were open in the app could be overwritten when those settings were saved. Saving now keeps changes made elsewhere, and open settings show them straight away.
+- Saving a room saves it at once, and unsaved changes in the widget's settings survive rotating the phone.
+
 ## v0.3.1
 
 - **Room tile settings**: choose the temperature and humidity sensor the tile shows (automatic, any sensor from Home Assistant, or none) and whether it counts the lights that are on. The room's icon can switch its lights, run a scene or script, or do nothing, and tapping the tile can open the room or do the same as the icon. Filling a room in from an area takes the area's temperature and humidity sensors.
