@@ -69,4 +69,64 @@ class HaRegistryTest {
         assertEquals(emptyList<Area>(), registry.areas)
         assertEquals(listOf("switch.hidden"), registry.entitiesIn("living"))
     }
+
+    private val homeAreas = arr(
+        """[{"area_id":"hallway","name":"Hallway","icon":null},
+            {"area_id":"kitchen","name":"Kitchen","icon":"mdi:stove"},
+            {"area_id":"living","name":"Living room","icon":"mdi:sofa"},
+            {"area_id":"bedroom","name":"Bedroom","icon":null}]"""
+    )
+
+    @Test
+    fun `a vacuum cleans the areas its segments are mapped to, in HA's area order`() {
+        val entry = obj(
+            """{"entity_id":"vacuum.robert","options":{"conversation":{"should_expose":true},
+                "vacuum":{"area_mapping":{"living":["1"],"bedroom":["3","4"],"kitchen":["2"],"hallway":[]},
+                "last_seen_segments":[{"id":"1","name":"Living"}]}}}"""
+        )
+        val areas = HaRegistry.parseVacuumAreas(entry, homeAreas)
+        assertTrue(areas.configured)
+        // The hallway has no segment, so the vacuum can't clean it.
+        assertEquals(listOf("kitchen", "living", "bedroom"), areas.mapped.map { it.id })
+        assertEquals("mdi:stove", areas.mapped.first().icon)
+    }
+
+    @Test
+    fun `an area mapped but since removed from HA is left out`() {
+        val entry = obj("""{"options":{"vacuum":{"area_mapping":{"garage":["9"],"kitchen":["2"]}}}}""")
+        assertEquals(listOf("kitchen"), HaRegistry.parseVacuumAreas(entry, homeAreas).mapped.map { it.id })
+    }
+
+    @Test
+    fun `a vacuum without an area mapping is not set up yet`() {
+        val notMapped = HaRegistry.parseVacuumAreas(obj("""{"options":{"conversation":{}}}"""), homeAreas)
+        assertEquals(VacuumAreas(emptyList(), configured = false), notMapped)
+        // Not in the entity registry at all: the same.
+        assertEquals(notMapped, HaRegistry.parseVacuumAreas(obj("{}"), homeAreas))
+    }
+
+    @Test
+    fun `an empty mapping, or segments that aren't a list, leave nothing to clean`() {
+        val empty = HaRegistry.parseVacuumAreas(obj("""{"options":{"vacuum":{"area_mapping":{}}}}"""), homeAreas)
+        assertEquals(VacuumAreas(emptyList(), configured = true), empty)
+        val odd = HaRegistry.parseVacuumAreas(obj("""{"options":{"vacuum":{"area_mapping":{"kitchen":"2","living":["1"]}}}}"""), homeAreas)
+        assertEquals(listOf("living"), odd.mapped.map { it.id })
+    }
+
+    @Test
+    fun `only a vacuum HA doesn't know counts as not mapped, other errors as not read`() {
+        val areas = Answer(homeAreas)
+        assertEquals(
+            VacuumAreas(emptyList(), configured = false),
+            HaRegistry.vacuumAreasFrom(Answer(null, "not_found"), areas),
+        )
+        assertEquals(null, HaRegistry.vacuumAreasFrom(Answer(null, "unknown_error"), areas))
+        // The connection dropped before the answer came.
+        assertEquals(null, HaRegistry.vacuumAreasFrom(null, areas))
+        assertEquals(null, HaRegistry.vacuumAreasFrom(Answer(obj("""{"options":{}}""")), null))
+        assertEquals(
+            listOf("kitchen"),
+            HaRegistry.vacuumAreasFrom(Answer(obj("""{"options":{"vacuum":{"area_mapping":{"kitchen":["2"]}}}}""")), areas)?.mapped?.map { it.id },
+        )
+    }
 }
