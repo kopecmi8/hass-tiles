@@ -321,4 +321,35 @@ class WidgetConfigTest {
         val edited = WidgetConfig(title = "New", items = listOf(WidgetItem("light.hall"), kitchen))
         assertEquals(edited, WidgetConfig().withEdits(base = WidgetConfig(), edited = edited))
     }
+
+    @Test
+    fun `members' own settings merge member by member`() {
+        // The editor renamed light.b; the sheet meanwhile added light.c with a name of its own.
+        val room = WidgetItem.room("Kuchyň", null, listOf("light.a", "light.b"))
+        val fromEditor = room.withMembers(room.members, mapOf("light.b" to MemberSettings(name = "Pásek")))
+        val fromSheet = room.withMembers(listOf("light.a", "light.b", "light.c"), mapOf("light.c" to MemberSettings(name = "Lampa")))
+        assertEquals(
+            room.withMembers(
+                listOf("light.a", "light.b", "light.c"),
+                mapOf("light.b" to MemberSettings(name = "Pásek"), "light.c" to MemberSettings(name = "Lampa")),
+            ),
+            fromSheet.withEdits(room, fromEditor),
+        )
+    }
+
+    @Test
+    fun `the room tile's settings merge one by one`() {
+        val room = WidgetItem.room("Kuchyň", null, listOf("light.a"))
+        val fromEditor = room.copy(roomTile = RoomTile(temperature = "sensor.t"))
+        val fromSheet = room.copy(roomTile = RoomTile(showLights = false))
+        assertEquals(RoomTile(temperature = "sensor.t", showLights = false), fromSheet.withEdits(room, fromEditor).roomTile)
+    }
+
+    @Test
+    fun `a member removed in the editor leaves no settings behind`() {
+        val room = WidgetItem.room("Kuchyň", null, listOf("light.a", "light.b"))
+        val fromEditor = room.withMembers(listOf("light.a"), emptyMap())
+        val fromSheet = room.withMembers(room.members, mapOf("light.b" to MemberSettings(name = "Pásek")))
+        assertEquals(room.withMembers(listOf("light.a"), emptyMap()), fromSheet.withEdits(room, fromEditor))
+    }
 }

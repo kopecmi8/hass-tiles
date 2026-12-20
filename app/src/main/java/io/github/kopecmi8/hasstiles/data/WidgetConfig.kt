@@ -13,11 +13,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
-import kotlinx.serialization.json.jsonObject
 import java.util.UUID
 
 @Serializable
@@ -95,20 +94,21 @@ data class WidgetItem(
 
     /**
      * The edits an editor made to this item, from [base] to [edited], applied to this item as saved
-     * now: each setting (style, name, icon, tap, members, ...) the editor changed is as it has it, the
-     * rest as saved, e.g. a room the editor made a chip keeps the members its sheet gave it meanwhile.
-     * Goes by the saved form, so a setting added later is merged too.
+     * now: each setting the editor changed is as it has it, the rest as saved, down to a room
+     * member's own settings and the room tile's; e.g. a room made a chip in the editor keeps the
+     * members its sheet gave it meanwhile, with their names. Goes by the saved form, so a setting
+     * added later is merged too.
      */
     fun withEdits(base: WidgetItem, edited: WidgetItem): WidgetItem {
         if (edited == base) return this
-        val was = HaJson.encodeToJsonElement(base).jsonObject
-        val wants = HaJson.encodeToJsonElement(edited).jsonObject
-        val now = HaJson.encodeToJsonElement(this).jsonObject
-        val merged = JsonObject((now.keys + wants.keys).associateWith { key ->
-            val mine = wants[key] ?: JsonNull
-            if (mine != (was[key] ?: JsonNull)) mine else now[key] ?: JsonNull
-        })
-        return HaJson.decodeFromJsonElement(merged)
+        // A default room tile is saved as null; spelled out, its settings merge one by one too.
+        fun form(item: WidgetItem) = HaJson.encodeToJsonElement(item.copy(roomTile = item.tile))
+        val merged = mergeEdits(form(base), form(edited), form(this)) ?: return this
+        val item = HaJson.decodeFromJsonElement<WidgetItem>(merged).let {
+            it.copy(roomTile = it.roomTile?.takeUnless(RoomTile::isDefault))
+        }
+        // Settings only for members: one the editor removed may have got settings meanwhile.
+        return if (item.isRoom) item.withMembers(item.members, item.memberSettings) else item
     }
 
     companion object {
@@ -240,6 +240,20 @@ data class WidgetConfig(
             items = result,
         )
     }
+}
+
+/**
+ * Three-way merge of saved forms: what changed from [was] to [wants] wins over [now]; the rest is
+ * as [now] has it. Objects on all three sides (a room tile, members' settings) are merged key by
+ * key, so a key one side added or removed stays so; anything else is taken whole.
+ */
+private fun mergeEdits(was: JsonElement?, wants: JsonElement?, now: JsonElement?): JsonElement? = when {
+    wants == was -> now
+    wants is JsonObject && was is JsonObject && now is JsonObject ->
+        JsonObject((was.keys + wants.keys + now.keys).mapNotNull { key ->
+            mergeEdits(was[key], wants[key], now[key])?.let { key to it }
+        }.toMap())
+    else -> wants
 }
 
 /** The DataStore file and key names are what an update finds saved: never rename them. */
