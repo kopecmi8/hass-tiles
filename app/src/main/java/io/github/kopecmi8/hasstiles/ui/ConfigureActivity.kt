@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,6 +80,7 @@ import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.HaFailure
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.HaRestClient
@@ -124,6 +126,7 @@ class ConfigureActivity : ComponentActivity() {
                     ConfigureScreen(
                         server, editor,
                         onSave = ::save, onSaveRoom = ::saveRoom, onSaveRoomToList = ::saveRoomToList, onCancelRoom = ::backToRoom,
+                        onAreasLoaded = model::updateAreas,
                     )
                 }
             }
@@ -197,6 +200,7 @@ private fun ConfigureScreen(
     onSaveRoom: () -> Unit,
     onSaveRoomToList: () -> Unit,
     onCancelRoom: () -> Unit,
+    onAreasLoaded: (List<Area>) -> Unit,
 ) {
     var editingServer by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -218,7 +222,10 @@ private fun ConfigureScreen(
                     },
                     modifier = Modifier.padding(16.dp),
                 )
-                else -> EntityEditor(server, editor, onSave, onSaveRoom, onSaveRoomToList, onCancelRoom, onChangeServer = { editingServer = true })
+                else -> EntityEditor(
+                    server, editor, onSave, onSaveRoom, onSaveRoomToList, onCancelRoom, onAreasLoaded,
+                    onChangeServer = { editingServer = true },
+                )
             }
         }
     }
@@ -233,6 +240,7 @@ private fun EntityEditor(
     onSaveRoom: () -> Unit,
     onSaveRoomToList: () -> Unit,
     onCancelRoom: () -> Unit,
+    onAreasLoaded: (List<Area>) -> Unit,
     onChangeServer: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -245,7 +253,8 @@ private fun EntityEditor(
     var registry by remember { mutableStateOf(Registry(emptyMap())) }
     var query by remember { mutableStateOf("") }
     // The entity whose dialog is open.
-    var editing by remember { mutableStateOf<String?>(null) }
+    // Saved, so an item's dialog stays open when the screen is rotated.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val states by StateRepository.states.collectAsState()
     val scope = rememberCoroutineScope()
 
@@ -256,7 +265,10 @@ private fun EntityEditor(
             StateRepository.upsertAll(list)
             all = list
             // Optional: without it, entities are just ordered by domain.
-            HaRegistry.load(server)?.let { registry = it }
+            HaRegistry.load(server)?.let { loaded ->
+                registry = loaded
+                onAreasLoaded(loaded.areas)
+            }
         } catch (e: Exception) {
             loadError = when (TokenRules.of(e)) {
                 HaFailure.TOKEN_REJECTED -> resources.getString(R.string.error_token_rejected_saved)

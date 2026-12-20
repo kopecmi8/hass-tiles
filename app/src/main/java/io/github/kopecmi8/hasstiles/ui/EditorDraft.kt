@@ -130,23 +130,38 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
     /** Its id: a new room gets one now, so it keeps it through every edit. */
     private val id: String = edited?.entityId ?: WidgetItem.room("", null, emptyList()).entityId
 
-    /** The name and icon as typed; saved trimmed, and a blank icon as none. */
+    /**
+     * The name and the room's own icon as typed; saved trimmed. A blank icon is the default: the
+     * area's icon for a room from an area, saved as its icon too ([WidgetItem.followsArea]).
+     */
     var name by mutableStateOf(edited?.name.orEmpty())
-    var icon by mutableStateOf(edited?.icon.orEmpty())
+    var icon by mutableStateOf(edited?.ownIcon.orEmpty())
     val members = mutableStateListOf(*edited?.members.orEmpty().toTypedArray())
     val settings = mutableStateMapOf<String, MemberSettings>().apply { putAll(edited?.memberSettings.orEmpty()) }
     var tile by mutableStateOf(edited?.tile ?: RoomTile())
     var tap by mutableStateOf(edited?.tapMode ?: TapMode.CONTROLS)
 
+    /** The Home Assistant area it was filled in from, and that area's icon as last read. */
+    var areaId by mutableStateOf(edited?.areaId)
+    var areaIcon by mutableStateOf(edited?.areaIcon)
+
     /** The room as it would be saved now, but for its name being required. */
     fun edited(): WidgetItem {
         val room = (base ?: WidgetItem(id))
-            .copy(entityId = id, name = name.trim(), icon = icon.trim().ifBlank { null }, roomTile = tile.takeUnless { it.isDefault })
+            .copy(
+                entityId = id,
+                name = name.trim(),
+                icon = icon.trim().ifBlank { null } ?: areaIcon.takeIf { areaId != null },
+                iconFromArea = icon.isBlank() && areaId != null,
+                roomTile = tile.takeUnless { it.isDefault },
+                areaId = areaId,
+                areaIcon = areaIcon.takeIf { areaId != null },
+            )
             .withMembers(members.toList(), settings)
         return room.withTap(tap, hasQuickAction(room))
     }
 
-    val hasEdits: Boolean get() = base?.let { edited() != it } ?: true
+    val hasEdits: Boolean get() = base?.let { edited() != it.withAreaIconSaved() } ?: true
 
     /**
      * Puts the edits from a member's dialog, from [before] (its settings as the dialog got them) to
@@ -174,7 +189,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         val rebased = now.withEdits(was, edited)
         base = now
         if (rebased.name.orEmpty() != edited.name.orEmpty()) name = rebased.name.orEmpty()
-        if (rebased.icon != edited.icon) icon = rebased.icon.orEmpty()
+        if (rebased.ownIcon != edited.ownIcon) icon = rebased.ownIcon.orEmpty()
         if (rebased.members != edited.members) {
             members.clear()
             members.addAll(rebased.members)
@@ -185,5 +200,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         }
         if (rebased.tile != edited.tile) tile = rebased.tile
         if (rebased.tapMode != edited.tapMode) tap = rebased.tapMode
+        if (rebased.areaId != edited.areaId) areaId = rebased.areaId
+        if (rebased.areaIcon != edited.areaIcon) areaIcon = rebased.areaIcon
     }
 }

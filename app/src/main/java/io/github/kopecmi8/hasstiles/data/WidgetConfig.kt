@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidgetReceiver
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -61,7 +62,10 @@ internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
  * tile sums them up, and tapping it, chip or tile, opens a sheet with just those. [memberSettings]
  * holds a member's own name, icon and tap, for the members that have any. [roomTile] says what the
  * room's tile shows and what its icon does; null, as for a room saved before it existed, is the
- * default. [confirm] is whether triggering the entity asks first ([confirmFor]).
+ * default. [confirm] is whether triggering the entity asks first ([confirmFor]). [areaId] is the
+ * Home Assistant area the room was filled in from, and [areaIcon] that area's icon as last read. A
+ * room that shows its area's icon ([followsArea], marked by [iconFromArea]) has it in [icon] too,
+ * kept up to date: a version that doesn't know areas, or drops them when it saves, still shows it.
  */
 @Serializable
 data class WidgetItem(
@@ -74,8 +78,28 @@ data class WidgetItem(
     val members: List<String> = emptyList(),
     val memberSettings: Map<String, MemberSettings> = emptyMap(),
     val roomTile: RoomTile? = null,
+    val areaId: String? = null,
+    val areaIcon: String? = null,
+    val iconFromArea: Boolean = false,
 ) {
     val isRoom: Boolean get() = entityId.startsWith(ROOM_PREFIX)
+
+    /**
+     * Whether this room shows its area's icon, following it as it changes in HA: no icon of its own.
+     * Marked as such, not told by its icon being the area's: one picked for the room itself can be
+     * the same. A room from an area saved without its icon (by a build before it was kept) has none.
+     */
+    val followsArea: Boolean get() = areaId != null && (icon == null || iconFromArea)
+
+    /** The icon picked for this item itself; null when it shows its area's, or the default. */
+    val ownIcon: String? get() = icon.takeUnless { followsArea }
+
+    /** This item as saved now: a room that shows its area's icon has it as its icon, marked so. */
+    internal fun withAreaIconSaved(): WidgetItem = when {
+        followsArea -> if (icon == areaIcon && iconFromArea) this else copy(icon = areaIcon, iconFromArea = true)
+        iconFromArea -> copy(iconFromArea = false)
+        else -> this
+    }
 
     /** A room's tile settings, the default ones if it has none. */
     val tile: RoomTile get() = roomTile ?: RoomTile()
@@ -159,6 +183,11 @@ data class WidgetItem(
      */
     fun withEdits(base: WidgetItem, edited: WidgetItem): WidgetItem {
         if (edited == base) return this
+        // A room showing its area's icon may have it saved in its icon or not (a build before that
+        // was kept); compared alike, only a real change of icon counts as one.
+        @Suppress("NAME_SHADOWING") val base = base.withAreaIconSaved()
+        @Suppress("NAME_SHADOWING") val edited = edited.withAreaIconSaved()
+        if (edited == base) return this
         // Defaults aren't saved: a default room tile is null, and a member with default settings
         // has none. Spelled out (for every member any side has), their settings merge one by one
         // too, and settings put back to default aren't taken as removed.
@@ -172,9 +201,47 @@ data class WidgetItem(
         val merged = mergeEdits(form(base), form(edited), form(this)) ?: return this
         val item = HaJson.decodeFromJsonElement<WidgetItem>(merged).let {
             it.copy(roomTile = it.roomTile?.takeUnless(RoomTile::isDefault))
-        }
+        }.let { it.withAreaEdits(base, edited) }
         // Settings only for members: one the editor removed may have got settings meanwhile.
         return if (item.isRoom) item.withMembers(item.members, item.memberSettings) else item
+    }
+
+    /**
+     * A room's area, its icon and whether the room shows it go together, so the field-by-field merge
+     * of [withEdits] is put right here: a room the editor set to show its area's icon (filled in from
+     * an area, or back to the default) shows that area's icon as last read, not an icon saved
+     * meanwhile for another area or for the room itself; one filled in from another area takes
+     * that area's icon; one given its own icon here has that one, even when it is the area's.
+     */
+    private fun withAreaEdits(base: WidgetItem, edited: WidgetItem): WidgetItem {
+        val areaChanged = edited.areaId != base.areaId
+        val followChanged = edited.followsArea != base.followsArea
+        if (!areaChanged && !followChanged) return this
+        val areaIcon = if (areaChanged) edited.areaIcon else areaIcon
+        return if (edited.followsArea) {
+            copy(areaId = edited.areaId, areaIcon = areaIcon, icon = areaIcon, iconFromArea = true)
+        } else {
+            // Its own icon picked here, which may be the area's icon as it was: that one.
+            copy(areaIcon = areaIcon, iconFromArea = false, icon = if (followChanged) edited.icon else icon)
+        }
+    }
+
+    /**
+     * This room with its area's icon as [areas] (Home Assistant's, now) have it; one whose area
+     * isn't there keeps the icon it had. A room saved before rooms kept their area is linked to the
+     * area it has the name of and, if it has one, the icon of (filled in from an area, it copied
+     * the area's icon, or had none when the area had none): it then shows the area's icon, so it
+     * follows HA. The icon stays saved in [icon] either way, for versions that don't know areas.
+     */
+    fun withAreas(areas: List<Area>): WidgetItem {
+        if (!isRoom) return this
+        if (areaId != null) {
+            val area = areas.firstOrNull { it.id == areaId } ?: return this
+            val updated = copy(areaIcon = area.icon).let { if (followsArea) it.withAreaIconSaved() else it }
+            return if (updated == this) this else updated
+        }
+        val area = areas.firstOrNull { it.name == name && (icon == null || it.icon == icon) } ?: return this
+        return copy(areaId = area.id, areaIcon = area.icon, icon = area.icon, iconFromArea = true)
     }
 
     companion object {
@@ -320,6 +387,9 @@ data class WidgetConfig(
             items = result,
         )
     }
+
+    /** These settings with every room's area as [areas] have it now; see [WidgetItem.withAreas]. */
+    fun withAreas(areas: List<Area>): WidgetConfig = copy(items = items.map { it.withAreas(areas) })
 }
 
 /**
@@ -388,6 +458,26 @@ object WidgetConfigStore {
             val raw = prefs[key(appWidgetId)] ?: return@edit
             prefs[key(appWidgetId)] = encode(decode(raw).withItemEdits(base, edited))
         }
+    }
+
+    /**
+     * Gives the rooms on every widget their area's icon as [areas], Home Assistant's now, have it
+     * ([WidgetConfig.withAreas]). Returns whether any changed.
+     */
+    suspend fun updateAreas(context: Context, areas: List<Area>): Boolean {
+        var changed = false
+        context.applicationContext.widgetStore.edit { prefs ->
+            prefs.asMap().keys.filter { it.name.startsWith(PREFIX) }.forEach { k ->
+                val key = stringPreferencesKey(k.name)
+                val config = decode(prefs[key])
+                val updated = config.withAreas(areas)
+                if (updated != config) {
+                    prefs[key] = encode(updated)
+                    changed = true
+                }
+            }
+        }
+        return changed
     }
 
     suspend fun delete(context: Context, appWidgetIds: IntArray) {

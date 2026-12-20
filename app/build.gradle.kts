@@ -7,9 +7,9 @@ plugins {
 }
 
 /**
- * Updates the Material Design Icons font (the same icon set Home Assistant uses for `mdi:` icons)
- * and its name -> codepoint table in src/main/assets/mdi, so widgets can draw any icon an entity is
- * configured with. Both files are committed, so builds need no network (F-Droid builds offline);
+ * Updates the Material Design Icons font (the same icon set Home Assistant uses for `mdi:` icons),
+ * its name -> codepoint table and each icon's aliases (for searching in the icon picker) in
+ * src/main/assets/mdi, so widgets can draw any icon an entity is configured with. The files are committed, so builds need no network (F-Droid builds offline);
  * run `./gradlew :app:updateMdi` after bumping `mdiFont` in libs.versions.toml.
  */
 abstract class UpdateMdiTask : DefaultTask() {
@@ -35,12 +35,27 @@ abstract class UpdateMdiTask : DefaultTask() {
         val lines = rule.findAll(css).map { "${it.groupValues[1]} ${it.groupValues[2]}" }.toList()
         check(lines.size > 1000) { "Could not parse MDI codepoints (found ${lines.size})" }
         dir.resolve("codepoints.txt").writeText(lines.joinToString("\n"))
+
+        // Other names for an icon ("couch" for sofa), from the SVG package of the same version:
+        // "name alias alias ..." for each icon that has any.
+        val names = lines.map { it.substringBefore(' ') }.toSet()
+        @Suppress("UNCHECKED_CAST")
+        val meta = groovy.json.JsonSlurper()
+            .parseText(URI("https://cdn.jsdelivr.net/npm/@mdi/svg@${version.get()}/meta.json").toURL().readText())
+            as List<Map<String, Any?>>
+        val aliases = meta.mapNotNull { icon ->
+            val name = icon["name"] as String
+            val other = (icon["aliases"] as List<*>).map { it as String }
+            if (name in names && other.isNotEmpty()) "$name ${other.joinToString(" ")}" else null
+        }
+        check(aliases.size > 1000) { "Could not parse MDI aliases (found ${aliases.size})" }
+        dir.resolve("aliases.txt").writeText(aliases.joinToString("\n"))
     }
 }
 
 tasks.register<UpdateMdiTask>("updateMdi") {
     group = "assets"
-    description = "Downloads the MDI font and codepoints into src/main/assets/mdi (committed)."
+    description = "Downloads the MDI font, codepoints and aliases into src/main/assets/mdi (committed)."
     version.set(libs.versions.mdiFont)
     outputDir.set(layout.projectDirectory.dir("src/main/assets/mdi"))
     outputs.upToDateWhen { false }

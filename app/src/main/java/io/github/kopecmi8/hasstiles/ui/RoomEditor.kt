@@ -38,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,16 +93,19 @@ internal fun RoomEditor(
     val settings = draft.settings
     var tile by draft::tile
     var tap by draft::tap
-    var editingMember by remember { mutableStateOf<String?>(null) }
+    // Saved, so a member's dialog stays open when the screen is rotated.
+    var editingMember by rememberSaveable { mutableStateOf<String?>(null) }
     var tilePick by remember { mutableStateOf<TilePick?>(null) }
     var query by remember { mutableStateOf("") }
     var triedToSave by remember { mutableStateOf(false) }
-    // The area the room was last filled in from, shown selected.
-    var pickedArea by remember { mutableStateOf<String?>(null) }
     // With many areas only the first few show, until the user asks for all.
     var allAreas by remember { mutableStateOf(false) }
     val states by StateRepository.states.collectAsState()
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
+    // Without an icon of its own the room shows its area's: as HA has it now, until the areas
+    // load as it was last read.
+    val linkedArea = registry.areas.firstOrNull { it.id == draft.areaId }
+    val areaIcon = if (linkedArea != null) linkedArea.icon else draft.areaIcon.takeIf { draft.areaId != null }
 
     val searchable = remember(all) { all.orEmpty().map(::SearchEntry) }
     val candidates = remember(searchable, query, registry) { rankCandidates(searchable, query, registry) }
@@ -137,9 +141,11 @@ internal fun RoomEditor(
      * temperature and humidity with go on the tile, not in the list.
      */
     fun fillFrom(area: Area) {
-        pickedArea = area.id
         name = area.name
-        icon = area.icon.orEmpty()
+        // No icon of its own: it shows the area's, and follows it when it changes in HA.
+        icon = ""
+        draft.areaId = area.id
+        draft.areaIcon = area.icon
         val byId = all.orEmpty().associateBy { it.entityId }
         // Config, diagnostic and hidden entities stay out, like HA's own area page; things to
         // control come first, then sensors.
@@ -191,15 +197,11 @@ internal fun RoomEditor(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
+                    IconField(
                         value = icon,
                         onValueChange = { icon = it },
-                        label = { Text(stringResource(R.string.item_icon)) },
-                        placeholder = { Text("mdi:${RoomPresenter.DEFAULT_ICON}") },
-                        leadingIcon = { MdiIcon(if (iconValid && icon.isNotBlank()) icon.trim() else RoomPresenter.DEFAULT_ICON, null) },
-                        isError = !iconValid,
-                        supportingText = { Text(stringResource(if (iconValid) R.string.item_icon_help else R.string.item_icon_unknown)) },
-                        singleLine = true,
+                        defaultIcon = areaIcon?.removePrefix("mdi:") ?: RoomPresenter.DEFAULT_ICON,
+                        suggestions = { IconSuggestions.forRoom(name) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -216,8 +218,11 @@ internal fun RoomEditor(
                         val shown = if (allAreas || hidden <= 1) registry.areas else registry.areas.take(AREAS_SHOWN)
                         shown.forEach { area ->
                             FilterChip(
-                                selected = pickedArea == area.id,
-                                onClick = { fillFrom(area) },
+                                // The area the room was filled in from, kept in the draft like the rest.
+                                selected = draft.areaId == area.id,
+                                // Tapping it again leaves the room as it is: refilling would undo
+                                // what was changed since (members, their settings, the icon).
+                                onClick = { if (draft.areaId != area.id) fillFrom(area) },
                                 label = { Text(area.name) },
                                 leadingIcon = area.icon?.let { { MdiIcon(it, null, size = 18.dp) } },
                             )
@@ -377,7 +382,7 @@ internal fun RoomEditor(
             onPick = { tilePick = it },
             all = searchable,
             members = members,
-            area = roomArea(members, registry, pickedArea),
+            area = roomArea(members, registry, draft.areaId),
             registry = registry,
         )
     }
