@@ -1,5 +1,6 @@
 package io.github.kopecmi8.hasstiles.ui
 
+import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
@@ -166,5 +167,26 @@ class EditorDraftTest {
         assertEquals("Home Y", restored.title)
         assertEquals("Kitchen B", restored.room!!.name)
         assertEquals(MemberSettings(name = "Ceiling"), restored.room!!.settings["light.a"])
+    }
+
+    @Test
+    fun `a member's dialog turning on its confirmation keeps a name given elsewhere`() {
+        val draft = EditorDraft.open(saved, kitchen.entityId)
+        val room = draft.room!!
+        val opened = room.settings["light.a"] ?: MemberSettings()
+        draft.rebase(saved.copy(items = listOf(kitchen.copy(memberSettings = mapOf("light.a" to MemberSettings(name = "Ceiling"))), coffee)))
+        room.editMember("light.a", opened, opened.copy(confirm = ConfirmMode.DIALOG))
+        assertEquals(MemberSettings(name = "Ceiling", confirm = ConfirmMode.DIALOG), room.settings["light.a"])
+        draft.closeRoom(keep = true)
+        assertEquals(ConfirmMode.DIALOG, draft.items.first().member("light.a").confirm)
+    }
+
+    @Test
+    fun `an item's dialog turning on its confirmation applies onto the item as it is when it closes`() {
+        val draft = EditorDraft.open(saved, null)
+        val opened = draft.items[1]
+        draft.rebase(saved.copy(items = listOf(kitchen, coffee.copy(name = "Coffee"))))
+        draft.editItem(opened, opened.copy(confirm = ConfirmMode.DIALOG))
+        assertEquals(coffee.copy(name = "Coffee", confirm = ConfirmMode.DIALOG), draft.items[1])
     }
 }

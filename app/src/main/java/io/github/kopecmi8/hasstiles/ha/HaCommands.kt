@@ -135,7 +135,7 @@ object HaCommands {
         return scope.launch { onDone(call(app, entityId, domain, service, data, optimistic, afterLocalChange)) }
     }
 
-    /** Fire and forget for several entities, see the other [call]. */
+    /** Fire and forget for several entities, see the other [call] and [launch]. */
     fun launch(
         context: Context,
         entityIds: List<String>,
@@ -144,9 +144,10 @@ object HaCommands {
         data: JsonObject = JsonObject(emptyMap()),
         optimistic: ((EntityState) -> EntityState)? = null,
         afterLocalChange: suspend () -> Unit = {},
+        onDone: suspend (Boolean) -> Unit = {},
     ): Job {
         val app = context.applicationContext
-        return scope.launch { call(app, entityIds, domain, service, data, optimistic, afterLocalChange) }
+        return scope.launch { onDone(call(app, entityIds, domain, service, data, optimistic, afterLocalChange)) }
     }
 
     /** Fetches one entity, so a screen opened from the widget shows its state as it is now. */

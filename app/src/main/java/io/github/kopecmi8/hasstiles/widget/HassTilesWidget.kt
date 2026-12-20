@@ -69,6 +69,7 @@ import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
 import io.github.kopecmi8.hasstiles.ui.MainActivity
 import io.github.kopecmi8.hasstiles.ui.RoomControlActivity
+import io.github.kopecmi8.hasstiles.ui.Trigger
 import kotlin.math.roundToInt
 
 /**
@@ -226,7 +227,7 @@ private fun ChipLines(lines: List<List<ChipView>>) {
                 line.forEachIndexed { index, (item, p, text) ->
                     if (index > 0) Spacer(GlanceModifier.width(CHIP_GAP))
                     val details = detailsAction(context, item)
-                    val action = if (item.tapMode == TapMode.QUICK) p.tap.toGlanceAction(item.entityId) ?: details else details
+                    val action = if (item.tapMode == TapMode.QUICK) p.tap.toGlanceAction(context, item, p.name) ?: details else details
                     Row(
                         modifier = GlanceModifier
                             .height(CHIP_HEIGHT)
@@ -303,7 +304,7 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
     // The user can make the whole tile do the quick action instead. A room's tile opens the room,
     // its icon switches the room's lights.
     val details = detailsAction(context, item)
-    val quick = p.tap.toGlanceAction(item.entityId) ?: details
+    val quick = p.tap.toGlanceAction(context, item, p.name) ?: details
     val body = if (item.tapMode == TapMode.QUICK) quick else details
     // HA joins device and entity names with a double space now and then ("Kitchen  Table light").
     val name = p.name.replace(Regex("\\s+"), " ")
@@ -411,18 +412,29 @@ private fun detailsAction(context: Context, item: WidgetItem): Action =
         if (item.isRoom) RoomControlActivity.intent(context, item) else EntityControlActivity.intent(context, item)
     )
 
-private fun TapAction.toGlanceAction(entityId: String): Action? = when (this) {
-    is TapAction.Service -> actionRunCallback<ServiceAction>(
-        actionParametersOf(
-            *listOfNotNull(
-                ActionKeys.entity to entityId,
-                ActionKeys.domain to domain,
-                ActionKeys.service to service,
-                optimisticState?.let { ActionKeys.optimistic to it },
-                entityIds?.let { ActionKeys.entities to it.joinToString(",") },
-            ).toTypedArray()
-        )
-    )
+/**
+ * What the quick action of [item] does when tapped: calls the service, or first opens a dialog that
+ * asks, if [item] is set to ask ([WidgetItem.confirmFor]); [name] is what the dialog asks about.
+ */
+private fun TapAction.toGlanceAction(context: Context, item: WidgetItem, name: String): Action? = when (this) {
+    is TapAction.Service -> {
+        val trigger = Trigger(name, entityIds ?: listOf(item.entityId), domain, service, optimisticState = optimisticState)
+        if (trigger.needsConfirmation(item)) {
+            actionStartActivity(trigger.confirmIntent(context))
+        } else {
+            actionRunCallback<ServiceAction>(
+                actionParametersOf(
+                    *listOfNotNull(
+                        ActionKeys.entity to item.entityId,
+                        ActionKeys.domain to domain,
+                        ActionKeys.service to service,
+                        optimisticState?.let { ActionKeys.optimistic to it },
+                        entityIds?.let { ActionKeys.entities to it.joinToString(",") },
+                    ).toTypedArray()
+                )
+            )
+        }
+    }
     TapAction.OpenApp -> null
 }
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -35,10 +36,10 @@ import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 
 /**
- * An entity's own name, icon and what tapping it does, for an item on the widget or a room's
- * member. [defaultName] shows what an empty name stands for. For a room's member the room's switch
- * can turn on and off, [roomSwitch] is whether it does; [onSave] gives it back as set (null when
- * there is none to set).
+ * An entity's own name, icon, what tapping it does and whether triggering it asks first, for an
+ * item on the widget or a room's member. [defaultName] shows what an empty name stands for. For a
+ * room's member the room's switch can turn on and off, [roomSwitch] is whether it does; [onSave]
+ * gives it back as set (null when there is none to set).
  */
 @Composable
 internal fun EditItemDialog(
@@ -52,6 +53,8 @@ internal fun EditItemDialog(
     var icon by remember { mutableStateOf(item.icon.orEmpty()) }
     var tap by remember { mutableStateOf(item.tapMode) }
     var inRoomSwitch by remember { mutableStateOf(roomSwitch) }
+    var askFirst by remember { mutableStateOf(item.confirm != ConfirmMode.NONE) }
+    val confirmable = WidgetItem.confirmable(item.entityId)
     val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
 
@@ -106,24 +109,10 @@ internal fun EditItemDialog(
                     }
                 }
                 inRoomSwitch?.let { on ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .toggleable(value = on, role = Role.Switch) { inRoomSwitch = it },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.member_room_switch), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                stringResource(R.string.member_room_switch_help),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Switch(checked = on, onCheckedChange = null)
-                    }
+                    SettingSwitch(R.string.member_room_switch, R.string.member_room_switch_help, on) { inRoomSwitch = it }
+                }
+                if (confirmable) {
+                    SettingSwitch(R.string.item_confirm, R.string.item_confirm_help, askFirst) { askFirst = it }
                 }
             }
         },
@@ -135,7 +124,7 @@ internal fun EditItemDialog(
                         item.copy(
                             name = name.trim().ifBlank { null },
                             icon = icon.trim().ifBlank { null },
-                        ).withTap(tap, hasQuick),
+                        ).withTap(tap, hasQuick).withConfirm(askFirst),
                         inRoomSwitch,
                     )
                 },
@@ -143,4 +132,27 @@ internal fun EditItemDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** A setting that is on or off: [label] with [help] under it, and a switch at the end. */
+@Composable
+internal fun SettingSwitch(label: Int, help: Int, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = on, onCheckedChange = null)
+    }
 }
