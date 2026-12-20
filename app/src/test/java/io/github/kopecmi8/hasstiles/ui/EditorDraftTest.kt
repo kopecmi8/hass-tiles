@@ -106,6 +106,25 @@ class EditorDraftTest {
     }
 
     @Test
+    fun `a member's dialog applies just its edits, onto the member as it is when it closes`() {
+        // The review's case: the member renamed elsewhere while its dialog was open here.
+        val draft = EditorDraft.open(saved, kitchen.entityId)
+        val room = draft.room!!
+        val opened = room.settings["light.a"] ?: MemberSettings()
+        draft.rebase(saved.copy(items = listOf(kitchen.copy(memberSettings = mapOf("light.a" to MemberSettings(name = "Ceiling"))), coffee)))
+        room.editMember("light.a", opened, opened.copy(roomSwitch = false))
+        assertEquals(MemberSettings(name = "Ceiling", roomSwitch = false), room.settings["light.a"])
+    }
+
+    @Test
+    fun `a member's dialog put back to default leaves no settings`() {
+        val draft = EditorDraft.open(saved.copy(items = listOf(kitchen.copy(memberSettings = mapOf("light.a" to MemberSettings(name = "X"))))), kitchen.entityId)
+        val room = draft.room!!
+        room.editMember("light.a", MemberSettings(name = "X"), MemberSettings())
+        assertNull(room.settings["light.a"])
+    }
+
+    @Test
     fun `an item removed elsewhere goes from an editor that didn't change it`() {
         val draft = EditorDraft.open(saved, null)
         draft.rebase(saved.copy(items = listOf(kitchen)))

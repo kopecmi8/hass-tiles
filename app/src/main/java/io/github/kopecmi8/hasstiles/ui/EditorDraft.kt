@@ -148,6 +148,23 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
 
     val hasEdits: Boolean get() = base?.let { edited() != it } ?: true
 
+    /**
+     * Puts the edits from a member's dialog, from [before] (its settings as the dialog got them) to
+     * [after], on top of that member's settings as they are here now: a setting the dialog left as
+     * it was keeps what may have been saved elsewhere while it was open.
+     */
+    fun editMember(entityId: String, before: MemberSettings, after: MemberSettings) {
+        fun <T> pick(get: (MemberSettings) -> T, now: MemberSettings) = if (get(after) != get(before)) get(after) else get(now)
+        val now = settings[entityId] ?: MemberSettings()
+        val merged = MemberSettings(
+            name = pick(MemberSettings::name, now),
+            icon = pick(MemberSettings::icon, now),
+            tap = pick(MemberSettings::tap, now),
+            roomSwitch = pick(MemberSettings::roomSwitch, now),
+        )
+        if (merged.isDefault) settings.remove(entityId) else settings[entityId] = merged
+    }
+
     /** Puts the edits made here on top of [now], the room as it is now. */
     fun rebase(now: WidgetItem) {
         val was = base ?: return

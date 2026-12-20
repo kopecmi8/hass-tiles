@@ -384,19 +384,22 @@ internal fun RoomEditor(
 
     editingMember?.let { entityId ->
         val state = states[entityId]
+        // The member's settings as the dialog got them: its edits go on top of the settings as they
+        // are when it closes, which may have been saved elsewhere meanwhile.
+        val opened = remember(entityId) { settings[entityId] ?: MemberSettings() }
         EditItemDialog(
-            item = memberItem(entityId),
+            item = WidgetItem(entityId, name = opened.name, icon = opened.icon, tap = opened.tap),
             defaultName = RoomPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
             onDismiss = { editingMember = null },
-            roomSwitch = inRoomSwitch(entityId).takeIf { WidgetItem.roomSwitchable(entityId) },
+            roomSwitch = if (WidgetItem.roomSwitchable(entityId)) opened.roomSwitch ?: WidgetItem.roomSwitchDefault(entityId) else null,
             onSave = { edited, roomSwitch ->
                 // Stored only when it differs from the default, so the default can still change.
                 val s = MemberSettings(
                     edited.name, edited.icon, edited.tap,
                     roomSwitch = roomSwitch?.takeIf { it != WidgetItem.roomSwitchDefault(entityId) },
                 )
-                if (s.isDefault) settings.remove(entityId) else settings[entityId] = s
+                draft.editMember(entityId, opened, s)
                 editingMember = null
             },
         )
