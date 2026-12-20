@@ -36,8 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,9 +57,7 @@ import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.MemberSettings
-import io.github.kopecmi8.hasstiles.data.RoomTile
 import io.github.kopecmi8.hasstiles.data.StateRepository
-import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.Registry
@@ -73,7 +69,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
- * Edits a room, or makes a new one when [initial] is null: its name, icon and entities. An area
+ * Edits a room, or makes a new one when its [draft] has no base: its name, icon and entities. An area
  * from Home Assistant fills them all in, replacing what was there; after that the list is the
  * user's own, to change and reorder (as the widget's list: by its handle or by holding a row) as
  * they like. The room sheet shows the entities in that order. Tapping one gives it its own name,
@@ -82,20 +78,21 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RoomEditor(
-    initial: WidgetItem?,
+    draft: RoomDraft,
     all: List<EntityState>?,
     registry: Registry,
     onCancel: () -> Unit,
-    onSave: (WidgetItem) -> Unit,
+    onSave: () -> Unit,
 ) {
     val context = LocalContext.current
-    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
-    var icon by remember { mutableStateOf(initial?.icon.orEmpty()) }
-    val members = remember { mutableStateListOf(*initial?.members.orEmpty().toTypedArray()) }
-    val settings = remember { mutableStateMapOf<String, MemberSettings>().apply { putAll(initial?.memberSettings.orEmpty()) } }
+    // The room's fields live in the editor's draft, which follows the room as saved elsewhere.
+    var name by draft::name
+    var icon by draft::icon
+    val members = draft.members
+    val settings = draft.settings
+    var tile by draft::tile
+    var tap by draft::tap
     var editingMember by remember { mutableStateOf<String?>(null) }
-    var tile by remember { mutableStateOf(initial?.tile ?: RoomTile()) }
-    var tap by remember { mutableStateOf(initial?.tapMode ?: TapMode.CONTROLS) }
     var tilePick by remember { mutableStateOf<TilePick?>(null) }
     var query by remember { mutableStateOf("") }
     var triedToSave by remember { mutableStateOf(false) }
@@ -134,15 +131,6 @@ internal fun RoomEditor(
     fun inRoomSwitch(entityId: String): Boolean =
         WidgetItem.roomSwitchable(entityId) && (settings[entityId]?.roomSwitch ?: WidgetItem.roomSwitchDefault(entityId))
 
-    /** The room as it would be saved now, but for its name being required. */
-    fun edited(): WidgetItem {
-        val iconValue = icon.trim().ifBlank { null }
-        val room = (initial?.copy(name = name.trim(), icon = iconValue) ?: WidgetItem.room(name.trim(), iconValue, emptyList()))
-            .copy(roomTile = tile.takeUnless { it.isDefault })
-            .withMembers(members.toList(), settings)
-        return room.withTap(tap, hasQuickAction(room))
-    }
-
     /**
      * Fills the room in from [area], replacing what was there: tapping another area starts over
      * instead of piling one area's entities onto another's. The sensors the area shows its
@@ -170,7 +158,7 @@ internal fun RoomEditor(
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCancel) { MdiIcon("arrow-left", stringResource(R.string.back)) }
             Text(
-                if (initial == null) stringResource(R.string.room_new) else stringResource(R.string.room),
+                if (draft.base == null) stringResource(R.string.room_new) else stringResource(R.string.room),
                 style = MaterialTheme.typography.titleLarge,
             )
         }
@@ -257,7 +245,7 @@ internal fun RoomEditor(
                     tap = tap,
                     onTap = { tap = it },
                     hasLights = members.any { it.startsWith("light.") },
-                    hasQuickAction = hasQuickAction(edited()),
+                    hasQuickAction = hasQuickAction(draft.edited()),
                     states = states,
                     onPick = { tilePick = it },
                 )
@@ -375,7 +363,7 @@ internal fun RoomEditor(
                 onClick = {
                     triedToSave = true
                     if (name.isBlank()) return@Button
-                    onSave(edited())
+                    onSave()
                 },
             ) { Text(stringResource(R.string.save)) }
         }
