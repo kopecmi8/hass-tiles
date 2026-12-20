@@ -102,6 +102,10 @@ internal fun RoomEditor(
     var allAreas by remember { mutableStateOf(false) }
     val states by StateRepository.states.collectAsState()
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
+    // Without an icon of its own the room shows its area's: as HA has it now, until the areas
+    // load as it was last read.
+    val linkedArea = registry.areas.firstOrNull { it.id == draft.areaId }
+    val areaIcon = if (linkedArea != null) linkedArea.icon else draft.areaIcon.takeIf { draft.areaId != null }
 
     val searchable = remember(all) { all.orEmpty().map(::SearchEntry) }
     val candidates = remember(searchable, query, registry) { rankCandidates(searchable, query, registry) }
@@ -139,7 +143,10 @@ internal fun RoomEditor(
     fun fillFrom(area: Area) {
         pickedArea = area.id
         name = area.name
-        icon = area.icon.orEmpty()
+        // No icon of its own: it shows the area's, and follows it when it changes in HA.
+        icon = ""
+        draft.areaId = area.id
+        draft.areaIcon = area.icon
         val byId = all.orEmpty().associateBy { it.entityId }
         // Config, diagnostic and hidden entities stay out, like HA's own area page; things to
         // control come first, then sensors.
@@ -194,7 +201,7 @@ internal fun RoomEditor(
                     IconField(
                         value = icon,
                         onValueChange = { icon = it },
-                        defaultIcon = RoomPresenter.DEFAULT_ICON,
+                        defaultIcon = areaIcon?.removePrefix("mdi:") ?: RoomPresenter.DEFAULT_ICON,
                         suggestions = { IconSuggestions.forRoom(name) },
                         modifier = Modifier.fillMaxWidth(),
                     )

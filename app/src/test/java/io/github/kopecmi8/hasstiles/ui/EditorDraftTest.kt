@@ -189,4 +189,28 @@ class EditorDraftTest {
         draft.editItem(opened, opened.copy(confirm = ConfirmMode.DIALOG))
         assertEquals(coffee.copy(name = "Coffee", confirm = ConfirmMode.DIALOG), draft.items[1])
     }
+
+    @Test
+    fun `a room's area and its icon are kept, and follow what is saved elsewhere unless edited here`() {
+        val saved = WidgetItem.room("Kitchen", null, listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+        val draft = RoomDraft(saved)
+        assertEquals(saved, draft.edited())
+        assertFalse(draft.hasEdits)
+
+        // The area's icon changed in HA, saved meanwhile: the editor takes it.
+        draft.rebase(saved.copy(areaIcon = "mdi:stove"))
+        assertEquals("mdi:stove", draft.areaIcon)
+        assertFalse(draft.hasEdits)
+
+        // Filled in from another area here: that stays over what is saved meanwhile.
+        draft.areaId = "dining"
+        draft.areaIcon = "mdi:table-chair"
+        draft.rebase(saved.copy(areaIcon = "mdi:fridge"))
+        assertEquals("dining", draft.edited().areaId)
+        assertEquals("mdi:table-chair", draft.edited().areaIcon)
+
+        // No area, no area icon saved.
+        draft.areaId = null
+        assertNull(draft.edited().areaIcon)
+    }
 }

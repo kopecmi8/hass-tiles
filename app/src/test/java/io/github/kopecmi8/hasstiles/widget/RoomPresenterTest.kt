@@ -44,6 +44,15 @@ class RoomPresenterTest {
         RoomPresenter.present(room, states.associateBy { it.entityId }, str, plural)
 
     @Test
+    fun `a room without its own icon shows its area's, and the sofa without either`() {
+        val fromArea = room("light.a").copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+        assertEquals("countertop", present(fromArea).icon)
+        assertEquals("fridge", present(fromArea.copy(icon = "mdi:fridge")).icon)
+        assertEquals(RoomPresenter.DEFAULT_ICON, present(fromArea.copy(areaIcon = null)).icon)
+        assertEquals(RoomPresenter.DEFAULT_ICON, present(room("light.a", icon = " ")).icon)
+    }
+
+    @Test
     fun `lights on, temperature and humidity sum the room up`() {
         val p = present(
             room("light.a", "light.b", "light.c", "sensor.t", "sensor.h"),

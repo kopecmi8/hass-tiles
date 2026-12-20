@@ -126,7 +126,7 @@ class RoomControlActivity : ComponentActivity() {
                 .setData("hasstiles://room/${room.entityId}".toUri())
                 .putExtra(EXTRA_ROOM, room.entityId)
                 .putExtra(EXTRA_NAME, room.name)
-                .putExtra(EXTRA_ICON, room.icon)
+                .putExtra(EXTRA_ICON, RoomPresenter.icon(room))
                 .putExtra(EXTRA_MEMBERS, room.members.toTypedArray())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }

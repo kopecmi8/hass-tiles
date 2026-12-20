@@ -66,7 +66,7 @@ object RoomPresenter {
             // With nothing to sum up, how many entities it has; nothing at all if the user turned
             // the summary off.
             stateText = summary.ifEmpty { if (tile.hidesSome) "" else plural(R.plurals.settings_widget_entities, item.members.size) },
-            icon = item.icon?.takeIf { it.isNotBlank() }?.removePrefix("mdi:") ?: DEFAULT_ICON,
+            icon = icon(item),
             color = litBy?.color ?: EntityPresenter.GRAY,
             active = litBy != null,
             tap = when (tile.iconAction) {
@@ -125,6 +125,10 @@ object RoomPresenter {
 
     /** What may stand between a room's name and the rest of an entity's: a space, ": ", " - " and the like. */
     private val ROOM_SEPARATOR = Regex("""^(?::\s+|\s+(?:[-–—:·|]\s+)?)(\S.*)$""")
+
+    /** The room's own icon, else its Home Assistant area's, else [DEFAULT_ICON]. */
+    fun icon(item: WidgetItem): String =
+        (item.icon?.takeIf { it.isNotBlank() } ?: item.areaIcon?.takeIf { it.isNotBlank() })?.removePrefix("mdi:") ?: DEFAULT_ICON
 
     /** Whether the room's icon does something: it has lights to switch, or a scene to run. */
     fun hasQuickAction(item: WidgetItem): Boolean = when (item.tile.iconAction) {

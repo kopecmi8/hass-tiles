@@ -1,5 +1,6 @@
 package io.github.kopecmi8.hasstiles.data
 
+import io.github.kopecmi8.hasstiles.ha.Area
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -186,6 +187,40 @@ class WidgetConfigTest {
         )
         // A scene left from before the icon was set to do something else isn't followed.
         assertEquals(listOf("light.a", "sensor.t"), room.copy(roomTile = RoomTile(scene = "scene.evening")).entityIds)
+    }
+
+    @Test
+    fun `a room keeps its area, follows the area's icon, and rooms saved before read back without one`() {
+        val room = WidgetItem.room("Kitchen", null, listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+        val config = WidgetConfig(items = listOf(room, WidgetItem("light.x")))
+        assertEquals(config, decode(WidgetConfigStore.encode(config)))
+        assertEquals(null, decode("""{"items":[{"entityId":"hasstiles_room.1","members":["light.a"]}]}""").items.single().areaId)
+
+        val kitchen = Area("kitchen", "Kitchen", "mdi:stove")
+        val bedroom = Area("bedroom", "Bedroom", "mdi:bed")
+        val updated = config.withAreas(listOf(kitchen, bedroom))
+        assertEquals("mdi:stove", updated.items[0].areaIcon)
+        assertEquals(config.items[1], updated.items[1])
+        // An area HA no longer lists keeps the icon it had; one without an icon loses it.
+        assertEquals(config, config.withAreas(listOf(bedroom)))
+        assertEquals(null, config.withAreas(listOf(kitchen.copy(icon = null))).items[0].areaIcon)
+    }
+
+    @Test
+    fun `a room that copied its area's icon before is linked to the area, others are left alone`() {
+        val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
+        val copied = WidgetItem.room("Kitchen", "mdi:countertop", listOf("light.a"))
+        assertEquals(copied.copy(icon = null, areaId = "kitchen", areaIcon = "mdi:countertop"), copied.withAreas(listOf(kitchen)))
+        // Its own icon, another name, no icon at all, or an area without an icon: no sign it came from the area.
+        listOf(
+            copied.copy(icon = "mdi:fridge"),
+            copied.copy(name = "Kuchyň"),
+            copied.copy(icon = null),
+        ).forEach { assertEquals(it, it.withAreas(listOf(kitchen))) }
+        assertEquals(copied.copy(icon = null), copied.copy(icon = null).withAreas(listOf(kitchen.copy(icon = null))))
+        // Not a room: untouched.
+        val entity = WidgetItem("light.kitchen", name = "Kitchen", icon = "mdi:countertop")
+        assertEquals(entity, entity.withAreas(listOf(kitchen)))
     }
 
     @Test

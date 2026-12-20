@@ -138,10 +138,21 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
     var tile by mutableStateOf(edited?.tile ?: RoomTile())
     var tap by mutableStateOf(edited?.tapMode ?: TapMode.CONTROLS)
 
+    /** The Home Assistant area it was filled in from, and that area's icon as last read. */
+    var areaId by mutableStateOf(edited?.areaId)
+    var areaIcon by mutableStateOf(edited?.areaIcon)
+
     /** The room as it would be saved now, but for its name being required. */
     fun edited(): WidgetItem {
         val room = (base ?: WidgetItem(id))
-            .copy(entityId = id, name = name.trim(), icon = icon.trim().ifBlank { null }, roomTile = tile.takeUnless { it.isDefault })
+            .copy(
+                entityId = id,
+                name = name.trim(),
+                icon = icon.trim().ifBlank { null },
+                roomTile = tile.takeUnless { it.isDefault },
+                areaId = areaId,
+                areaIcon = areaIcon.takeIf { areaId != null },
+            )
             .withMembers(members.toList(), settings)
         return room.withTap(tap, hasQuickAction(room))
     }
@@ -185,5 +196,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         }
         if (rebased.tile != edited.tile) tile = rebased.tile
         if (rebased.tapMode != edited.tapMode) tap = rebased.tapMode
+        if (rebased.areaId != edited.areaId) areaId = rebased.areaId
+        if (rebased.areaIcon != edited.areaIcon) areaIcon = rebased.areaIcon
     }
 }

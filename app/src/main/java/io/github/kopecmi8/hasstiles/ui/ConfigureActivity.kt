@@ -70,6 +70,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.lifecycleScope
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
@@ -256,7 +257,14 @@ private fun EntityEditor(
             StateRepository.upsertAll(list)
             all = list
             // Optional: without it, entities are just ordered by domain.
-            HaRegistry.load(server)?.let { registry = it }
+            HaRegistry.load(server)?.let { loaded ->
+                registry = loaded
+                // Rooms from an area show its icon as HA has it now, on every widget; the editor
+                // follows what is saved.
+                if (loaded.areas.isNotEmpty() && WidgetConfigStore.updateAreas(context, loaded.areas)) {
+                    HassTilesWidget().updateAll(context)
+                }
+            }
         } catch (e: Exception) {
             loadError = when (TokenRules.of(e)) {
                 HaFailure.TOKEN_REJECTED -> resources.getString(R.string.error_token_rejected_saved)
