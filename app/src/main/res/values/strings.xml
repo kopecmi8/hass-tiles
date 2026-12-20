@@ -163,6 +163,8 @@
     <string name="control_activate">Activate</string>
     <string name="control_run">Run</string>
     <string name="control_press">Press</string>
+    <string name="press_entity">Press %1$s</string>
+    <string name="state_pressed">Pressed</string>
     <string name="control_previous">Previous</string>
     <string name="control_next">Next</string>
     <string name="control_play_pause">Play / pause</string>

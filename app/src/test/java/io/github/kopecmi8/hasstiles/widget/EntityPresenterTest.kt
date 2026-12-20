@@ -108,6 +108,18 @@ class EntityPresenterTest {
     }
 
     @Test
+    fun `a button or scene never used yet still presses or runs`() {
+        // Their state is when they were last used, unknown until the first time.
+        assertEquals(TapAction.Service("input_button", "press"), present(entity("input_button.x", "unknown")).tap)
+        assertEquals(TapAction.Service("button", "press"), present(entity("button.x", "unknown")).tap)
+        assertEquals(TapAction.Service("scene", "turn_on"), present(entity("scene.x", "unknown")).tap)
+        assertEquals("state_press", text("input_button.x", "unknown"))
+        assertEquals("state_scene", text("scene.x", "unknown"))
+        assertEquals(TapAction.OpenApp, present(entity("input_button.x", "unavailable")).tap)
+        assertEquals("state_unavailable", text("button.x", "unavailable"))
+    }
+
+    @Test
     fun `a chip taps quickly and a tile opens controls unless set otherwise`() {
         assertEquals(TapMode.QUICK, WidgetItem("light.x", style = ItemStyle.CHIP).tapMode)
         assertEquals(TapMode.CONTROLS, WidgetItem("light.x").tapMode)
