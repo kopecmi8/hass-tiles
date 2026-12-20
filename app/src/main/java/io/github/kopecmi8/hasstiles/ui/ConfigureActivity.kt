@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -252,7 +253,8 @@ private fun EntityEditor(
     var registry by remember { mutableStateOf(Registry(emptyMap())) }
     var query by remember { mutableStateOf("") }
     // The entity whose dialog is open.
-    var editing by remember { mutableStateOf<String?>(null) }
+    // Saved, so an item's dialog stays open when the screen is rotated.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val states by StateRepository.states.collectAsState()
     val scope = rememberCoroutineScope()
 

@@ -67,6 +67,8 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The icon of an item or room, as it will look, opening [IconPickerDialog] when tapped. [value] is
@@ -149,10 +151,23 @@ internal fun IconPickerDialog(
     var query by rememberSaveable { mutableStateOf("") }
     // Null is the default icon.
     var selected by rememberSaveable { mutableStateOf(current) }
-    val results = remember(query) { icons.search(query) }
+    // Searched off the main thread, so typing stays smooth; the results are for [query] once found.
+    var found by remember { mutableStateOf("" to emptyList<String>()) }
+    LaunchedEffect(query) {
+        if (query.isNotBlank() && found.first != query) found = query to withContext(Dispatchers.Default) { icons.search(query) }
+    }
+    val searched = found.first == query
+    val results = if (searched) found.second else emptyList()
     val searching = query.isNotBlank()
     val gridState = rememberLazyGridState()
-    LaunchedEffect(query) { gridState.scrollToItem(0) }
+    // Back to the top for a new search, but not when the screen is rotated: the grid stays where it was.
+    var scrolledFor by rememberSaveable { mutableStateOf(query) }
+    LaunchedEffect(query) {
+        if (query != scrolledFor) {
+            scrolledFor = query
+            gridState.scrollToItem(0)
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -196,8 +211,11 @@ internal fun IconPickerDialog(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     if (searching) {
-                        header("results_header") {
-                            GridHeader(stringResource(if (results.isEmpty()) R.string.icon_none else R.string.icon_results))
+                        // Nothing until found, so "no icon matches" isn't shown while still looking.
+                        if (searched) {
+                            header("results_header") {
+                                GridHeader(stringResource(if (results.isEmpty()) R.string.icon_none else R.string.icon_results))
+                            }
                         }
                         iconCells("r", results, selected) { selected = it }
                     } else {

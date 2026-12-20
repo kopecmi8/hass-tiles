@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -100,7 +101,7 @@ class IconPickerTest {
         compose.onNodeWithText(string(R.string.icon_choose)).assertIsDisplayed()
 
         // Found by an alias: a couch is the sofa.
-        searchField().performTextInput("couch")
+        search("couch")
         compose.onNodeWithText(string(R.string.icon_results)).assertIsDisplayed()
         compose.onAllNodesWithContentDescription("sofa").onFirst().performClick()
         compose.onNodeWithText("mdi:sofa").assertIsDisplayed()
@@ -116,7 +117,7 @@ class IconPickerTest {
         showField("")
         field(string(R.string.item_icon_default)).performClick()
 
-        searchField().performTextInput("lednice")
+        search("lednice")
         compose.onAllNodesWithContentDescription("fridge").onFirst().performClick()
         compose.onNodeWithText(string(R.string.icon_select)).performClick()
 
@@ -158,7 +159,7 @@ class IconPickerTest {
         showField("")
         field(string(R.string.item_icon_default)).performClick()
 
-        searchField().performTextInput("qqqzzzxxx")
+        search("qqqzzzxxx")
 
         compose.onNodeWithText(string(R.string.icon_none)).assertIsDisplayed()
     }
@@ -253,6 +254,15 @@ class IconPickerTest {
 
     private fun searchField(): SemanticsNodeInteraction =
         compose.onNode(hasSetTextAction() and hasText(string(R.string.icon_search)))
+
+    /** Searches for [text] and waits for what is found: searched off the main thread. */
+    private fun search(text: String) {
+        searchField().performTextInput(text)
+        compose.waitUntil(timeoutMillis = 5_000) {
+            listOf(R.string.icon_results, R.string.icon_none)
+                .any { compose.onAllNodesWithText(string(it)).fetchSemanticsNodes().isNotEmpty() }
+        }
+    }
 
     private fun string(id: Int) = app.getString(id)
 }

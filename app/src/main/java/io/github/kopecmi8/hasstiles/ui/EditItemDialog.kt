@@ -19,9 +19,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ConfirmMode
+import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TapMode
@@ -52,19 +55,22 @@ internal fun EditItemDialog(
     roomSwitch: Boolean? = null,
     onSave: (WidgetItem, Boolean?) -> Unit,
 ) {
-    var name by remember { mutableStateOf(item.name.orEmpty()) }
-    var icon by remember { mutableStateOf(item.icon.orEmpty()) }
-    var tap by remember { mutableStateOf(item.tapMode) }
-    var inRoomSwitch by remember { mutableStateOf(roomSwitch) }
-    var askFirst by remember { mutableStateOf(item.confirm != ConfirmMode.NONE) }
+    // Saved, so what was set here stays when the screen is rotated.
+    var name by rememberSaveable { mutableStateOf(item.name.orEmpty()) }
+    var icon by rememberSaveable { mutableStateOf(item.icon.orEmpty()) }
+    var tap by rememberSaveable { mutableStateOf(item.tapMode) }
+    var inRoomSwitch by rememberSaveable { mutableStateOf(roomSwitch) }
+    var askFirst by rememberSaveable { mutableStateOf(item.confirm != ConfirmMode.NONE) }
     val confirmable = WidgetItem.confirmable(item.entityId)
     val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
     val context = LocalContext.current
+    // Only this entity's state: the dialog isn't redrawn for every other entity's.
     val states by StateRepository.states.collectAsState()
-    val state = states[item.entityId]
-    // What an empty icon stands for: Home Assistant's icon for the entity, or ours for its kind.
-    val defaultIcon = EntityPresenter.present(context, item.copy(icon = null), state).icon
+    val state by remember(item.entityId) { derivedStateOf { states[item.entityId] } }
+    // What an empty icon stands for: Home Assistant's icon for the entity, or ours for its kind;
+    // until its state is known, ours for it switched off, not the loading question mark.
+    val defaultIcon = EntityPresenter.present(context, item.copy(icon = null), state ?: EntityState(item.entityId, "off")).icon
 
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -64,8 +64,8 @@ internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
  * room's tile shows and what its icon does; null, as for a room saved before it existed, is the
  * default. [confirm] is whether triggering the entity asks first ([confirmFor]). [areaId] is the
  * Home Assistant area the room was filled in from, and [areaIcon] that area's icon as last read. A
- * room that shows its area's icon ([followsArea]) has it in [icon] too, kept up to date: a version
- * that doesn't know areas, or drops them when it saves, still shows it.
+ * room that shows its area's icon ([followsArea], marked by [iconFromArea]) has it in [icon] too,
+ * kept up to date: a version that doesn't know areas, or drops them when it saves, still shows it.
  */
 @Serializable
 data class WidgetItem(
@@ -80,17 +80,26 @@ data class WidgetItem(
     val roomTile: RoomTile? = null,
     val areaId: String? = null,
     val areaIcon: String? = null,
+    val iconFromArea: Boolean = false,
 ) {
     val isRoom: Boolean get() = entityId.startsWith(ROOM_PREFIX)
 
-    /** Whether this room shows its area's icon, following it as it changes in HA: no icon of its own. */
-    val followsArea: Boolean get() = areaId != null && (icon == null || icon == areaIcon)
+    /**
+     * Whether this room shows its area's icon, following it as it changes in HA: no icon of its own.
+     * Marked as such, not told by its icon being the area's: one picked for the room itself can be
+     * the same. A room from an area saved without its icon (by a build before it was kept) has none.
+     */
+    val followsArea: Boolean get() = areaId != null && (icon == null || iconFromArea)
 
     /** The icon picked for this item itself; null when it shows its area's, or the default. */
     val ownIcon: String? get() = icon.takeUnless { followsArea }
 
-    /** This item with its area's icon saved as its icon when it shows it, as rooms are saved now. */
-    internal fun withAreaIconSaved(): WidgetItem = if (followsArea && icon != areaIcon) copy(icon = areaIcon) else this
+    /** This item as saved now: a room that shows its area's icon has it as its icon, marked so. */
+    internal fun withAreaIconSaved(): WidgetItem = when {
+        followsArea -> if (icon == areaIcon && iconFromArea) this else copy(icon = areaIcon, iconFromArea = true)
+        iconFromArea -> copy(iconFromArea = false)
+        else -> this
+    }
 
     /** A room's tile settings, the default ones if it has none. */
     val tile: RoomTile get() = roomTile ?: RoomTile()
@@ -202,14 +211,19 @@ data class WidgetItem(
      * of [withEdits] is put right here: a room the editor set to show its area's icon (filled in from
      * an area, or back to the default) shows that area's icon as last read, not an icon saved
      * meanwhile for another area or for the room itself; one filled in from another area takes
-     * that area's icon.
+     * that area's icon; one given its own icon here has that one, even when it is the area's.
      */
     private fun withAreaEdits(base: WidgetItem, edited: WidgetItem): WidgetItem {
         val areaChanged = edited.areaId != base.areaId
         val followChanged = edited.followsArea != base.followsArea
         if (!areaChanged && !followChanged) return this
         val areaIcon = if (areaChanged) edited.areaIcon else areaIcon
-        return if (edited.followsArea) copy(areaId = edited.areaId, areaIcon = areaIcon, icon = areaIcon) else copy(areaIcon = areaIcon)
+        return if (edited.followsArea) {
+            copy(areaId = edited.areaId, areaIcon = areaIcon, icon = areaIcon, iconFromArea = true)
+        } else {
+            // Its own icon picked here, which may be the area's icon as it was: that one.
+            copy(areaIcon = areaIcon, iconFromArea = false, icon = if (followChanged) edited.icon else icon)
+        }
     }
 
     /**
@@ -223,11 +237,11 @@ data class WidgetItem(
         if (!isRoom) return this
         if (areaId != null) {
             val area = areas.firstOrNull { it.id == areaId } ?: return this
-            val updated = copy(areaIcon = area.icon, icon = if (followsArea) area.icon else icon)
+            val updated = copy(areaIcon = area.icon).let { if (followsArea) it.withAreaIconSaved() else it }
             return if (updated == this) this else updated
         }
         val area = areas.firstOrNull { it.name == name && (icon == null || it.icon == icon) } ?: return this
-        return copy(areaId = area.id, areaIcon = area.icon, icon = area.icon)
+        return copy(areaId = area.id, areaIcon = area.icon, icon = area.icon, iconFromArea = true)
     }
 
     companion object {

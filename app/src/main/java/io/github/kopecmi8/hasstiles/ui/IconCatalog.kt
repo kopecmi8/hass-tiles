@@ -22,7 +22,7 @@ internal class IconCatalog(names: Collection<String>, private val aliases: Map<S
      * ("svetlo" → lightbulbs), then names and aliases containing it. Empty for a blank query.
      */
     fun search(query: String): List<String> {
-        val q = normalize(query).removePrefix("mdi:").trim().replace(Regex("[\\s_]+"), "-")
+        val q = normalize(query).trim().removePrefix("mdi:").trim().replace(Regex("[\\s_]+"), "-")
         val words = q.split('-').filter { it.isNotEmpty() }
         // Only separators ("-", "_") would otherwise match every hyphenated name.
         if (words.isEmpty()) return emptyList()

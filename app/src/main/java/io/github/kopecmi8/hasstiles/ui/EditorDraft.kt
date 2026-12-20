@@ -152,6 +152,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
                 entityId = id,
                 name = name.trim(),
                 icon = icon.trim().ifBlank { null } ?: areaIcon.takeIf { areaId != null },
+                iconFromArea = icon.isBlank() && areaId != null,
                 roomTile = tile.takeUnless { it.isDefault },
                 areaId = areaId,
                 areaIcon = areaIcon.takeIf { areaId != null },

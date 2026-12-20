@@ -192,7 +192,8 @@ class EditorDraftTest {
 
     @Test
     fun `a room's area and its icon are kept, and follow what is saved elsewhere unless edited here`() {
-        val saved = WidgetItem.room("Kitchen", "mdi:countertop", listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+        val saved = WidgetItem.room("Kitchen", "mdi:countertop", listOf("light.a"))
+            .copy(areaId = "kitchen", areaIcon = "mdi:countertop", iconFromArea = true)
         val draft = RoomDraft(saved)
         // It shows its area's icon: none of its own.
         assertEquals("", draft.icon)
@@ -213,10 +214,15 @@ class EditorDraftTest {
         assertEquals("mdi:table-chair", draft.edited().areaIcon)
         assertEquals("mdi:table-chair", draft.edited().icon)
 
-        // Its own icon picked here is saved as its own.
+        // Its own icon picked here is saved as its own, even the area's.
         draft.icon = "mdi:lamp"
         assertEquals("mdi:lamp", draft.edited().icon)
         assertFalse(draft.edited().followsArea)
+        draft.icon = "mdi:table-chair"
+        assertFalse(draft.edited().followsArea)
+        // Saved meanwhile with the area's icon changed: what was picked here stays in the field.
+        draft.rebase(saved.copy(icon = "mdi:fridge", areaIcon = "mdi:fridge", name = "Kitchen 2"))
+        assertEquals("mdi:table-chair", draft.icon)
 
         // No area: no area icon saved, and a blank icon is none.
         draft.icon = ""

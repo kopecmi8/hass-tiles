@@ -26,6 +26,7 @@ class IconCatalogTest {
     @Test
     fun `the mdi prefix, case and spaces don't matter`() {
         assertEquals("ceiling-light", top("mdi:Ceiling Light").first())
+        assertEquals("ceiling-light", top(" mdi:ceiling-light ").first())
         assertEquals("ceiling-light", top("  ceiling_light ").first())
     }
 

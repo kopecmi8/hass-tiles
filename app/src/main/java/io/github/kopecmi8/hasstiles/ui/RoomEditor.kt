@@ -38,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,7 +93,8 @@ internal fun RoomEditor(
     val settings = draft.settings
     var tile by draft::tile
     var tap by draft::tap
-    var editingMember by remember { mutableStateOf<String?>(null) }
+    // Saved, so a member's dialog stays open when the screen is rotated.
+    var editingMember by rememberSaveable { mutableStateOf<String?>(null) }
     var tilePick by remember { mutableStateOf<TilePick?>(null) }
     var query by remember { mutableStateOf("") }
     var triedToSave by remember { mutableStateOf(false) }
