@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class RoomTileChoicesTest {
+class GroupTileChoicesTest {
 
     private fun entry(id: String, name: String, attributes: String = "{}") = SearchEntry(
         EntityState(id, "1", HaJson.parseToJsonElement("""{"friendly_name":"$name"${if (attributes == "{}") "" else "," + attributes.removePrefix("{").removeSuffix("}")}}""") as JsonObject),
@@ -43,17 +43,17 @@ class RoomTileChoicesTest {
     private fun ids(list: List<EntityState>) = list.map { it.entityId }
 
     @Test
-    fun `temperature comes from sensors and thermostats, the room's, its area's, the rest, diagnostic ones last`() {
+    fun `temperature comes from sensors and thermostats, the group's, its area's, the rest, diagnostic ones last`() {
         assertEquals(
             listOf("sensor.kitchen_t", "sensor.living_t", "sensor.attic", "climate.hall", "sensor.plug_t"),
-            ids(readingCandidates(all, RoomReading.TEMPERATURE, listOf("sensor.kitchen_t"), "living", registry, "")),
+            ids(readingCandidates(all, GroupReading.TEMPERATURE, listOf("sensor.kitchen_t"), "living", registry, "")),
         )
-        assertEquals(listOf("sensor.living_h"), ids(readingCandidates(all, RoomReading.HUMIDITY, emptyList(), null, registry, "")))
+        assertEquals(listOf("sensor.living_h"), ids(readingCandidates(all, GroupReading.HUMIDITY, emptyList(), null, registry, "")))
     }
 
     @Test
     fun `a search narrows the sensors`() {
-        assertEquals(listOf("sensor.attic"), ids(readingCandidates(all, RoomReading.TEMPERATURE, emptyList(), null, registry, "att")))
+        assertEquals(listOf("sensor.attic"), ids(readingCandidates(all, GroupReading.TEMPERATURE, emptyList(), null, registry, "att")))
     }
 
     @Test
@@ -62,9 +62,9 @@ class RoomTileChoicesTest {
     }
 
     @Test
-    fun `the room's area is the one it was filled from, or else the one most of its members are in`() {
-        assertEquals("kitchen", roomArea(listOf("light.lamp"), registry, "kitchen"))
-        assertEquals("living", roomArea(listOf("light.lamp", "sensor.living_t", "sensor.attic"), registry, null))
-        assertEquals(null, roomArea(listOf("sensor.attic"), registry, null))
+    fun `the group's area is the one it was filled from, or else the one most of its members are in`() {
+        assertEquals("kitchen", groupArea(listOf("light.lamp"), registry, "kitchen"))
+        assertEquals("living", groupArea(listOf("light.lamp", "sensor.living_t", "sensor.attic"), registry, null))
+        assertEquals(null, groupArea(listOf("sensor.attic"), registry, null))
     }
 }

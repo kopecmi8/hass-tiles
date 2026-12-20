@@ -59,7 +59,7 @@ object HaCommands {
     ): Boolean = call(context, listOf(entityId), domain, service, data, optimistic, afterLocalChange)
 
     /**
-     * [call] for several entities at once, in one service call: a room's lights, say. [optimistic]
+     * [call] for several entities at once, in one service call: a group's lights, say. [optimistic]
      * applies to each of them.
      */
     suspend fun call(

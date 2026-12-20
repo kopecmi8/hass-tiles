@@ -14,7 +14,7 @@ object ActionKeys {
     val domain = ActionParameters.Key<String>("domain")
     val service = ActionParameters.Key<String>("service")
     val optimistic = ActionParameters.Key<String>("optimistic")
-    /** Comma-separated entities to call the service on instead of [entity]: a room's lights. */
+    /** Comma-separated entities to call the service on instead of [entity]: a group's lights. */
     val entities = ActionParameters.Key<String>("entities")
 }
 

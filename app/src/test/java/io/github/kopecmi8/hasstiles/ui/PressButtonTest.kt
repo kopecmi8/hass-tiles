@@ -25,7 +25,7 @@ import org.robolectric.Robolectric
 import org.robolectric.android.controller.ActivityController
 
 /**
- * The press button of a button's row in a room: a double tap presses once, a press that went
+ * The press button of a button's row in a group: a double tap presses once, a press that went
  * through shows a check mark for a moment, one that failed lets the user try again at once.
  * The call is a fake that finishes when the test says so.
  */

@@ -1,6 +1,8 @@
 package io.github.kopecmi8.hasstiles.ui
 
 import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -21,6 +23,8 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -30,18 +34,18 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
 /**
- * A room's sheet as the user sees it: what each member's row has at its end. No server is set up,
+ * A group's sheet as the user sees it: what each member's row has at its end. No server is set up,
  * so the states are the ones put in [StateRepository] here.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h914dp")
-class RoomControlActivityTest {
+class GroupControlActivityTest {
 
     @get:Rule
     val compose = createEmptyComposeRule()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
-    private var controller: ActivityController<RoomControlActivity>? = null
+    private var controller: ActivityController<GroupControlActivity>? = null
 
     @Before
     fun setUp() {
@@ -53,11 +57,11 @@ class RoomControlActivityTest {
                 state("input_button.gone", "unavailable", "Gone"),
             )
         )
-        val room = WidgetItem(
-            "${WidgetItem.ROOM_PREFIX}hall", name = "Hall",
+        val group = WidgetItem(
+            "${WidgetItem.GROUP_PREFIX}hall", name = "Hall",
             members = listOf("light.lamp", "input_button.doorbell", "button.restart", "input_button.gone"),
         )
-        controller = Robolectric.buildActivity(RoomControlActivity::class.java, RoomControlActivity.intent(app, room)).setup()
+        controller = Robolectric.buildActivity(GroupControlActivity::class.java, GroupControlActivity.intent(app, group)).setup()
         // The sheet slides in, and the rows come with it; the last one is there when all are.
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.waitForIdle()
@@ -98,9 +102,30 @@ class RoomControlActivityTest {
 
     @Test
     fun `a light keeps its switch`() {
-        // The room's own switch in its header, and the lamp's.
+        // The group's own switch in its header, and the lamp's.
         compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertCountEquals(2)
         compose.onNodeWithText("Lamp").assertExists()
         compose.onAllNodes(hasText(app.getString(R.string.state_on), substring = true)).assertCountEquals(1)
+    }
+
+    @Test
+    fun `a tile's intent keeps the address and extras that widgets placed before an update have`() {
+        val group = WidgetItem("${WidgetItem.GROUP_PREFIX}hall", name = "Hall", members = listOf("light.lamp"))
+        val intent = GroupControlActivity.intent(app, group)
+        assertEquals("hasstiles://room/hasstiles_room.hall", intent.dataString)
+        assertEquals("hasstiles_room.hall", intent.getStringExtra("room"))
+        assertEquals("Hall", intent.getStringExtra("name"))
+        assertArrayEquals(arrayOf("light.lamp"), intent.getStringArrayExtra("members"))
+        assertEquals("hasstiles_room.hall", ConfigureActivity.editGroupIntent(app, 7, group.entityId).getStringExtra("edit_room"))
+    }
+
+    @Test
+    fun `the sheet's name up to 0_4 still opens it, for widgets not drawn again since the update`() {
+        // A widget's tap intents name the activity they were drawn with: .ui.RoomControlActivity
+        // up to 0.4.0. The manifest keeps that name as an alias of this one.
+        val old = ComponentName(app, "io.github.kopecmi8.hasstiles.ui.RoomControlActivity")
+        assertEquals(GroupControlActivity::class.java.name, app.packageManager.getActivityInfo(old, 0).targetActivity)
+        val resolved = app.packageManager.resolveActivity(Intent().setComponent(old), 0)
+        assertEquals(GroupControlActivity::class.java.name, resolved?.activityInfo?.targetActivity)
     }
 }

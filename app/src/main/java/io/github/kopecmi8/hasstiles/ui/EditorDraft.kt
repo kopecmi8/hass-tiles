@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.kopecmi8.hasstiles.data.MemberSettings
-import io.github.kopecmi8.hasstiles.data.RoomTile
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -15,9 +15,9 @@ import kotlinx.serialization.Serializable
 
 /**
  * The widget editor's one copy of what it is editing: the widget's list and, while one is open, a
- * room's editor. Each keeps the edits made in it on top of its [base], what it was taken from.
+ * group's editor. Each keeps the edits made in it on top of its [base], what it was taken from.
  *
- * When the widget is saved elsewhere (a room's sheet, the launcher's editor, ...), [rebase] puts
+ * When the widget is saved elsewhere (a group's sheet, the launcher's editor, ...), [rebase] puts
  * these edits on top of what is saved now, so the editor shows it, and saving later undoes nothing.
  */
 internal class EditorDraft private constructor(base: WidgetConfig, edited: WidgetConfig) {
@@ -32,35 +32,35 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     /** The widget's items as edited here. */
     val items = mutableStateListOf(*edited.items.toTypedArray())
 
-    /** The room's editor open now, if any. */
-    var room by mutableStateOf<RoomDraft?>(null)
+    /** The group's editor open now, if any. */
+    var group by mutableStateOf<GroupDraft?>(null)
         private set
 
-    /** Whether the room's editor was opened from the room's sheet, alone: it saves just the room. */
-    var roomAlone by mutableStateOf(false)
+    /** Whether the group's editor was opened from the group's sheet, alone: it saves just the group. */
+    var groupAlone by mutableStateOf(false)
         private set
 
     /** The widget as it would be saved now. */
     fun edited(): WidgetConfig = WidgetConfig(title.trim().ifBlank { null }, items.toList())
 
-    /** Whether saving would change anything, or a room's editor is open. */
-    val hasEdits: Boolean get() = edited() != base || room?.hasEdits == true
+    /** Whether saving would change anything, or a group's editor is open. */
+    val hasEdits: Boolean get() = edited() != base || group?.hasEdits == true
 
-    /** Opens the editor of the room [id], or of a new room when null. */
-    fun openRoom(id: String?) {
-        room = RoomDraft(id?.let { roomId -> items.firstOrNull { it.entityId == roomId && it.isRoom } })
+    /** Opens the editor of the group [id], or of a new group when null. */
+    fun openGroup(id: String?) {
+        group = GroupDraft(id?.let { groupId -> items.firstOrNull { it.entityId == groupId && it.isGroup } })
     }
 
-    /** Closes the room's editor; with [keep], its edits go into the list. */
-    fun closeRoom(keep: Boolean) {
-        val open = room ?: return
+    /** Closes the group's editor; with [keep], its edits go into the list. */
+    fun closeGroup(keep: Boolean) {
+        val open = group ?: return
         if (keep) {
             val edited = open.edited()
             val index = items.indexOfFirst { it.entityId == edited.entityId }
             if (index >= 0) items[index] = edited else items.add(edited)
         }
-        room = null
-        roomAlone = false
+        group = null
+        groupAlone = false
     }
 
     /**
@@ -83,82 +83,82 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
             items.clear()
             items.addAll(rebased.items)
         }
-        // The room's editor goes on from the room as the list has it now. One removed elsewhere
+        // The group's editor goes on from the group as the list has it now. One removed elsewhere
         // keeps its edits: saving it puts it back, which is what the user asked for then.
-        room?.let { open -> open.base?.let { was -> items.firstOrNull { it.entityId == was.entityId }?.let(open::rebase) } }
+        group?.let { open -> open.base?.let { was -> items.firstOrNull { it.entityId == was.entityId }?.let(open::rebase) } }
     }
 
     /** What survives the process going: enough to rebuild this, then [rebase] it on what is saved then. */
-    fun snapshot() = Snapshot(base, edited(), room?.base, room?.edited(), roomAlone)
+    fun snapshot() = Snapshot(base, edited(), group?.base, group?.edited(), groupAlone)
 
     @Serializable
     data class Snapshot(
         val base: WidgetConfig,
         val edited: WidgetConfig,
-        val roomBase: WidgetItem? = null,
-        val roomEdited: WidgetItem? = null,
-        val roomAlone: Boolean = false,
+        val groupBase: WidgetItem? = null,
+        val groupEdited: WidgetItem? = null,
+        val groupAlone: Boolean = false,
     )
 
     companion object {
-        /** The editor on [saved]; with [roomId], in that room's editor alone, if the widget has it. */
-        fun open(saved: WidgetConfig, roomId: String?): EditorDraft = EditorDraft(saved, saved).apply {
-            if (roomId != null && items.any { it.isRoom && it.entityId == roomId }) {
-                openRoom(roomId)
-                roomAlone = true
+        /** The editor on [saved]; with [groupId], in that group's editor alone, if the widget has it. */
+        fun open(saved: WidgetConfig, groupId: String?): EditorDraft = EditorDraft(saved, saved).apply {
+            if (groupId != null && items.any { it.isGroup && it.entityId == groupId }) {
+                openGroup(groupId)
+                groupAlone = true
             }
         }
 
         fun restore(snapshot: Snapshot): EditorDraft = EditorDraft(snapshot.base, snapshot.edited).apply {
-            snapshot.roomEdited?.let {
-                room = RoomDraft(snapshot.roomBase, it)
-                roomAlone = snapshot.roomAlone
+            snapshot.groupEdited?.let {
+                group = GroupDraft(snapshot.groupBase, it)
+                groupAlone = snapshot.groupAlone
             }
         }
     }
 }
 
 /**
- * A room's editor's copy of the room: [base] is the room it opened on (null for a new one), and the
- * fields its edits. [rebase] puts them on top of the room as it is now.
+ * A group's editor's copy of the group: [base] is the group it opened on (null for a new one), and the
+ * fields its edits. [rebase] puts them on top of the group as it is now.
  */
-internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
+internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
 
     var base: WidgetItem? = base
         private set
 
-    /** Its id: a new room gets one now, so it keeps it through every edit. */
-    private val id: String = edited?.entityId ?: WidgetItem.room("", null, emptyList()).entityId
+    /** Its id: a new group gets one now, so it keeps it through every edit. */
+    private val id: String = edited?.entityId ?: WidgetItem.group("", null, emptyList()).entityId
 
     /**
-     * The name and the room's own icon as typed; saved trimmed. A blank icon is the default: the
-     * area's icon for a room from an area, saved as its icon too ([WidgetItem.followsArea]).
+     * The name and the group's own icon as typed; saved trimmed. A blank icon is the default: the
+     * area's icon for a group from an area, saved as its icon too ([WidgetItem.followsArea]).
      */
     var name by mutableStateOf(edited?.name.orEmpty())
     var icon by mutableStateOf(edited?.ownIcon.orEmpty())
     val members = mutableStateListOf(*edited?.members.orEmpty().toTypedArray())
     val settings = mutableStateMapOf<String, MemberSettings>().apply { putAll(edited?.memberSettings.orEmpty()) }
-    var tile by mutableStateOf(edited?.tile ?: RoomTile())
+    var tile by mutableStateOf(edited?.tile ?: GroupTile())
     var tap by mutableStateOf(edited?.tapMode ?: TapMode.CONTROLS)
 
     /** The Home Assistant area it was filled in from, and that area's icon as last read. */
     var areaId by mutableStateOf(edited?.areaId)
     var areaIcon by mutableStateOf(edited?.areaIcon)
 
-    /** The room as it would be saved now, but for its name being required. */
+    /** The group as it would be saved now, but for its name being required. */
     fun edited(): WidgetItem {
-        val room = (base ?: WidgetItem(id))
+        val group = (base ?: WidgetItem(id))
             .copy(
                 entityId = id,
                 name = name.trim(),
                 icon = icon.trim().ifBlank { null } ?: areaIcon.takeIf { areaId != null },
                 iconFromArea = icon.isBlank() && areaId != null,
-                roomTile = tile.takeUnless { it.isDefault },
+                groupTile = tile.takeUnless { it.isDefault },
                 areaId = areaId,
                 areaIcon = areaIcon.takeIf { areaId != null },
             )
             .withMembers(members.toList(), settings)
-        return room.withTap(tap, hasQuickAction(room))
+        return group.withTap(tap, hasQuickAction(group))
     }
 
     val hasEdits: Boolean get() = base?.let { edited() != it.withAreaIconSaved() } ?: true
@@ -175,13 +175,13 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
             name = pick(MemberSettings::name, now),
             icon = pick(MemberSettings::icon, now),
             tap = pick(MemberSettings::tap, now),
-            roomSwitch = pick(MemberSettings::roomSwitch, now),
+            groupSwitch = pick(MemberSettings::groupSwitch, now),
             confirm = pick(MemberSettings::confirm, now),
         )
         if (merged.isDefault) settings.remove(entityId) else settings[entityId] = merged
     }
 
-    /** Puts the edits made here on top of [now], the room as it is now. */
+    /** Puts the edits made here on top of [now], the group as it is now. */
     fun rebase(now: WidgetItem) {
         val was = base ?: return
         if (now == was) return

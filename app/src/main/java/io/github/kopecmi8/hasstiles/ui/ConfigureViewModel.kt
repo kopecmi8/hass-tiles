@@ -28,8 +28,8 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
 
     val appWidgetId: Int = handle[AppWidgetManager.EXTRA_APPWIDGET_ID] ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
-    /** The room the editor was opened for alone, from its sheet. */
-    val editRoom: String? = handle[ConfigureActivity.EXTRA_EDIT_ROOM]
+    /** The group the editor was opened for alone, from its sheet. */
+    val editGroup: String? = handle[ConfigureActivity.EXTRA_EDIT_GROUP]
 
     /** Null until the widget is read. */
     internal var editor by mutableStateOf<EditorDraft?>(null)
@@ -48,7 +48,7 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
                 when {
                     open != null -> open.rebase(saved)
                     restored != null -> editor = EditorDraft.restore(restored).also { it.rebase(saved) }
-                    else -> editor = EditorDraft.open(saved, editRoom)
+                    else -> editor = EditorDraft.open(saved, editGroup)
                 }
             }
         }
@@ -58,7 +58,7 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
     }
 
     /**
-     * Gives the rooms on every widget their area's icon as [areas], Home Assistant's now, have it
+     * Gives the groups on every widget their area's icon as [areas], Home Assistant's now, have it
      * ([WidgetConfigStore.updateAreas]), and redraws the widgets if any changed. Here rather than in
      * the screen, so rotating it doesn't cut the save short; the editor follows what is saved.
      */
@@ -75,25 +75,25 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
         WidgetConfigStore.saveEdits(getApplication(), appWidgetId, open.base, open.edited())
     }
 
-    /** Saves just the edits made to the room open now, into the widget as saved now. */
-    internal suspend fun saveRoom() {
-        val room = editor?.room ?: return
-        val base = room.base ?: return
-        WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, base, room.edited())
+    /** Saves just the edits made to the group open now, into the widget as saved now. */
+    internal suspend fun saveGroup() {
+        val group = editor?.group ?: return
+        val base = group.base ?: return
+        WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, base, group.edited())
     }
 
     /**
-     * Saves the room open now, as [saveRoom], and goes back to the widget's list with it: a room's
+     * Saves the group open now, as [saveGroup], and goes back to the widget's list with it: a group's
      * Save saves it, wherever its editor was opened from. The rest of the list's edits stay unsaved,
-     * and so does a room that isn't saved yet (new to the list), which is saved with the list.
-     * Returns whether the room was saved.
+     * and so does a group that isn't saved yet (new to the list), which is saved with the list.
+     * Returns whether the group was saved.
      */
-    internal suspend fun saveRoomToList(): Boolean {
+    internal suspend fun saveGroupToList(): Boolean {
         val open = editor ?: return false
-        val id = open.room?.base?.entityId
+        val id = open.group?.base?.entityId
         val onWidget = id != null && open.base.items.any { it.entityId == id }
-        if (onWidget) saveRoom()
-        open.closeRoom(keep = true)
+        if (onWidget) saveGroup()
+        open.closeGroup(keep = true)
         return onWidget
     }
 

@@ -68,7 +68,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
 import io.github.kopecmi8.hasstiles.ui.MainActivity
-import io.github.kopecmi8.hasstiles.ui.RoomControlActivity
+import io.github.kopecmi8.hasstiles.ui.GroupControlActivity
 import io.github.kopecmi8.hasstiles.ui.Trigger
 import kotlin.math.roundToInt
 
@@ -187,9 +187,9 @@ private val NAMED_CHIP_DOMAINS = setOf(
     "script", "button", "input_button", "automation", "vacuum", "humidifier", "siren", "valve",
 )
 
-/** The name for things you switch (the tint says if they're on) and rooms, the reading for sensors. */
+/** The name for things you switch (the tint says if they're on) and groups, the reading for sensors. */
 private fun chipText(p: Presentation, item: WidgetItem): String =
-    (if (item.isRoom || item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS) p.name else p.stateText)
+    (if (item.isGroup || item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS) p.name else p.stateText)
         .replace(Regex("\\s+"), " ")
 
 /** Rough width of a chip: padding, icon, gap, and about 6.7dp per character at 13sp. */
@@ -301,8 +301,8 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
     val p = presentItem(context, item, states)
     // The tile opens the entity's controls; its icon does the quick action (toggle, run, press),
     // like Mushroom cards. Things without a quick action (sensors, locks) open the controls too.
-    // The user can make the whole tile do the quick action instead. A room's tile opens the room,
-    // its icon switches the room's lights.
+    // The user can make the whole tile do the quick action instead. A group's tile opens the group,
+    // its icon switches the group's lights.
     val details = detailsAction(context, item)
     val quick = p.tap.toGlanceAction(context, item, p.name) ?: details
     val body = if (item.tapMode == TapMode.QUICK) quick else details
@@ -332,7 +332,7 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
             )
             Spacer(GlanceModifier.height(8.dp))
             Text(text = name, maxLines = 1, style = nameStyle.copy(textAlign = TextAlign.Center))
-            // A room whose summary is turned off has none.
+            // A group whose summary is turned off has none.
             if (p.stateText.isNotEmpty()) Text(text = p.stateText, maxLines = 1, style = stateStyle.copy(textAlign = TextAlign.Center))
         }
     } else {
@@ -409,7 +409,7 @@ private fun TokenRejectedMessage() {
 
 private fun detailsAction(context: Context, item: WidgetItem): Action =
     actionStartActivity(
-        if (item.isRoom) RoomControlActivity.intent(context, item) else EntityControlActivity.intent(context, item)
+        if (item.isGroup) GroupControlActivity.intent(context, item) else EntityControlActivity.intent(context, item)
     )
 
 /**

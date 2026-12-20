@@ -38,7 +38,7 @@ import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.ha.RegistryInfo
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
-import io.github.kopecmi8.hasstiles.widget.RoomPresenter
+import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.After
@@ -53,7 +53,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The icon field and its picker as the user sees them: what the field shows, finding an icon by an
- * everyday word, the icon picked before coming first, going back to the default icon, and a room
+ * everyday word, the icon picked before coming first, going back to the default icon, and a group
  * from a Home Assistant area defaulting to that area's icon. The icons come from the app's own MDI
  * font and lists, as on a phone.
  */
@@ -186,11 +186,11 @@ class IconPickerTest {
     }
 
     @Test
-    fun `a room's editor shows the area the room was filled in from as picked, and tapping it again changes nothing`() {
+    fun `a group's editor shows the area the group was filled in from as picked, and tapping it again changes nothing`() {
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
         val dining = Area("dining", "Dining room", null)
-        val draft = RoomDraft(WidgetItem.room("Kitchen", null, listOf("light.kitchen")).copy(areaId = "kitchen", areaIcon = "mdi:countertop"))
-        show { RoomEditor(draft, all = emptyList(), registry = Registry(emptyMap(), listOf(kitchen, dining)), onCancel = {}, onSave = {}) }
+        val draft = GroupDraft(WidgetItem.group("Kitchen", null, listOf("light.kitchen")).copy(areaId = "kitchen", areaIcon = "mdi:countertop"))
+        show { GroupEditor(draft, all = emptyList(), registry = Registry(emptyMap(), listOf(kitchen, dining)), onCancel = {}, onSave = {}) }
 
         area("Kitchen").assertIsSelected()
         area("Dining room").assertIsNotSelected()
@@ -215,26 +215,26 @@ class IconPickerTest {
     }
 
     @Test
-    fun `a room filled in from an area has no icon of its own and shows the area's`() {
-        val draft = RoomDraft(null)
+    fun `a group filled in from an area has no icon of its own and shows the area's`() {
+        val draft = GroupDraft(null)
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
         val light = EntityState("light.kitchen", "on", HaJson.parseToJsonElement("""{"friendly_name":"Kitchen light"}""") as JsonObject)
         val registry = Registry(mapOf(light.entityId to RegistryInfo(null, false, areaId = "kitchen")), listOf(kitchen))
-        show { RoomEditor(draft, all = listOf(light), registry = registry, onCancel = {}, onSave = {}) }
-        // Before an area: the room's own default.
+        show { GroupEditor(draft, all = listOf(light), registry = registry, onCancel = {}, onSave = {}) }
+        // Before an area: the group's own default.
         field(string(R.string.item_icon_default)).performClick()
-        compose.onNodeWithText(RoomPresenter.DEFAULT_ICON).assertIsDisplayed()
+        compose.onNodeWithText(GroupPresenter.DEFAULT_ICON).assertIsDisplayed()
         pickerBack().performClick()
 
         compose.onNodeWithText("Kitchen").performClick()
 
-        val room: WidgetItem = draft.edited()
+        val group: WidgetItem = draft.edited()
         // No icon of its own; the area's is saved as its icon too, for versions without areas.
-        assertNull(room.ownIcon)
-        assertEquals("mdi:countertop", room.icon)
-        assertEquals("kitchen", room.areaId)
-        assertEquals("mdi:countertop", room.areaIcon)
-        assertEquals(listOf("light.kitchen"), room.members)
+        assertNull(group.ownIcon)
+        assertEquals("mdi:countertop", group.icon)
+        assertEquals("kitchen", group.areaId)
+        assertEquals("mdi:countertop", group.areaIcon)
+        assertEquals(listOf("light.kitchen"), group.members)
         // The picker's default is the area's icon.
         field(string(R.string.item_icon_default)).performClick()
         compose.onNodeWithText("countertop").assertIsDisplayed()
@@ -244,7 +244,7 @@ class IconPickerTest {
     private fun field(shown: String): SemanticsNodeInteraction =
         compose.onNodeWithContentDescription("${string(R.string.item_icon)}: $shown")
 
-    /** An area's chip in a room's editor. */
+    /** An area's chip in a group's editor. */
     private fun area(name: String): SemanticsNodeInteraction =
         compose.onNode(hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
 

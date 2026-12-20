@@ -3,23 +3,23 @@ package io.github.kopecmi8.hasstiles.widget
 import android.content.Context
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
-import io.github.kopecmi8.hasstiles.data.RoomIconAction
-import io.github.kopecmi8.hasstiles.data.RoomTile
+import io.github.kopecmi8.hasstiles.data.GroupIconAction
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.data.double
 import java.util.Locale
 
 /**
- * Sums a room up for its tile: how many of its lights are on, then its temperature and humidity,
+ * Sums a group up for its tile: how many of its lights are on, then its temperature and humidity,
  * like Home Assistant's area card. The tile is lit, in the color of a light, only while one of its
  * lights is on.
  *
- * Its icon switches the room's lights (or the members set to be in the room's switch instead):
- * off when any is on, otherwise all on. The room's [RoomTile]
- * can pick the sensors shown, from the room or not, hide a reading, or have the icon run a scene
+ * Its icon switches the group's lights (or the members set to be in the group's switch instead):
+ * off when any is on, otherwise all on. The group's [GroupTile]
+ * can pick the sensors shown, from the group or not, hide a reading, or have the icon run a scene
  * or do nothing.
  */
-object RoomPresenter {
+object GroupPresenter {
     const val DEFAULT_ICON = "sofa-outline"
 
     fun present(context: Context, item: WidgetItem, states: Map<String, EntityState>): Presentation =
@@ -37,8 +37,8 @@ object RoomPresenter {
         val lights = members.filter { (id, _) -> id.substringBefore('.') == "light" }
         val lightsOn = lights.filter { (_, s) -> s?.state == "on" }
 
-        // Only a light that is on lights the room up, in its color. Not everything an entity tile
-        // lights up for: with a window open, the blinds up or a plug on, the room would look lit
+        // Only a light that is on lights the group up, in its color. Not everything an entity tile
+        // lights up for: with a window open, the blinds up or a plug on, the group would look lit
         // while it is dark.
         val litBy = item.members.zip(shown).firstOrNull { (id, p) -> id.startsWith("light.") && p.highlight }?.second
 
@@ -46,23 +46,23 @@ object RoomPresenter {
         val summary = listOfNotNull(
             when {
                 !tile.showLights || lights.isEmpty() -> null
-                lightsOn.isEmpty() -> str(R.string.room_lights_off)
-                else -> plural(R.plurals.room_lights_on, lightsOn.size)
+                lightsOn.isEmpty() -> str(R.string.group_lights_off)
+                else -> plural(R.plurals.group_lights_on, lightsOn.size)
             },
             when (tile.temperature) {
                 null -> reading(members, "temperature", str) ?: climateTemperature(members)
-                RoomTile.HIDDEN -> null
+                GroupTile.HIDDEN -> null
                 else -> chosenReading(states[tile.temperature], str)
             },
             when (tile.humidity) {
                 null -> reading(members, "humidity", str)
-                RoomTile.HIDDEN -> null
+                GroupTile.HIDDEN -> null
                 else -> chosenReading(states[tile.humidity], str)
             },
         ).joinToString(" · ")
 
         return Presentation(
-            name = item.name?.takeIf { it.isNotBlank() } ?: str(R.string.room),
+            name = item.name?.takeIf { it.isNotBlank() } ?: str(R.string.group),
             // With nothing to sum up, how many entities it has; nothing at all if the user turned
             // the summary off.
             stateText = summary.ifEmpty { if (tile.hidesSome) "" else plural(R.plurals.settings_widget_entities, item.members.size) },
@@ -70,29 +70,29 @@ object RoomPresenter {
             color = litBy?.color ?: EntityPresenter.GRAY,
             active = litBy != null,
             tap = when (tile.iconAction) {
-                RoomIconAction.LIGHTS -> lightsAction(roomSwitched(item, states), roomSwitchedOn(item, states))
-                RoomIconAction.SCENE -> sceneAction(tile.scene)
-                RoomIconAction.NONE -> TapAction.OpenApp
+                GroupIconAction.LIGHTS -> lightsAction(groupSwitched(item, states), groupSwitchedOn(item, states))
+                GroupIconAction.SCENE -> sceneAction(tile.scene)
+                GroupIconAction.NONE -> TapAction.OpenApp
             },
             highlight = litBy != null,
         )
     }
 
     /**
-     * The members the room's switch turns on ([WidgetItem.inRoomSwitch]: its lights, unless set
+     * The members the group's switch turns on ([WidgetItem.inGroupSwitch]: its lights, unless set
      * otherwise): not unavailable or unknown ones, which an entity's own tile doesn't switch either.
      * HA skips an unavailable light without a word, so its optimistic "on" would never be
      * corrected: no rollback, as the call succeeds, and no event, as nothing changed. A member
      * without a state yet stays in; nothing is shown optimistically for it.
      */
-    fun roomSwitched(item: WidgetItem, states: Map<String, EntityState>): List<String> =
+    fun groupSwitched(item: WidgetItem, states: Map<String, EntityState>): List<String> =
         item.members.filter { id ->
-            item.inRoomSwitch(id) && states[id]?.state !in setOf("unavailable", "unknown")
+            item.inGroupSwitch(id) && states[id]?.state !in setOf("unavailable", "unknown")
         }
 
-    /** The members the room's switch turns off: those of [roomSwitched] that are on. */
-    fun roomSwitchedOn(item: WidgetItem, states: Map<String, EntityState>): List<String> =
-        roomSwitched(item, states).filter { states[it]?.state == "on" }
+    /** The members the group's switch turns off: those of [groupSwitched] that are on. */
+    fun groupSwitchedOn(item: WidgetItem, states: Map<String, EntityState>): List<String> =
+        groupSwitched(item, states).filter { states[it]?.state == "on" }
 
     /**
      * The domain whose turn_on and turn_off switch [entityIds]: light for lights alone, as before
@@ -102,39 +102,39 @@ object RoomPresenter {
         entityIds.map { it.substringBefore('.') }.distinct().singleOrNull() ?: "homeassistant"
 
     /**
-     * [member] as the room shows it: without its own name, the one Home Assistant gives it without
-     * the room's name in front, as Home Assistant's area cards do ("Kitchen ceiling light" in the
+     * [member] as the group shows it: without its own name, the one Home Assistant gives it without
+     * the group's name in front, as Home Assistant's area cards do ("Kitchen ceiling light" in the
      * Kitchen shows as "Ceiling light").
      */
-    fun shownMember(roomName: String?, member: WidgetItem, state: EntityState?): WidgetItem =
+    fun shownMember(groupName: String?, member: WidgetItem, state: EntityState?): WidgetItem =
         if (member.name != null || state == null) member
-        else withoutRoomName(state.friendlyName, roomName).takeIf { it != state.friendlyName }
+        else withoutGroupName(state.friendlyName, groupName).takeIf { it != state.friendlyName }
             ?.let { member.copy(name = it) } ?: member
 
     /**
-     * [name] without [roomName] in front, when a space, ": " or " - " follows it. Anything else
+     * [name] without [groupName] in front, when a space, ": " or " - " follows it. Anything else
      * leaves the name whole: "Bedroom lamp" in "Bed", "Kitchen's lamp" or "Kitchen (main)" in
-     * "Kitchen", and a name that is just the room's.
+     * "Kitchen", and a name that is just the group's.
      */
-    internal fun withoutRoomName(name: String, roomName: String?): String {
-        val room = roomName?.trim().orEmpty()
-        if (room.isEmpty() || !name.startsWith(room, ignoreCase = true)) return name
-        val rest = ROOM_SEPARATOR.find(name.substring(room.length))?.groupValues?.get(1) ?: return name
+    internal fun withoutGroupName(name: String, groupName: String?): String {
+        val group = groupName?.trim().orEmpty()
+        if (group.isEmpty() || !name.startsWith(group, ignoreCase = true)) return name
+        val rest = GROUP_SEPARATOR.find(name.substring(group.length))?.groupValues?.get(1) ?: return name
         return if (rest.first().isLetterOrDigit()) rest.replaceFirstChar { it.titlecase(Locale.getDefault()) } else name
     }
 
-    /** What may stand between a room's name and the rest of an entity's: a space, ": ", " - " and the like. */
-    private val ROOM_SEPARATOR = Regex("""^(?::\s+|\s+(?:[-–—:·|]\s+)?)(\S.*)$""")
+    /** What may stand between a group's name and the rest of an entity's: a space, ": ", " - " and the like. */
+    private val GROUP_SEPARATOR = Regex("""^(?::\s+|\s+(?:[-–—:·|]\s+)?)(\S.*)$""")
 
-    /** The room's own icon, else its Home Assistant area's, else [DEFAULT_ICON]. */
+    /** The group's own icon, else its Home Assistant area's, else [DEFAULT_ICON]. */
     fun icon(item: WidgetItem): String =
         (item.icon?.takeIf { it.isNotBlank() } ?: item.areaIcon?.takeIf { it.isNotBlank() })?.removePrefix("mdi:") ?: DEFAULT_ICON
 
-    /** Whether the room's icon does something: it has lights to switch, or a scene to run. */
+    /** Whether the group's icon does something: it has lights to switch, or a scene to run. */
     fun hasQuickAction(item: WidgetItem): Boolean = when (item.tile.iconAction) {
-        RoomIconAction.LIGHTS -> item.members.any(item::inRoomSwitch)
-        RoomIconAction.SCENE -> item.tile.scene != null
-        RoomIconAction.NONE -> false
+        GroupIconAction.LIGHTS -> item.members.any(item::inGroupSwitch)
+        GroupIconAction.SCENE -> item.tile.scene != null
+        GroupIconAction.NONE -> false
     }
 
     /** Runs [entityId], a scene or a script; both start with turn_on. */
@@ -164,16 +164,16 @@ object RoomPresenter {
         else -> EntityPresenter.stateText(state, str)
     }
 
-    /** Without a temperature sensor, the one a thermostat in the room measures. */
+    /** Without a temperature sensor, the one a thermostat in the group measures. */
     private fun climateTemperature(members: List<Pair<String, EntityState?>>): String? =
         members.firstNotNullOfOrNull { (_, s) -> s?.takeIf { it.domain == "climate" }?.attributes?.double("current_temperature") }
             ?.let { "${EntityPresenter.formatNumber(it)}°" }
 }
 
-/** What a widget item shows: a room's summary, or its entity. */
+/** What a widget item shows: a group's summary, or its entity. */
 fun presentItem(context: Context, item: WidgetItem, states: Map<String, EntityState>): Presentation =
-    if (item.isRoom) RoomPresenter.present(context, item, states) else EntityPresenter.present(context, item, states[item.entityId])
+    if (item.isGroup) GroupPresenter.present(context, item, states) else EntityPresenter.present(context, item, states[item.entityId])
 
 /** Whether tapping the item's icon (or the item itself, if set so) does something besides open it. */
 fun hasQuickAction(item: WidgetItem): Boolean =
-    if (item.isRoom) RoomPresenter.hasQuickAction(item) else EntityPresenter.hasQuickAction(item.entityId)
+    if (item.isGroup) GroupPresenter.hasQuickAction(item) else EntityPresenter.hasQuickAction(item.entityId)

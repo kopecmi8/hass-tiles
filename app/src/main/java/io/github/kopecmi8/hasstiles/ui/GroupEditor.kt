@@ -64,29 +64,29 @@ import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
-import io.github.kopecmi8.hasstiles.widget.RoomPresenter
+import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import io.github.kopecmi8.hasstiles.widget.hasQuickAction
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
- * Edits a room, or makes a new one when its [draft] has no base: its name, icon and entities. An area
+ * Edits a group, or makes a new one when its [draft] has no base: its name, icon and entities. An area
  * from Home Assistant fills them all in, replacing what was there; after that the list is the
  * user's own, to change and reorder (as the widget's list: by its handle or by holding a row) as
- * they like. The room sheet shows the entities in that order. Tapping one gives it its own name,
- * icon and tap, as on the widget. The tile's own settings ([RoomTileSection]) come before them.
+ * they like. The group sheet shows the entities in that order. Tapping one gives it its own name,
+ * icon and tap, as on the widget. The tile's own settings ([GroupTileSection]) come before them.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RoomEditor(
-    draft: RoomDraft,
+internal fun GroupEditor(
+    draft: GroupDraft,
     all: List<EntityState>?,
     registry: Registry,
     onCancel: () -> Unit,
     onSave: () -> Unit,
 ) {
     val context = LocalContext.current
-    // The room's fields live in the editor's draft, which follows the room as saved elsewhere.
+    // The group's fields live in the editor's draft, which follows the group as saved elsewhere.
     var name by draft::name
     var icon by draft::icon
     val members = draft.members
@@ -102,7 +102,7 @@ internal fun RoomEditor(
     var allAreas by remember { mutableStateOf(false) }
     val states by StateRepository.states.collectAsState()
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
-    // Without an icon of its own the room shows its area's: as HA has it now, until the areas
+    // Without an icon of its own the group shows its area's: as HA has it now, until the areas
     // load as it was last read.
     val linkedArea = registry.areas.firstOrNull { it.id == draft.areaId }
     val areaIcon = if (linkedArea != null) linkedArea.icon else draft.areaIcon.takeIf { draft.areaId != null }
@@ -131,12 +131,12 @@ internal fun RoomEditor(
         return WidgetItem(entityId, name = s?.name, icon = s?.icon, tap = s?.tap)
     }
 
-    /** Whether the room's switch turns [entityId] on and off, as set or by default. */
-    fun inRoomSwitch(entityId: String): Boolean =
-        WidgetItem.roomSwitchable(entityId) && (settings[entityId]?.roomSwitch ?: WidgetItem.roomSwitchDefault(entityId))
+    /** Whether the group's switch turns [entityId] on and off, as set or by default. */
+    fun inGroupSwitch(entityId: String): Boolean =
+        WidgetItem.groupSwitchable(entityId) && (settings[entityId]?.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId))
 
     /**
-     * Fills the room in from [area], replacing what was there: tapping another area starts over
+     * Fills the group in from [area], replacing what was there: tapping another area starts over
      * instead of piling one area's entities onto another's. The sensors the area shows its
      * temperature and humidity with go on the tile, not in the list.
      */
@@ -164,14 +164,14 @@ internal fun RoomEditor(
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCancel) { MdiIcon("arrow-left", stringResource(R.string.back)) }
             Text(
-                if (draft.base == null) stringResource(R.string.room_new) else stringResource(R.string.room),
+                if (draft.base == null) stringResource(R.string.group_new) else stringResource(R.string.group),
                 style = MaterialTheme.typography.titleLarge,
             )
         }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text(stringResource(R.string.room_search)) },
+            label = { Text(stringResource(R.string.group_search)) },
             leadingIcon = { MdiIcon("magnify", null) },
             trailingIcon = if (query.isNotEmpty()) {
                 { IconButton(onClick = { query = "" }) { MdiIcon("close", stringResource(R.string.cancel)) } }
@@ -190,7 +190,7 @@ internal fun RoomEditor(
                         label = { Text(stringResource(R.string.item_name)) },
                         isError = triedToSave && name.isBlank(),
                         supportingText = if (triedToSave && name.isBlank()) {
-                            { Text(stringResource(R.string.room_name_required)) }
+                            { Text(stringResource(R.string.group_name_required)) }
                         } else {
                             null
                         },
@@ -200,15 +200,15 @@ internal fun RoomEditor(
                     IconField(
                         value = icon,
                         onValueChange = { icon = it },
-                        defaultIcon = areaIcon?.removePrefix("mdi:") ?: RoomPresenter.DEFAULT_ICON,
-                        suggestions = { IconSuggestions.forRoom(name) },
+                        defaultIcon = areaIcon?.removePrefix("mdi:") ?: GroupPresenter.DEFAULT_ICON,
+                        suggestions = { IconSuggestions.forGroup(name) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
             if (!searching && registry.areas.isNotEmpty()) item(key = "areas") {
                 Column {
-                    SectionHeader(stringResource(R.string.room_from_area))
+                    SectionHeader(stringResource(R.string.group_from_area))
                     FlowRow(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -218,9 +218,9 @@ internal fun RoomEditor(
                         val shown = if (allAreas || hidden <= 1) registry.areas else registry.areas.take(AREAS_SHOWN)
                         shown.forEach { area ->
                             FilterChip(
-                                // The area the room was filled in from, kept in the draft like the rest.
+                                // The area the group was filled in from, kept in the draft like the rest.
                                 selected = draft.areaId == area.id,
-                                // Tapping it again leaves the room as it is: refilling would undo
+                                // Tapping it again leaves the group as it is: refilling would undo
                                 // what was changed since (members, their settings, the icon).
                                 onClick = { if (draft.areaId != area.id) fillFrom(area) },
                                 label = { Text(area.name) },
@@ -233,8 +233,8 @@ internal fun RoomEditor(
                                 onClick = { allAreas = !allAreas },
                                 label = {
                                     Text(
-                                        if (allAreas) stringResource(R.string.room_areas_fewer)
-                                        else pluralStringResource(R.plurals.room_areas_more, hidden, hidden)
+                                        if (allAreas) stringResource(R.string.group_areas_fewer)
+                                        else pluralStringResource(R.plurals.group_areas_more, hidden, hidden)
                                     )
                                 },
                                 leadingIcon = { MdiIcon(if (allAreas) "chevron-up" else "chevron-down", null, size = 18.dp) },
@@ -244,7 +244,7 @@ internal fun RoomEditor(
                 }
             }
             if (!searching) item(key = "tile") {
-                RoomTileSection(
+                GroupTileSection(
                     tile = tile,
                     onTile = { tile = it },
                     tap = tap,
@@ -255,10 +255,10 @@ internal fun RoomEditor(
                     onPick = { tilePick = it },
                 )
             }
-            if (!searching) item(key = "members_header") { SectionHeader(stringResource(R.string.room_members)) }
+            if (!searching) item(key = "members_header") { SectionHeader(stringResource(R.string.group_members)) }
             if (!searching && members.isEmpty()) item(key = "members_empty") {
                 Text(
-                    stringResource(R.string.room_members_empty),
+                    stringResource(R.string.group_members_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -267,7 +267,7 @@ internal fun RoomEditor(
             if (!searching) itemsIndexed(members, key = { _, it -> "member_$it" }) { index, entityId ->
                 ReorderableItem(reorderState, key = "member_$entityId") { isDragging ->
                     val state = states[entityId]
-                    val p = EntityPresenter.present(context, RoomPresenter.shownMember(name, memberItem(entityId), state), state)
+                    val p = EntityPresenter.present(context, GroupPresenter.shownMember(name, memberItem(entityId), state), state)
                     val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
                     val moveUp = stringResource(R.string.move_up)
                     val moveDown = stringResource(R.string.move_down)
@@ -304,12 +304,12 @@ internal fun RoomEditor(
                             },
                             headlineContent = { Text(p.name, maxLines = 2) },
                             supportingContent = {
-                                // Where the room's switch differs from what it does by default, say so.
-                                val switched = inRoomSwitch(entityId)
+                                // Where the group's switch differs from what it does by default, say so.
+                                val switched = inGroupSwitch(entityId)
                                 val note = when {
-                                    switched == WidgetItem.roomSwitchDefault(entityId) -> null
-                                    switched -> stringResource(R.string.member_in_room_switch)
-                                    else -> stringResource(R.string.member_not_in_room_switch)
+                                    switched == WidgetItem.groupSwitchDefault(entityId) -> null
+                                    switched -> stringResource(R.string.member_in_group_switch)
+                                    else -> stringResource(R.string.member_not_in_group_switch)
                                 }
                                 Text(listOfNotNull(note, p.stateText.ifEmpty { null }).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             },
@@ -349,7 +349,7 @@ internal fun RoomEditor(
                         headlineContent = { Text(p.name, maxLines = 2) },
                         supportingContent = { Text("${entity.entityId} · ${p.stateText}", maxLines = 1) },
                         trailingContent = if (added) {
-                            { MdiIcon("check-circle", stringResource(R.string.room_members), tint = MaterialTheme.colorScheme.primary) }
+                            { MdiIcon("check-circle", stringResource(R.string.group_members), tint = MaterialTheme.colorScheme.primary) }
                         } else {
                             null
                         },
@@ -375,14 +375,14 @@ internal fun RoomEditor(
     }
 
     tilePick?.let { pick ->
-        RoomTileDialogs(
+        GroupTileDialogs(
             pick = pick,
             tile = tile,
             onTile = { tile = it },
             onPick = { tilePick = it },
             all = searchable,
             members = members,
-            area = roomArea(members, registry, draft.areaId),
+            area = groupArea(members, registry, draft.areaId),
             registry = registry,
         )
     }
@@ -394,15 +394,15 @@ internal fun RoomEditor(
         val opened = remember(entityId) { settings[entityId] ?: MemberSettings() }
         EditItemDialog(
             item = WidgetItem(entityId, name = opened.name, icon = opened.icon, tap = opened.tap, confirm = opened.confirm),
-            defaultName = RoomPresenter.shownMember(name, WidgetItem(entityId), state).name
+            defaultName = GroupPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
             onDismiss = { editingMember = null },
-            roomSwitch = if (WidgetItem.roomSwitchable(entityId)) opened.roomSwitch ?: WidgetItem.roomSwitchDefault(entityId) else null,
-            onSave = { edited, roomSwitch ->
+            groupSwitch = if (WidgetItem.groupSwitchable(entityId)) opened.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId) else null,
+            onSave = { edited, groupSwitch ->
                 // Stored only when it differs from the default, so the default can still change.
                 val s = MemberSettings(
                     edited.name, edited.icon, edited.tap,
-                    roomSwitch = roomSwitch?.takeIf { it != WidgetItem.roomSwitchDefault(entityId) },
+                    groupSwitch = groupSwitch?.takeIf { it != WidgetItem.groupSwitchDefault(entityId) },
                     confirm = edited.confirm,
                 )
                 draft.editMember(entityId, opened, s)

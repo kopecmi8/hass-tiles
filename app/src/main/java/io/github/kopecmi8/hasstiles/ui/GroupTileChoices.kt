@@ -4,11 +4,11 @@ import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.ha.Registry
 
-// What a room's tile can show and run, for its settings in the room editor; kept free of Android
+// What a group's tile can show and run, for its settings in the group editor; kept free of Android
 // and Compose so it can be unit tested.
 
-/** A reading a room's tile shows, and the sensors that measure it. */
-internal enum class RoomReading(private val deviceClass: String) {
+/** A reading a group's tile shows, and the sensors that measure it. */
+internal enum class GroupReading(private val deviceClass: String) {
     TEMPERATURE("temperature"),
     HUMIDITY("humidity");
 
@@ -21,33 +21,33 @@ internal enum class RoomReading(private val deviceClass: String) {
 }
 
 /**
- * The area the room stands for: the one it was filled in from, otherwise the one most of its
+ * The area the group stands for: the one it was filled in from, otherwise the one most of its
  * members are in.
  */
-internal fun roomArea(members: List<String>, registry: Registry, picked: String?): String? =
+internal fun groupArea(members: List<String>, registry: Registry, picked: String?): String? =
     picked ?: members.mapNotNull { registry.entities[it]?.areaId }
         .groupingBy { it }.eachCount()
         .maxByOrNull { it.value }?.key
 
 /**
- * The sensors that can show [reading] matching [query], nearest first: the room's own entities,
+ * The sensors that can show [reading] matching [query], nearest first: the group's own entities,
  * then the others in its [area], then the rest, then config, diagnostic and hidden ones; then how
  * well they match, then by name.
  */
 internal fun readingCandidates(
     all: List<SearchEntry>,
-    reading: RoomReading,
+    reading: GroupReading,
     members: List<String>,
     area: String?,
     registry: Registry,
     query: String,
 ): List<EntityState> = nearestFirst(all.filter { reading.measuredBy(it.entity) }, members, area, registry, query)
 
-/** The scenes and scripts matching [query], those in the room's [area] first. */
+/** The scenes and scripts matching [query], those in the group's [area] first. */
 internal fun sceneCandidates(all: List<SearchEntry>, area: String?, registry: Registry, query: String): List<EntityState> =
     nearestFirst(all.filter { it.entity.domain in SCENE_DOMAINS }, emptyList(), area, registry, query)
 
-/** What a room's icon can run: both start with turn_on. */
+/** What a group's icon can run: both start with turn_on. */
 internal val SCENE_DOMAINS = setOf("scene", "script")
 
 private fun nearestFirst(

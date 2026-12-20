@@ -97,7 +97,7 @@ Pushing a tag like `v0.1.1` builds a signed APK with a build provenance attestat
 | Live connection (`subscribe_entities`) | `ha/HaLiveConnection.kt`, `ha/LiveUpdateService.kt` |
 | Home or away address, finding Home Assistant via mDNS | `ha/HaEndpoint.kt`, `ha/HaDiscovery.kt` |
 | REST calls and 15-minute fallback refresh | `ha/HaRestClient.kt`, `ha/RefreshWorker.kt` |
-| Group tile and its panel | `widget/RoomPresenter.kt`, `ui/RoomControlActivity.kt` |
+| Group tile and its panel | `widget/GroupPresenter.kt`, `ui/GroupControlActivity.kt` |
 | Entity picker and its ordering (entity registry for config / diagnostic entities) | `ui/ConfigureActivity.kt`, `ui/ConfigureViewModel.kt`, `ha/HaRegistry.kt` |
 | Icon picker | `ui/IconPicker.kt`, `ui/IconCatalog.kt` |
 | Asking before triggering | `ui/ConfirmTrigger.kt` |

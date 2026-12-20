@@ -1,7 +1,7 @@
 package io.github.kopecmi8.hasstiles.data
 
 import io.github.kopecmi8.hasstiles.ha.Area
-import io.github.kopecmi8.hasstiles.widget.RoomPresenter
+import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -81,30 +81,30 @@ class WidgetConfigTest {
     }
 
     @Test
-    fun `a room reads back with its members, and widgets saved before rooms have none`() {
-        val room = WidgetItem.room("Kitchen", "mdi:fridge", listOf("light.a", "sensor.t"))
-        val config = WidgetConfig(items = listOf(room, WidgetItem("light.b")))
+    fun `a group reads back with its members, and widgets saved before groups have none`() {
+        val group = WidgetItem.group("Kitchen", "mdi:fridge", listOf("light.a", "sensor.t"))
+        val config = WidgetConfig(items = listOf(group, WidgetItem("light.b")))
         assertEquals(config, decode(WidgetConfigStore.encode(config)))
         assertEquals(emptyList<String>(), decode("""{"items":[{"entityId":"light.x"}]}""").items.single().members)
     }
 
     @Test
-    fun `a room's members keep their own name, icon and tap, and rooms saved by 0_3 read back`() {
-        val room = WidgetItem.room("Kitchen", null, emptyList()).withMembers(
+    fun `a group's members keep their own name, icon and tap, and groups saved by 0_3 read back`() {
+        val group = WidgetItem.group("Kitchen", null, emptyList()).withMembers(
             listOf("light.a", "sensor.t"),
             mapOf(
                 "light.a" to MemberSettings("Ceiling", "mdi:ceiling-light", TapMode.QUICK),
                 "sensor.t" to MemberSettings(),
-                // Settings of an entity no longer in the room go with it.
+                // Settings of an entity no longer in the group go with it.
                 "light.gone" to MemberSettings(name = "Gone"),
             ),
         )
-        assertEquals(listOf("light.a", "sensor.t"), room.members)
+        assertEquals(listOf("light.a", "sensor.t"), group.members)
         // Only members with settings of their own are kept there.
-        assertEquals(setOf("light.a"), room.memberSettings.keys)
-        assertEquals(WidgetItem("light.a", name = "Ceiling", icon = "mdi:ceiling-light", tap = TapMode.QUICK), room.member("light.a"))
-        assertEquals(WidgetItem("sensor.t"), room.member("sensor.t"))
-        val config = WidgetConfig(items = listOf(room))
+        assertEquals(setOf("light.a"), group.memberSettings.keys)
+        assertEquals(WidgetItem("light.a", name = "Ceiling", icon = "mdi:ceiling-light", tap = TapMode.QUICK), group.member("light.a"))
+        assertEquals(WidgetItem("sensor.t"), group.member("sensor.t"))
+        val config = WidgetConfig(items = listOf(group))
         assertEquals(config, decode(WidgetConfigStore.encode(config)))
 
         val saved = """{"items":[{"entityId":"hasstiles_room.ab12cd34","name":"Kitchen","members":["light.a"]}]}"""
@@ -114,123 +114,123 @@ class WidgetConfigTest {
     }
 
     @Test
-    fun `the room's switch takes its lights and the switches set to be in it, and nothing else`() {
-        val room = WidgetItem.room("Kitchen", null, emptyList()).withMembers(
+    fun `the group's switch takes its lights and the switches set to be in it, and nothing else`() {
+        val group = WidgetItem.group("Kitchen", null, emptyList()).withMembers(
             listOf("light.main", "light.lamp", "switch.plug", "switch.fridge", "fan.f", "sensor.t"),
             mapOf(
-                "light.lamp" to MemberSettings(roomSwitch = false),
-                "switch.plug" to MemberSettings(roomSwitch = true),
+                "light.lamp" to MemberSettings(groupSwitch = false),
+                "switch.plug" to MemberSettings(groupSwitch = true),
                 // Can't be in it, whatever is saved.
-                "sensor.t" to MemberSettings(roomSwitch = true),
+                "sensor.t" to MemberSettings(groupSwitch = true),
             ),
         )
         assertEquals(
             listOf("light.main", "switch.plug"),
-            room.members.filter(room::inRoomSwitch),
+            group.members.filter(group::inGroupSwitch),
         )
-        val config = WidgetConfig(items = listOf(room))
+        val config = WidgetConfig(items = listOf(group))
         assertEquals(config, decode(WidgetConfigStore.encode(config)))
         // Saved only where set.
         val json = WidgetConfigStore.encode(config)
-        assertEquals(setOf("light.lamp", "switch.plug", "sensor.t"), room.memberSettings.keys)
+        assertEquals(setOf("light.lamp", "switch.plug", "sensor.t"), group.memberSettings.keys)
         assertTrue(json, "\"roomSwitch\":false" in json)
 
         // Members saved before this could be set keep their lights in the switch.
         val saved = """{"items":[{"entityId":"hasstiles_room.ab12cd34","members":["light.a","switch.s"],"memberSettings":{"light.a":{"name":"A"}}}]}"""
         val old = decode(saved).items.single()
-        assertEquals(listOf("light.a"), old.members.filter(old::inRoomSwitch))
+        assertEquals(listOf("light.a"), old.members.filter(old::inGroupSwitch))
     }
 
     @Test
-    fun `a room is told apart by its id and shows its members`() {
-        val room = WidgetItem.room("Kitchen", null, listOf("light.a", "sensor.t"))
-        assertEquals(true, room.isRoom)
-        assertEquals(listOf("light.a", "sensor.t"), room.entityIds)
-        assertEquals(false, WidgetItem("light.a").isRoom)
+    fun `a group is told apart by its id and shows its members`() {
+        val group = WidgetItem.group("Kitchen", null, listOf("light.a", "sensor.t"))
+        assertEquals(true, group.isGroup)
+        assertEquals(listOf("light.a", "sensor.t"), group.entityIds)
+        assertEquals(false, WidgetItem("light.a").isGroup)
         assertEquals(listOf("light.a"), WidgetItem("light.a").entityIds)
-        // Every room gets its own id: the widget's list and tap intents go by it.
-        assertEquals(false, room.entityId == WidgetItem.room("Kitchen", null, emptyList()).entityId)
+        // Every group gets its own id: the widget's list and tap intents go by it.
+        assertEquals(false, group.entityId == WidgetItem.group("Kitchen", null, emptyList()).entityId)
     }
 
     @Test
-    fun `a room opens when tapped, as a chip too`() {
-        val room = WidgetItem.room("Kitchen", null, listOf("light.a"))
-        assertEquals(TapMode.CONTROLS, room.tapMode)
-        assertEquals(TapMode.CONTROLS, room.copy(style = ItemStyle.CHIP).tapMode)
+    fun `a group opens when tapped, as a chip too`() {
+        val group = WidgetItem.group("Kitchen", null, listOf("light.a"))
+        assertEquals(TapMode.CONTROLS, group.tapMode)
+        assertEquals(TapMode.CONTROLS, group.copy(style = ItemStyle.CHIP).tapMode)
     }
 
     @Test
-    fun `a room's tile settings read back, keep their saved names, and rooms saved before them get the default`() {
-        val tile = RoomTile(temperature = "sensor.t", humidity = RoomTile.HIDDEN, showLights = false, iconAction = RoomIconAction.SCENE, scene = "scene.evening")
-        val room = WidgetItem.room("Kitchen", null, listOf("light.a")).copy(roomTile = tile)
-        val config = WidgetConfig(items = listOf(room))
+    fun `a group's tile settings read back, keep their saved names, and groups saved before them get the default`() {
+        val tile = GroupTile(temperature = "sensor.t", humidity = GroupTile.HIDDEN, showLights = false, iconAction = GroupIconAction.SCENE, scene = "scene.evening")
+        val group = WidgetItem.group("Kitchen", null, listOf("light.a")).copy(groupTile = tile)
+        val config = WidgetConfig(items = listOf(group))
         assertEquals(config, decode(WidgetConfigStore.encode(config)))
 
         val saved = """{"items":[{"entityId":"hasstiles_room.ab12cd34","members":["light.a"],"roomTile":
             {"temperature":"sensor.t","humidity":"none","showLights":false,"iconAction":"SCENE","scene":"scene.evening"}}]}"""
         assertEquals(tile, decode(saved).items.single().tile)
         val old = decode("""{"items":[{"entityId":"hasstiles_room.ab12cd34","members":["light.a"]}]}""").items.single()
-        assertEquals(null, old.roomTile)
-        assertEquals(RoomTile(), old.tile)
+        assertEquals(null, old.groupTile)
+        assertEquals(GroupTile(), old.tile)
         // An icon action from a newer version falls back to the lights.
         val newer = """{"items":[{"entityId":"hasstiles_room.ab12cd34","roomTile":{"iconAction":"DANCE","temperature":"sensor.t"}}]}"""
-        assertEquals(RoomTile(temperature = "sensor.t"), decode(newer).items.single().tile)
+        assertEquals(GroupTile(temperature = "sensor.t"), decode(newer).items.single().tile)
     }
 
     @Test
-    fun `a room follows the sensors and scene its tile shows besides its members`() {
-        val room = WidgetItem.room("Kitchen", null, listOf("light.a", "sensor.t"))
-        assertEquals(listOf("light.a", "sensor.t"), room.copy(roomTile = RoomTile(temperature = RoomTile.HIDDEN)).entityIds)
+    fun `a group follows the sensors and scene its tile shows besides its members`() {
+        val group = WidgetItem.group("Kitchen", null, listOf("light.a", "sensor.t"))
+        assertEquals(listOf("light.a", "sensor.t"), group.copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN)).entityIds)
         assertEquals(
             listOf("light.a", "sensor.t", "sensor.h", "scene.evening"),
-            room.copy(
-                roomTile = RoomTile(temperature = "sensor.t", humidity = "sensor.h", iconAction = RoomIconAction.SCENE, scene = "scene.evening"),
+            group.copy(
+                groupTile = GroupTile(temperature = "sensor.t", humidity = "sensor.h", iconAction = GroupIconAction.SCENE, scene = "scene.evening"),
             ).entityIds,
         )
         // A scene left from before the icon was set to do something else isn't followed.
-        assertEquals(listOf("light.a", "sensor.t"), room.copy(roomTile = RoomTile(scene = "scene.evening")).entityIds)
+        assertEquals(listOf("light.a", "sensor.t"), group.copy(groupTile = GroupTile(scene = "scene.evening")).entityIds)
     }
 
     @Test
-    fun `a room keeps its area, follows the area's icon, and saves that icon for versions that don't know areas`() {
-        val room = WidgetItem.room("Kitchen", "mdi:countertop", listOf("light.a"))
+    fun `a group keeps its area, follows the area's icon, and saves that icon for versions that don't know areas`() {
+        val group = WidgetItem.group("Kitchen", "mdi:countertop", listOf("light.a"))
             .copy(areaId = "kitchen", areaIcon = "mdi:countertop", iconFromArea = true)
-        assertTrue(room.followsArea)
-        assertNull(room.ownIcon)
-        val config = WidgetConfig(items = listOf(room, WidgetItem("light.x")))
+        assertTrue(group.followsArea)
+        assertNull(group.ownIcon)
+        val config = WidgetConfig(items = listOf(group, WidgetItem("light.x")))
         assertEquals(config, decode(WidgetConfigStore.encode(config)))
         assertEquals(null, decode("""{"items":[{"entityId":"hasstiles_room.1","members":["light.a"]}]}""").items.single().areaId)
 
         val kitchen = Area("kitchen", "Kitchen", "mdi:stove")
         val bedroom = Area("bedroom", "Bedroom", "mdi:bed")
         val updated = config.withAreas(listOf(kitchen, bedroom))
-        assertEquals(room.copy(icon = "mdi:stove", areaIcon = "mdi:stove"), updated.items[0])
+        assertEquals(group.copy(icon = "mdi:stove", areaIcon = "mdi:stove"), updated.items[0])
         assertEquals(config.items[1], updated.items[1])
         // An area HA no longer lists keeps the icon it had; one without an icon loses it.
         assertEquals(config, config.withAreas(listOf(bedroom)))
         val noIcon = config.withAreas(listOf(kitchen.copy(icon = null))).items[0]
         assertNull(noIcon.icon)
         assertNull(noIcon.areaIcon)
-        // A room with its own icon keeps it; only what it knows of its area changes.
-        val own = room.copy(icon = "mdi:fridge", iconFromArea = false)
+        // A group with its own icon keeps it; only what it knows of its area changes.
+        val own = group.copy(icon = "mdi:fridge", iconFromArea = false)
         assertFalse(own.followsArea)
         assertEquals(own.copy(areaIcon = "mdi:stove"), own.withAreas(listOf(kitchen)))
-        // So does one whose own icon is the area's: picked for the room, it stays when the area's changes.
-        val same = room.copy(iconFromArea = false)
+        // So does one whose own icon is the area's: picked for the group, it stays when the area's changes.
+        val same = group.copy(iconFromArea = false)
         assertFalse(same.followsArea)
         assertEquals("mdi:countertop", same.ownIcon)
         assertEquals(same.copy(areaIcon = "mdi:stove"), same.withAreas(listOf(kitchen)))
 
-        // A version that doesn't know areas, saving the room, drops its area but keeps the area's
-        // icon as the room's; this one then links the room to its area again.
+        // A version that doesn't know areas, saving the group, drops its area but keeps the area's
+        // icon as the group's; this one then links the group to its area again.
         val older = updated.items[0].copy(areaId = null, areaIcon = null, iconFromArea = false)
-        assertEquals("stove", RoomPresenter.icon(older))
+        assertEquals("stove", GroupPresenter.icon(older))
         assertEquals(updated.items[0], older.withAreas(listOf(kitchen)))
     }
 
     @Test
-    fun `a room's area and its icon are merged together`() {
-        val base = WidgetItem.room("Living room", "mdi:sofa", listOf("light.a")).copy(areaId = "a", areaIcon = "mdi:sofa", iconFromArea = true)
+    fun `a group's area and its icon are merged together`() {
+        val base = WidgetItem.group("Living room", "mdi:sofa", listOf("light.a")).copy(areaId = "a", areaIcon = "mdi:sofa", iconFromArea = true)
         // Area a's icon refreshed from HA meanwhile.
         val saved = base.copy(icon = "mdi:stove", areaIcon = "mdi:stove")
         // Filled in from area b here, whose icon happens to be the same: area b's icon.
@@ -248,15 +248,15 @@ class WidgetConfigTest {
         val ownSaved = pickedOwn.copy(areaIcon = "mdi:stove")
         assertEquals(saved, ownSaved.withEdits(pickedOwn, pickedOwn.copy(icon = "mdi:sofa", iconFromArea = true)))
 
-        // Saved by a build that didn't keep the area's icon as the room's: no change of icon.
+        // Saved by a build that didn't keep the area's icon as the group's: no change of icon.
         val unsaved = base.copy(icon = null, iconFromArea = false)
         assertEquals(saved.copy(name = "Lounge"), saved.withEdits(unsaved, base.copy(name = "Lounge")))
     }
 
     @Test
-    fun `a room saved before rooms kept their area is linked to the area of its name, unless it has its own icon`() {
+    fun `a group saved before groups kept their area is linked to the area of its name, unless it has its own icon`() {
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
-        val copied = WidgetItem.room("Kitchen", "mdi:countertop", listOf("light.a"))
+        val copied = WidgetItem.group("Kitchen", "mdi:countertop", listOf("light.a"))
         val linked = copied.copy(areaId = "kitchen", areaIcon = "mdi:countertop", iconFromArea = true)
         assertEquals(linked, copied.withAreas(listOf(kitchen)))
         assertNull(linked.ownIcon)
@@ -270,7 +270,7 @@ class WidgetConfigTest {
         // Its own icon, or another name: no sign it came from the area.
         listOf(copied.copy(icon = "mdi:fridge"), copied.copy(name = "Kuchyň"))
             .forEach { assertEquals(it, it.withAreas(listOf(kitchen))) }
-        // Not a room: untouched.
+        // Not a group: untouched.
         val entity = WidgetItem("light.kitchen", name = "Kitchen", icon = "mdi:countertop")
         assertEquals(entity, entity.withAreas(listOf(kitchen)))
     }
@@ -285,16 +285,58 @@ class WidgetConfigTest {
             listOf(Settings.KEY_URL, Settings.KEY_REMOTE_URL, Settings.KEY_HOME_UUID, Settings.KEY_TOKEN, Settings.KEY_LIVE)
                 .map { it.name },
         )
+        // Saved in every group's id: a new prefix would make the saved ones plain entities.
+        assertEquals("hasstiles_room.", WidgetItem.GROUP_PREFIX)
     }
 
-    // A widget edited in two places: an editor left open in the app, and a room's sheet (issue #12).
-    private val kitchen = WidgetItem.room("Kitchen", null, listOf("light.kitchen"))
+    @Test
+    fun `a widget with a group saved by 0_4 reads back and saves byte for byte the same`() {
+        // As 0.4.0 saved it: HaJson writes defaults and nulls, so every field is there, in this order.
+        val saved = """{"title":"Home","items":[""" +
+            """{"entityId":"cover.garage","style":"TILE","name":null,"icon":null,"tap":"QUICK","confirm":"DIALOG",""" +
+            """"members":[],"memberSettings":{},"roomTile":null,"areaId":null,"areaIcon":null,"iconFromArea":false},""" +
+            """{"entityId":"hasstiles_room.ab12cd34","style":"CHIP","name":"Kitchen","icon":"mdi:countertop","tap":null,""" +
+            """"confirm":"NONE","members":["light.kitchen","switch.kettle","cover.blind"],"memberSettings":{""" +
+            """"switch.kettle":{"name":"Kettle","icon":null,"tap":"QUICK","roomSwitch":true,"confirm":"DIALOG"},""" +
+            """"cover.blind":{"name":null,"icon":"mdi:blinds","tap":null,"roomSwitch":null,"confirm":"DIALOG"}},""" +
+            """"roomTile":{"temperature":"sensor.kitchen_t","humidity":"none","showLights":false,""" +
+            """"iconAction":"SCENE","scene":"scene.cooking"},""" +
+            """"areaId":"kitchen","areaIcon":"mdi:countertop","iconFromArea":true}]}"""
+        val config = decode(saved)
+
+        val (garage, group) = config.items
+        assertEquals(WidgetItem("cover.garage", tap = TapMode.QUICK, confirm = ConfirmMode.DIALOG), garage)
+        assertFalse(garage.isGroup)
+        assertTrue(group.isGroup)
+        assertEquals("Kitchen", group.name)
+        assertEquals(ItemStyle.CHIP, group.style)
+        assertEquals(listOf("light.kitchen", "switch.kettle", "cover.blind"), group.members)
+        assertEquals(
+            GroupTile(temperature = "sensor.kitchen_t", humidity = GroupTile.HIDDEN, showLights = false, iconAction = GroupIconAction.SCENE, scene = "scene.cooking"),
+            group.groupTile,
+        )
+        assertEquals(MemberSettings(name = "Kettle", tap = TapMode.QUICK, groupSwitch = true, confirm = ConfirmMode.DIALOG), group.memberSettings["switch.kettle"])
+        assertEquals(MemberSettings(icon = "mdi:blinds", confirm = ConfirmMode.DIALOG), group.memberSettings["cover.blind"])
+        assertTrue(group.inGroupSwitch("light.kitchen"))
+        assertTrue(group.inGroupSwitch("switch.kettle"))
+        assertEquals(ConfirmMode.DIALOG, group.confirmFor(listOf("cover.blind"), "open_cover"))
+        assertEquals("kitchen", group.areaId)
+        assertEquals("mdi:countertop", group.areaIcon)
+        assertTrue(group.iconFromArea)
+        assertTrue(group.followsArea)
+
+        // Saved again, it is what 0.4.0 wrote, key for key: 0.4.0 and older read it after a downgrade.
+        assertEquals(saved, WidgetConfigStore.encode(config))
+    }
+
+    // A widget edited in two places: an editor left open in the app, and a group's sheet (issue #12).
+    private val kitchen = WidgetItem.group("Kitchen", null, listOf("light.kitchen"))
     private val opened = WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), kitchen, WidgetItem("sensor.t")))
     private val kitchenFromSheet = kitchen.copy(members = listOf("light.kitchen", "light.strip"))
     private val savedSince = opened.withItemEdits(kitchen, kitchenFromSheet)
 
     @Test
-    fun `a room saved from its sheet changes just that room`() {
+    fun `a group saved from its sheet changes just that group`() {
         assertEquals(
             WidgetConfig(title = "Home", items = listOf(WidgetItem("light.hall"), kitchenFromSheet, WidgetItem("sensor.t"))),
             savedSince,
@@ -302,14 +344,14 @@ class WidgetConfigTest {
     }
 
     @Test
-    fun `a room removed meanwhile is not brought back`() {
+    fun `a group removed meanwhile is not brought back`() {
         val saved = WidgetConfig(items = listOf(WidgetItem("light.hall")))
         assertEquals(saved, saved.withItemEdits(kitchen, kitchenFromSheet))
     }
 
     @Test
-    fun `an old copy of a room undoes nothing else saved since`() {
-        // The sheet's editor took the room before it was made a chip elsewhere.
+    fun `an old copy of a group undoes nothing else saved since`() {
+        // The sheet's editor took the group before it was made a chip elsewhere.
         val chip = opened.copy(items = opened.items.map { if (it == kitchen) kitchen.copy(style = ItemStyle.CHIP) else it })
         assertEquals(
             kitchenFromSheet.copy(style = ItemStyle.CHIP),
@@ -329,7 +371,7 @@ class WidgetConfigTest {
     }
 
     @Test
-    fun `an editor's edits go in, the room edited elsewhere stays`() {
+    fun `an editor's edits go in, the group edited elsewhere stays`() {
         val edited = opened.copy(
             title = "House",
             items = listOf(WidgetItem("sensor.t", ItemStyle.CHIP), kitchen, WidgetItem("light.new")),
@@ -413,50 +455,50 @@ class WidgetConfigTest {
     @Test
     fun `members' own settings merge member by member`() {
         // The editor renamed light.b; the sheet meanwhile added light.c with a name of its own.
-        val room = WidgetItem.room("Kuchyň", null, listOf("light.a", "light.b"))
-        val fromEditor = room.withMembers(room.members, mapOf("light.b" to MemberSettings(name = "Pásek")))
-        val fromSheet = room.withMembers(listOf("light.a", "light.b", "light.c"), mapOf("light.c" to MemberSettings(name = "Lampa")))
+        val group = WidgetItem.group("Kuchyň", null, listOf("light.a", "light.b"))
+        val fromEditor = group.withMembers(group.members, mapOf("light.b" to MemberSettings(name = "Pásek")))
+        val fromSheet = group.withMembers(listOf("light.a", "light.b", "light.c"), mapOf("light.c" to MemberSettings(name = "Lampa")))
         assertEquals(
-            room.withMembers(
+            group.withMembers(
                 listOf("light.a", "light.b", "light.c"),
                 mapOf("light.b" to MemberSettings(name = "Pásek"), "light.c" to MemberSettings(name = "Lampa")),
             ),
-            fromSheet.withEdits(room, fromEditor),
+            fromSheet.withEdits(group, fromEditor),
         )
     }
 
     @Test
-    fun `the room tile's settings merge one by one`() {
-        val room = WidgetItem.room("Kuchyň", null, listOf("light.a"))
-        val fromEditor = room.copy(roomTile = RoomTile(temperature = "sensor.t"))
-        val fromSheet = room.copy(roomTile = RoomTile(showLights = false))
-        assertEquals(RoomTile(temperature = "sensor.t", showLights = false), fromSheet.withEdits(room, fromEditor).roomTile)
+    fun `the group tile's settings merge one by one`() {
+        val group = WidgetItem.group("Kuchyň", null, listOf("light.a"))
+        val fromEditor = group.copy(groupTile = GroupTile(temperature = "sensor.t"))
+        val fromSheet = group.copy(groupTile = GroupTile(showLights = false))
+        assertEquals(GroupTile(temperature = "sensor.t", showLights = false), fromSheet.withEdits(group, fromEditor).groupTile)
     }
 
     @Test
     fun `a member removed in the editor leaves no settings behind`() {
-        val room = WidgetItem.room("Kuchyň", null, listOf("light.a", "light.b"))
-        val fromEditor = room.withMembers(listOf("light.a"), emptyMap())
-        val fromSheet = room.withMembers(room.members, mapOf("light.b" to MemberSettings(name = "Pásek")))
-        assertEquals(room.withMembers(listOf("light.a"), emptyMap()), fromSheet.withEdits(room, fromEditor))
+        val group = WidgetItem.group("Kuchyň", null, listOf("light.a", "light.b"))
+        val fromEditor = group.withMembers(listOf("light.a"), emptyMap())
+        val fromSheet = group.withMembers(group.members, mapOf("light.b" to MemberSettings(name = "Pásek")))
+        assertEquals(group.withMembers(listOf("light.a"), emptyMap()), fromSheet.withEdits(group, fromEditor))
     }
 
     @Test
     fun `a member's settings put back to default don't undo a setting changed elsewhere`() {
-        val room = WidgetItem.room("Kuchyň", null, listOf("light.a"))
+        val group = WidgetItem.group("Kuchyň", null, listOf("light.a"))
             .let { it.withMembers(it.members, mapOf("light.a" to MemberSettings(name = "Strop"))) }
-        val fromEditor = room.withMembers(room.members, emptyMap())
-        val fromSheet = room.withMembers(room.members, mapOf("light.a" to MemberSettings(name = "Strop", roomSwitch = false)))
+        val fromEditor = group.withMembers(group.members, emptyMap())
+        val fromSheet = group.withMembers(group.members, mapOf("light.a" to MemberSettings(name = "Strop", groupSwitch = false)))
         assertEquals(
-            room.withMembers(room.members, mapOf("light.a" to MemberSettings(roomSwitch = false))),
-            fromSheet.withEdits(room, fromEditor),
+            group.withMembers(group.members, mapOf("light.a" to MemberSettings(groupSwitch = false))),
+            fromSheet.withEdits(group, fromEditor),
         )
     }
 
     // --- Asking before triggering ---
 
     @Test
-    fun `widgets and room members saved before confirmations read back without them`() {
+    fun `widgets and group members saved before confirmations read back without them`() {
         // As 0.3.2 saved them: every field it had, none for confirming.
         val saved = """{"title":null,"items":[""" +
             """{"entityId":"cover.garage","style":"TILE","name":null,"icon":null,"tap":"QUICK","members":[],"memberSettings":{},"roomTile":null},""" +
@@ -471,9 +513,9 @@ class WidgetConfigTest {
 
     @Test
     fun `an item's and a member's confirmation read back`() {
-        val room = WidgetItem.room("Hall", null, emptyList())
+        val group = WidgetItem.group("Hall", null, emptyList())
             .withMembers(listOf("lock.door"), mapOf("lock.door" to MemberSettings(confirm = ConfirmMode.DIALOG)))
-        val config = WidgetConfig(items = listOf(WidgetItem("cover.garage", confirm = ConfirmMode.DIALOG), room))
+        val config = WidgetConfig(items = listOf(WidgetItem("cover.garage", confirm = ConfirmMode.DIALOG), group))
         assertEquals(config, decode(WidgetConfigStore.encode(config)))
         assertEquals(ConfirmMode.DIALOG, decode(WidgetConfigStore.encode(config)).items[1].member("lock.door").confirm)
     }
@@ -517,21 +559,21 @@ class WidgetConfigTest {
     }
 
     @Test
-    fun `a room asks when a member it calls is set to ask`() {
-        val room = WidgetItem.room("Garage", null, emptyList()).withMembers(
+    fun `a group asks when a member it calls is set to ask`() {
+        val group = WidgetItem.group("Garage", null, emptyList()).withMembers(
             listOf("switch.opener", "light.a", "scene.leave"),
             mapOf(
-                "switch.opener" to MemberSettings(roomSwitch = true, confirm = ConfirmMode.DIALOG),
+                "switch.opener" to MemberSettings(groupSwitch = true, confirm = ConfirmMode.DIALOG),
                 "scene.leave" to MemberSettings(confirm = ConfirmMode.DIALOG),
             ),
         )
-        // The room's switch, with the opener in it; without it, the lights alone don't ask.
-        assertEquals(ConfirmMode.DIALOG, room.confirmFor(listOf("light.a", "switch.opener"), "turn_on"))
-        assertEquals(ConfirmMode.NONE, room.confirmFor(listOf("light.a"), "turn_on"))
+        // The group's switch, with the opener in it; without it, the lights alone don't ask.
+        assertEquals(ConfirmMode.DIALOG, group.confirmFor(listOf("light.a", "switch.opener"), "turn_on"))
+        assertEquals(ConfirmMode.NONE, group.confirmFor(listOf("light.a"), "turn_on"))
         // Its tile's icon running a scene that is a member set to ask.
-        assertEquals(ConfirmMode.DIALOG, room.confirmFor(listOf("scene.leave"), "turn_on"))
+        assertEquals(ConfirmMode.DIALOG, group.confirmFor(listOf("scene.leave"), "turn_on"))
         // A member opened on its own keeps its setting.
-        assertEquals(ConfirmMode.DIALOG, room.member("switch.opener").confirmFor(listOf("switch.opener"), "toggle"))
+        assertEquals(ConfirmMode.DIALOG, group.member("switch.opener").confirmFor(listOf("switch.opener"), "toggle"))
     }
 
     @Test
@@ -554,15 +596,15 @@ class WidgetConfigTest {
 
     @Test
     fun `a member's confirmation merges with its other settings`() {
-        val room = WidgetItem.room("Hall", null, listOf("lock.door", "switch.relay"))
-        val fromEditor = room.withMembers(room.members, mapOf("lock.door" to MemberSettings(confirm = ConfirmMode.DIALOG)))
-        val fromSheet = room.withMembers(room.members, mapOf("lock.door" to MemberSettings(name = "Door")))
+        val group = WidgetItem.group("Hall", null, listOf("lock.door", "switch.relay"))
+        val fromEditor = group.withMembers(group.members, mapOf("lock.door" to MemberSettings(confirm = ConfirmMode.DIALOG)))
+        val fromSheet = group.withMembers(group.members, mapOf("lock.door" to MemberSettings(name = "Door")))
         assertEquals(
-            room.withMembers(room.members, mapOf("lock.door" to MemberSettings(name = "Door", confirm = ConfirmMode.DIALOG))),
-            fromSheet.withEdits(room, fromEditor),
+            group.withMembers(group.members, mapOf("lock.door" to MemberSettings(name = "Door", confirm = ConfirmMode.DIALOG))),
+            fromSheet.withEdits(group, fromEditor),
         )
         // Turned off in the editor, it doesn't stay on because it was on when the editor opened.
-        val asking = room.withMembers(room.members, mapOf("lock.door" to MemberSettings(confirm = ConfirmMode.DIALOG)))
-        assertEquals(room.withMembers(room.members, emptyMap()), asking.withEdits(asking, room.withMembers(room.members, emptyMap())))
+        val asking = group.withMembers(group.members, mapOf("lock.door" to MemberSettings(confirm = ConfirmMode.DIALOG)))
+        assertEquals(group.withMembers(group.members, emptyMap()), asking.withEdits(asking, group.withMembers(group.members, emptyMap())))
     }
 }

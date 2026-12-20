@@ -26,7 +26,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
 /**
- * Asking before triggering, as an entity's dialog in the widget editor (and a room's) sets it: its
+ * Asking before triggering, as an entity's dialog in the widget editor (and a group's) sets it: its
  * switch, and what saving makes of it.
  *
  * The switch is shown on its own: under Robolectric a Material AlertDialog of the platform's width
