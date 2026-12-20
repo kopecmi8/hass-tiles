@@ -122,7 +122,7 @@ internal fun EditItemDialog(
                     }
                 }
                 inGroupSwitch?.let { on ->
-                    SettingSwitch(R.string.member_room_switch, R.string.member_room_switch_help, on) { inGroupSwitch = it }
+                    SettingSwitch(R.string.member_group_switch, R.string.member_group_switch_help, on) { inGroupSwitch = it }
                 }
                 if (confirmable) {
                     SettingSwitch(R.string.item_confirm, R.string.item_confirm_help, askFirst) { askFirst = it }

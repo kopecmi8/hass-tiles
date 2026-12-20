@@ -101,7 +101,7 @@ class GroupControlActivity : ComponentActivity() {
                             onDismiss = ::finish,
                             onEdit = saved?.let { (appWidgetId, _) ->
                                 {
-                                    startActivity(ConfigureActivity.editRoomIntent(this@GroupControlActivity, appWidgetId, id))
+                                    startActivity(ConfigureActivity.editGroupIntent(this@GroupControlActivity, appWidgetId, id))
                                     finish()
                                 }
                             },
@@ -181,7 +181,7 @@ private fun GroupContent(room: WidgetItem, states: Map<String, EntityState>, onO
                     }
                     if (onEdit != null) {
                         IconButton(onClick = onEdit) {
-                            MdiIcon("pencil", stringResource(R.string.room_edit), size = 18.dp, tint = MaterialTheme.colorScheme.outline)
+                            MdiIcon("pencil", stringResource(R.string.group_edit), size = 18.dp, tint = MaterialTheme.colorScheme.outline)
                         }
                     }
                 }

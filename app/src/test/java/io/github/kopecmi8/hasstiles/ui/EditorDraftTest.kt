@@ -52,13 +52,13 @@ class EditorDraftTest {
     @Test
     fun `an open room's editor shows what was saved elsewhere, with its edits on top`() {
         val draft = EditorDraft.open(saved, null)
-        draft.openRoom(kitchen.entityId)
+        draft.openGroup(kitchen.entityId)
         val room = draft.room!!
         room.name = "Cuisine"
         draft.rebase(saved.copy(items = listOf(kitchen.copy(members = listOf("light.a", "light.b", "light.c")), coffee)))
         assertEquals("Cuisine", room.name)
         assertEquals(listOf("light.a", "light.b", "light.c"), room.members.toList())
-        draft.closeRoom(keep = true)
+        draft.closeGroup(keep = true)
         assertNull(draft.room)
         assertEquals(kitchen.copy(name = "Cuisine", members = listOf("light.a", "light.b", "light.c")), draft.items.first())
     }
@@ -66,7 +66,7 @@ class EditorDraftTest {
     @Test
     fun `a room's tile setting changed elsewhere shows in its open editor`() {
         val draft = EditorDraft.open(saved, kitchen.entityId)
-        assertTrue(draft.roomAlone)
+        assertTrue(draft.groupAlone)
         val tile = GroupTile(temperature = GroupTile.HIDDEN)
         draft.rebase(saved.copy(items = listOf(kitchen.copy(groupTile = tile), coffee)))
         assertEquals(tile, draft.room!!.tile)
@@ -77,30 +77,30 @@ class EditorDraftTest {
     fun `a room saved from the list's editor leaves nothing unsaved but the list's own edits`() {
         val draft = EditorDraft.open(saved, null)
         draft.title = "Home Y"
-        draft.openRoom(kitchen.entityId)
+        draft.openGroup(kitchen.entityId)
         val room = draft.room!!
         room.settings["light.a"] = MemberSettings(groupSwitch = false)
-        val savedRoom = room.edited()
-        draft.closeRoom(keep = true)
+        val savedGroup = room.edited()
+        draft.closeGroup(keep = true)
         // The room was saved at once (saveItemEdits); the editor takes that save in.
-        draft.rebase(saved.copy(items = listOf(savedRoom, coffee)))
-        assertEquals(WidgetConfig("Home Y", listOf(savedRoom, coffee)), draft.edited())
-        assertEquals(listOf(savedRoom, coffee), draft.base.items)
+        draft.rebase(saved.copy(items = listOf(savedGroup, coffee)))
+        assertEquals(WidgetConfig("Home Y", listOf(savedGroup, coffee)), draft.edited())
+        assertEquals(listOf(savedGroup, coffee), draft.base.items)
     }
 
     @Test
     fun `a cancelled room's editor leaves the list as it was`() {
         val draft = EditorDraft.open(saved, null)
-        draft.openRoom(kitchen.entityId)
+        draft.openGroup(kitchen.entityId)
         draft.room!!.members.remove("light.b")
-        draft.closeRoom(keep = false)
+        draft.closeGroup(keep = false)
         assertEquals(saved, draft.edited())
     }
 
     @Test
     fun `a new room goes at the end of the list, with one id throughout`() {
         val draft = EditorDraft.open(saved, null)
-        draft.openRoom(null)
+        draft.openGroup(null)
         val room = draft.room!!
         assertNull(room.base)
         room.name = "Hall"
@@ -108,7 +108,7 @@ class EditorDraftTest {
         val id = room.edited().entityId
         assertEquals(id, room.edited().entityId)
         assertTrue(id.startsWith(WidgetItem.GROUP_PREFIX))
-        draft.closeRoom(keep = true)
+        draft.closeGroup(keep = true)
         assertEquals(WidgetItem(id, name = "Hall", members = listOf("light.hall")), draft.items.last())
     }
 
@@ -151,14 +151,14 @@ class EditorDraftTest {
     fun `a room opened alone that isn't on the widget opens the list`() {
         val draft = EditorDraft.open(saved, "hasstiles_room.gone")
         assertNull(draft.room)
-        assertFalse(draft.roomAlone)
+        assertFalse(draft.groupAlone)
     }
 
     @Test
     fun `the draft survives the process going, and follows what was saved meanwhile`() {
         val draft = EditorDraft.open(saved, null)
         draft.title = "Home Y"
-        draft.openRoom(kitchen.entityId)
+        draft.openGroup(kitchen.entityId)
         draft.room!!.settings["light.a"] = MemberSettings(name = "Ceiling")
         val json = HaJson.encodeToString(EditorDraft.Snapshot.serializer(), draft.snapshot())
 
@@ -177,7 +177,7 @@ class EditorDraftTest {
         draft.rebase(saved.copy(items = listOf(kitchen.copy(memberSettings = mapOf("light.a" to MemberSettings(name = "Ceiling"))), coffee)))
         room.editMember("light.a", opened, opened.copy(confirm = ConfirmMode.DIALOG))
         assertEquals(MemberSettings(name = "Ceiling", confirm = ConfirmMode.DIALOG), room.settings["light.a"])
-        draft.closeRoom(keep = true)
+        draft.closeGroup(keep = true)
         assertEquals(ConfirmMode.DIALOG, draft.items.first().member("light.a").confirm)
     }
 
@@ -194,7 +194,7 @@ class EditorDraftTest {
     fun `a room's area and its icon are kept, and follow what is saved elsewhere unless edited here`() {
         val saved = WidgetItem.group("Kitchen", "mdi:countertop", listOf("light.a"))
             .copy(areaId = "kitchen", areaIcon = "mdi:countertop", iconFromArea = true)
-        val draft = RoomDraft(saved)
+        val draft = GroupDraft(saved)
         // It shows its area's icon: none of its own.
         assertEquals("", draft.icon)
         assertEquals(saved, draft.edited())
@@ -234,7 +234,7 @@ class EditorDraftTest {
     @Test
     fun `a room from an area saved by an earlier build without the area's icon as its own opens unedited`() {
         val earlier = WidgetItem.group("Kitchen", null, listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:countertop")
-        val draft = RoomDraft(earlier)
+        val draft = GroupDraft(earlier)
         assertEquals("", draft.icon)
         assertFalse(draft.hasEdits)
     }

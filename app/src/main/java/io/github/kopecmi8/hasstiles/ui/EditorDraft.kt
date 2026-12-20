@@ -33,11 +33,11 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     val items = mutableStateListOf(*edited.items.toTypedArray())
 
     /** The room's editor open now, if any. */
-    var room by mutableStateOf<RoomDraft?>(null)
+    var room by mutableStateOf<GroupDraft?>(null)
         private set
 
     /** Whether the room's editor was opened from the room's sheet, alone: it saves just the room. */
-    var roomAlone by mutableStateOf(false)
+    var groupAlone by mutableStateOf(false)
         private set
 
     /** The widget as it would be saved now. */
@@ -47,12 +47,12 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     val hasEdits: Boolean get() = edited() != base || room?.hasEdits == true
 
     /** Opens the editor of the room [id], or of a new room when null. */
-    fun openRoom(id: String?) {
-        room = RoomDraft(id?.let { roomId -> items.firstOrNull { it.entityId == roomId && it.isGroup } })
+    fun openGroup(id: String?) {
+        room = GroupDraft(id?.let { groupId -> items.firstOrNull { it.entityId == groupId && it.isGroup } })
     }
 
     /** Closes the room's editor; with [keep], its edits go into the list. */
-    fun closeRoom(keep: Boolean) {
+    fun closeGroup(keep: Boolean) {
         val open = room ?: return
         if (keep) {
             val edited = open.edited()
@@ -60,7 +60,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
             if (index >= 0) items[index] = edited else items.add(edited)
         }
         room = null
-        roomAlone = false
+        groupAlone = false
     }
 
     /**
@@ -89,30 +89,30 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     }
 
     /** What survives the process going: enough to rebuild this, then [rebase] it on what is saved then. */
-    fun snapshot() = Snapshot(base, edited(), room?.base, room?.edited(), roomAlone)
+    fun snapshot() = Snapshot(base, edited(), room?.base, room?.edited(), groupAlone)
 
     @Serializable
     data class Snapshot(
         val base: WidgetConfig,
         val edited: WidgetConfig,
-        val roomBase: WidgetItem? = null,
-        val roomEdited: WidgetItem? = null,
-        val roomAlone: Boolean = false,
+        val groupBase: WidgetItem? = null,
+        val groupEdited: WidgetItem? = null,
+        val groupAlone: Boolean = false,
     )
 
     companion object {
-        /** The editor on [saved]; with [roomId], in that room's editor alone, if the widget has it. */
-        fun open(saved: WidgetConfig, roomId: String?): EditorDraft = EditorDraft(saved, saved).apply {
-            if (roomId != null && items.any { it.isGroup && it.entityId == roomId }) {
-                openRoom(roomId)
-                roomAlone = true
+        /** The editor on [saved]; with [groupId], in that room's editor alone, if the widget has it. */
+        fun open(saved: WidgetConfig, groupId: String?): EditorDraft = EditorDraft(saved, saved).apply {
+            if (groupId != null && items.any { it.isGroup && it.entityId == groupId }) {
+                openGroup(groupId)
+                groupAlone = true
             }
         }
 
         fun restore(snapshot: Snapshot): EditorDraft = EditorDraft(snapshot.base, snapshot.edited).apply {
-            snapshot.roomEdited?.let {
-                room = RoomDraft(snapshot.roomBase, it)
-                roomAlone = snapshot.roomAlone
+            snapshot.groupEdited?.let {
+                room = GroupDraft(snapshot.groupBase, it)
+                groupAlone = snapshot.groupAlone
             }
         }
     }
@@ -122,7 +122,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
  * A room's editor's copy of the room: [base] is the room it opened on (null for a new one), and the
  * fields its edits. [rebase] puts them on top of the room as it is now.
  */
-internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
+internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
 
     var base: WidgetItem? = base
         private set

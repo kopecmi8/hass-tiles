@@ -96,7 +96,7 @@ class ConfigureActivityTest {
     @Test
     fun `a room's pencil opens just that room's editor, and saving it saves just the room`() {
         launch(pencil(KITCHEN))
-        roomEditorShown("Kitchen")
+        groupEditorShown("Kitchen")
         nameField("Kitchen").performTextReplacement("Kitchen 2")
         // Meanwhile, from another editor: a title, and the lamp renamed.
         saveElsewhere(WidgetConfig("Elsewhere", listOf(KITCHEN, LAMP.copy(name = "Lamp 2"))))
@@ -113,7 +113,7 @@ class ConfigureActivityTest {
     @Test
     fun `cancelling a room's pencil saves nothing, and goes back to the room's sheet`() {
         launch(pencil(KITCHEN))
-        roomEditorShown("Kitchen")
+        groupEditorShown("Kitchen")
         nameField("Kitchen").performTextReplacement("Kitchen 2")
 
         compose.onNodeWithText(string(R.string.cancel)).performClick()
@@ -157,10 +157,10 @@ class ConfigureActivityTest {
         listShown()
         titleField().performTextReplacement("Not saved")
         compose.onNodeWithText("Kitchen").performClick()
-        roomEditorShown("Kitchen")
+        groupEditorShown("Kitchen")
 
         saveElsewhere(WidgetConfig(items = listOf(KITCHEN.copy(name = "Kitchen 2"), LAMP)))
-        roomEditorShown("Kitchen 2")
+        groupEditorShown("Kitchen 2")
         nameField("Kitchen 2").performTextReplacement("Kitchen 3")
         clickSave()
 
@@ -186,7 +186,7 @@ class ConfigureActivityTest {
 
         controller = controller!!.recreate()
 
-        roomEditorShown("Kitchen 2")
+        groupEditorShown("Kitchen 2")
         compose.onNodeWithText(string(R.string.cancel)).performClick()
         listShown()
         titleField().assert(hasText("Mine"))
@@ -207,7 +207,7 @@ class ConfigureActivityTest {
         // A new activity and model, from the saved state alone.
         controller = Robolectric.buildActivity(ConfigureActivity::class.java, fromLauncher()).setup(state)
 
-        roomEditorShown("Kitchen 2")
+        groupEditorShown("Kitchen 2")
         clickSave()
         listShown()
         titleField().assert(hasText("Mine"))
@@ -222,7 +222,7 @@ class ConfigureActivityTest {
     @Test
     fun `rotated, the icon picker stays open with what was picked, and the room saves it as an mdi icon`() {
         launch(pencil(KITCHEN))
-        roomEditorShown("Kitchen")
+        groupEditorShown("Kitchen")
         iconField(string(R.string.item_icon_default)).performClick()
         compose.onNode(hasSetTextAction() and hasText(string(R.string.icon_search))).performTextInput("fridge")
         await { exists(hasText(string(R.string.icon_results))) }
@@ -254,7 +254,7 @@ class ConfigureActivityTest {
         watching.launch { WidgetConfigStore.flow(app, W2).collect { saved[W2] = it } }
         await { stored() == WidgetConfig(items = listOf(fromArea, LAMP)) && saved[W2] != null }
         launch(pencil(fromArea))
-        roomEditorShown("Kitchen")
+        groupEditorShown("Kitchen")
         nameField("Kitchen").performTextReplacement("Kitchen 2")
 
         // The kitchen's icon was changed in Home Assistant; the dining room's wasn't.
@@ -283,7 +283,7 @@ class ConfigureActivityTest {
     /** What the launcher opens the editor with. */
     private fun fromLauncher() = Intent(app, ConfigureActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, W1)
 
-    private fun pencil(room: WidgetItem) = ConfigureActivity.editRoomIntent(app, W1, room.entityId)
+    private fun pencil(room: WidgetItem) = ConfigureActivity.editGroupIntent(app, W1, room.entityId)
 
     private fun string(id: Int) = app.getString(id)
 
@@ -321,10 +321,10 @@ class ConfigureActivityTest {
 
     private fun listShown() {
         await { exists(hasSetTextAction() and hasText(string(R.string.configure_widget_title))) }
-        compose.onNodeWithText(string(R.string.room)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.group)).assertDoesNotExist()
     }
 
-    private fun roomEditorShown(name: String) {
+    private fun groupEditorShown(name: String) {
         await { exists(hasSetTextAction() and hasText(string(R.string.item_name)) and hasText(name)) }
         titleField().assertDoesNotExist()
     }

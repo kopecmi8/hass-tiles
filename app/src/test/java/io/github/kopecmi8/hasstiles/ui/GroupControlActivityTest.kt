@@ -114,6 +114,6 @@ class GroupControlActivityTest {
         assertEquals("hasstiles_room.hall", intent.getStringExtra("room"))
         assertEquals("Hall", intent.getStringExtra("name"))
         assertArrayEquals(arrayOf("light.lamp"), intent.getStringArrayExtra("members"))
-        assertEquals("hasstiles_room.hall", ConfigureActivity.editRoomIntent(app, 7, room.entityId).getStringExtra("edit_room"))
+        assertEquals("hasstiles_room.hall", ConfigureActivity.editGroupIntent(app, 7, room.entityId).getStringExtra("edit_room"))
     }
 }

@@ -29,7 +29,7 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
     val appWidgetId: Int = handle[AppWidgetManager.EXTRA_APPWIDGET_ID] ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
     /** The room the editor was opened for alone, from its sheet. */
-    val editRoom: String? = handle[ConfigureActivity.EXTRA_EDIT_ROOM]
+    val editGroup: String? = handle[ConfigureActivity.EXTRA_EDIT_GROUP]
 
     /** Null until the widget is read. */
     internal var editor by mutableStateOf<EditorDraft?>(null)
@@ -48,7 +48,7 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
                 when {
                     open != null -> open.rebase(saved)
                     restored != null -> editor = EditorDraft.restore(restored).also { it.rebase(saved) }
-                    else -> editor = EditorDraft.open(saved, editRoom)
+                    else -> editor = EditorDraft.open(saved, editGroup)
                 }
             }
         }
@@ -76,24 +76,24 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
     }
 
     /** Saves just the edits made to the room open now, into the widget as saved now. */
-    internal suspend fun saveRoom() {
+    internal suspend fun saveGroup() {
         val room = editor?.room ?: return
         val base = room.base ?: return
         WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, base, room.edited())
     }
 
     /**
-     * Saves the room open now, as [saveRoom], and goes back to the widget's list with it: a room's
+     * Saves the room open now, as [saveGroup], and goes back to the widget's list with it: a room's
      * Save saves it, wherever its editor was opened from. The rest of the list's edits stay unsaved,
      * and so does a room that isn't saved yet (new to the list), which is saved with the list.
      * Returns whether the room was saved.
      */
-    internal suspend fun saveRoomToList(): Boolean {
+    internal suspend fun saveGroupToList(): Boolean {
         val open = editor ?: return false
         val id = open.room?.base?.entityId
         val onWidget = id != null && open.base.items.any { it.entityId == id }
-        if (onWidget) saveRoom()
-        open.closeRoom(keep = true)
+        if (onWidget) saveGroup()
+        open.closeGroup(keep = true)
         return onWidget
     }
 

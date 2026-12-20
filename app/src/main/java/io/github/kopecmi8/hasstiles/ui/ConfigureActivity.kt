@@ -125,7 +125,7 @@ class ConfigureActivity : ComponentActivity() {
                 model.editor?.let { editor ->
                     ConfigureScreen(
                         server, editor,
-                        onSave = ::save, onSaveRoom = ::saveRoom, onSaveRoomToList = ::saveRoomToList, onCancelRoom = ::backToRoom,
+                        onSave = ::save, onSaveGroup = ::saveGroup, onSaveGroupToList = ::saveGroupToList, onCancelGroup = ::backToGroup,
                         onAreasLoaded = model::updateAreas,
                     )
                 }
@@ -145,18 +145,18 @@ class ConfigureActivity : ComponentActivity() {
     }
 
     /** Saves just the edits to the room opened from its sheet, and goes back to the sheet. */
-    private fun saveRoom() {
+    private fun saveGroup() {
         lifecycleScope.launch {
-            model.saveRoom()
+            model.saveGroup()
             saved()
-            backToRoom()
+            backToGroup()
         }
     }
 
     /** Saves just the edits to a room opened from the widget's list, and goes back to the list. */
-    private fun saveRoomToList() {
+    private fun saveGroupToList() {
         lifecycleScope.launch {
-            if (model.saveRoomToList()) saved()
+            if (model.saveGroupToList()) saved()
         }
     }
 
@@ -171,23 +171,23 @@ class ConfigureActivity : ComponentActivity() {
     }
 
     /** Back to the sheet of the room that was opened for editing, as it is saved now. */
-    private fun backToRoom() {
+    private fun backToGroup() {
         lifecycleScope.launch {
             val room = WidgetConfigStore.get(this@ConfigureActivity, appWidgetId).items
-                .firstOrNull { it.entityId == model.editRoom }
+                .firstOrNull { it.entityId == model.editGroup }
             room?.let { startActivity(GroupControlActivity.intent(this@ConfigureActivity, it)) }
             finish()
         }
     }
 
     companion object {
-        internal const val EXTRA_EDIT_ROOM = "edit_room"
+        internal const val EXTRA_EDIT_GROUP = "edit_room"
 
-        /** Opens straight in the editor of the room [roomId] on the widget [appWidgetId]. */
-        fun editRoomIntent(context: Context, appWidgetId: Int, roomId: String): Intent =
+        /** Opens straight in the editor of the room [groupId] on the widget [appWidgetId]. */
+        fun editGroupIntent(context: Context, appWidgetId: Int, groupId: String): Intent =
             Intent(context, ConfigureActivity::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                .putExtra(EXTRA_EDIT_ROOM, roomId)
+                .putExtra(EXTRA_EDIT_GROUP, groupId)
     }
 }
 
@@ -197,9 +197,9 @@ private fun ConfigureScreen(
     server: ServerSettings?,
     editor: EditorDraft,
     onSave: () -> Unit,
-    onSaveRoom: () -> Unit,
-    onSaveRoomToList: () -> Unit,
-    onCancelRoom: () -> Unit,
+    onSaveGroup: () -> Unit,
+    onSaveGroupToList: () -> Unit,
+    onCancelGroup: () -> Unit,
     onAreasLoaded: (List<Area>) -> Unit,
 ) {
     var editingServer by remember { mutableStateOf(false) }
@@ -207,7 +207,7 @@ private fun ConfigureScreen(
     val scope = rememberCoroutineScope()
     Scaffold(
         // Opened for a room, the room's editor has its own title.
-        topBar = { if (!editor.roomAlone) TopAppBar(title = { Text(stringResource(R.string.configure_title)) }) },
+        topBar = { if (!editor.groupAlone) TopAppBar(title = { Text(stringResource(R.string.configure_title)) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
@@ -223,7 +223,7 @@ private fun ConfigureScreen(
                     modifier = Modifier.padding(16.dp),
                 )
                 else -> EntityEditor(
-                    server, editor, onSave, onSaveRoom, onSaveRoomToList, onCancelRoom, onAreasLoaded,
+                    server, editor, onSave, onSaveGroup, onSaveGroupToList, onCancelGroup, onAreasLoaded,
                     onChangeServer = { editingServer = true },
                 )
             }
@@ -237,9 +237,9 @@ private fun EntityEditor(
     server: ServerSettings,
     editor: EditorDraft,
     onSave: () -> Unit,
-    onSaveRoom: () -> Unit,
-    onSaveRoomToList: () -> Unit,
-    onCancelRoom: () -> Unit,
+    onSaveGroup: () -> Unit,
+    onSaveGroupToList: () -> Unit,
+    onCancelGroup: () -> Unit,
     onAreasLoaded: (List<Area>) -> Unit,
     onChangeServer: () -> Unit,
 ) {
@@ -306,16 +306,16 @@ private fun EntityEditor(
         // A room's Save saves just that room, at once: opened from its sheet, it goes back to the
         // sheet; from the list, back to the list. A new room joins the list, saved with it.
         key(room) {
-            RoomEditor(
+            GroupEditor(
                 draft = room,
                 all = all,
                 registry = registry,
-                onCancel = { if (editor.roomAlone) onCancelRoom() else editor.closeRoom(keep = false) },
+                onCancel = { if (editor.groupAlone) onCancelGroup() else editor.closeGroup(keep = false) },
                 onSave = {
                     when {
-                        editor.roomAlone -> onSaveRoom()
-                        room.base != null -> onSaveRoomToList()
-                        else -> editor.closeRoom(keep = true)
+                        editor.groupAlone -> onSaveGroup()
+                        room.base != null -> onSaveGroupToList()
+                        else -> editor.closeGroup(keep = true)
                     }
                 },
             )
@@ -371,7 +371,7 @@ private fun EntityEditor(
                     Surface(shadowElevation = elevation, tonalElevation = elevation) {
                         ListItem(
                             modifier = Modifier
-                                .clickable { if (item.isGroup) editor.openRoom(item.entityId) else editing = item.entityId }
+                                .clickable { if (item.isGroup) editor.openGroup(item.entityId) else editing = item.entityId }
                                 // Hold a row to drag it; the handle on the left drags at once.
                                 .longPressDraggableHandle(onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) })
                                 // Without dragging (e.g. with TalkBack): move up / down from the actions menu.
@@ -422,12 +422,12 @@ private fun EntityEditor(
                     }
                 }
             }
-            if (!searching) item(key = "add_room") {
+            if (!searching) item(key = "add_group") {
                 ListItem(
-                    modifier = Modifier.clickable { editor.openRoom(null) },
+                    modifier = Modifier.clickable { editor.openGroup(null) },
                     leadingContent = { MdiIcon("plus", null, tint = MaterialTheme.colorScheme.primary) },
-                    headlineContent = { Text(stringResource(R.string.room_add), color = MaterialTheme.colorScheme.primary) },
-                    supportingContent = { Text(stringResource(R.string.room_add_help)) },
+                    headlineContent = { Text(stringResource(R.string.group_add), color = MaterialTheme.colorScheme.primary) },
+                    supportingContent = { Text(stringResource(R.string.group_add_help)) },
                 )
             }
             if (!searching) item(key = "add_header") { SectionHeader(stringResource(R.string.configure_add)) }

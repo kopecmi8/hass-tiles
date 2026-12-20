@@ -62,7 +62,7 @@ class GroupPresenterTest {
             entity("sensor.t", "21.46", """{"device_class":"temperature","unit_of_measurement":"°C"}"""),
             entity("sensor.h", "45", """{"device_class":"humidity","unit_of_measurement":"%"}"""),
         )
-        assertEquals("room_lights_on(2) · 21.5 °C · 45 %", p.stateText)
+        assertEquals("group_lights_on(2) · 21.5 °C · 45 %", p.stateText)
         assertEquals("Living room", p.name)
         assertEquals(GroupPresenter.DEFAULT_ICON, p.icon)
         assertTrue(p.highlight)
@@ -111,7 +111,7 @@ class GroupPresenterTest {
     @Test
     fun `all lights off is said, and the room stays plain`() {
         val p = present(room("light.a"), entity("light.a", "off"))
-        assertEquals("room_lights_off", p.stateText)
+        assertEquals("group_lights_off", p.stateText)
         assertFalse(p.highlight)
         assertEquals(GRAY, p.color)
     }
@@ -145,7 +145,7 @@ class GroupPresenterTest {
     fun `a custom icon and a missing name`() {
         val p = present(room("switch.x", name = null, icon = "mdi:bed"))
         assertEquals("bed", p.icon)
-        assertEquals("room", p.name)
+        assertEquals("group", p.name)
     }
 
     @Test
@@ -189,7 +189,7 @@ class GroupPresenterTest {
             entity("sensor.t2", "22", temperature),
             entity("sensor.h2", "55", humidity),
         )
-        assertEquals("room_lights_off · 22 °C · 55 %", p.stateText)
+        assertEquals("group_lights_off · 22 °C · 55 %", p.stateText)
     }
 
     @Test
@@ -201,7 +201,7 @@ class GroupPresenterTest {
             entity("climate.hall", "heat", """{"current_temperature":20.5}"""),
             entity("sensor.h", "unavailable", humidity),
         )
-        assertEquals("room_lights_off · 20.5°", p.stateText)
+        assertEquals("group_lights_off · 20.5°", p.stateText)
     }
 
     @Test
@@ -255,7 +255,7 @@ class GroupPresenterTest {
             lampOn.tap,
         )
         // The count and the color still go by every light.
-        assertEquals("room_lights_on(1)", lampOn.stateText)
+        assertEquals("group_lights_on(1)", lampOn.stateText)
         assertTrue(lampOn.highlight)
 
         val mainOn = present(room, entity("light.main", "on"), entity("light.lamp", "on"), entity("switch.plug", "off"))

@@ -46,8 +46,8 @@ object GroupPresenter {
         val summary = listOfNotNull(
             when {
                 !tile.showLights || lights.isEmpty() -> null
-                lightsOn.isEmpty() -> str(R.string.room_lights_off)
-                else -> plural(R.plurals.room_lights_on, lightsOn.size)
+                lightsOn.isEmpty() -> str(R.string.group_lights_off)
+                else -> plural(R.plurals.group_lights_on, lightsOn.size)
             },
             when (tile.temperature) {
                 null -> reading(members, "temperature", str) ?: climateTemperature(members)
@@ -62,7 +62,7 @@ object GroupPresenter {
         ).joinToString(" · ")
 
         return Presentation(
-            name = item.name?.takeIf { it.isNotBlank() } ?: str(R.string.room),
+            name = item.name?.takeIf { it.isNotBlank() } ?: str(R.string.group),
             // With nothing to sum up, how many entities it has; nothing at all if the user turned
             // the summary off.
             stateText = summary.ifEmpty { if (tile.hidesSome) "" else plural(R.plurals.settings_widget_entities, item.members.size) },

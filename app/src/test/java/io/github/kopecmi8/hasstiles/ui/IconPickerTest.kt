@@ -189,8 +189,8 @@ class IconPickerTest {
     fun `a room's editor shows the area the room was filled in from as picked, and tapping it again changes nothing`() {
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
         val dining = Area("dining", "Dining room", null)
-        val draft = RoomDraft(WidgetItem.group("Kitchen", null, listOf("light.kitchen")).copy(areaId = "kitchen", areaIcon = "mdi:countertop"))
-        show { RoomEditor(draft, all = emptyList(), registry = Registry(emptyMap(), listOf(kitchen, dining)), onCancel = {}, onSave = {}) }
+        val draft = GroupDraft(WidgetItem.group("Kitchen", null, listOf("light.kitchen")).copy(areaId = "kitchen", areaIcon = "mdi:countertop"))
+        show { GroupEditor(draft, all = emptyList(), registry = Registry(emptyMap(), listOf(kitchen, dining)), onCancel = {}, onSave = {}) }
 
         area("Kitchen").assertIsSelected()
         area("Dining room").assertIsNotSelected()
@@ -216,11 +216,11 @@ class IconPickerTest {
 
     @Test
     fun `a room filled in from an area has no icon of its own and shows the area's`() {
-        val draft = RoomDraft(null)
+        val draft = GroupDraft(null)
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
         val light = EntityState("light.kitchen", "on", HaJson.parseToJsonElement("""{"friendly_name":"Kitchen light"}""") as JsonObject)
         val registry = Registry(mapOf(light.entityId to RegistryInfo(null, false, areaId = "kitchen")), listOf(kitchen))
-        show { RoomEditor(draft, all = listOf(light), registry = registry, onCancel = {}, onSave = {}) }
+        show { GroupEditor(draft, all = listOf(light), registry = registry, onCancel = {}, onSave = {}) }
         // Before an area: the room's own default.
         field(string(R.string.item_icon_default)).performClick()
         compose.onNodeWithText(GroupPresenter.DEFAULT_ICON).assertIsDisplayed()

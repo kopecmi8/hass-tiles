@@ -66,13 +66,13 @@ class IconCatalogTest {
 
     @Test
     fun `rooms get icons for their name first, then the usual ones`() {
-        assertEquals("sofa-outline", IconSuggestions.forRoom("Obývací pokoj").first())
-        assertEquals("bed-outline", IconSuggestions.forRoom("Ložnice").first())
-        assertEquals("stove", IconSuggestions.forRoom("Kitchen").first())
-        assertTrue(IconSuggestions.forRoom("Pracovna").take(3).contains("desk"))
+        assertEquals("sofa-outline", IconSuggestions.forGroup("Obývací pokoj").first())
+        assertEquals("bed-outline", IconSuggestions.forGroup("Ložnice").first())
+        assertEquals("stove", IconSuggestions.forGroup("Kitchen").first())
+        assertTrue(IconSuggestions.forGroup("Pracovna").take(3).contains("desk"))
         // A name we don't know still gets the usual room icons.
-        assertEquals("sofa-outline", IconSuggestions.forRoom("Xyz").first())
-        assertTrue(IconSuggestions.forRoom("Xyz").size > 10)
+        assertEquals("sofa-outline", IconSuggestions.forGroup("Xyz").first())
+        assertTrue(IconSuggestions.forGroup("Xyz").size > 10)
     }
 
     @Test

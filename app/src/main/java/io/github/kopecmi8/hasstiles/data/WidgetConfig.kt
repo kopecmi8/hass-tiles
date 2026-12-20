@@ -505,10 +505,10 @@ object WidgetConfigStore {
 
     suspend fun allEntityIds(context: Context): Set<String> = allEntityIdsFlow(context).first()
 
-    /** The room with [roomId] and the widget it is on, among the widgets on the home screen. */
-    suspend fun findGroup(context: Context, roomId: String): Pair<Int, WidgetItem>? =
+    /** The room with [groupId] and the widget it is on, among the widgets on the home screen. */
+    suspend fun findGroup(context: Context, groupId: String): Pair<Int, WidgetItem>? =
         placedConfigsFlow(context).first().firstNotNullOfOrNull { (appWidgetId, config) ->
-            config.items.firstOrNull { it.isGroup && it.entityId == roomId }?.let { appWidgetId to it }
+            config.items.firstOrNull { it.isGroup && it.entityId == groupId }?.let { appWidgetId to it }
         }
 
     /** The widgets currently on the home screen with their settings, for the app's widget list. */

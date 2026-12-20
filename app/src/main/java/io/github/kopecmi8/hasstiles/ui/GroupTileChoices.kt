@@ -8,7 +8,7 @@ import io.github.kopecmi8.hasstiles.ha.Registry
 // and Compose so it can be unit tested.
 
 /** A reading a room's tile shows, and the sensors that measure it. */
-internal enum class RoomReading(private val deviceClass: String) {
+internal enum class GroupReading(private val deviceClass: String) {
     TEMPERATURE("temperature"),
     HUMIDITY("humidity");
 
@@ -24,7 +24,7 @@ internal enum class RoomReading(private val deviceClass: String) {
  * The area the room stands for: the one it was filled in from, otherwise the one most of its
  * members are in.
  */
-internal fun roomArea(members: List<String>, registry: Registry, picked: String?): String? =
+internal fun groupArea(members: List<String>, registry: Registry, picked: String?): String? =
     picked ?: members.mapNotNull { registry.entities[it]?.areaId }
         .groupingBy { it }.eachCount()
         .maxByOrNull { it.value }?.key
@@ -36,7 +36,7 @@ internal fun roomArea(members: List<String>, registry: Registry, picked: String?
  */
 internal fun readingCandidates(
     all: List<SearchEntry>,
-    reading: RoomReading,
+    reading: GroupReading,
     members: List<String>,
     area: String?,
     registry: Registry,

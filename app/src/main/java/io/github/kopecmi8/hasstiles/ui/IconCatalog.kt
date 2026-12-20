@@ -185,7 +185,7 @@ internal object IconSuggestions {
     }
 
     /** For a room: icons matching its name first, then the usual room icons. */
-    fun forRoom(name: String): List<String> = (forWords(name) + ROOMS).distinct()
+    fun forGroup(name: String): List<String> = (forWords(name) + ROOMS).distinct()
 
     /** For an entity: icons for its kind ([domain] and [deviceClass]), then for the words in its [name]. */
     fun forEntity(domain: String, deviceClass: String?, name: String?): List<String> {
