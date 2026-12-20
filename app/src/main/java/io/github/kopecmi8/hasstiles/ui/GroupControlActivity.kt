@@ -183,17 +183,25 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
             ) {
                 TileIcon(p, size = 48.dp)
                 Spacer(Modifier.width(16.dp))
-                // A small pencil right after the name, away from the switch so it isn't hit by mistake.
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f, fill = false)) {
-                        Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (stateText.isNotEmpty()) {
-                            Text(stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.weight(1f)) {
+                    // A small pencil right after the name, away from the switch so it isn't hit by mistake.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f, fill = false)) {
+                            Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (stateText.isNotEmpty()) {
+                                Text(stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        if (onEdit != null) {
+                            IconButton(onClick = onEdit) {
+                                MdiIcon("pencil", stringResource(R.string.group_edit), size = 18.dp, tint = MaterialTheme.colorScheme.outline)
+                            }
                         }
                     }
-                    if (onEdit != null) {
-                        IconButton(onClick = onEdit) {
-                            MdiIcon("pencil", stringResource(R.string.group_edit), size = 18.dp, tint = MaterialTheme.colorScheme.outline)
+                    // Under the name, between the group's icon and switch, which stay centered beside it all.
+                    if (readings.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            readings.forEach { reading -> ReadingChip(reading, onOpen = { onOpen(reading.entityId) }) }
                         }
                     }
                 }
@@ -220,17 +228,8 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                     )
                 }
             }
-            if (readings.isNotEmpty()) {
-                // Under the name, clear of the pencil and the switch.
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(start = 24.dp + 48.dp + 16.dp, end = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    readings.forEach { reading -> ReadingChip(reading, onOpen = { onOpen(reading.entityId) }) }
-                }
-            } else {
-                Spacer(Modifier.height(16.dp))
-            }
+            // The chips' touch area already leaves some room below them.
+            Spacer(Modifier.height(if (readings.isEmpty()) 16.dp else 8.dp))
         }
         items(group.members, key = { it }) { entityId ->
             val state = states[entityId]
