@@ -1,8 +1,10 @@
 package io.github.kopecmi8.hasstiles.data
 
 import io.github.kopecmi8.hasstiles.ha.Area
+import io.github.kopecmi8.hasstiles.widget.RoomPresenter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -190,8 +192,10 @@ class WidgetConfigTest {
     }
 
     @Test
-    fun `a room keeps its area, follows the area's icon, and rooms saved before read back without one`() {
-        val room = WidgetItem.room("Kitchen", null, listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+    fun `a room keeps its area, follows the area's icon, and saves that icon for versions that don't know areas`() {
+        val room = WidgetItem.room("Kitchen", "mdi:countertop", listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+        assertTrue(room.followsArea)
+        assertNull(room.ownIcon)
         val config = WidgetConfig(items = listOf(room, WidgetItem("light.x")))
         assertEquals(config, decode(WidgetConfigStore.encode(config)))
         assertEquals(null, decode("""{"items":[{"entityId":"hasstiles_room.1","members":["light.a"]}]}""").items.single().areaId)
@@ -199,38 +203,61 @@ class WidgetConfigTest {
         val kitchen = Area("kitchen", "Kitchen", "mdi:stove")
         val bedroom = Area("bedroom", "Bedroom", "mdi:bed")
         val updated = config.withAreas(listOf(kitchen, bedroom))
-        assertEquals("mdi:stove", updated.items[0].areaIcon)
+        assertEquals(room.copy(icon = "mdi:stove", areaIcon = "mdi:stove"), updated.items[0])
         assertEquals(config.items[1], updated.items[1])
         // An area HA no longer lists keeps the icon it had; one without an icon loses it.
         assertEquals(config, config.withAreas(listOf(bedroom)))
-        assertEquals(null, config.withAreas(listOf(kitchen.copy(icon = null))).items[0].areaIcon)
+        val noIcon = config.withAreas(listOf(kitchen.copy(icon = null))).items[0]
+        assertNull(noIcon.icon)
+        assertNull(noIcon.areaIcon)
+        // A room with its own icon keeps it; only what it knows of its area changes.
+        val own = room.copy(icon = "mdi:fridge")
+        assertFalse(own.followsArea)
+        assertEquals(own.copy(areaIcon = "mdi:stove"), own.withAreas(listOf(kitchen)))
+
+        // A version that doesn't know areas, saving the room, drops its area but keeps the area's
+        // icon as the room's; this one then links the room to its area again.
+        val older = updated.items[0].copy(areaId = null, areaIcon = null)
+        assertEquals("stove", RoomPresenter.icon(older))
+        assertEquals(updated.items[0], older.withAreas(listOf(kitchen)))
     }
 
     @Test
     fun `a room's area and its icon are merged together`() {
-        val base = WidgetItem.room("Living room", null, listOf("light.a")).copy(areaId = "a", areaIcon = "mdi:sofa")
-        // Filled in from area b here, whose icon happens to be the same; meanwhile area a's icon
-        // was refreshed from HA.
-        val edited = base.copy(areaId = "b")
-        val saved = base.copy(areaIcon = "mdi:stove")
-        assertEquals(base.copy(areaId = "b", areaIcon = "mdi:sofa"), saved.withEdits(base, edited))
+        val base = WidgetItem.room("Living room", "mdi:sofa", listOf("light.a")).copy(areaId = "a", areaIcon = "mdi:sofa")
+        // Area a's icon refreshed from HA meanwhile.
+        val saved = base.copy(icon = "mdi:stove", areaIcon = "mdi:stove")
+        // Filled in from area b here, whose icon happens to be the same: area b's icon.
+        assertEquals(base.copy(areaId = "b"), saved.withEdits(base, base.copy(areaId = "b")))
         // The area left as it was: its icon as refreshed meanwhile.
-        val renamed = base.copy(name = "Lounge")
-        assertEquals(saved.copy(name = "Lounge"), saved.withEdits(base, renamed))
+        assertEquals(saved.copy(name = "Lounge"), saved.withEdits(base, base.copy(name = "Lounge")))
+        // Its own icon picked here stays its own.
+        assertEquals(saved.copy(icon = "mdi:fridge"), saved.withEdits(base, base.copy(icon = "mdi:fridge")))
+
+        // Back to the area's icon here from its own: the area's icon as refreshed meanwhile.
+        val own = base.copy(icon = "mdi:fridge")
+        val ownSaved = own.copy(areaIcon = "mdi:stove")
+        assertEquals(ownSaved.copy(icon = "mdi:stove"), ownSaved.withEdits(own, own.copy(icon = "mdi:sofa")))
+
+        // Saved by a build that didn't keep the area's icon as the room's: no change of icon.
+        val unsaved = base.copy(icon = null)
+        assertEquals(saved.copy(name = "Lounge"), saved.withEdits(unsaved, base.copy(name = "Lounge")))
     }
 
     @Test
-    fun `a room that copied its area's icon before is linked to the area, others are left alone`() {
+    fun `a room saved before rooms kept their area is linked to the area of its name, unless it has its own icon`() {
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
         val copied = WidgetItem.room("Kitchen", "mdi:countertop", listOf("light.a"))
-        assertEquals(copied.copy(icon = null, areaId = "kitchen", areaIcon = "mdi:countertop"), copied.withAreas(listOf(kitchen)))
-        // Its own icon, another name, no icon at all, or an area without an icon: no sign it came from the area.
-        listOf(
-            copied.copy(icon = "mdi:fridge"),
-            copied.copy(name = "Kuchyň"),
-            copied.copy(icon = null),
-        ).forEach { assertEquals(it, it.withAreas(listOf(kitchen))) }
-        assertEquals(copied.copy(icon = null), copied.copy(icon = null).withAreas(listOf(kitchen.copy(icon = null))))
+        val linked = copied.copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+        assertEquals(linked, copied.withAreas(listOf(kitchen)))
+        assertNull(linked.ownIcon)
+        // No icon, as one filled in from an area that had none then: linked too, with the area's icon now.
+        assertEquals(linked, copied.copy(icon = null).withAreas(listOf(kitchen)))
+        // An area without an icon: linked, still without one.
+        assertEquals(copied.copy(icon = null, areaId = "kitchen"), copied.copy(icon = null).withAreas(listOf(kitchen.copy(icon = null))))
+        // Its own icon, or another name: no sign it came from the area.
+        listOf(copied.copy(icon = "mdi:fridge"), copied.copy(name = "Kuchyň"))
+            .forEach { assertEquals(it, it.withAreas(listOf(kitchen))) }
         // Not a room: untouched.
         val entity = WidgetItem("light.kitchen", name = "Kitchen", icon = "mdi:countertop")
         assertEquals(entity, entity.withAreas(listOf(kitchen)))

@@ -214,7 +214,7 @@ class IconPickerTest {
     }
 
     @Test
-    fun `a room filled in from an area has no icon of its own and defaults to the area's`() {
+    fun `a room filled in from an area has no icon of its own and shows the area's`() {
         val draft = RoomDraft(null)
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
         val light = EntityState("light.kitchen", "on", HaJson.parseToJsonElement("""{"friendly_name":"Kitchen light"}""") as JsonObject)
@@ -228,7 +228,9 @@ class IconPickerTest {
         compose.onNodeWithText("Kitchen").performClick()
 
         val room: WidgetItem = draft.edited()
-        assertNull(room.icon)
+        // No icon of its own; the area's is saved as its icon too, for versions without areas.
+        assertNull(room.ownIcon)
+        assertEquals("mdi:countertop", room.icon)
         assertEquals("kitchen", room.areaId)
         assertEquals("mdi:countertop", room.areaIcon)
         assertEquals(listOf("light.kitchen"), room.members)

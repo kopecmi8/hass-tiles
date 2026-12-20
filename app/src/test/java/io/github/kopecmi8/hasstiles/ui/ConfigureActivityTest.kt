@@ -244,7 +244,7 @@ class ConfigureActivityTest {
     fun `areas read from Home Assistant update the rooms on every widget, and the open room's editor follows`() {
         // On this widget a room from the kitchen area; on another, a room saved before rooms kept
         // their area, which copied the dining room's icon.
-        val fromArea = KITCHEN.copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+        val fromArea = KITCHEN.copy(icon = "mdi:countertop", areaId = "kitchen", areaIcon = "mdi:countertop")
         val copied = WidgetItem("${WidgetItem.ROOM_PREFIX}old", name = "Dining room", icon = "mdi:table-chair", members = listOf("light.dining"))
         runBlocking {
             WidgetConfigStore.save(app, W1, WidgetConfig(items = listOf(fromArea, LAMP)))
@@ -262,13 +262,13 @@ class ConfigureActivityTest {
 
         await { stored().items.first().areaIcon == "mdi:stove" }
         await { saved.getValue(W2).items.single().areaId == "dining" }
-        assertEquals(copied.copy(icon = null, areaId = "dining", areaIcon = "mdi:table-chair"), saved.getValue(W2).items.single())
+        assertEquals(copied.copy(areaId = "dining", areaIcon = "mdi:table-chair"), saved.getValue(W2).items.single())
         // Nothing left to change.
         assertFalse(runBlocking { WidgetConfigStore.updateAreas(app, areas) })
         // The editor took the area's new icon and kept its own edit; saving undoes neither.
         clickSave()
         await { stored().items.first().name == "Kitchen 2" }
-        assertEquals(fromArea.copy(name = "Kitchen 2", areaIcon = "mdi:stove"), stored().items.first())
+        assertEquals(fromArea.copy(name = "Kitchen 2", icon = "mdi:stove", areaIcon = "mdi:stove"), stored().items.first())
     }
 
     // --- Helpers ---

@@ -130,9 +130,12 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
     /** Its id: a new room gets one now, so it keeps it through every edit. */
     private val id: String = edited?.entityId ?: WidgetItem.room("", null, emptyList()).entityId
 
-    /** The name and icon as typed; saved trimmed, and a blank icon as none. */
+    /**
+     * The name and the room's own icon as typed; saved trimmed. A blank icon is the default: the
+     * area's icon for a room from an area, saved as its icon too ([WidgetItem.followsArea]).
+     */
     var name by mutableStateOf(edited?.name.orEmpty())
-    var icon by mutableStateOf(edited?.icon.orEmpty())
+    var icon by mutableStateOf(edited?.ownIcon.orEmpty())
     val members = mutableStateListOf(*edited?.members.orEmpty().toTypedArray())
     val settings = mutableStateMapOf<String, MemberSettings>().apply { putAll(edited?.memberSettings.orEmpty()) }
     var tile by mutableStateOf(edited?.tile ?: RoomTile())
@@ -148,7 +151,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
             .copy(
                 entityId = id,
                 name = name.trim(),
-                icon = icon.trim().ifBlank { null },
+                icon = icon.trim().ifBlank { null } ?: areaIcon.takeIf { areaId != null },
                 roomTile = tile.takeUnless { it.isDefault },
                 areaId = areaId,
                 areaIcon = areaIcon.takeIf { areaId != null },
@@ -157,7 +160,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         return room.withTap(tap, hasQuickAction(room))
     }
 
-    val hasEdits: Boolean get() = base?.let { edited() != it } ?: true
+    val hasEdits: Boolean get() = base?.let { edited() != it.withAreaIconSaved() } ?: true
 
     /**
      * Puts the edits from a member's dialog, from [before] (its settings as the dialog got them) to
@@ -185,7 +188,7 @@ internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         val rebased = now.withEdits(was, edited)
         base = now
         if (rebased.name.orEmpty() != edited.name.orEmpty()) name = rebased.name.orEmpty()
-        if (rebased.icon != edited.icon) icon = rebased.icon.orEmpty()
+        if (rebased.ownIcon != edited.ownIcon) icon = rebased.ownIcon.orEmpty()
         if (rebased.members != edited.members) {
             members.clear()
             members.addAll(rebased.members)

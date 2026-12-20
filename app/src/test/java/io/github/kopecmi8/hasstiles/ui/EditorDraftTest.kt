@@ -192,25 +192,44 @@ class EditorDraftTest {
 
     @Test
     fun `a room's area and its icon are kept, and follow what is saved elsewhere unless edited here`() {
-        val saved = WidgetItem.room("Kitchen", null, listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+        val saved = WidgetItem.room("Kitchen", "mdi:countertop", listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:countertop")
         val draft = RoomDraft(saved)
+        // It shows its area's icon: none of its own.
+        assertEquals("", draft.icon)
         assertEquals(saved, draft.edited())
         assertFalse(draft.hasEdits)
 
         // The area's icon changed in HA, saved meanwhile: the editor takes it.
-        draft.rebase(saved.copy(areaIcon = "mdi:stove"))
+        draft.rebase(saved.copy(icon = "mdi:stove", areaIcon = "mdi:stove"))
         assertEquals("mdi:stove", draft.areaIcon)
+        assertEquals("", draft.icon)
         assertFalse(draft.hasEdits)
 
-        // Filled in from another area here: that stays over what is saved meanwhile.
+        // Filled in from another area here: that stays over what is saved meanwhile, icon and all.
         draft.areaId = "dining"
         draft.areaIcon = "mdi:table-chair"
-        draft.rebase(saved.copy(areaIcon = "mdi:fridge"))
+        draft.rebase(saved.copy(icon = "mdi:fridge", areaIcon = "mdi:fridge"))
         assertEquals("dining", draft.edited().areaId)
         assertEquals("mdi:table-chair", draft.edited().areaIcon)
+        assertEquals("mdi:table-chair", draft.edited().icon)
 
-        // No area, no area icon saved.
+        // Its own icon picked here is saved as its own.
+        draft.icon = "mdi:lamp"
+        assertEquals("mdi:lamp", draft.edited().icon)
+        assertFalse(draft.edited().followsArea)
+
+        // No area: no area icon saved, and a blank icon is none.
+        draft.icon = ""
         draft.areaId = null
         assertNull(draft.edited().areaIcon)
+        assertNull(draft.edited().icon)
+    }
+
+    @Test
+    fun `a room from an area saved by an earlier build without the area's icon as its own opens unedited`() {
+        val earlier = WidgetItem.room("Kitchen", null, listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:countertop")
+        val draft = RoomDraft(earlier)
+        assertEquals("", draft.icon)
+        assertFalse(draft.hasEdits)
     }
 }
