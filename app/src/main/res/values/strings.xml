@@ -41,10 +41,10 @@
     <string name="item_tap_controls">Opens the controls</string>
     <string name="item_tap_quick">Toggles or runs it</string>
     <string name="item_tap_help">The icon always toggles or runs it.</string>
-    <string name="member_room_switch">Switched by the room\'s switch</string>
-    <string name="member_room_switch_help">The switch in the room\'s sheet, and the tile\'s icon when it switches the lights.</string>
-    <string name="member_in_room_switch">On the room\'s switch</string>
-    <string name="member_not_in_room_switch">Not on the room\'s switch</string>
+    <string name="member_room_switch">Switched by the group\'s switch</string>
+    <string name="member_room_switch_help">The switch in the group\'s sheet, and the tile\'s icon when it switches the lights.</string>
+    <string name="member_in_room_switch">On the group\'s switch</string>
+    <string name="member_not_in_room_switch">Not on the group\'s switch</string>
 
     <string name="settings_server">Home Assistant</string>
     <string name="settings_live">Live updates</string>
@@ -202,11 +202,11 @@
     <string name="error_token_rejected_saved">Home Assistant rejected the saved token: it was probably deleted or revoked. Change the server settings and paste a new one.</string>
     <string name="history_token_rejected">Couldn\'t load the history: Home Assistant rejected the token</string>
 
-    <!-- Rooms -->
-    <string name="room">Room</string>
-    <string name="room_new">New room</string>
-    <string name="room_add">Add a room</string>
-    <string name="room_add_help">A tile that sums up several entities and opens them</string>
+    <!-- Groups: a tile over entities the user picks (not a Home Assistant group helper) -->
+    <string name="room">Group</string>
+    <string name="room_new">New group</string>
+    <string name="room_add">Add a group of entities</string>
+    <string name="room_add_help">A tile that sums up the entities you pick and opens them</string>
     <string name="room_lights_off">Lights off</string>
     <plurals name="room_lights_on">
         <item quantity="one">%1$d light on</item>
@@ -218,25 +218,25 @@
         <item quantity="one">%1$d more</item>
         <item quantity="other">%1$d more</item>
     </plurals>
-    <string name="room_members">In the room</string>
+    <string name="room_members">In the group</string>
     <string name="room_members_empty">Nothing yet. Pick an area above or add entities from the list below.</string>
-    <string name="room_search">Search entities to add to the room</string>
-    <string name="room_name_required">Give the room a name</string>
-    <string name="room_edit">Edit room</string>
+    <string name="room_search">Search entities to add to the group</string>
+    <string name="room_name_required">Give the group a name</string>
+    <string name="room_edit">Edit group</string>
     <string name="room_tile">Tile settings</string>
     <string name="room_tile_temperature">Temperature</string>
     <string name="room_tile_humidity">Humidity</string>
     <string name="room_tile_auto">Automatic</string>
-    <string name="room_tile_auto_help">The first sensor in the room</string>
+    <string name="room_tile_auto_help">The first sensor in the group</string>
     <string name="room_tile_hidden">Don\'t show</string>
     <string name="room_tile_search">Search</string>
     <string name="room_tile_lights">Show how many lights are on</string>
     <string name="room_tile_icon">The icon</string>
-    <string name="room_icon_lights">Switches the room\'s lights</string>
+    <string name="room_icon_lights">Switches the group\'s lights</string>
     <string name="room_icon_scene">Runs a scene or script</string>
-    <string name="room_icon_none">Nothing, opens the room</string>
+    <string name="room_icon_none">Nothing, opens the group</string>
     <string name="room_tile_tap">When the tile is tapped</string>
-    <string name="room_tap_open">Opens the room</string>
+    <string name="room_tap_open">Opens the group</string>
     <string name="room_tap_quick">Does what the icon does</string>
     <string name="room_tile_no_sensors">No such sensor in Home Assistant</string>
     <string name="room_tile_no_scenes">No scenes or scripts in Home Assistant yet</string>
