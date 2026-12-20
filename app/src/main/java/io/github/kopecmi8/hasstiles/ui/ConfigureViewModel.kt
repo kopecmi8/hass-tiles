@@ -1,0 +1,84 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import android.app.Application
+import android.appwidget.AppWidgetManager
+import android.os.Bundle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.os.bundleOf
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import io.github.kopecmi8.hasstiles.data.HaJson
+import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
+import io.github.kopecmi8.hasstiles.widget.MdiIcons
+import kotlinx.coroutines.launch
+
+/**
+ * The widget editor's state, kept through rotation and, as [EditorDraft.Snapshot], the process
+ * going. It follows the widget as saved, so the editor always shows what is saved now with its own
+ * edits on top ([EditorDraft.rebase]); saving writes just those edits.
+ */
+class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidViewModel(app) {
+
+    val appWidgetId: Int = handle[AppWidgetManager.EXTRA_APPWIDGET_ID] ?: AppWidgetManager.INVALID_APPWIDGET_ID
+
+    /** The room the editor was opened for alone, from its sheet. */
+    val editRoom: String? = handle[ConfigureActivity.EXTRA_EDIT_ROOM]
+
+    /** Null until the widget is read. */
+    internal var editor by mutableStateOf<EditorDraft?>(null)
+        private set
+
+    init {
+        val restored = handle.get<Bundle>(KEY_DRAFT)?.getString(KEY_DRAFT)
+            ?.let { runCatching { HaJson.decodeFromString<EditorDraft.Snapshot>(it) }.getOrNull() }
+        handle.setSavedStateProvider(KEY_DRAFT) {
+            bundleOf(KEY_DRAFT to editor?.let { HaJson.encodeToString(EditorDraft.Snapshot.serializer(), it.snapshot()) })
+        }
+        if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) viewModelScope.launch {
+            MdiIcons.ensureLoaded(app)
+            WidgetConfigStore.flow(app, appWidgetId).collect { saved ->
+                val open = editor
+                when {
+                    open != null -> open.rebase(saved)
+                    restored != null -> editor = EditorDraft.restore(restored).also { it.rebase(saved) }
+                    else -> editor = EditorDraft.open(saved, editRoom)
+                }
+            }
+        }
+    }
+
+    /** Saves the edits made to the widget's list into the widget as saved now. */
+    internal suspend fun save() {
+        val open = editor ?: return
+        WidgetConfigStore.saveEdits(getApplication(), appWidgetId, open.base, open.edited())
+    }
+
+    /** Saves just the edits made to the room open now, into the widget as saved now. */
+    internal suspend fun saveRoom() {
+        val room = editor?.room ?: return
+        val base = room.base ?: return
+        WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, base, room.edited())
+    }
+
+    /**
+     * Saves the room open now, as [saveRoom], and goes back to the widget's list with it: a room's
+     * Save saves it, wherever its editor was opened from. The rest of the list's edits stay unsaved,
+     * and so does a room that isn't saved yet (new to the list), which is saved with the list.
+     * Returns whether the room was saved.
+     */
+    internal suspend fun saveRoomToList(): Boolean {
+        val open = editor ?: return false
+        val id = open.room?.base?.entityId
+        val onWidget = id != null && open.base.items.any { it.entityId == id }
+        if (onWidget) saveRoom()
+        open.closeRoom(keep = true)
+        return onWidget
+    }
+
+    private companion object {
+        const val KEY_DRAFT = "draft"
+    }
+}

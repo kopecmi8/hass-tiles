@@ -1,0 +1,188 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.kopecmi8.hasstiles.data.MemberSettings
+import io.github.kopecmi8.hasstiles.data.RoomTile
+import io.github.kopecmi8.hasstiles.data.TapMode
+import io.github.kopecmi8.hasstiles.data.WidgetConfig
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.widget.hasQuickAction
+import kotlinx.serialization.Serializable
+
+/**
+ * The widget editor's one copy of what it is editing: the widget's list and, while one is open, a
+ * room's editor. Each keeps the edits made in it on top of its [base], what it was taken from.
+ *
+ * When the widget is saved elsewhere (a room's sheet, the launcher's editor, ...), [rebase] puts
+ * these edits on top of what is saved now, so the editor shows it, and saving later undoes nothing.
+ */
+internal class EditorDraft private constructor(base: WidgetConfig, edited: WidgetConfig) {
+
+    /** The widget as saved when the edits here were last put on top of it. */
+    var base: WidgetConfig = base
+        private set
+
+    /** The title as typed; saved trimmed, and blank as none. */
+    var title by mutableStateOf(edited.title.orEmpty())
+
+    /** The widget's items as edited here. */
+    val items = mutableStateListOf(*edited.items.toTypedArray())
+
+    /** The room's editor open now, if any. */
+    var room by mutableStateOf<RoomDraft?>(null)
+        private set
+
+    /** Whether the room's editor was opened from the room's sheet, alone: it saves just the room. */
+    var roomAlone by mutableStateOf(false)
+        private set
+
+    /** The widget as it would be saved now. */
+    fun edited(): WidgetConfig = WidgetConfig(title.trim().ifBlank { null }, items.toList())
+
+    /** Whether saving would change anything, or a room's editor is open. */
+    val hasEdits: Boolean get() = edited() != base || room?.hasEdits == true
+
+    /** Opens the editor of the room [id], or of a new room when null. */
+    fun openRoom(id: String?) {
+        room = RoomDraft(id?.let { roomId -> items.firstOrNull { it.entityId == roomId && it.isRoom } })
+    }
+
+    /** Closes the room's editor; with [keep], its edits go into the list. */
+    fun closeRoom(keep: Boolean) {
+        val open = room ?: return
+        if (keep) {
+            val edited = open.edited()
+            val index = items.indexOfFirst { it.entityId == edited.entityId }
+            if (index >= 0) items[index] = edited else items.add(edited)
+        }
+        room = null
+        roomAlone = false
+    }
+
+    /**
+     * Puts the edits from the dialog of the item [before] (as the dialog got it) to [after] on top
+     * of that item as it is here now, which may have been rebased while the dialog was open.
+     */
+    fun editItem(before: WidgetItem, after: WidgetItem) {
+        val index = items.indexOfFirst { it.entityId == before.entityId }
+        if (index >= 0) items[index] = items[index].withEdits(before, after)
+    }
+
+    /** Puts the edits made here on top of [saved], the widget as saved now. */
+    fun rebase(saved: WidgetConfig) {
+        if (saved == base) return
+        val edited = edited()
+        val rebased = saved.withEdits(base, edited)
+        base = saved
+        if (rebased.title != edited.title) title = rebased.title.orEmpty()
+        if (rebased.items != edited.items) {
+            items.clear()
+            items.addAll(rebased.items)
+        }
+        // The room's editor goes on from the room as the list has it now. One removed elsewhere
+        // keeps its edits: saving it puts it back, which is what the user asked for then.
+        room?.let { open -> open.base?.let { was -> items.firstOrNull { it.entityId == was.entityId }?.let(open::rebase) } }
+    }
+
+    /** What survives the process going: enough to rebuild this, then [rebase] it on what is saved then. */
+    fun snapshot() = Snapshot(base, edited(), room?.base, room?.edited(), roomAlone)
+
+    @Serializable
+    data class Snapshot(
+        val base: WidgetConfig,
+        val edited: WidgetConfig,
+        val roomBase: WidgetItem? = null,
+        val roomEdited: WidgetItem? = null,
+        val roomAlone: Boolean = false,
+    )
+
+    companion object {
+        /** The editor on [saved]; with [roomId], in that room's editor alone, if the widget has it. */
+        fun open(saved: WidgetConfig, roomId: String?): EditorDraft = EditorDraft(saved, saved).apply {
+            if (roomId != null && items.any { it.isRoom && it.entityId == roomId }) {
+                openRoom(roomId)
+                roomAlone = true
+            }
+        }
+
+        fun restore(snapshot: Snapshot): EditorDraft = EditorDraft(snapshot.base, snapshot.edited).apply {
+            snapshot.roomEdited?.let {
+                room = RoomDraft(snapshot.roomBase, it)
+                roomAlone = snapshot.roomAlone
+            }
+        }
+    }
+}
+
+/**
+ * A room's editor's copy of the room: [base] is the room it opened on (null for a new one), and the
+ * fields its edits. [rebase] puts them on top of the room as it is now.
+ */
+internal class RoomDraft(base: WidgetItem?, edited: WidgetItem? = base) {
+
+    var base: WidgetItem? = base
+        private set
+
+    /** Its id: a new room gets one now, so it keeps it through every edit. */
+    private val id: String = edited?.entityId ?: WidgetItem.room("", null, emptyList()).entityId
+
+    /** The name and icon as typed; saved trimmed, and a blank icon as none. */
+    var name by mutableStateOf(edited?.name.orEmpty())
+    var icon by mutableStateOf(edited?.icon.orEmpty())
+    val members = mutableStateListOf(*edited?.members.orEmpty().toTypedArray())
+    val settings = mutableStateMapOf<String, MemberSettings>().apply { putAll(edited?.memberSettings.orEmpty()) }
+    var tile by mutableStateOf(edited?.tile ?: RoomTile())
+    var tap by mutableStateOf(edited?.tapMode ?: TapMode.CONTROLS)
+
+    /** The room as it would be saved now, but for its name being required. */
+    fun edited(): WidgetItem {
+        val room = (base ?: WidgetItem(id))
+            .copy(entityId = id, name = name.trim(), icon = icon.trim().ifBlank { null }, roomTile = tile.takeUnless { it.isDefault })
+            .withMembers(members.toList(), settings)
+        return room.withTap(tap, hasQuickAction(room))
+    }
+
+    val hasEdits: Boolean get() = base?.let { edited() != it } ?: true
+
+    /**
+     * Puts the edits from a member's dialog, from [before] (its settings as the dialog got them) to
+     * [after], on top of that member's settings as they are here now: a setting the dialog left as
+     * it was keeps what may have been saved elsewhere while it was open.
+     */
+    fun editMember(entityId: String, before: MemberSettings, after: MemberSettings) {
+        fun <T> pick(get: (MemberSettings) -> T, now: MemberSettings) = if (get(after) != get(before)) get(after) else get(now)
+        val now = settings[entityId] ?: MemberSettings()
+        val merged = MemberSettings(
+            name = pick(MemberSettings::name, now),
+            icon = pick(MemberSettings::icon, now),
+            tap = pick(MemberSettings::tap, now),
+            roomSwitch = pick(MemberSettings::roomSwitch, now),
+        )
+        if (merged.isDefault) settings.remove(entityId) else settings[entityId] = merged
+    }
+
+    /** Puts the edits made here on top of [now], the room as it is now. */
+    fun rebase(now: WidgetItem) {
+        val was = base ?: return
+        if (now == was) return
+        val edited = edited()
+        val rebased = now.withEdits(was, edited)
+        base = now
+        if (rebased.name.orEmpty() != edited.name.orEmpty()) name = rebased.name.orEmpty()
+        if (rebased.icon != edited.icon) icon = rebased.icon.orEmpty()
+        if (rebased.members != edited.members) {
+            members.clear()
+            members.addAll(rebased.members)
+        }
+        if (rebased.memberSettings != edited.memberSettings) {
+            settings.clear()
+            settings.putAll(rebased.memberSettings)
+        }
+        if (rebased.tile != edited.tile) tile = rebased.tile
+        if (rebased.tapMode != edited.tapMode) tap = rebased.tapMode
+    }
+}

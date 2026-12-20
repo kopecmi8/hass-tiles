@@ -1,0 +1,170 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import io.github.kopecmi8.hasstiles.data.HaJson
+import io.github.kopecmi8.hasstiles.data.ItemStyle
+import io.github.kopecmi8.hasstiles.data.MemberSettings
+import io.github.kopecmi8.hasstiles.data.RoomTile
+import io.github.kopecmi8.hasstiles.data.WidgetConfig
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EditorDraftTest {
+
+    private val kitchen = WidgetItem("hasstiles_room.k1", name = "Kitchen", members = listOf("light.a", "light.b"))
+    private val coffee = WidgetItem("switch.coffee")
+    private val saved = WidgetConfig("Home", listOf(kitchen, coffee))
+
+    @Test
+    fun `an editor without edits shows what was saved elsewhere`() {
+        val draft = EditorDraft.open(saved, null)
+        val now = saved.copy(items = listOf(kitchen.copy(name = "Kitchen B"), coffee))
+        draft.rebase(now)
+        assertEquals(now, draft.edited())
+        assertEquals(now, draft.base)
+        assertFalse(draft.hasEdits)
+    }
+
+    @Test
+    fun `the editor's own edits stay on top of what was saved elsewhere`() {
+        // The issue #12 case: a title typed in the app's editor, then the room renamed from its sheet.
+        val draft = EditorDraft.open(saved, null)
+        draft.title = "Home Y"
+        draft.rebase(saved.copy(items = listOf(kitchen.copy(name = "Kitchen B"), coffee)))
+        assertEquals("Home Y", draft.title)
+        assertEquals("Kitchen B", draft.items.first().name)
+        // Saving writes just the title: the room stays as saved.
+        assertEquals(WidgetConfig("Home Y", listOf(kitchen.copy(name = "Kitchen B"), coffee)), draft.edited())
+    }
+
+    @Test
+    fun `a title being typed is left as typed when the title wasn't changed elsewhere`() {
+        val draft = EditorDraft.open(saved, null)
+        draft.title = "Home "
+        draft.rebase(saved.copy(items = listOf(coffee)))
+        assertEquals("Home ", draft.title)
+    }
+
+    @Test
+    fun `an open room's editor shows what was saved elsewhere, with its edits on top`() {
+        val draft = EditorDraft.open(saved, null)
+        draft.openRoom(kitchen.entityId)
+        val room = draft.room!!
+        room.name = "Cuisine"
+        draft.rebase(saved.copy(items = listOf(kitchen.copy(members = listOf("light.a", "light.b", "light.c")), coffee)))
+        assertEquals("Cuisine", room.name)
+        assertEquals(listOf("light.a", "light.b", "light.c"), room.members.toList())
+        draft.closeRoom(keep = true)
+        assertNull(draft.room)
+        assertEquals(kitchen.copy(name = "Cuisine", members = listOf("light.a", "light.b", "light.c")), draft.items.first())
+    }
+
+    @Test
+    fun `a room's tile setting changed elsewhere shows in its open editor`() {
+        val draft = EditorDraft.open(saved, kitchen.entityId)
+        assertTrue(draft.roomAlone)
+        val tile = RoomTile(temperature = RoomTile.HIDDEN)
+        draft.rebase(saved.copy(items = listOf(kitchen.copy(roomTile = tile), coffee)))
+        assertEquals(tile, draft.room!!.tile)
+        assertEquals(kitchen.copy(roomTile = tile), draft.room!!.base)
+    }
+
+    @Test
+    fun `a room saved from the list's editor leaves nothing unsaved but the list's own edits`() {
+        val draft = EditorDraft.open(saved, null)
+        draft.title = "Home Y"
+        draft.openRoom(kitchen.entityId)
+        val room = draft.room!!
+        room.settings["light.a"] = MemberSettings(roomSwitch = false)
+        val savedRoom = room.edited()
+        draft.closeRoom(keep = true)
+        // The room was saved at once (saveItemEdits); the editor takes that save in.
+        draft.rebase(saved.copy(items = listOf(savedRoom, coffee)))
+        assertEquals(WidgetConfig("Home Y", listOf(savedRoom, coffee)), draft.edited())
+        assertEquals(listOf(savedRoom, coffee), draft.base.items)
+    }
+
+    @Test
+    fun `a cancelled room's editor leaves the list as it was`() {
+        val draft = EditorDraft.open(saved, null)
+        draft.openRoom(kitchen.entityId)
+        draft.room!!.members.remove("light.b")
+        draft.closeRoom(keep = false)
+        assertEquals(saved, draft.edited())
+    }
+
+    @Test
+    fun `a new room goes at the end of the list, with one id throughout`() {
+        val draft = EditorDraft.open(saved, null)
+        draft.openRoom(null)
+        val room = draft.room!!
+        assertNull(room.base)
+        room.name = "Hall"
+        room.members.add("light.hall")
+        val id = room.edited().entityId
+        assertEquals(id, room.edited().entityId)
+        assertTrue(id.startsWith(WidgetItem.ROOM_PREFIX))
+        draft.closeRoom(keep = true)
+        assertEquals(WidgetItem(id, name = "Hall", members = listOf("light.hall")), draft.items.last())
+    }
+
+    @Test
+    fun `an item's dialog applies just its edits, onto the item as it is when it closes`() {
+        val draft = EditorDraft.open(saved, null)
+        val opened = draft.items[1]
+        draft.rebase(saved.copy(items = listOf(kitchen, coffee.copy(name = "Coffee"))))
+        draft.editItem(opened, opened.copy(style = ItemStyle.CHIP))
+        assertEquals(coffee.copy(name = "Coffee", style = ItemStyle.CHIP), draft.items[1])
+    }
+
+    @Test
+    fun `a member's dialog applies just its edits, onto the member as it is when it closes`() {
+        // The review's case: the member renamed elsewhere while its dialog was open here.
+        val draft = EditorDraft.open(saved, kitchen.entityId)
+        val room = draft.room!!
+        val opened = room.settings["light.a"] ?: MemberSettings()
+        draft.rebase(saved.copy(items = listOf(kitchen.copy(memberSettings = mapOf("light.a" to MemberSettings(name = "Ceiling"))), coffee)))
+        room.editMember("light.a", opened, opened.copy(roomSwitch = false))
+        assertEquals(MemberSettings(name = "Ceiling", roomSwitch = false), room.settings["light.a"])
+    }
+
+    @Test
+    fun `a member's dialog put back to default leaves no settings`() {
+        val draft = EditorDraft.open(saved.copy(items = listOf(kitchen.copy(memberSettings = mapOf("light.a" to MemberSettings(name = "X"))))), kitchen.entityId)
+        val room = draft.room!!
+        room.editMember("light.a", MemberSettings(name = "X"), MemberSettings())
+        assertNull(room.settings["light.a"])
+    }
+
+    @Test
+    fun `an item removed elsewhere goes from an editor that didn't change it`() {
+        val draft = EditorDraft.open(saved, null)
+        draft.rebase(saved.copy(items = listOf(kitchen)))
+        assertEquals(listOf(kitchen), draft.items.toList())
+    }
+
+    @Test
+    fun `a room opened alone that isn't on the widget opens the list`() {
+        val draft = EditorDraft.open(saved, "hasstiles_room.gone")
+        assertNull(draft.room)
+        assertFalse(draft.roomAlone)
+    }
+
+    @Test
+    fun `the draft survives the process going, and follows what was saved meanwhile`() {
+        val draft = EditorDraft.open(saved, null)
+        draft.title = "Home Y"
+        draft.openRoom(kitchen.entityId)
+        draft.room!!.settings["light.a"] = MemberSettings(name = "Ceiling")
+        val json = HaJson.encodeToString(EditorDraft.Snapshot.serializer(), draft.snapshot())
+
+        val restored = EditorDraft.restore(HaJson.decodeFromString(EditorDraft.Snapshot.serializer(), json))
+        restored.rebase(saved.copy(items = listOf(kitchen.copy(name = "Kitchen B"), coffee)))
+        assertEquals("Home Y", restored.title)
+        assertEquals("Kitchen B", restored.room!!.name)
+        assertEquals(MemberSettings(name = "Ceiling"), restored.room!!.settings["light.a"])
+    }
+}
