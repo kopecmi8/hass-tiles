@@ -56,12 +56,13 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ActionType
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
-import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -136,7 +137,7 @@ private fun WidgetContent(
                 }
                 val chipLines = wrapChips(chipViews, LocalSize.current.width - 20.dp)
                 if (chipLines.isNotEmpty()) {
-                    ChipLines(chipLines)
+                    ChipLines(chipLines, states)
                     Spacer(GlanceModifier.height(8.dp))
                 }
                 // Widget height minus padding, title row and chip rows.
@@ -218,7 +219,7 @@ private fun wrapChips(chips: List<ChipView>, width: Dp): List<List<ChipView>> {
 }
 
 @Composable
-private fun ChipLines(lines: List<List<ChipView>>) {
+private fun ChipLines(lines: List<List<ChipView>>, states: Map<String, EntityState>) {
     val context = LocalContext.current
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         lines.forEachIndexed { lineIndex, line ->
@@ -226,8 +227,7 @@ private fun ChipLines(lines: List<List<ChipView>>) {
             Row(modifier = GlanceModifier.fillMaxWidth()) {
                 line.forEachIndexed { index, (item, p, text) ->
                     if (index > 0) Spacer(GlanceModifier.width(CHIP_GAP))
-                    val details = detailsAction(context, item)
-                    val action = if (item.tapMode == TapMode.QUICK) p.tap.toGlanceAction(context, item, p.name) ?: details else details
+                    val action = itemAction(context, item, p, states, item.effectiveTapAction)
                     Row(
                         modifier = GlanceModifier
                             .height(CHIP_HEIGHT)
@@ -303,15 +303,17 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
     // like Mushroom cards. Things without a quick action (sensors, locks) open the controls too.
     // The user can make the whole tile do the quick action instead. A group's tile opens the group,
     // its icon switches the group's lights.
-    val details = detailsAction(context, item)
-    val quick = p.tap.toGlanceAction(context, item, p.name) ?: details
-    val body = if (item.tapMode == TapMode.QUICK) quick else details
+    // Either can be set to something else, e.g. a garage door's sensor whose tap presses the button
+    // that opens it.
+    val body = itemAction(context, item, p, states, item.effectiveTapAction)
+    // An icon without an action of its own does what the tile does.
+    val quick = itemAction(context, item, p, states, item.effectiveIconAction) ?: body
     // HA joins device and entity names with a double space now and then ("Kitchen  Table light").
     val name = p.name.replace(Regex("\\s+"), " ")
     val modifier = GlanceModifier
         .fillMaxSize()
         .roundedBackground(p.background(), R.dimen.widget_tile_radius, R.drawable.widget_shape_r20)
-        .clickable(body, roundedRipple(R.drawable.widget_ripple_r20))
+        .let { if (body != null) it.clickable(body, roundedRipple(R.drawable.widget_ripple_r20)) else it }
     val nameStyle = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     val stateStyle = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp)
 
@@ -328,7 +330,7 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
                     MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
                 ),
                 contentDescription = null,
-                modifier = GlanceModifier.size(iconSize.dp).clickable(quick),
+                modifier = GlanceModifier.size(iconSize.dp).let { if (quick != null) it.clickable(quick) else it },
             )
             Spacer(GlanceModifier.height(8.dp))
             Text(text = name, maxLines = 1, style = nameStyle.copy(textAlign = TextAlign.Center))
@@ -350,7 +352,7 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
                     MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
                 ),
                 contentDescription = null,
-                modifier = GlanceModifier.size(iconSize.dp).clickable(quick),
+                modifier = GlanceModifier.size(iconSize.dp).let { if (quick != null) it.clickable(quick) else it },
             )
             Spacer(GlanceModifier.width(if (layout.narrow) 8.dp else if (compact) 10.dp else 12.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
@@ -411,6 +413,30 @@ private fun detailsAction(context: Context, item: WidgetItem): Action =
     actionStartActivity(
         if (item.isGroup) GroupControlActivity.intent(context, item) else EntityControlActivity.intent(context, item)
     )
+
+/**
+ * What tapping [item] (shown as [p]) does as [action] says: open its controls, do its quick action
+ * (or open its controls if it has none), run another entity's quick action (or open the controls if
+ * that one can't be run now), or nothing (null).
+ */
+private fun itemAction(
+    context: Context,
+    item: WidgetItem,
+    p: Presentation,
+    states: Map<String, EntityState>,
+    action: ItemAction,
+): Action? {
+    val details = detailsAction(context, item)
+    return when (action.action) {
+        ActionType.MORE_INFO -> details
+        ActionType.TOGGLE -> p.tap.toGlanceAction(context, item, p.name) ?: details
+        ActionType.ENTITY_ACTION -> action.target?.let { target ->
+            val state = states[target]
+            EntityPresenter.quickActionOf(target, state)?.toGlanceAction(context, item, state?.friendlyName ?: target)
+        } ?: details
+        ActionType.NONE -> null
+    }
+}
 
 /**
  * What the quick action of [item] does when tapped: calls the service, or first opens a dialog that

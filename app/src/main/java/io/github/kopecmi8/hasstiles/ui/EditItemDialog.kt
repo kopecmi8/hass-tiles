@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,8 +34,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ActionType
 import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TapMode
@@ -45,7 +49,8 @@ import io.github.kopecmi8.hasstiles.widget.MdiIcons
  * An entity's own name, icon, what tapping it does and whether triggering it asks first, for an
  * item on the widget or a group's member. [defaultName] shows what an empty name stands for. For a
  * group's member the group's switch can turn on and off, [groupSwitch] is whether it does; [onSave]
- * gives it back as set (null when there is none to set).
+ * gives it back as set (null when there is none to set). With [actions], for an item on the widget,
+ * its tap and its tile's icon can also run another entity, or the tap nothing.
  */
 @Composable
 internal fun EditItemDialog(
@@ -53,6 +58,7 @@ internal fun EditItemDialog(
     defaultName: String,
     onDismiss: () -> Unit,
     groupSwitch: Boolean? = null,
+    actions: ActionChoices? = null,
     onSave: (WidgetItem, Boolean?) -> Unit,
 ) {
     // Saved, so what was set here stays when the screen is rotated.
@@ -60,9 +66,20 @@ internal fun EditItemDialog(
     var icon by rememberSaveable { mutableStateOf(item.icon.orEmpty()) }
     var tap by rememberSaveable { mutableStateOf(item.tapMode) }
     var inGroupSwitch by rememberSaveable { mutableStateOf(groupSwitch) }
-    var askFirst by rememberSaveable { mutableStateOf(item.confirm != ConfirmMode.NONE) }
-    val confirmable = WidgetItem.confirmable(item.entityId)
+    var askFirst by rememberSaveable { mutableStateOf(item.asksFirst) }
     val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
+    // What tapping the item and its tile's icon do, with the entity each runs when set to run one.
+    var tapChoice by rememberSaveable { mutableStateOf(tapChoiceOf(item, hasQuick)) }
+    var tapTarget by rememberSaveable { mutableStateOf(item.tapAction?.target) }
+    var iconChoice by rememberSaveable { mutableStateOf(iconChoiceOf(item, hasQuick)) }
+    var iconTarget by rememberSaveable { mutableStateOf(item.iconAction?.target) }
+    // Whose entity to run is being picked.
+    var picking by rememberSaveable { mutableStateOf<ActionSlot?>(null) }
+    val runs = if (actions == null) emptyList() else listOfNotNull(
+        tapTarget.takeIf { tapChoice == TapChoice.ENTITY },
+        iconTarget.takeIf { iconChoice == IconChoice.ENTITY && item.style == ItemStyle.TILE },
+    )
+    val confirmable = WidgetItem.confirmable(item.entityId) || runs.any { WidgetItem.confirmable(it) }
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
     val context = LocalContext.current
     // Only this entity's state: the dialog isn't redrawn for every other entity's.
@@ -76,7 +93,7 @@ internal fun EditItemDialog(
         onDismissRequest = onDismiss,
         title = { Text(item.entityId) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -93,7 +110,28 @@ internal fun EditItemDialog(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (hasQuick) {
+                if (actions != null) {
+                    Column(Modifier.selectableGroup()) {
+                        Text(stringResource(R.string.item_tap), style = MaterialTheme.typography.labelLarge)
+                        RadioRow(stringResource(R.string.item_tap_controls), tapChoice == TapChoice.CONTROLS) { tapChoice = TapChoice.CONTROLS }
+                        if (hasQuick) {
+                            RadioRow(stringResource(R.string.item_tap_quick), tapChoice == TapChoice.QUICK) { tapChoice = TapChoice.QUICK }
+                        }
+                        // The entity is picked next; the choice holds only once one is.
+                        RadioRow(runsLabel(tapTarget, states), tapChoice == TapChoice.ENTITY) { picking = ActionSlot.TAP }
+                        RadioRow(stringResource(R.string.item_tap_none), tapChoice == TapChoice.NONE) { tapChoice = TapChoice.NONE }
+                    }
+                    if (item.style == ItemStyle.TILE) {
+                        Column(Modifier.selectableGroup()) {
+                            Text(stringResource(R.string.item_icon_tap), style = MaterialTheme.typography.labelLarge)
+                            if (hasQuick) {
+                                RadioRow(stringResource(R.string.item_tap_quick), iconChoice == IconChoice.QUICK) { iconChoice = IconChoice.QUICK }
+                            }
+                            RadioRow(stringResource(R.string.item_tap_controls), iconChoice == IconChoice.CONTROLS) { iconChoice = IconChoice.CONTROLS }
+                            RadioRow(runsLabel(iconTarget, states), iconChoice == IconChoice.ENTITY) { picking = ActionSlot.ICON }
+                        }
+                    }
+                } else if (hasQuick) {
                     Column(Modifier.selectableGroup()) {
                         Text(stringResource(R.string.item_tap), style = MaterialTheme.typography.labelLarge)
                         listOf(
@@ -137,7 +175,10 @@ internal fun EditItemDialog(
                         item.copy(
                             name = name.trim().ifBlank { null },
                             icon = icon.trim().ifBlank { null },
-                        ).withTap(tap, hasQuick).withConfirm(askFirst),
+                        ).let {
+                            if (actions == null) it.withTap(tap, hasQuick)
+                            else it.withChoices(tapChoice, tapTarget, iconChoice, iconTarget, hasQuick)
+                        }.withConfirm(askFirst),
                         inGroupSwitch,
                     )
                 },
@@ -145,6 +186,95 @@ internal fun EditItemDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+
+    if (actions != null) picking?.let { slot ->
+        EntityPickerDialog(
+            title = stringResource(R.string.item_pick_entity),
+            fixed = emptyList(),
+            selected = if (slot == ActionSlot.TAP) tapTarget.takeIf { tapChoice == TapChoice.ENTITY }
+            else iconTarget.takeIf { iconChoice == IconChoice.ENTITY },
+            inputs = actions.inputs,
+            candidates = actions.candidates,
+            none = stringResource(R.string.item_pick_entity_none),
+            onDismiss = { picking = null },
+            onPicked = { id ->
+                if (id != null) {
+                    if (slot == ActionSlot.TAP) {
+                        tapChoice = TapChoice.ENTITY
+                        tapTarget = id
+                    } else {
+                        iconChoice = IconChoice.ENTITY
+                        iconTarget = id
+                    }
+                }
+                picking = null
+            },
+        )
+    }
+}
+
+/**
+ * What tapping an item can run besides its own entity, for [EditItemDialog]: the entities matching
+ * a query, and what they are read from besides it ([EntityPickerDialog]'s inputs).
+ */
+internal class ActionChoices(val inputs: List<Any?>, val candidates: (String) -> List<EntityState>)
+
+/** "Runs another entity", or the entity picked for it by name. */
+@Composable
+private fun runsLabel(target: String?, states: Map<String, EntityState>): String =
+    if (target == null) stringResource(R.string.item_tap_entity)
+    else stringResource(R.string.item_tap_entity_picked, states[target]?.friendlyName ?: target)
+
+/** What tapping an item does, as [EditItemDialog] offers it. */
+internal enum class TapChoice { CONTROLS, QUICK, ENTITY, NONE }
+
+/** What tapping a tile's icon does, as [EditItemDialog] offers it. */
+internal enum class IconChoice { QUICK, CONTROLS, ENTITY }
+
+/** Which of an item's actions has its entity picked. */
+internal enum class ActionSlot { TAP, ICON }
+
+/** What tapping [item] does, as one of the dialog's choices: the quick action only for an entity with one. */
+internal fun tapChoiceOf(item: WidgetItem, hasQuickAction: Boolean): TapChoice = when (item.effectiveTapAction.action) {
+    ActionType.MORE_INFO -> TapChoice.CONTROLS
+    ActionType.TOGGLE -> if (hasQuickAction) TapChoice.QUICK else TapChoice.CONTROLS
+    ActionType.ENTITY_ACTION -> TapChoice.ENTITY
+    ActionType.NONE -> TapChoice.NONE
+}
+
+/** What tapping [item]'s icon does, as one of the dialog's choices. */
+internal fun iconChoiceOf(item: WidgetItem, hasQuickAction: Boolean): IconChoice = when (item.effectiveIconAction.action) {
+    ActionType.ENTITY_ACTION -> IconChoice.ENTITY
+    ActionType.TOGGLE -> if (hasQuickAction) IconChoice.QUICK else IconChoice.CONTROLS
+    ActionType.MORE_INFO, ActionType.NONE -> IconChoice.CONTROLS
+}
+
+/**
+ * This item tapping, and its icon, as the dialog's choices say; an entity to run, [tapTarget] or
+ * [iconTarget], keeps how it asks first if it was run before, which [WidgetItem.withConfirm] then sets.
+ */
+internal fun WidgetItem.withChoices(
+    tap: TapChoice,
+    tapTarget: String?,
+    icon: IconChoice,
+    iconTarget: String?,
+    hasQuickAction: Boolean,
+): WidgetItem {
+    fun runs(target: String?, before: ItemAction?): ItemAction? = target?.let { id ->
+        ItemAction.entity(id).copy(confirm = before?.takeIf { it.target == id }?.confirm ?: ConfirmMode.NONE)
+    }
+    val onTap = when (tap) {
+        TapChoice.CONTROLS -> ItemAction.MORE_INFO
+        TapChoice.QUICK -> ItemAction.TOGGLE
+        TapChoice.ENTITY -> runs(tapTarget, tapAction) ?: ItemAction.MORE_INFO
+        TapChoice.NONE -> ItemAction.NONE
+    }
+    val onIcon = when (icon) {
+        IconChoice.QUICK -> ItemAction.TOGGLE
+        IconChoice.CONTROLS -> ItemAction.MORE_INFO
+        IconChoice.ENTITY -> runs(iconTarget, iconAction) ?: ItemAction.TOGGLE
+    }
+    return withTapAction(onTap, hasQuickAction).withIconAction(onIcon, hasQuickAction)
 }
 
 /** A setting that is on or off: [label] with [help] under it, and a switch at the end. */

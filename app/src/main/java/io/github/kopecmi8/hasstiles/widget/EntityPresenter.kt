@@ -262,6 +262,16 @@ object EntityPresenter {
         else -> "weather-cloudy"
     }
 
+    /**
+     * The quick action of [entityId] run from another item's tile ([io.github.kopecmi8.hasstiles.data.ActionType.ENTITY_ACTION]),
+     * called on it; [s] is its state, if known. Null when it has none, or is unavailable.
+     */
+    fun quickActionOf(entityId: String, s: EntityState?): TapAction.Service? {
+        if (s?.state == "unavailable") return null
+        val service = tapAction(s ?: EntityState(entityId, "unknown")) as? TapAction.Service ?: return null
+        return service.copy(entityIds = listOf(entityId))
+    }
+
     internal fun tapAction(s: EntityState): TapAction = when (s.domain) {
         in TOGGLE_DOMAINS -> TapAction.Service(
             s.domain, "toggle",

@@ -187,7 +187,7 @@ internal fun GroupTileDialogs(
  * and the registry may still be loading when the dialog opens.
  */
 @Composable
-private fun EntityPickerDialog(
+internal fun EntityPickerDialog(
     title: String,
     fixed: List<Pair<String?, String>>,
     selected: String?,
@@ -254,7 +254,7 @@ private fun picked(selected: Boolean): (@Composable () -> Unit)? =
     if (selected) ({ MdiIcon("check", null, tint = MaterialTheme.colorScheme.primary) }) else null
 
 @Composable
-private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

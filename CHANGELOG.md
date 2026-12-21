@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A tap can run another entity.** What a tile shows and what tapping it does can now differ: a garage door's sensor shows whether the door is open, and tapping the tile, or its icon, presses the button or runs the script that opens it. Pick any script, button, scene, switch or other entity with a one-tap action in the entity's settings; asking before triggering works for it too. Tapping a tile can also do nothing.
+
 ## v0.4.0
 
 - **Pick icons from a grid.** The icon of an entity or a group is picked from every Material Design Icon instead of typing its name: search by name, by alias or by everyday Czech or English words, with suggestions for the entity's kind or the group's name. A group filled in from a Home Assistant area shows the area's icon by default.

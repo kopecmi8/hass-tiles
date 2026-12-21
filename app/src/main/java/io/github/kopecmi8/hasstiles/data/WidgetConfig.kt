@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -32,6 +34,60 @@ enum class ItemStyle { TILE, CHIP }
 /** What tapping a tile (or chip) does: open the control sheet, or the quick action (toggle, run, press). */
 @Serializable
 enum class TapMode { CONTROLS, QUICK }
+
+/**
+ * What an [ItemAction] does, named as Home Assistant's dashboard actions (`tap_action`) are:
+ * - [MORE_INFO] opens the item's controls;
+ * - [TOGGLE] does the item's own quick action (toggle, run, press), or opens its controls if it has none;
+ * - [ENTITY_ACTION] does the quick action of another entity, [ItemAction.entity]: a garage door's
+ *   sensor on the tile, a script or button run by the tap;
+ * - [NONE] does nothing.
+ * A value this version doesn't know (one saved by a newer version) reads as [MORE_INFO], which
+ * triggers nothing ([ItemAction.action]'s default, through the lenient reading of saved widgets).
+ */
+@Serializable
+enum class ActionType {
+    @SerialName("more-info") MORE_INFO,
+    @SerialName("toggle") TOGGLE,
+    @SerialName("entity-action") ENTITY_ACTION,
+    @SerialName("none") NONE,
+}
+
+/**
+ * What tapping an item, or its icon, does when set to something else than the default
+ * ([WidgetItem.tapAction], [WidgetItem.iconAction]). [entity] is the entity an
+ * [ActionType.ENTITY_ACTION] runs, and [confirm] whether running it asks first.
+ */
+@Serializable
+data class ItemAction(
+    val action: ActionType = ActionType.MORE_INFO,
+    val entity: String? = null,
+    val confirm: ConfirmMode = ConfirmMode.NONE,
+) {
+    /** The other entity this runs; null for any other action, or one saved without its entity. */
+    val target: String? get() = entity?.takeIf { action == ActionType.ENTITY_ACTION && it.isNotBlank() }
+
+    /** This action as it is carried out: one that runs another entity but names none opens the controls. */
+    val effective: ItemAction get() = if (action == ActionType.ENTITY_ACTION && target == null) MORE_INFO else this
+
+    /** This action asking before it runs its entity, or not, as [WidgetItem.withConfirm] does it for the item's own. */
+    fun withConfirm(askFirst: Boolean): ItemAction = copy(
+        confirm = when {
+            !askFirst || target?.let { WidgetItem.confirmable(it) } != true -> ConfirmMode.NONE
+            confirm != ConfirmMode.NONE -> confirm
+            else -> ConfirmMode.DIALOG
+        },
+    )
+
+    companion object {
+        val MORE_INFO = ItemAction(ActionType.MORE_INFO)
+        val TOGGLE = ItemAction(ActionType.TOGGLE)
+        val NONE = ItemAction(ActionType.NONE)
+
+        /** Runs [entityId]'s quick action. */
+        fun entity(entityId: String) = ItemAction(ActionType.ENTITY_ACTION, entityId)
+    }
+}
 
 /**
  * Whether triggering an entity (a tap's quick action, a button or switch in its controls) asks the
@@ -63,7 +119,11 @@ internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
  * tile sums them up, and tapping it, chip or tile, opens a sheet with just those. [memberSettings]
  * holds a member's own name, icon and tap, for the members that have any. [groupTile] says what the
  * group's tile shows and what its icon does; null, as for a group saved before it existed, is the
- * default. [confirm] is whether triggering the entity asks first ([confirmFor]). [areaId] is the
+ * default. [tapAction] and [iconAction], for an entity's item, are what tapping it and its tile's
+ * icon do when set to something else than the default: e.g. a garage door's sensor on the tile
+ * whose tap presses the button that opens it. [tap] says what tapping it does otherwise; with a
+ * [tapAction] it is saved as opening the controls, which is what a version that doesn't know
+ * [tapAction] then does, so it never triggers the item's own entity instead. [confirm] is whether triggering the entity asks first ([confirmFor]). [areaId] is the
  * Home Assistant area the group was filled in from, and [areaIcon] that area's icon as last read. A
  * group that shows its area's icon ([followsArea], marked by [iconFromArea]) has it in [icon] too,
  * kept up to date: a version that doesn't know areas, or drops them when it saves, still shows it.
@@ -86,6 +146,9 @@ data class WidgetItem(
     val areaId: String? = null,
     val areaIcon: String? = null,
     val iconFromArea: Boolean = false,
+    // Not saved while unset, so a widget without actions saves byte for byte as 0.4.0 did.
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val iconAction: ItemAction? = null,
 ) {
     /**
      * Whether this is one of the app's groups ([GROUP_PREFIX]). Not Home Assistant's `group.`
@@ -117,7 +180,48 @@ data class WidgetItem(
      * What this item shows: the group's members and the sensors its tile shows without them being
      * members, or the entity itself.
      */
-    val entityIds: List<String> get() = if (isGroup) (members + tile.entityIds).distinct() else listOf(entityId)
+    val entityIds: List<String>
+        get() = if (isGroup) (members + tile.entityIds).distinct() else (listOf(entityId) + actionTargets).distinct()
+
+    /**
+     * The actions set for this item ([tapAction], [iconAction]); a group has none of its own: its
+     * tile has [groupTile].
+     */
+    private val customActions: List<ItemAction> get() = if (isGroup) emptyList() else listOfNotNull(tapAction, iconAction)
+
+    /** The other entities tapping this item runs, so their names and states are kept at hand. */
+    val actionTargets: List<String> get() = customActions.mapNotNull { it.target }.distinct()
+
+    /** What tapping this item (a tile or chip) does: as set, otherwise as [tapMode] says. */
+    val effectiveTapAction: ItemAction
+        get() = tapAction?.takeUnless { isGroup }?.effective
+            ?: if (tapMode == TapMode.QUICK) ItemAction.TOGGLE else ItemAction.MORE_INFO
+
+    /** What tapping this tile's icon does: as set, otherwise the quick action. */
+    val effectiveIconAction: ItemAction get() = iconAction?.takeUnless { isGroup }?.effective ?: ItemAction.TOGGLE
+
+    /**
+     * This item, tapped, doing [action]: the default (open the controls, or the quick action, as
+     * [tap] says) is kept in [tap] as before, any other action in [tapAction]. With one, [tap] is
+     * kept as opening the controls, which a version that doesn't know [tapAction] then does.
+     */
+    fun withTapAction(action: ItemAction, hasQuickAction: Boolean): WidgetItem = when (action.effective.action) {
+        ActionType.MORE_INFO -> copy(tapAction = null).withTap(TapMode.CONTROLS, hasQuickAction)
+        ActionType.TOGGLE -> copy(tapAction = null).withTap(TapMode.QUICK, hasQuickAction)
+        ActionType.ENTITY_ACTION, ActionType.NONE -> copy(tapAction = action, tap = TapMode.CONTROLS.takeIf { it != defaultTap })
+    }
+
+    /**
+     * This tile's icon doing [action]; the default, the quick action (or opening the controls for
+     * an entity without one), is saved as none.
+     */
+    fun withIconAction(action: ItemAction, hasQuickAction: Boolean): WidgetItem = copy(
+        iconAction = when (action.effective.action) {
+            ActionType.TOGGLE -> null
+            ActionType.MORE_INFO -> action.effective.takeIf { hasQuickAction }
+            ActionType.ENTITY_ACTION, ActionType.NONE -> action
+        },
+    )
 
     val defaultTap: TapMode get() = if (style == ItemStyle.CHIP && !isGroup) TapMode.QUICK else TapMode.CONTROLS
     val tapMode: TapMode get() = tap ?: defaultTap
@@ -149,20 +253,28 @@ data class WidgetItem(
             confirm != ConfirmMode.NONE -> confirm
             else -> ConfirmMode.DIALOG
         },
+        tapAction = tapAction?.withConfirm(askFirst),
+        iconAction = iconAction?.withConfirm(askFirst),
     )
+
+    /** Whether this item asks before anything it triggers: its own entity, or another one it runs. */
+    val asksFirst: Boolean get() = confirm != ConfirmMode.NONE || customActions.any { it.confirm != ConfirmMode.NONE }
 
     /**
      * How the user confirms [service] called on [entityIds] from this item: as the entity is set,
-     * or for a group (its switch, its tile's icon) as the strictest of the members called on. Only
-     * entities that [confirmable] says can ask; stopping a cover or valve never does.
+     * or for a group (its switch, its tile's icon) as the strictest of the members called on; another
+     * entity a tap on the item runs ([tapAction], [iconAction]) as that action is set. Only entities
+     * that [confirmable] says can ask; stopping a cover or valve never does.
      */
     fun confirmFor(entityIds: List<String>, service: String): ConfirmMode {
         if (service in NEVER_CONFIRMED) return ConfirmMode.NONE
         return entityIds.filter(::confirmable).maxOfOrNull { id ->
             when {
                 isGroup -> memberSettings[id]?.confirm ?: ConfirmMode.NONE
-                id == entityId -> confirm
-                else -> ConfirmMode.NONE
+                else -> maxOf(
+                    if (id == entityId) confirm else ConfirmMode.NONE,
+                    customActions.filter { it.target == id }.maxOfOrNull { it.confirm } ?: ConfirmMode.NONE,
+                )
             }
         } ?: ConfirmMode.NONE
     }

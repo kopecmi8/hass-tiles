@@ -49,6 +49,12 @@
     <string name="item_tap_controls">Opens the controls</string>
     <string name="item_tap_quick">Toggles or runs it</string>
     <string name="item_tap_help">The icon always toggles or runs it.</string>
+    <string name="item_tap_entity">Runs another entity…</string>
+    <string name="item_tap_entity_picked">Runs %1$s</string>
+    <string name="item_tap_none">Does nothing</string>
+    <string name="item_icon_tap">When the icon is tapped</string>
+    <string name="item_pick_entity">Entity to run</string>
+    <string name="item_pick_entity_none">No scripts, buttons, switches or other entities to run.</string>
     <string name="member_group_switch">Switched by the group\'s switch</string>
     <string name="member_group_switch_help">The switch in the group\'s sheet, and the tile\'s icon when it switches the lights.</string>
     <string name="item_confirm">Ask before triggering</string>

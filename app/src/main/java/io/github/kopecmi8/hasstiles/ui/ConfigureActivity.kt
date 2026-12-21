@@ -508,6 +508,10 @@ private fun EntityEditor(
                 item = opened,
                 defaultName = states[item.entityId]?.friendlyName ?: item.entityId,
                 onDismiss = { editing = null },
+                // What its tap can run instead: entities in its own area first.
+                actions = ActionChoices(listOf(searchable, registry)) { q ->
+                    actionCandidates(searchable, registry.entities[item.entityId]?.areaId, registry, q)
+                },
                 onSave = { saved, _ -> editor.editItem(opened, saved); editing = null },
             )
         }

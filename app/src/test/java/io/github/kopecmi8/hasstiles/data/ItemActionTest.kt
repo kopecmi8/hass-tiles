@@ -1,0 +1,129 @@
+package io.github.kopecmi8.hasstiles.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** What tapping an item, and its tile's icon, does when set to something else than the default. */
+class ItemActionTest {
+
+    private val decode = WidgetConfigStore::decode
+
+    /** A garage door's sensor on the tile; tapping it presses the button that opens the door. */
+    private val garage = WidgetItem(
+        "binary_sensor.garage_door",
+        tapAction = ItemAction.entity("input_button.garage").copy(confirm = ConfirmMode.DIALOG),
+    )
+
+    @Test
+    fun `an item with actions reads back as saved`() {
+        val config = WidgetConfig(
+            items = listOf(
+                garage.copy(iconAction = ItemAction.MORE_INFO),
+                WidgetItem("light.x", ItemStyle.CHIP, tap = TapMode.CONTROLS, tapAction = ItemAction.NONE),
+            ),
+        )
+        assertEquals(config, decode(WidgetConfigStore.encode(config)))
+    }
+
+    @Test
+    fun `actions are saved with Home Assistant's names`() {
+        val saved = WidgetConfigStore.encode(WidgetConfig(items = listOf(garage)))
+        assertTrue(saved, saved.contains(""""tapAction":{"action":"entity-action","entity":"input_button.garage","confirm":"DIALOG"}"""))
+    }
+
+    @Test
+    fun `an item saved before actions has none and taps as before`() {
+        val saved = """{"title":null,"items":[{"entityId":"cover.blinds","style":"TILE","name":null,"icon":null,"tap":"QUICK"}]}"""
+        val item = decode(saved).items.single()
+        assertNull(item.tapAction)
+        assertNull(item.iconAction)
+        assertEquals(ItemAction.TOGGLE, item.effectiveTapAction)
+        assertEquals(ItemAction.TOGGLE, item.effectiveIconAction)
+        assertEquals(ItemAction.MORE_INFO, WidgetItem("sensor.t").effectiveTapAction)
+        assertEquals(ItemAction.TOGGLE, WidgetItem("light.x", ItemStyle.CHIP).effectiveTapAction)
+    }
+
+    @Test
+    fun `an action this version doesn't know opens the controls, triggering nothing`() {
+        val saved = """{"items":[{"entityId":"binary_sensor.door","tapAction":{"action":"perform-action","entity":"script.x"}}]}"""
+        val item = decode(saved).items.single()
+        assertEquals(ActionType.MORE_INFO, item.effectiveTapAction.action)
+        assertTrue(item.actionTargets.isEmpty())
+    }
+
+    @Test
+    fun `running another entity without one named opens the controls`() {
+        val item = WidgetItem("binary_sensor.door", tapAction = ItemAction(ActionType.ENTITY_ACTION))
+        assertEquals(ItemAction.MORE_INFO, item.effectiveTapAction)
+        assertEquals(listOf("binary_sensor.door"), item.entityIds)
+    }
+
+    @Test
+    fun `the entities an item runs are followed with it`() {
+        val item = garage.copy(iconAction = ItemAction.entity("script.garage"))
+        assertEquals(listOf("binary_sensor.garage_door", "input_button.garage", "script.garage"), item.entityIds)
+    }
+
+    @Test
+    fun `a group has no actions of its own`() {
+        val group = WidgetItem.group("Hall", null, listOf("light.a")).copy(tapAction = ItemAction.entity("script.x"))
+        assertEquals(ItemAction.MORE_INFO, group.effectiveTapAction)
+        assertFalse("script.x" in group.entityIds)
+    }
+
+    @Test
+    fun `another entity run by a tap asks as its action is set`() {
+        assertEquals(ConfirmMode.DIALOG, garage.confirmFor(listOf("input_button.garage"), "press"))
+        assertEquals(ConfirmMode.NONE, garage.copy(tapAction = ItemAction.entity("input_button.garage")).confirmFor(listOf("input_button.garage"), "press"))
+        // Not the item's own entity, which isn't set to ask.
+        assertEquals(ConfirmMode.NONE, WidgetItem("cover.garage", tapAction = garage.tapAction).confirmFor(listOf("cover.garage"), "toggle"))
+        // Stopping a door never waits for a dialog.
+        val stopping = WidgetItem("binary_sensor.g", tapAction = ItemAction.entity("cover.g").copy(confirm = ConfirmMode.DIALOG))
+        assertEquals(ConfirmMode.NONE, stopping.confirmFor(listOf("cover.g"), "stop_cover"))
+    }
+
+    @Test
+    fun `asking first is set for the entities a tap runs too, those that can ask`() {
+        val item = WidgetItem("binary_sensor.door", tapAction = ItemAction.entity("script.open"), iconAction = ItemAction.entity("light.porch"))
+        val asking = item.withConfirm(true)
+        assertEquals(ConfirmMode.DIALOG, asking.tapAction?.confirm)
+        assertEquals(ConfirmMode.NONE, asking.iconAction?.confirm)
+        assertEquals(ConfirmMode.NONE, asking.confirm)
+        assertTrue(asking.asksFirst)
+        assertEquals(item, asking.withConfirm(false))
+        assertFalse(item.asksFirst)
+    }
+
+    @Test
+    fun `a tap running another entity is saved as opening the controls for older versions`() {
+        val chip = WidgetItem("binary_sensor.door", ItemStyle.CHIP).withTapAction(ItemAction.entity("script.open"), hasQuickAction = false)
+        assertEquals(TapMode.CONTROLS, chip.tap)
+        val tile = WidgetItem("binary_sensor.door").withTapAction(ItemAction.entity("script.open"), hasQuickAction = false)
+        assertNull(tile.tap)
+        assertEquals(TapMode.CONTROLS, tile.tapMode)
+        // Back to a default: kept in tap, as before.
+        val back = tile.withTapAction(ItemAction.MORE_INFO, hasQuickAction = false)
+        assertEquals(WidgetItem("binary_sensor.door"), back)
+        assertEquals(WidgetItem("light.x", tap = TapMode.QUICK), WidgetItem("light.x", tapAction = ItemAction.NONE).withTapAction(ItemAction.TOGGLE, true))
+    }
+
+    @Test
+    fun `the icon's default is saved as none`() {
+        assertNull(WidgetItem("light.x").withIconAction(ItemAction.TOGGLE, true).iconAction)
+        assertEquals(ItemAction.MORE_INFO, WidgetItem("light.x").withIconAction(ItemAction.MORE_INFO, true).iconAction)
+        // Without a quick action, the icon opens the controls anyway.
+        assertNull(WidgetItem("sensor.t").withIconAction(ItemAction.MORE_INFO, false).iconAction)
+        assertEquals(ItemAction.entity("script.x"), WidgetItem("sensor.t").withIconAction(ItemAction.entity("script.x"), false).iconAction)
+    }
+
+    @Test
+    fun `an action set in the editor merges into the item as saved meanwhile`() {
+        val base = WidgetItem("binary_sensor.door")
+        val edited = base.copy(tapAction = ItemAction.entity("script.open"))
+        val savedMeanwhile = base.copy(name = "Door")
+        assertEquals(savedMeanwhile.copy(tapAction = ItemAction.entity("script.open")), savedMeanwhile.withEdits(base, edited))
+    }
+}
