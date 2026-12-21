@@ -1,0 +1,3 @@
+• A tap can run another entity: a garage door's sensor shows whether the door is open, and tapping the tile or its icon presses the button or runs the script that opens it. Asking before triggering works for it too.
+• Tapping a tile can also do nothing.
+• The same works for the entities in a group's panel.

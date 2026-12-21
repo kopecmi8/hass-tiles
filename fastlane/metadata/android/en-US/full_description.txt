@@ -6,8 +6,10 @@ Home-screen widgets for your Home Assistant: many entities in one widget, update
 • Real-time: while the screen is on, the app keeps a live connection to Home Assistant, so a light switched anywhere changes on the widget at once. It disconnects when the screen turns off and refreshes every 15 minutes.
 • Tap a tile to open its controls over the home screen: a thermostat dial with modes, brightness, color temperature and colors for lights, fan speed, cover and valve position, lock and unlock, robot vacuum commands, media buttons and volume, and a history graph for sensors.
 • Tap a tile's icon to toggle lights, switches and fans, run scenes and scripts, press buttons. Locks and alarms have no one-tap action, so a stray tap can't unlock a door.
+• A tap can run another entity: a garage door's sensor shows whether the door is open, and tapping it presses the button or runs the script that opens it. Anything that triggers something can ask before it does.
+• Groups: one tile sums up the entities you pick, like how many lights are on, the temperature and the humidity. Tap it for a panel with its entities, or tap its icon to switch its lights. Fill a group in from a Home Assistant area.
 • Home and away address: connects directly at home and through Nabu Casa or your own domain elsewhere, switching by itself when the phone changes network.
-• Any mdi: icon, exactly as in Home Assistant, plus your own names. Drag and drop to reorder.
+• Any mdi: icon, exactly as in Home Assistant, picked from a searchable grid, plus your own names. Drag and drop to reorder.
 • Material You colors, light and dark mode. English and Czech.
 
 You need your own Home Assistant server and a long-lived access token (your profile → Security in Home Assistant).

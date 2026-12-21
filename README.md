@@ -15,7 +15,7 @@
 - **Real-time:** while the screen is on, the app keeps a WebSocket open to Home Assistant, so a light switched anywhere changes on the widget at once. It disconnects when the screen turns off.
 - Tap a tile to open its controls over the home screen: a thermostat dial with modes, brightness, color temperature and colors for lights, fan speed, cover and valve position, open and close, lock and unlock, media buttons and volume, for robot vacuums start, pause, return home, fan speed and cleaning chosen areas with the battery level, and for sensors a history graph of the last day, week or month. **Open in Home Assistant** goes straight to the entity's details in the Home Assistant app.
 - Tap a tile's icon to toggle lights, switches and fans, run scenes and scripts, press buttons. Per entity you can make the whole tile do that instead, or have the tile or its icon run another entity: a garage door's sensor shows whether it's open, and a tap presses the button or runs the script that opens it. Chips toggle or run by default. Locks, alarms and thermostats have no one-tap action, so an accidental tap can't unlock a door. Anything that triggers something, like a garage door, a lock or a button, can be set to ask before it does.
-- **Groups:** a group tile sums up entities you pick: how many lights are on, the temperature and the humidity. Tap it for a panel with its entities, where buttons have a **Press** button and lights their switch, or tap its icon to switch its lights. Fill a group in from a Home Assistant area, then change it as you like.
+- **Groups:** a group tile sums up entities you pick: how many lights are on, the temperature and the humidity. Tap it for a panel with its entities, where buttons have a **Press** button and lights their switch, or tap its icon to switch its lights. Each entity in the panel can have its own tap action too, such as running another entity. Fill a group in from a Home Assistant area, then change it as you like.
 - Entities that are on (a light shining, a door open) get a tile tinted in their color, the light's own color for RGB lights.
 - Home and away address: connects directly at home and through Nabu Casa or your own domain elsewhere, switching by itself when the phone changes network. A plain-http home address is used only where the Home Assistant found at setup answers, so the token doesn't go to whoever answers to that address on a stranger's Wi-Fi.
 - Any `mdi:` icon, exactly as in Home Assistant, picked from a searchable grid (by name or everyday words, in English or Czech), plus your own names.
@@ -103,6 +103,7 @@ Pushing a tag like `v0.1.1` builds a signed APK with a build provenance attestat
 | Entity picker and its ordering (entity registry for config / diagnostic entities) | `ui/ConfigureActivity.kt`, `ui/ConfigureViewModel.kt`, `ha/HaRegistry.kt` |
 | Icon picker | `ui/IconPicker.kt`, `ui/IconCatalog.kt` |
 | Asking before triggering | `ui/ConfirmTrigger.kt` |
+| Tap actions (run another entity, do nothing) | `data/WidgetConfig.kt` (`ItemAction`), `widget/HassTilesWidget.kt`, `ui/EditItemDialog.kt` |
 | Token encryption (Android Keystore) | `data/TokenCipher.kt`, `data/Settings.kt` |
 
 ## Credits
