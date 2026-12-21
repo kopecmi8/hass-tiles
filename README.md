@@ -27,7 +27,7 @@ Hass Tiles is an independent community project, not affiliated with Home Assista
 
 1. Install the app (see [Install](#install)).
 2. Create a long-lived access token in Home Assistant. **Recommended: make it for a separate user without admin rights**, so the token can't change your Home Assistant even if it ever leaks:
-   1. **Settings** → **People** → **Add person**, turn on **Allow login** and leave **Administrator** off.
+   1. **Settings** → **People** → **Add person**, turn on **Allow login** and leave **Administrator** off. Leave **Local access only** off too if you want the widget to work away from home.
    2. Log in as that user, open its profile → **Security** → **Long-lived access tokens** and create the token.
 
    Everything Hass Tiles does works without admin rights. More in [Your access token](#your-access-token).
@@ -55,6 +55,7 @@ The widget logs in to Home Assistant with your long-lived access token. This is 
 **Use a separate user without admin rights.** This matters more than anything the app can do: a token can do whatever its user can. In Home Assistant, go to **Settings** → **People**, add a person who can log in and leave **Administrator** off. Log in as that user and create the token in its profile. Everything Hass Tiles uses works without admin rights. Such a user still sees and controls all your entities (Home Assistant has no per-entity permissions), but can't change the configuration, integrations, users or add-ons. Deleting the token in the profile's **Security** tab cuts the widget off at once.
 
 **Good to know:**
+- If the widget works at home but says the token is invalid when you're out, check the token's user in Home Assistant (**Settings** → **People**): with **Local access only** on, Home Assistant refuses its token from outside your home network. Turn it off, then tap **Try again** in the app.
 - Over a plain `http://` home address the token travels unencrypted on your home network, as it does for any Home Assistant client. Use an `https://` home address if you don't trust everyone on that network.
 - If you typed an `http://` home address and the app didn't find your Home Assistant there over mDNS when you saved it (a VPN address, zeroconf turned off), it uses that address as you typed it, on whatever network the phone is on. The app warns about this when you save and in its settings.
 
