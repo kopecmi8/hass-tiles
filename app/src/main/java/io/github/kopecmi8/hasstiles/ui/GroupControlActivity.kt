@@ -90,8 +90,8 @@ class GroupControlActivity : ComponentActivity() {
         lifecycleScope.launch {
             val saved = WidgetConfigStore.findGroup(this@GroupControlActivity, id)
             val group = saved?.second ?: fromIntent
-            // The sensors the header shows that aren't members.
-            (group.tile.entityIds - members.toSet()).forEach { entityId ->
+            // The sensors the header shows that aren't members, and the entities members' taps run.
+            (group.entityIds - members.toSet()).forEach { entityId ->
                 launch { HaCommands.refresh(applicationContext, entityId) }
             }
             setContent {
@@ -260,7 +260,10 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
     val onRow = onTap(member.effectiveTapAction)
     // The icon does the quick action, or what it is set to; one that would only open the controls
     // leaves it to the row, as before.
-    val onIcon = member.effectiveIconAction.let { if (it.action == ActionType.TOGGLE && quick == null) null else onTap(it) }
+    // When the row does nothing, such an icon opens the controls itself, as it does on the widget.
+    val onIcon = member.effectiveIconAction.let {
+        if (it.action == ActionType.TOGGLE && quick == null) onOpen.takeIf { onRow == null } else onTap(it)
+    }
     val name = p.name.replace(Regex("\\s+"), " ")
     // A button's state is when it was last pressed, which the row says nothing about: "Press" is
     // on the button, so the line under the name would only repeat it (or say "Unknown" for one

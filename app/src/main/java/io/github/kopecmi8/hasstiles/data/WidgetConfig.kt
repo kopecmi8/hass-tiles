@@ -210,12 +210,14 @@ data class WidgetItem(
     /**
      * This item, tapped, doing [action]: the default (open the controls, or the quick action, as
      * [tap] says) is kept in [tap] as before, any other action in [tapAction]. With one, [tap] is
-     * kept as opening the controls, which a version that doesn't know [tapAction] then does.
+     * saved as opening the controls, also for a tile, so that a version that doesn't know
+     * [tapAction] opens the controls, even after the tile is made a chip.
      */
     fun withTapAction(action: ItemAction, hasQuickAction: Boolean): WidgetItem = when (action.effective.action) {
         ActionType.MORE_INFO -> copy(tapAction = null).withTap(TapMode.CONTROLS, hasQuickAction)
         ActionType.TOGGLE -> copy(tapAction = null).withTap(TapMode.QUICK, hasQuickAction)
-        ActionType.ENTITY_ACTION, ActionType.NONE -> copy(tapAction = action, tap = TapMode.CONTROLS.takeIf { it != defaultTap })
+        // Saved even where it is the style's default: made a chip later, it still opens the controls there.
+        ActionType.ENTITY_ACTION, ActionType.NONE -> copy(tapAction = action, tap = TapMode.CONTROLS)
     }
 
     /**

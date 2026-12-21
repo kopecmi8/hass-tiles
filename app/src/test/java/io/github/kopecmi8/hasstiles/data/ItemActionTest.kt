@@ -1,5 +1,7 @@
 package io.github.kopecmi8.hasstiles.data
 
+import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+import io.github.kopecmi8.hasstiles.widget.TapAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -102,8 +104,9 @@ class ItemActionTest {
         val chip = WidgetItem("binary_sensor.door", ItemStyle.CHIP).withTapAction(ItemAction.entity("script.open"), hasQuickAction = false)
         assertEquals(TapMode.CONTROLS, chip.tap)
         val tile = WidgetItem("binary_sensor.door").withTapAction(ItemAction.entity("script.open"), hasQuickAction = false)
-        assertNull(tile.tap)
-        assertEquals(TapMode.CONTROLS, tile.tapMode)
+        // Saved for a tile too: made a chip later, an older version still only opens it.
+        assertEquals(TapMode.CONTROLS, tile.tap)
+        assertEquals(TapMode.CONTROLS, tile.copy(style = ItemStyle.CHIP).tapMode)
         // Back to a default: kept in tap, as before.
         val back = tile.withTapAction(ItemAction.MORE_INFO, hasQuickAction = false)
         assertEquals(WidgetItem("binary_sensor.door"), back)
@@ -150,5 +153,17 @@ class ItemActionTest {
     fun `a member without actions saves as before`() {
         val saved = WidgetConfigStore.encode(WidgetConfig(items = listOf(WidgetItem.group("Hall", null, listOf("light.a")).withMembers(listOf("light.a"), mapOf("light.a" to MemberSettings(name = "Lamp"))))))
         assertTrue(saved, saved.contains(""""light.a":{"name":"Lamp","icon":null,"tap":null,"roomSwitch":null,"confirm":"NONE"}"""))
+    }
+
+    @Test
+    fun `another entity's quick action runs only once its state is known and it is available`() {
+        assertEquals(
+            TapAction.Service("input_button", "press", entityIds = listOf("input_button.garage")),
+            EntityPresenter.quickActionOf("input_button.garage", EntityState("input_button.garage", "unknown")),
+        )
+        // Not in Home Assistant (removed, or not read yet): the tap opens the controls instead.
+        assertNull(EntityPresenter.quickActionOf("script.gone", null))
+        assertNull(EntityPresenter.quickActionOf("script.x", EntityState("script.x", "unavailable")))
+        assertNull(EntityPresenter.quickActionOf("sensor.t", EntityState("sensor.t", "20")))
     }
 }

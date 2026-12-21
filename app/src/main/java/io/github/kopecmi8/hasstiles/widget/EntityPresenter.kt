@@ -264,11 +264,12 @@ object EntityPresenter {
 
     /**
      * The quick action of [entityId] run from another item's tile ([io.github.kopecmi8.hasstiles.data.ActionType.ENTITY_ACTION]),
-     * called on it; [s] is its state, if known. Null when it has none, or is unavailable.
+     * called on it; [s] is its state. Null when it has none, is unavailable, or isn't known (yet): an
+     * entity removed from Home Assistant would fail without a word, so the tap opens the controls.
      */
     fun quickActionOf(entityId: String, s: EntityState?): TapAction.Service? {
-        if (s?.state == "unavailable") return null
-        val service = tapAction(s ?: EntityState(entityId, "unknown")) as? TapAction.Service ?: return null
+        if (s == null || s.state == "unavailable") return null
+        val service = tapAction(s) as? TapAction.Service ?: return null
         return service.copy(entityIds = listOf(entityId))
     }
 
