@@ -1,0 +1,162 @@
+package io.github.kopecmi8.hasstiles.ha
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import io.github.kopecmi8.hasstiles.data.ServerSettings
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+
+/** Redirects and reused connections, against a minimal HTTP/1.1 server that checks the token like HA. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class HaRedirectTest {
+
+    /** Redirects paths in [redirects] to the given Location; elsewhere answers 200, or 401 without a token. */
+    private class Server(private val redirects: Map<String, String> = emptyMap()) {
+        private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        val requests = CopyOnWriteArrayList<String>()
+        val connections = AtomicInteger()
+        val url get() = "http://127.0.0.1:${socket.localPort}"
+
+        init {
+            thread(isDaemon = true) {
+                while (!socket.isClosed) {
+                    val s = runCatching { socket.accept() }.getOrNull() ?: break
+                    connections.incrementAndGet()
+                    thread(isDaemon = true) { runCatching { serve(s) } }
+                }
+            }
+        }
+
+        private fun serve(s: Socket) {
+            val reader = s.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+            while (true) {
+                val requestLine = reader.readLine() ?: return
+                val headers = generateSequence { reader.readLine()?.ifEmpty { null } }.toList()
+                val length = headers.firstOrNull { it.startsWith("Content-Length:", ignoreCase = true) }
+                    ?.substringAfter(':')?.trim()?.toInt() ?: 0
+                repeat(length) { reader.read() }
+                requests += requestLine
+                val target = redirects[requestLine.split(' ')[1]]
+                val hasToken = headers.any { it.equals("Authorization: Bearer t", ignoreCase = true) }
+                val (status, extra) = when {
+                    target != null -> "307 Temporary Redirect" to "Location: $target\r\n"
+                    hasToken -> "200 OK" to ""
+                    else -> "401 Unauthorized" to ""
+                }
+                val body = """{"location_name":"Home"}"""
+                s.getOutputStream().write("HTTP/1.1 $status\r\n${extra}Content-Length: ${body.length}\r\n\r\n$body".toByteArray())
+                s.getOutputStream().flush()
+            }
+        }
+
+        fun close() = socket.close()
+    }
+
+    private val servers = mutableListOf<Server>()
+
+    private fun server(redirects: Map<String, String> = emptyMap()) = Server(redirects).also { servers += it }
+
+    private fun client(server: Server) =
+        HaRestClient(ServerSettings(homeUrl = server.url, token = "t"), fixedBaseUrl = server.url)
+
+    private fun redirectOf(block: suspend () -> Unit): HaException.Redirected {
+        try {
+            runBlocking { block() }
+        } catch (e: HaException.Redirected) {
+            return e
+        }
+        fail("Not reported as a redirect")
+        error("unreachable")
+    }
+
+    @After
+    fun tearDown() {
+        servers.forEach(Server::close)
+        HaHttp.dropIdleConnections()
+        HaEndpoint.invalidate()
+        TokenRejection.forget()
+    }
+
+    @Test
+    fun `a redirect to another address is not a rejected token and never reaches it`() {
+        val target = server()
+        val old = server(mapOf("/api/config" to "${target.url}/api/config?secret=1"))
+        val e = redirectOf { client(old).check() }
+        assertEquals(old.url, e.from)
+        // Without the path and query.
+        assertEquals(target.url, e.to)
+        assertEquals(HaFailure.REDIRECTED, TokenRules.of(e))
+        assertFalse(TokenRejection.isKnownRejected("t"))
+        // Without the token it would be a failed login there.
+        assertTrue(target.requests.isEmpty())
+    }
+
+    @Test
+    fun `a service call is not redirected to another address either`() {
+        val target = server()
+        val old = server(mapOf("/api/services/light/toggle" to "${target.url}/api/services/light/toggle"))
+        redirectOf { client(old).callService("light", "toggle", JsonObject(emptyMap())) }
+        assertTrue(target.requests.isEmpty())
+        assertEquals(1, old.requests.size)
+    }
+
+    @Test
+    fun `a redirect from http to https on the same host is reported with the address to use`() {
+        val old = server(mapOf("/api/config" to "https://127.0.0.1/api/config"))
+        assertEquals("https://127.0.0.1", redirectOf { client(old).check() }.to)
+    }
+
+    @Test
+    fun `a redirect within the same address is followed with the token`() {
+        val s = server(mapOf("/api/config" to "/ha/api/config"))
+        assertEquals("Home", runBlocking { client(s).check() })
+        assertEquals(listOf("GET /api/config HTTP/1.1", "GET /ha/api/config HTTP/1.1"), s.requests)
+    }
+
+    @Test
+    fun `choosing an address reports a redirect until one works`() {
+        HaEndpoint.init(ApplicationProvider.getApplicationContext())
+        val target = server()
+        val old = server(mapOf("/api/" to "${target.url}/api/"))
+        val closed = server().also { it.close() }
+        // The redirect says more than the other address not answering.
+        val settings = ServerSettings(homeUrl = old.url, remoteUrl = closed.url, token = "t")
+        redirectOf { HaEndpoint.resolve(settings) }
+        assertEquals(target.url, HaEndpoint.redirected.value?.to)
+        assertTrue(target.requests.isEmpty())
+
+        // The other address works: nothing to report.
+        assertEquals(target.url, runBlocking { HaEndpoint.resolve(settings.copy(remoteUrl = target.url)) })
+        assertNull(HaEndpoint.redirected.value)
+    }
+
+    @Test
+    fun `a kept connection is reused until the network changes`() {
+        val s = server()
+        runBlocking {
+            client(s).check()
+            client(s).check()
+            assertEquals(1, s.connections.get())
+            HaHttp.dropIdleConnections()
+            client(s).check()
+        }
+        assertEquals(2, s.connections.get())
+    }
+}

@@ -81,6 +81,7 @@ import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
+import io.github.kopecmi8.hasstiles.ha.HaException
 import io.github.kopecmi8.hasstiles.ha.HaFailure
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.HaRestClient
@@ -272,7 +273,11 @@ private fun EntityEditor(
         } catch (e: Exception) {
             loadError = when (TokenRules.of(e)) {
                 HaFailure.TOKEN_REJECTED -> resources.getString(R.string.error_token_rejected_saved)
-                else -> resources.getString(R.string.error_network, e.message ?: e.javaClass.simpleName)
+                else -> if (e is HaException.Redirected) {
+                    resources.getString(R.string.error_redirected, e.from, e.to)
+                } else {
+                    resources.getString(R.string.error_network, e.message ?: e.javaClass.simpleName)
+                }
             }
         }
     }

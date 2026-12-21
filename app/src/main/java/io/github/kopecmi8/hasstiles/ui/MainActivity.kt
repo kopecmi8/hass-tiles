@@ -101,6 +101,7 @@ private fun SettingsScreen(editServer: Boolean) {
     var editingServer by rememberSaveable { mutableStateOf(editServer) }
     var serverNote by remember { mutableStateOf<String?>(null) }
     val endpoint by HaEndpoint.active.collectAsState()
+    val redirected by HaEndpoint.redirected.collectAsState()
 
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }) { padding ->
         Column(
@@ -135,6 +136,13 @@ private fun SettingsScreen(editServer: Boolean) {
                                         if (live) LiveUpdateService.start(context) else RefreshWorker.refreshSoon(context)
                                     }
                                 },
+                            )
+                        }
+                        redirected?.let {
+                            Text(
+                                stringResource(R.string.error_redirected, it.from, it.to),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
                             )
                         }
                         val homeLine = when {

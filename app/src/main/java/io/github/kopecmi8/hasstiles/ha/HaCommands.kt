@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.ha
 
 import android.content.Context
 import android.util.Log
+import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
@@ -96,7 +97,11 @@ object HaCommands {
         } catch (e: Exception) {
             Log.w(TAG, "$domain.$service failed for ${entityIds.joinToString()}: ${e.message}")
             // Otherwise the tile just flips back, and nothing says why.
-            if (TokenRules.of(e) == HaFailure.TOKEN_REJECTED) TokenRejection.tellUser(context)
+            when (TokenRules.of(e)) {
+                HaFailure.TOKEN_REJECTED -> TokenRejection.tellUser(context)
+                HaFailure.REDIRECTED -> TokenRejection.tellUser(context, R.string.toast_redirected)
+                else -> Unit
+            }
             if (shown.isNotEmpty()) {
                 shown.zip(before).forEach { (shownState, beforeState) ->
                     StateRepository.change(shownState.entityId) { current -> rolledBack(current, shownState, beforeState) }

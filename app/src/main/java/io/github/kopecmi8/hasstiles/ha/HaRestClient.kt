@@ -9,10 +9,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import okhttp3.HttpUrl
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.TimeUnit
@@ -25,8 +28,36 @@ object HaHttp {
             .pingInterval(30, TimeUnit.SECONDS)
             // Never follow an https address to plain http, where the token would travel unencrypted.
             .followSslRedirects(false)
+            .addNetworkInterceptor(::refuseRedirectElsewhere)
             .build()
     }
+
+    /**
+     * OkHttp follows a redirect to another host, port or scheme without the Authorization header.
+     * Home Assistant there would answer 401 and count a failed login, which looks just like a
+     * rejected token. So such a redirect is an error of its own; one within the same address is
+     * followed as usual. (OkHttp doesn't run network interceptors for WebSockets; the address is
+     * probed over REST before one is opened.)
+     */
+    private fun refuseRedirectElsewhere(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        val from = chain.request().url
+        val to = response.takeIf { it.isRedirect }?.header("Location")?.let(from::resolve) ?: return response
+        if (from.scheme == to.scheme && from.host == to.host && from.port == to.port) return response
+        response.close()
+        throw HaException.Redirected(from.origin(), to.origin())
+    }
+
+    /** Without the path and query, which may hold something private and don't belong in an address. */
+    private fun HttpUrl.origin(): String =
+        HttpUrl.Builder().scheme(scheme).host(host).port(port).build().toString().trimEnd('/')
+
+    /**
+     * Closes the connections kept for reuse. One opened over the previous network can outlive the
+     * switch (Android keeps mobile data up for a while after Wi-Fi connects), and requests on it
+     * would still reach Home Assistant from the old network's address.
+     */
+    fun dropIdleConnections() = client.connectionPool.evictAll()
 
     /**
      * For service calls: OkHttp by default sends a request again on a new connection when the old
@@ -38,6 +69,9 @@ object HaHttp {
 sealed class HaException(message: String) : IOException(message) {
     class Unauthorized : HaException("Unauthorized")
     class Http(val code: Int) : HaException("HTTP $code")
+
+    /** The address [from] redirects to [to], where the token isn't sent. */
+    class Redirected(val from: String, val to: String) : HaException("$from redirects to $to")
 }
 
 /**
