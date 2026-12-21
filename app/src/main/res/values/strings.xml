@@ -12,7 +12,7 @@
 
     <string name="server_url">Home address</string>
     <string name="server_token">Long-lived access token</string>
-    <string name="server_token_help">Create one in Home Assistant: your profile → Security → Long-lived access tokens. Safest is the token of a separate user without admin rights, made just for this app.</string>
+    <string name="server_token_help">Create one in Home Assistant: your profile → Security → Long-lived access tokens. Safest is the token of a separate user without admin rights, made just for this app. Leave “Local access only” off for that user, or the widget won\'t work away from home.</string>
     <string name="server_connect">Connect</string>
     <string name="error_token_missing">Paste a long-lived access token.</string>
     <string name="error_unauthorized">Home Assistant rejected the token. Check it and try again.</string>
@@ -219,7 +219,7 @@
     <string name="widget_token_rejected_action">Tap to enter a new one</string>
     <string name="toast_token_rejected">Home Assistant rejected the token. Open Hass Tiles and enter a new one.</string>
     <string name="token_rejected_title">Home Assistant rejected the token</string>
-    <string name="token_rejected_text">It was probably deleted or revoked in Home Assistant. Create a new one (your profile → Security → Long-lived access tokens) and paste it here. Until then the app sends nothing to Home Assistant, so repeated failed logins don\'t get the phone\'s IP address banned.</string>
+    <string name="token_rejected_text">If this happens only away from home, the token\'s user probably has “Local access only” turned on in Home Assistant (Settings → People): turn it off, then tap Try again. Otherwise the token was probably deleted or revoked: create a new one (your profile → Security → Long-lived access tokens) and paste it here. Until then the app sends nothing to Home Assistant, so repeated failed logins don\'t get the phone\'s IP address banned.</string>
     <string name="token_rejected_new">Enter a new token</string>
     <string name="server_token_rejected">Home Assistant rejected the saved token. Paste a new one.</string>
     <string name="error_token_rejected_saved">Home Assistant rejected the saved token: it was probably deleted or revoked. Change the server settings and paste a new one.</string>

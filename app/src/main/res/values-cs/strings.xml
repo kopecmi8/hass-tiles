@@ -11,7 +11,7 @@
 
     <string name="server_url">Adresa doma</string>
     <string name="server_token">Dlouhodobý přístupový token</string>
-    <string name="server_token_help">Vytvoříš ho v Home Assistantu: tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny. Nejbezpečnější je token samostatného uživatele bez práv administrátora, založeného jen pro tuto aplikaci.</string>
+    <string name="server_token_help">Vytvoříš ho v Home Assistantu: tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny. Nejbezpečnější je token samostatného uživatele bez práv administrátora, založeného jen pro tuto aplikaci. Nezapínej u něj „Jen místní přístup“, jinak widget nebude fungovat mimo domov.</string>
     <string name="server_connect">Připojit</string>
     <string name="error_token_missing">Vlož dlouhodobý přístupový token.</string>
     <string name="error_unauthorized">Home Assistant token odmítl. Zkontroluj ho a zkus to znovu.</string>
@@ -220,7 +220,7 @@
     <string name="widget_token_rejected_action">Klepni a zadej nový</string>
     <string name="toast_token_rejected">Home Assistant odmítl token. Otevři Hass Tiles a zadej nový.</string>
     <string name="token_rejected_title">Home Assistant odmítl token</string>
-    <string name="token_rejected_text">Nejspíš byl v Home Assistantu smazán nebo odvolán. Vytvoř nový (tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny) a vlož ho sem. Do té doby aplikace do Home Assistantu nic neposílá, aby opakovaná neúspěšná přihlášení nezablokovala IP adresu telefonu.</string>
+    <string name="token_rejected_text">Pokud se to děje jen mimo domov, má uživatel, ke kterému token patří, v Home Assistantu nejspíš zapnuto „Jen místní přístup“ (Nastavení → Osoby): vypni to a klepni na Zkusit znovu. Jinak byl token nejspíš smazán nebo odvolán: vytvoř nový (tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny) a vlož ho sem. Do té doby aplikace do Home Assistantu nic neposílá, aby opakovaná neúspěšná přihlášení nezablokovala IP adresu telefonu.</string>
     <string name="token_rejected_new">Zadat nový token</string>
     <string name="server_token_rejected">Home Assistant uložený token odmítl. Vlož nový.</string>
     <string name="error_token_rejected_saved">Home Assistant uložený token odmítl, nejspíš byl smazán nebo odvolán. Změň nastavení serveru a vlož nový.</string>

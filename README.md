@@ -28,6 +28,8 @@ Hass Tiles is an independent community project, not affiliated with Home Assista
 1. Install the app (see [Install](#install)).
 2. Create a long-lived access token in Home Assistant. **Recommended: make it for a separate user without admin rights**, so the token can't change your Home Assistant even if it ever leaks:
    1. **Settings** → **People** → **Add person**, turn on **Allow login** and leave **Administrator** off.
+
+      > **Leave Local access only off as well**, or the widget works only at home: from anywhere else Home Assistant refuses this user's token as invalid.
    2. Log in as that user, open its profile → **Security** → **Long-lived access tokens** and create the token.
 
    Everything Hass Tiles does works without admin rights. More in [Your access token](#your-access-token).
@@ -52,9 +54,10 @@ The widget logs in to Home Assistant with your long-lived access token. This is 
 - **Entered carefully:** while the form with the token is open, Android keeps the screen out of screenshots, screen recordings and the recent-apps preview. A pasted token is removed from the clipboard right away (your keyboard's own clipboard history may still keep a copy). What you type stays in memory only. The saved token is reused only with the addresses it was saved with: change an address, or let the app find a Home Assistant on a network for the first time, and it asks for the token again, so nobody holding your unlocked phone can point it at their own server.
 - **Never logged and never sent anywhere else.** The app has no analytics, no crash reporting and no servers of its own. See the [privacy policy](PRIVACY.md).
 
-**Use a separate user without admin rights.** This matters more than anything the app can do: a token can do whatever its user can. In Home Assistant, go to **Settings** → **People**, add a person who can log in and leave **Administrator** off. Log in as that user and create the token in its profile. Everything Hass Tiles uses works without admin rights. Such a user still sees and controls all your entities (Home Assistant has no per-entity permissions), but can't change the configuration, integrations, users or add-ons. Deleting the token in the profile's **Security** tab cuts the widget off at once.
+**Use a separate user without admin rights.** This matters more than anything the app can do: a token can do whatever its user can. In Home Assistant, go to **Settings** → **People**, add a person who can log in and leave **Administrator** and **Local access only** off (with the latter on, the token is refused away from home). Log in as that user and create the token in its profile. Everything Hass Tiles uses works without admin rights. Such a user still sees and controls all your entities (Home Assistant has no per-entity permissions), but can't change the configuration, integrations, users or add-ons. Deleting the token in the profile's **Security** tab cuts the widget off at once.
 
 **Good to know:**
+- If the widget works at home but says the token is invalid when you're out, check the token's user in Home Assistant (**Settings** → **People**): with **Local access only** on, Home Assistant refuses its token from outside your home network. Turn it off, then tap **Try again** in the app.
 - Over a plain `http://` home address the token travels unencrypted on your home network, as it does for any Home Assistant client. Use an `https://` home address if you don't trust everyone on that network.
 - If you typed an `http://` home address and the app didn't find your Home Assistant there over mDNS when you saved it (a VPN address, zeroconf turned off), it uses that address as you typed it, on whatever network the phone is on. The app warns about this when you save and in its settings.
 
