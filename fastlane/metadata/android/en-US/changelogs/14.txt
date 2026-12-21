@@ -1,0 +1,2 @@
+• A tap can run another entity: a garage door's sensor shows whether the door is open, and tapping its tile or icon presses the button or runs the script that opens it. Works for the entities in a group's panel too. A tap can also do nothing.
+• Clearer entity settings: Look and Actions sections, with drop-downs instead of long lists.
