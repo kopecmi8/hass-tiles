@@ -44,10 +44,8 @@
     <string name="icon_use_default">Výchozí ikona</string>
     <string name="icon_select">Vybrat</string>
     <string name="item_icon_unknown">Ikona s tímto názvem neexistuje</string>
-    <string name="item_tap">Po klepnutí</string>
     <string name="item_tap_controls">Otevře ovládání</string>
     <string name="item_tap_quick">Přepne nebo spustí</string>
-    <string name="item_tap_help">Ikona vždy přepne nebo spustí.</string>
     <string name="item_tap_entity">Spustí jinou entitu</string>
     <string name="item_tap_none">Nic neudělá</string>
     <string name="item_section_look">Vzhled</string>

@@ -57,7 +57,6 @@ import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.StateRepository
-import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
@@ -66,8 +65,8 @@ import io.github.kopecmi8.hasstiles.widget.MdiIcons
  * An entity's own name, icon, what tapping it does and whether triggering it asks first, for an
  * item on the widget or a group's member. [defaultName] shows what an empty name stands for. For a
  * group's member the group's switch can turn on and off, [groupSwitch] is whether it does; [onSave]
- * gives it back as set (null when there is none to set); [inGroup] says it is a group's member, a row in its sheet. With [actions], its tap and its icon can
- * also run another entity, or the tap nothing.
+ * gives it back as set (null when there is none to set); [inGroup] says it is a group's member, a row in its sheet. Its tap and its icon can also run another
+ * entity, one of [actions], or the tap nothing.
  */
 @Composable
 internal fun EditItemDialog(
@@ -75,7 +74,7 @@ internal fun EditItemDialog(
     defaultName: String,
     onDismiss: () -> Unit,
     groupSwitch: Boolean? = null,
-    actions: ActionChoices? = null,
+    actions: ActionChoices,
     inGroup: Boolean = false,
     onSave: (WidgetItem, Boolean?) -> Unit,
 ) {
@@ -92,7 +91,7 @@ internal fun EditItemDialog(
     var iconTarget by rememberSaveable { mutableStateOf(item.iconAction?.target) }
     // Whose entity to run is being picked.
     var picking by rememberSaveable { mutableStateOf<ActionSlot?>(null) }
-    val runs = if (actions == null) emptyList() else listOfNotNull(
+    val runs = listOfNotNull(
         tapTarget.takeIf { tapChoice == TapChoice.ENTITY },
         iconTarget.takeIf { iconChoice == IconChoice.ENTITY && item.style == ItemStyle.TILE },
     )
@@ -132,13 +131,13 @@ internal fun EditItemDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                // What tapping it does: open the controls, toggle or run it, and with [actions] also run
+                // What tapping it does: open the controls, toggle or run it, run
                 // another entity, picked in a field under it shown only then, or nothing.
                 val tapOptions = listOfNotNull(
                     TapChoice.CONTROLS to stringResource(R.string.item_tap_controls),
                     (TapChoice.QUICK to stringResource(R.string.item_tap_quick)).takeIf { hasQuick },
-                    (TapChoice.ENTITY to stringResource(R.string.item_tap_entity)).takeIf { actions != null },
-                    (TapChoice.NONE to stringResource(R.string.item_tap_none)).takeIf { actions != null },
+                    TapChoice.ENTITY to stringResource(R.string.item_tap_entity),
+                    TapChoice.NONE to stringResource(R.string.item_tap_none),
                 )
                 val tapLabel = stringResource(
                     when {
@@ -157,15 +156,8 @@ internal fun EditItemDialog(
                             Linked { EntityField(stringResource(R.string.item_pick_entity), entityName(tapTarget, states)) { picking = ActionSlot.TAP } }
                         }
                     }
-                    if (actions == null && item.style == ItemStyle.TILE) {
-                        Text(
-                            stringResource(R.string.item_tap_help),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
-                val hasIconTap = actions != null && item.style == ItemStyle.TILE
+                val hasIconTap = item.style == ItemStyle.TILE
                 val iconTapFields = @Composable {
                     val iconOptions = listOfNotNull(
                         (IconChoice.QUICK to stringResource(R.string.item_tap_quick)).takeIf { hasQuick },
@@ -212,8 +204,7 @@ internal fun EditItemDialog(
                             name = name.trim().ifBlank { null },
                             icon = icon.trim().ifBlank { null },
                         ).let {
-                            if (actions == null) it.withTap(if (tapChoice == TapChoice.QUICK) TapMode.QUICK else TapMode.CONTROLS, hasQuick)
-                            else it.withChoices(tapChoice, tapTarget, iconChoice, iconTarget, hasQuick)
+                            it.withChoices(tapChoice, tapTarget, iconChoice, iconTarget, hasQuick)
                         }.withConfirm(askFirst),
                         inGroupSwitch,
                     )
@@ -223,7 +214,7 @@ internal fun EditItemDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 
-    if (actions != null) picking?.let { slot ->
+    picking?.let { slot ->
         EntityPickerDialog(
             title = stringResource(R.string.item_pick_entity),
             fixed = emptyList(),

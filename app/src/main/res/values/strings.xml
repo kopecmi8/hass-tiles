@@ -45,10 +45,8 @@
     <string name="icon_use_default">Default icon</string>
     <string name="icon_select">Select</string>
     <string name="item_icon_unknown">There\'s no icon with that name</string>
-    <string name="item_tap">When tapped</string>
     <string name="item_tap_controls">Opens the controls</string>
     <string name="item_tap_quick">Toggles or runs it</string>
-    <string name="item_tap_help">The icon always toggles or runs it.</string>
     <string name="item_tap_entity">Runs another entity</string>
     <string name="item_tap_none">Does nothing</string>
     <string name="item_section_look">Look</string>
