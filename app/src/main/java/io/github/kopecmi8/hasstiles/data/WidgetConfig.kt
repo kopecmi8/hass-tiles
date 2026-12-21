@@ -181,7 +181,11 @@ data class WidgetItem(
      * members, or the entity itself.
      */
     val entityIds: List<String>
-        get() = if (isGroup) (members + tile.entityIds).distinct() else (listOf(entityId) + actionTargets).distinct()
+        get() = if (isGroup) {
+            (members + tile.entityIds + members.flatMap { member(it).actionTargets }).distinct()
+        } else {
+            (listOf(entityId) + actionTargets).distinct()
+        }
 
     /**
      * The actions set for this item ([tapAction], [iconAction]); a group has none of its own: its
@@ -189,7 +193,10 @@ data class WidgetItem(
      */
     private val customActions: List<ItemAction> get() = if (isGroup) emptyList() else listOfNotNull(tapAction, iconAction)
 
-    /** The other entities tapping this item runs, so their names and states are kept at hand. */
+    /**
+     * The other entities tapping this item runs, so their names and states are kept at hand; a
+     * group's members' are in [entityIds].
+     */
     val actionTargets: List<String> get() = customActions.mapNotNull { it.target }.distinct()
 
     /** What tapping this item (a tile or chip) does: as set, otherwise as [tapMode] says. */
@@ -233,12 +240,13 @@ data class WidgetItem(
     fun withTap(mode: TapMode, hasQuickAction: Boolean): WidgetItem =
         copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
 
-    /** A member of this group as an item of its own, with its name, icon, tap and confirmation. */
+    /** A member of this group as an item of its own, with its name, icon, tap, actions and confirmation. */
     fun member(entityId: String): WidgetItem {
         val settings = memberSettings[entityId]
         return WidgetItem(
             entityId, name = settings?.name, icon = settings?.icon, tap = settings?.tap,
             confirm = settings?.confirm ?: ConfirmMode.NONE,
+            tapAction = settings?.tapAction, iconAction = settings?.iconAction,
         )
     }
 
@@ -442,7 +450,8 @@ enum class GroupIconAction { LIGHTS, SCENE, NONE }
 /**
  * A group member's own name, icon and tap, whether the group's switch turns it on and off, and
  * whether triggering it asks first; null follows Home Assistant, the default tap, or
- * [WidgetItem.groupSwitchDefault].
+ * [WidgetItem.groupSwitchDefault]. [tapAction] and [iconAction] are what tapping its row in the
+ * group's sheet, and its icon, do when set to something else than the default, as for an item.
  */
 @Serializable
 data class MemberSettings(
@@ -451,6 +460,9 @@ data class MemberSettings(
     val tap: TapMode? = null,
     @SerialName("roomSwitch") val groupSwitch: Boolean? = null,
     val confirm: ConfirmMode = ConfirmMode.NONE,
+    // As an item's ([WidgetItem.tapAction]); not saved while unset.
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val iconAction: ItemAction? = null,
 ) {
     val isDefault: Boolean get() = this == MemberSettings()
 }

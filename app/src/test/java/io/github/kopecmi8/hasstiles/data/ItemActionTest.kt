@@ -126,4 +126,29 @@ class ItemActionTest {
         val savedMeanwhile = base.copy(name = "Door")
         assertEquals(savedMeanwhile.copy(tapAction = ItemAction.entity("script.open")), savedMeanwhile.withEdits(base, edited))
     }
+
+    @Test
+    fun `a group's member taps as its settings say, and what it runs is followed with the group`() {
+        val settings = MemberSettings(tapAction = ItemAction.entity("input_button.garage"), iconAction = ItemAction.MORE_INFO)
+        val group = WidgetItem.group("Garage", null, listOf("binary_sensor.garage_door", "light.garage"))
+            .withMembers(listOf("binary_sensor.garage_door", "light.garage"), mapOf("binary_sensor.garage_door" to settings))
+        val door = group.member("binary_sensor.garage_door")
+        assertEquals(ItemAction.entity("input_button.garage"), door.effectiveTapAction)
+        assertEquals(ItemAction.MORE_INFO, door.effectiveIconAction)
+        assertEquals(listOf("binary_sensor.garage_door", "light.garage", "input_button.garage"), group.entityIds)
+        assertEquals(group, decode(WidgetConfigStore.encode(WidgetConfig(items = listOf(group)))).items.single())
+    }
+
+    @Test
+    fun `a member's action asks as it is set`() {
+        val settings = MemberSettings(tapAction = ItemAction.entity("script.open").copy(confirm = ConfirmMode.DIALOG))
+        val group = WidgetItem.group("Hall", null, listOf("binary_sensor.door")).withMembers(listOf("binary_sensor.door"), mapOf("binary_sensor.door" to settings))
+        assertEquals(ConfirmMode.DIALOG, group.member("binary_sensor.door").confirmFor(listOf("script.open"), "toggle"))
+    }
+
+    @Test
+    fun `a member without actions saves as before`() {
+        val saved = WidgetConfigStore.encode(WidgetConfig(items = listOf(WidgetItem.group("Hall", null, listOf("light.a")).withMembers(listOf("light.a"), mapOf("light.a" to MemberSettings(name = "Lamp"))))))
+        assertTrue(saved, saved.contains(""""light.a":{"name":"Lamp","icon":null,"tap":null,"roomSwitch":null,"confirm":"NONE"}"""))
+    }
 }

@@ -128,7 +128,7 @@ internal fun GroupEditor(
 
     fun memberItem(entityId: String): WidgetItem {
         val s = settings[entityId]
-        return WidgetItem(entityId, name = s?.name, icon = s?.icon, tap = s?.tap)
+        return WidgetItem(entityId, name = s?.name, icon = s?.icon, tap = s?.tap, tapAction = s?.tapAction, iconAction = s?.iconAction)
     }
 
     /** Whether the group's switch turns [entityId] on and off, as set or by default. */
@@ -393,17 +393,26 @@ internal fun GroupEditor(
         // are when it closes, which may have been saved elsewhere meanwhile.
         val opened = remember(entityId) { settings[entityId] ?: MemberSettings() }
         EditItemDialog(
-            item = WidgetItem(entityId, name = opened.name, icon = opened.icon, tap = opened.tap, confirm = opened.confirm),
+            item = WidgetItem(
+                entityId, name = opened.name, icon = opened.icon, tap = opened.tap, confirm = opened.confirm,
+                tapAction = opened.tapAction, iconAction = opened.iconAction,
+            ),
             defaultName = GroupPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
             onDismiss = { editingMember = null },
             groupSwitch = if (WidgetItem.groupSwitchable(entityId)) opened.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId) else null,
+            // What its row can run instead: entities in the group's area first.
+            actions = ActionChoices(listOf(searchable, registry, members.toList(), draft.areaId)) { q ->
+                actionCandidates(searchable, groupArea(members, registry, draft.areaId), registry, q)
+            },
             onSave = { edited, groupSwitch ->
                 // Stored only when it differs from the default, so the default can still change.
                 val s = MemberSettings(
                     edited.name, edited.icon, edited.tap,
                     groupSwitch = groupSwitch?.takeIf { it != WidgetItem.groupSwitchDefault(entityId) },
                     confirm = edited.confirm,
+                    tapAction = edited.tapAction,
+                    iconAction = edited.iconAction,
                 )
                 draft.editMember(entityId, opened, s)
                 editingMember = null
