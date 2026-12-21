@@ -82,6 +82,8 @@ The build needs no network beyond Gradle dependencies: the Material Design Icons
 
 From the command line: `./gradlew :app:assembleDebug` (uses Android Studio's JDK if you set `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` on macOS).
 
+To try the app without a Home Assistant of your own, run it on an emulator against the fake one in [tools/fake-ha](tools/fake-ha/README.md).
+
 ### Releases
 
 Pushing a tag like `v0.1.1` builds a signed APK with a build provenance attestation and publishes a GitHub release; the same tag builds the Google Play bundle and can upload it to a testing track. Secrets and setup: [docs/releasing.md](docs/releasing.md).

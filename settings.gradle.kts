@@ -16,3 +16,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "HassTiles"
 include(":app")
+
+// A fake Home Assistant for trying the app on an emulator; see tools/fake-ha/README.md.
+include(":fake-ha")
+project(":fake-ha").projectDir = file("tools/fake-ha")

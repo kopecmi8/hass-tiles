@@ -5,6 +5,7 @@
 .DS_Store
 /build/
 /app/build/
+/tools/fake-ha/build/
 /captures/
 .externalNativeBuild/
 .cxx/

@@ -1,0 +1,12 @@
+{
+  "config": {"location_name": "Tiny Home"},
+  "entities": [
+    {"entity_id": "light.desk", "state": "off",
+     "attributes": {"friendly_name": "Desk lamp", "color_mode": null, "supported_color_modes": ["brightness"], "supported_features": 0}},
+    {"entity_id": "switch.fan", "state": "on", "attributes": {"friendly_name": "Fan"}},
+    {"entity_id": "cover.garage_door", "state": "closed",
+     "attributes": {"friendly_name": "Garage door", "device_class": "garage", "supported_features": 11}},
+    {"entity_id": "sensor.room_temperature", "state": "20.1",
+     "attributes": {"friendly_name": "Room temperature", "unit_of_measurement": "°C", "device_class": "temperature", "state_class": "measurement"}}
+  ]
+}
