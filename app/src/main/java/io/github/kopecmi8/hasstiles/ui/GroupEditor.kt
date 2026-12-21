@@ -400,6 +400,7 @@ internal fun GroupEditor(
             defaultName = GroupPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
             onDismiss = { editingMember = null },
+            inGroup = true,
             groupSwitch = if (WidgetItem.groupSwitchable(entityId)) opened.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId) else null,
             // What its row can run instead: entities in the group's area first.
             actions = ActionChoices(listOf(searchable, registry, members.toList(), draft.areaId)) { q ->

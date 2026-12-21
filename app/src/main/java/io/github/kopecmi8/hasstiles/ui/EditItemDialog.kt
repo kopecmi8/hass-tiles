@@ -1,9 +1,14 @@
 package io.github.kopecmi8.hasstiles.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +25,7 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -60,7 +66,7 @@ import io.github.kopecmi8.hasstiles.widget.MdiIcons
  * An entity's own name, icon, what tapping it does and whether triggering it asks first, for an
  * item on the widget or a group's member. [defaultName] shows what an empty name stands for. For a
  * group's member the group's switch can turn on and off, [groupSwitch] is whether it does; [onSave]
- * gives it back as set (null when there is none to set). With [actions], its tap and its icon can
+ * gives it back as set (null when there is none to set); [inGroup] says it is a group's member, a row in its sheet. With [actions], its tap and its icon can
  * also run another entity, or the tap nothing.
  */
 @Composable
@@ -70,6 +76,7 @@ internal fun EditItemDialog(
     onDismiss: () -> Unit,
     groupSwitch: Boolean? = null,
     actions: ActionChoices? = null,
+    inGroup: Boolean = false,
     onSave: (WidgetItem, Boolean?) -> Unit,
 ) {
     // Saved, so what was set here stays when the screen is rotated.
@@ -103,38 +110,52 @@ internal fun EditItemDialog(
         onDismissRequest = onDismiss,
         title = { Text(item.entityId) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.item_name)) },
-                    placeholder = { Text(defaultName) },
-                    singleLine = true,
-                )
-                IconField(
-                    value = icon,
-                    onValueChange = { icon = it },
-                    defaultIcon = defaultIcon,
-                    suggestions = {
-                        IconSuggestions.forEntity(item.entityId.substringBefore('.'), state?.deviceClass, name.ifBlank { defaultName })
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                val nameField = @Composable {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.item_name)) },
+                        placeholder = { Text(defaultName) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                val iconField = @Composable {
+                    IconField(
+                        value = icon,
+                        onValueChange = { icon = it },
+                        defaultIcon = defaultIcon,
+                        suggestions = {
+                            IconSuggestions.forEntity(item.entityId.substringBefore('.'), state?.deviceClass, name.ifBlank { defaultName })
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 // What tapping it does: open the controls, toggle or run it, and with [actions] also run
-                // another entity, picked in a field shown only then, or nothing.
+                // another entity, picked in a field under it shown only then, or nothing.
                 val tapOptions = listOfNotNull(
                     TapChoice.CONTROLS to stringResource(R.string.item_tap_controls),
                     (TapChoice.QUICK to stringResource(R.string.item_tap_quick)).takeIf { hasQuick },
                     (TapChoice.ENTITY to stringResource(R.string.item_tap_entity)).takeIf { actions != null },
                     (TapChoice.NONE to stringResource(R.string.item_tap_none)).takeIf { actions != null },
                 )
-                if (tapOptions.size > 1) {
-                    ChoiceField(stringResource(R.string.item_tap), tapOptions, tapChoice) { choice ->
-                        // Running another entity holds once one is picked.
-                        if (choice == TapChoice.ENTITY && tapTarget == null) picking = ActionSlot.TAP else tapChoice = choice
+                val tapLabel = stringResource(
+                    when {
+                        inGroup -> R.string.item_tap_row
+                        item.style == ItemStyle.CHIP -> R.string.item_tap_chip
+                        else -> R.string.item_tap_tile
                     }
-                    if (tapChoice == TapChoice.ENTITY) {
-                        EntityField(stringResource(R.string.item_pick_entity), entityName(tapTarget, states)) { picking = ActionSlot.TAP }
+                )
+                val tapFields = @Composable {
+                    Column {
+                        ChoiceField(tapLabel, tapOptions, tapChoice) { choice ->
+                            // Running another entity holds once one is picked.
+                            if (choice == TapChoice.ENTITY && tapTarget == null) picking = ActionSlot.TAP else tapChoice = choice
+                        }
+                        if (tapChoice == TapChoice.ENTITY) {
+                            Linked { EntityField(stringResource(R.string.item_pick_entity), entityName(tapTarget, states)) { picking = ActionSlot.TAP } }
+                        }
                     }
                     if (actions == null && item.style == ItemStyle.TILE) {
                         Text(
@@ -144,24 +165,41 @@ internal fun EditItemDialog(
                         )
                     }
                 }
-                if (actions != null && item.style == ItemStyle.TILE) {
+                val hasIconTap = actions != null && item.style == ItemStyle.TILE
+                val iconTapFields = @Composable {
                     val iconOptions = listOfNotNull(
                         (IconChoice.QUICK to stringResource(R.string.item_tap_quick)).takeIf { hasQuick },
                         IconChoice.CONTROLS to stringResource(R.string.item_tap_controls),
                         IconChoice.ENTITY to stringResource(R.string.item_tap_entity),
                     )
-                    ChoiceField(stringResource(R.string.item_icon_tap), iconOptions, iconChoice) { choice ->
-                        if (choice == IconChoice.ENTITY && iconTarget == null) picking = ActionSlot.ICON else iconChoice = choice
+                    Column {
+                        ChoiceField(stringResource(R.string.item_icon_tap), iconOptions, iconChoice) { choice ->
+                            if (choice == IconChoice.ENTITY && iconTarget == null) picking = ActionSlot.ICON else iconChoice = choice
+                        }
+                        if (iconChoice == IconChoice.ENTITY) {
+                            Linked { EntityField(stringResource(R.string.item_pick_entity), entityName(iconTarget, states)) { picking = ActionSlot.ICON } }
+                        }
                     }
-                    if (iconChoice == IconChoice.ENTITY) {
-                        EntityField(stringResource(R.string.item_pick_entity), entityName(iconTarget, states)) { picking = ActionSlot.ICON }
+                }
+
+                // Sections: how it looks, what tapping it does (and whether that asks first), its place in the group.
+                Section(stringResource(R.string.item_section_look), first = true) {
+                    nameField()
+                    iconField()
+                }
+                if (tapOptions.size > 1 || hasIconTap || confirmable) {
+                    Section(stringResource(R.string.item_section_tap)) {
+                        if (tapOptions.size > 1) tapFields()
+                        if (hasIconTap) iconTapFields()
+                        if (confirmable) {
+                            SettingSwitch(R.string.item_confirm, R.string.item_confirm_help, askFirst) { askFirst = it }
+                        }
                     }
                 }
                 inGroupSwitch?.let { on ->
-                    SettingSwitch(R.string.member_group_switch, R.string.member_group_switch_help, on) { inGroupSwitch = it }
-                }
-                if (confirmable) {
-                    SettingSwitch(R.string.item_confirm, R.string.item_confirm_help, askFirst) { askFirst = it }
+                    Section(stringResource(R.string.item_section_group)) {
+                        SettingSwitch(R.string.member_group_switch, R.string.member_group_switch_help, on) { inGroupSwitch = it }
+                    }
                 }
             }
         },
@@ -216,6 +254,32 @@ internal fun EditItemDialog(
  * a query, and what they are read from besides it ([EntityPickerDialog]'s inputs).
  */
 internal class ActionChoices(val inputs: List<Any?>, val candidates: (String) -> List<EntityState>)
+
+/** A part of the dialog under its [title], a line above it but for the [first]. */
+@Composable
+private fun Section(title: String, first: Boolean = false, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!first) {
+            HorizontalDivider(Modifier.padding(top = 20.dp, bottom = 4.dp))
+        }
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        content()
+    }
+}
+
+/**
+ * A field that belongs to the one right above it: set in, with a line from that one's edge down to
+ * this one's middle (an outlined field's box starts 8dp down, under its label, and is 56dp high).
+ */
+@Composable
+private fun Linked(content: @Composable () -> Unit) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Row(Modifier.height(IntrinsicSize.Min).padding(start = 20.dp)) {
+        Box(Modifier.fillMaxHeight().padding(bottom = 26.dp).width(2.dp).background(line))
+        Box(Modifier.width(12.dp).padding(top = 44.dp).height(2.dp).background(line))
+        Box(Modifier.weight(1f).padding(top = 8.dp)) { content() }
+    }
+}
 
 /** The entity an action runs, by name; empty until one is picked. */
 private fun entityName(target: String?, states: Map<String, EntityState>): String =

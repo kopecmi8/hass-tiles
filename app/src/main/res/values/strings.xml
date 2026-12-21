@@ -51,6 +51,12 @@
     <string name="item_tap_help">The icon always toggles or runs it.</string>
     <string name="item_tap_entity">Runs another entity</string>
     <string name="item_tap_none">Does nothing</string>
+    <string name="item_section_look">Look</string>
+    <string name="item_section_tap">Actions</string>
+    <string name="item_section_group">In the group</string>
+    <string name="item_tap_tile">When the tile is tapped</string>
+    <string name="item_tap_chip">When the chip is tapped</string>
+    <string name="item_tap_row">When its row is tapped</string>
     <string name="item_icon_tap">When the icon is tapped</string>
     <string name="item_pick_entity">Entity to run</string>
     <string name="item_pick_entity_none">No scripts, buttons, switches or other entities to run.</string>

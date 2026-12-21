@@ -50,6 +50,12 @@
     <string name="item_tap_help">Ikona vždy přepne nebo spustí.</string>
     <string name="item_tap_entity">Spustí jinou entitu</string>
     <string name="item_tap_none">Nic neudělá</string>
+    <string name="item_section_look">Vzhled</string>
+    <string name="item_section_tap">Akce</string>
+    <string name="item_section_group">Ve skupině</string>
+    <string name="item_tap_tile">Po klepnutí na dlaždici</string>
+    <string name="item_tap_chip">Po klepnutí na chip</string>
+    <string name="item_tap_row">Po klepnutí na řádek</string>
     <string name="item_icon_tap">Po klepnutí na ikonu</string>
     <string name="item_pick_entity">Entita ke spuštění</string>
     <string name="item_pick_entity_none">Žádné scripty, tlačítka, vypínače ani jiné entity ke spuštění.</string>
