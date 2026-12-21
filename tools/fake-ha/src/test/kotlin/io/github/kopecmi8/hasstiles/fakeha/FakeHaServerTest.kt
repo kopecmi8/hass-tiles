@@ -5,6 +5,7 @@ import io.github.kopecmi8.hasstiles.fakeha.home.Scenario
 import io.github.kopecmi8.hasstiles.fakeha.server.FakeHaServer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
@@ -126,6 +127,60 @@ class FakeHaServerTest {
         val s = state("vacuum.robot")
         assertEquals("docked", s["state"]!!.text)
         assertEquals("Charging", s["attributes"]!!.jsonObject["status"]!!.text)
+    }
+
+    @Test
+    fun noSettleTimeStillEndsOpen() {
+        FakeHome(Scenario.builtIn("home")!!, settle = Duration.ZERO).use { quick ->
+            repeat(20) {
+                quick.callService("cover", "open_cover", buildJsonObject { put("entity_id", "cover.bedroom_curtain") })
+                Thread.sleep(50)
+                assertEquals("open", quick.state("cover.bedroom_curtain")!!.state)
+                quick.callService("cover", "close_cover", buildJsonObject { put("entity_id", "cover.bedroom_curtain") })
+                Thread.sleep(50)
+                assertEquals("closed", quick.state("cover.bedroom_curtain")!!.state)
+            }
+        }
+    }
+
+    @Test
+    fun lightOffClearsBrightnessAndOnBringsItBack() {
+        val on = { id: String -> request("/api/services/light/turn_on", buildJsonObject { put("entity_id", id) }) }
+        val off = { id: String -> request("/api/services/light/turn_off", buildJsonObject { put("entity_id", id) }) }
+        off("light.living_room")
+        val dark = state("light.living_room")["attributes"]!!.jsonObject
+        assertEquals(JsonNull, dark["brightness"])
+        assertEquals(JsonNull, dark["hs_color"])
+        on("light.living_room")
+        val lit = state("light.living_room")["attributes"]!!.jsonObject
+        assertEquals("200", lit["brightness"]!!.text)
+        assertEquals("hs", lit["color_mode"]!!.text)
+        // No brightness key in the scenario, but dimmable: it comes on at full brightness.
+        on("light.bedroom")
+        assertEquals("255", state("light.bedroom")["attributes"]!!.jsonObject["brightness"]!!.text)
+        // On/off only: no brightness.
+        on("light.kitchen_strip")
+        assertFalse("brightness" in state("light.kitchen_strip")["attributes"]!!.jsonObject)
+    }
+
+    @Test
+    fun fanTurnsOnAtASpeed() {
+        request("/api/services/fan/toggle", buildJsonObject { put("entity_id", "fan.kitchen_hood") })
+        val s = state("fan.kitchen_hood")
+        assertEquals("on", s["state"]!!.text)
+        assertTrue(s["attributes"]!!.jsonObject["percentage"]!!.text.toDouble() > 0)
+        request("/api/services/fan/turn_off", buildJsonObject { put("entity_id", "fan.kitchen_hood") })
+        assertEquals("0", state("fan.kitchen_hood")["attributes"]!!.jsonObject["percentage"]!!.text)
+    }
+
+    @Test
+    fun unrecordedEntityHasNoHistory() {
+        val scenario = Scenario.parse("""{"entities": [{"entity_id": "sensor.x", "state": "5", "history": false, "attributes": {"state_class": "measurement"}}]}""")
+        FakeHome(scenario).use { h ->
+            val now = Instant.now()
+            assertTrue(h.history("sensor.x", now.minus(Duration.ofDays(1)), now).isEmpty())
+            assertTrue(h.statistics("sensor.x", now.minus(Duration.ofDays(1)), now).isEmpty())
+        }
     }
 
     @Test

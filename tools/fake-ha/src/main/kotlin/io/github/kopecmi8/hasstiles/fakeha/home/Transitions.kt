@@ -35,20 +35,40 @@ internal object Transitions {
                     else -> current != "on"
                 }
                 val attributes = mutableListOf<Pair<String, JsonElement?>>()
+                if (domain == "light" && on && current != "on") {
+                    // Back to the brightness and colour it had before it was switched off.
+                    home.offLight.remove(id)?.forEach { (k, v) -> attributes += k to v }
+                }
                 if (domain == "light" && on) {
                     when {
                         "brightness" in data -> attributes += "brightness" to data["brightness"]
                         "brightness_pct" in data ->
                             attributes += "brightness" to JsonPrimitive(((data.number("brightness_pct") ?: 100.0) * 2.55).roundToInt())
-                        "brightness" in s.attributes && s.attributes["brightness"] is JsonNull ->
+                        dimmable(s) && s.attributes.number("brightness") == null && attributes.none { it.first == "brightness" } ->
                             attributes += "brightness" to JsonPrimitive(255)
                     }
                     for (key in listOf("rgb_color", "hs_color", "color_temp_kelvin", "color_temp")) {
                         if (key in data) attributes += key to data[key]
                     }
                 }
+                // Home Assistant reports an off light's brightness and colour as null; it keeps them to turn on with.
+                if (domain == "light" && !on && current == "on") {
+                    val levels = LIGHT_LEVELS.mapNotNull { k -> s.attributes[k]?.takeIf { it !is JsonNull }?.let { k to it } }
+                    home.offLight[id] = levels.toMap()
+                    levels.forEach { (k, _) -> attributes += k to JsonNull }
+                }
+                // A fan turns on at a speed and off at 0 %.
+                if (domain == "fan" && "percentage" in s.attributes) {
+                    val asked = data.number("percentage")
+                    when {
+                        !on -> attributes += "percentage" to JsonPrimitive(0)
+                        asked != null && asked > 0 -> attributes += "percentage" to data["percentage"]
+                        (s.attributes.number("percentage") ?: 0.0) <= 0.0 -> attributes += "percentage" to JsonPrimitive(100)
+                    }
+                }
+                val result = set(if (on) "on" else "off", *attributes.toTypedArray())
                 if (domain == "script" && on) home.later(id, "on", "off")
-                set(if (on) "on" else "off", *attributes.toTypedArray())
+                result
             }
             "fan" if service == "set_percentage" -> {
                 val percentage = data.number("percentage") ?: 0.0
@@ -63,8 +83,7 @@ internal object Transitions {
                     "open" -> "opening" to "open"
                     else -> return null
                 }
-                home.later(id, moving, target)
-                set(moving)
+                set(moving).also { home.later(id, moving, target) }
             }
             in setOf("button", "input_button") if service == "press" -> set(timestamp())
             "scene" if service == "turn_on" -> set(timestamp())
@@ -78,10 +97,11 @@ internal object Transitions {
                     "set_fan_speed" -> set(null, "fan_speed" to data["fan_speed"])
                     in next -> {
                         val state = next.getValue(service)
-                        if (service == "return_to_base") {
-                            home.later(id, "returning", "docked", mapOf("status" to JsonPrimitive(VACUUM_STATUS.getValue("docked"))))
+                        set(state, "status" to JsonPrimitive(VACUUM_STATUS.getValue(state))).also {
+                            if (service == "return_to_base") {
+                                home.later(id, "returning", "docked", mapOf("status" to JsonPrimitive(VACUUM_STATUS.getValue("docked"))))
+                            }
                         }
-                        set(state, "status" to JsonPrimitive(VACUUM_STATUS.getValue(state)))
                     }
                     else -> null
                 }
@@ -114,8 +134,7 @@ internal object Transitions {
             "humidifier" if service == "set_humidity" -> set(null, "humidity" to data["humidity"])
             "lawn_mower" -> {
                 val state = mapOf("start_mowing" to "mowing", "pause" to "paused", "dock" to "returning")[service] ?: return null
-                if (service == "dock") home.later(id, "returning", "docked")
-                set(state)
+                set(state).also { if (service == "dock") home.later(id, "returning", "docked") }
             }
             else -> null
         }
@@ -126,13 +145,12 @@ internal object Transitions {
         val key = "current_position"
         val verb = if (action == "toggle") (if (s.state == "open" || s.state == "opening") "close" else "open") else action
         return when (verb) {
-            "open" -> {
+            // The moving state first: with --settle 0 the end state could otherwise come before it and be lost.
+            "open" -> home.setState(s.entityId, "opening").also {
                 home.later(s.entityId, "opening", "open", mapOf(key to JsonPrimitive(100)))
-                home.setState(s.entityId, "opening")
             }
-            "close" -> {
+            "close" -> home.setState(s.entityId, "closing").also {
                 home.later(s.entityId, "closing", "closed", mapOf(key to JsonPrimitive(0)))
-                home.setState(s.entityId, "closing")
             }
             "stop" -> home.setState(s.entityId, if (s.attributes.number(key) == 0.0) "closed" else "open")
             "set_position" if position != null ->
@@ -159,6 +177,15 @@ internal object Transitions {
             }
             else -> null
         }
+    }
+
+    /** What an off light reports as null. */
+    private val LIGHT_LEVELS = listOf("brightness", "color_mode", "hs_color", "rgb_color", "xy_color", "color_temp_kelvin", "color_temp")
+
+    /** Whether a light has a brightness: any colour mode but on/off. */
+    private fun dimmable(s: EntityState): Boolean {
+        val modes = (s.attributes["supported_color_modes"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
+        return "brightness" in s.attributes || modes.any { it != "onoff" }
     }
 
     private fun timestamp() = isoTime(Instant.now())

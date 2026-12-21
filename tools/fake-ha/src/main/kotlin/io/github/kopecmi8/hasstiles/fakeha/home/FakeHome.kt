@@ -58,10 +58,13 @@ class FakeHome(scenario: Scenario, private val settle: Duration = Duration.ofSec
     private val lock = Any()
     private val states = LinkedHashMap<String, EntityState>()
     private val registry = LinkedHashMap<String, RegistryEntry>()
-    private val history = HashMap<String, HistoryShape>()
+    // Read without [lock] by history() and statistics(), so it must be safe for that on its own.
+    private val history = ConcurrentHashMap<String, HistoryShape>()
     private val phases = ConcurrentHashMap<String, Double>()
     private val calls = ArrayList<ServiceCall>()
     private val listeners = CopyOnWriteArrayList<(List<StateChange>) -> Unit>()
+    /** A switched-off light's brightness and colour, to turn it back on with, as Home Assistant does. */
+    internal val offLight = ConcurrentHashMap<String, Map<String, JsonElement>>()
     private val timer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "fake-home-settle").apply { isDaemon = true } }
 
     init {
@@ -110,8 +113,9 @@ class FakeHome(scenario: Scenario, private val settle: Duration = Duration.ofSec
     /** The states recorded from [start] to [end], the first being the state at [start]. Empty for an unknown entity. */
     fun history(entityId: String, start: Instant, end: Instant): List<HistoryPoint> {
         val s = state(entityId) ?: return emptyList()
-        val base = s.state.toDoubleOrNull()
-        if (base == null || history[entityId]?.recorded == false) return listOf(HistoryPoint(s.state, start))
+        // Not recorded: no history at all, as for an entity the recorder leaves out.
+        if (history[entityId]?.recorded == false) return emptyList()
+        val base = s.state.toDoubleOrNull() ?: return listOf(HistoryPoint(s.state, start))
         val now = Instant.now()
         val step = max(Duration.between(start, end).seconds / 96, 300)
         val points = generateSequence(start) { it.plusSeconds(step) }.takeWhile { it < end }

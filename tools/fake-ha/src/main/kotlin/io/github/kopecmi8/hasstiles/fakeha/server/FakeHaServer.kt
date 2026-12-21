@@ -154,7 +154,8 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
         }
     }
 
-    // ---- /fake/: checks and changes from outside the app; no token, the fake only listens on localhost ----
+    // ---- /fake/: checks and changes from outside the app. No token: by default the fake only listens on
+    // localhost, and Main warns when --bind opens it to the network. ----
 
     private fun fake(request: RecordedRequest, path: List<String>): MockResponse = when {
         path == listOf("calls") && request.method == "GET" -> json(200, JsonArray(home.calls().map(HaJson::call)))

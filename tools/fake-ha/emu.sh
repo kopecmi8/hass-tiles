@@ -70,7 +70,14 @@ cmd_start() {
     echo "Starting $AVD as $SERIAL (read-only: nothing it does is kept)..."
     nohup "$EMULATOR" -avd "$AVD" -port "$EMU_PORT" -read-only -no-snapshot-save -no-boot-anim -no-audio \
       ${window[@]+"${window[@]}"} >"$SCRATCH/emulator.log" 2>&1 &
-    adb_ wait-for-device
+    local pid=$!
+    # Not `adb wait-for-device`: it would wait forever for an emulator that has already quit (port taken, AVD locked).
+    local shown=0
+    until running; do
+      kill -0 "$pid" 2>/dev/null || die "the emulator quit while starting; see $SCRATCH/emulator.log"
+      sleep 2; shown=$((shown + 2))
+      [ "$shown" -lt 120 ] || die "$SERIAL didn't show up in adb; see $SCRATCH/emulator.log"
+    done
   fi
   local waited=0
   until [ "$(adb_ shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
@@ -120,9 +127,13 @@ cmd_up() {
 
 # ---- UI helpers (uiautomator) ----
 
+# Leaves the screen's UI tree in $SCRATCH/ui.xml, or an empty file when it can't be read (uiautomator fails
+# while the screen animates). The old dump goes first, so a failed one is never read as the current screen.
 dump() {
+  : >"$SCRATCH/ui.xml"
+  adb_ shell rm -f /sdcard/fake-ha-ui.xml >/dev/null 2>&1 || true
   adb_ shell uiautomator dump /sdcard/fake-ha-ui.xml >/dev/null 2>&1 || true
-  adb_ pull /sdcard/fake-ha-ui.xml "$SCRATCH/ui.xml" >/dev/null 2>&1
+  adb_ pull /sdcard/fake-ha-ui.xml "$SCRATCH/ui.xml" >/dev/null 2>&1 || : >"$SCRATCH/ui.xml"
 }
 
 # One line per node with a text or description: text, description, center x, center y, class (tab-separated).

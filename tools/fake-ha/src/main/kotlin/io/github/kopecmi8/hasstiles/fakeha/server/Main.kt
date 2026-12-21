@@ -12,7 +12,7 @@ private const val USAGE = """A fake Home Assistant for trying Hass Tiles. See to
     ./gradlew -q :fake-ha:run --args='--port 8766 --scenario minimal'
 
   --port N          port to listen on (default 8765)
-  --bind ADDRESS    address to listen on (default 127.0.0.1)
+  --bind ADDRESS    address to listen on (default 127.0.0.1); any other lets the network use /fake/ without a token
   --scenario S      built-in scenario (home, minimal) or a JSON file (default home)
   --calls FILE      also append each service call, as one JSON line, to FILE
   --delay S         seconds each service call takes, to see the app's busy state (default 0)
@@ -57,12 +57,16 @@ fun main(args: Array<String>) {
         else -> Scenario.builtIn(scenarioName) ?: fail("no scenario file $scenarioName, and no built-in one of that name (home, minimal)")
     }
     val home = FakeHome(scenario, settle)
-    val server = FakeHaServer(home, options).start(InetAddress.getByName(bind), port)
+    val address = InetAddress.getByName(bind)
+    val server = FakeHaServer(home, options).start(address, port)
     Runtime.getRuntime().addShutdownHook(Thread { server.close(); home.close() })
     System.err.println(
         "Fake Home Assistant on http://$bind:${server.port} ($scenarioName, ${home.states().size} entities, " +
             "${home.areas.size} areas); any token works.",
     )
+    if (!address.isLoopbackAddress) {
+        System.err.println("Warning: listening on $bind, so anyone who can reach it can read and change the home over /fake/ without a token.")
+    }
     Thread.currentThread().join()
 }
 

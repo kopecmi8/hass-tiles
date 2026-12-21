@@ -102,7 +102,7 @@ Live updates in the app only run while some widget shows entities. Without one, 
 | Option | Default | |
 | --- | --- | --- |
 | `--port` | 8765 (`emu.sh serve`: `FAKE_HA_PORT`) | Port to listen on. |
-| `--bind` | 127.0.0.1 | Address to listen on. |
+| `--bind` | 127.0.0.1 | Address to listen on. Any other address lets whoever reaches it use the `/fake/` paths, which take no token. |
 | `--scenario` | `home` | A built-in scenario (`home`, `minimal`) or a JSON file. |
 | `--calls FILE` | | Also append calls to FILE. |
 | `--delay S` | 0 | Each service call takes S seconds, to see the app's busy state. |
