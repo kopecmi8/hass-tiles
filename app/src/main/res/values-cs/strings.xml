@@ -11,7 +11,7 @@
 
     <string name="server_url">Adresa doma</string>
     <string name="server_token">Dlouhodobý přístupový token</string>
-    <string name="server_token_help">Vytvoříš ho v Home Assistantu: tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny. Nejbezpečnější je token samostatného uživatele bez práv administrátora, založeného jen pro tuto aplikaci.</string>
+    <string name="server_token_help">Vytvoříš ho v Home Assistantu: tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny. Nejbezpečnější je token samostatného uživatele bez práv administrátora, založeného jen pro tuto aplikaci. Nezapínej u něj „Jen místní přístup“, jinak widget nebude fungovat mimo domov.</string>
     <string name="server_connect">Připojit</string>
     <string name="error_token_missing">Vlož dlouhodobý přístupový token.</string>
     <string name="error_unauthorized">Home Assistant token odmítl. Zkontroluj ho a zkus to znovu.</string>

@@ -12,7 +12,7 @@
 
     <string name="server_url">Home address</string>
     <string name="server_token">Long-lived access token</string>
-    <string name="server_token_help">Create one in Home Assistant: your profile → Security → Long-lived access tokens. Safest is the token of a separate user without admin rights, made just for this app.</string>
+    <string name="server_token_help">Create one in Home Assistant: your profile → Security → Long-lived access tokens. Safest is the token of a separate user without admin rights, made just for this app. Leave “Local access only” off for that user, or the widget won\'t work away from home.</string>
     <string name="server_connect">Connect</string>
     <string name="error_token_missing">Paste a long-lived access token.</string>
     <string name="error_unauthorized">Home Assistant rejected the token. Check it and try again.</string>
