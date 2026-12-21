@@ -49,8 +49,7 @@
     <string name="item_tap_controls">Opens the controls</string>
     <string name="item_tap_quick">Toggles or runs it</string>
     <string name="item_tap_help">The icon always toggles or runs it.</string>
-    <string name="item_tap_entity">Runs another entity…</string>
-    <string name="item_tap_entity_picked">Runs %1$s</string>
+    <string name="item_tap_entity">Runs another entity</string>
     <string name="item_tap_none">Does nothing</string>
     <string name="item_icon_tap">When the icon is tapped</string>
     <string name="item_pick_entity">Entity to run</string>

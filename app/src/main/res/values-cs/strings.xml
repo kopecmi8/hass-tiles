@@ -48,8 +48,7 @@
     <string name="item_tap_controls">Otevře ovládání</string>
     <string name="item_tap_quick">Přepne nebo spustí</string>
     <string name="item_tap_help">Ikona vždy přepne nebo spustí.</string>
-    <string name="item_tap_entity">Spustí jinou entitu…</string>
-    <string name="item_tap_entity_picked">Spustí %1$s</string>
+    <string name="item_tap_entity">Spustí jinou entitu</string>
     <string name="item_tap_none">Nic neudělá</string>
     <string name="item_icon_tap">Po klepnutí na ikonu</string>
     <string name="item_pick_entity">Entita ke spuštění</string>
