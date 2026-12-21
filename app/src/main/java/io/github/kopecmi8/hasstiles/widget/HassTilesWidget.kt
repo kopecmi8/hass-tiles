@@ -429,8 +429,8 @@ private fun itemAction(
     val details = detailsAction(context, item)
     return when (action.action) {
         ActionType.MORE_INFO -> details
-        ActionType.TOGGLE -> p.tap.toGlanceAction(context, item, p.name) ?: details
-        ActionType.ENTITY_ACTION -> action.target?.let { target ->
+        ActionType.QUICK_ACTION -> p.tap.toGlanceAction(context, item, p.name) ?: details
+        ActionType.RUN_ENTITY -> action.target?.let { target ->
             val state = states[target]
             EntityPresenter.quickActionOf(target, state)?.toGlanceAction(context, item, state?.friendlyName ?: target)
         } ?: details

@@ -263,7 +263,7 @@ object EntityPresenter {
     }
 
     /**
-     * The quick action of [entityId] run from another item's tile ([io.github.kopecmi8.hasstiles.data.ActionType.ENTITY_ACTION]),
+     * The quick action of [entityId] run from another item's tile ([io.github.kopecmi8.hasstiles.data.ActionType.RUN_ENTITY]),
      * called on it; [s] is its state. Null when it has none, is unavailable, or isn't known (yet): an
      * entity removed from Home Assistant would fail without a word, so the tap opens the controls.
      */

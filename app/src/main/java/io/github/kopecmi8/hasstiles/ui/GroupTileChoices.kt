@@ -49,7 +49,7 @@ internal fun sceneCandidates(all: List<SearchEntry>, area: String?, registry: Re
     nearestFirst(all.filter { it.entity.domain in SCENE_DOMAINS }, emptyList(), area, registry, query)
 
 /**
- * What tapping an item can run instead of its own entity ([io.github.kopecmi8.hasstiles.data.ActionType.ENTITY_ACTION]):
+ * What tapping an item can run instead of its own entity ([io.github.kopecmi8.hasstiles.data.ActionType.RUN_ENTITY]):
  * whatever has a quick action, those in the item's [area] first, matching [query].
  */
 internal fun actionCandidates(all: List<SearchEntry>, area: String?, registry: Registry, query: String): List<EntityState> =

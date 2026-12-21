@@ -253,8 +253,8 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
     /** What tapping does as [action] says, or null when it does nothing. */
     fun onTap(action: ItemAction): (() -> Unit)? = when (action.action) {
         ActionType.MORE_INFO -> onOpen
-        ActionType.TOGGLE -> if (quick != null) ({ runQuick() }) else onOpen
-        ActionType.ENTITY_ACTION -> ({ if (action.target?.let(::runEntity) != true) onOpen() })
+        ActionType.QUICK_ACTION -> if (quick != null) ({ runQuick() }) else onOpen
+        ActionType.RUN_ENTITY -> ({ if (action.target?.let(::runEntity) != true) onOpen() })
         ActionType.NONE -> null
     }
     val onRow = onTap(member.effectiveTapAction)
@@ -262,7 +262,7 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
     // leaves it to the row, as before.
     // When the row does nothing, such an icon opens the controls itself, as it does on the widget.
     val onIcon = member.effectiveIconAction.let {
-        if (it.action == ActionType.TOGGLE && quick == null) onOpen.takeIf { onRow == null } else onTap(it)
+        if (it.action == ActionType.QUICK_ACTION && quick == null) onOpen.takeIf { onRow == null } else onTap(it)
     }
     val name = p.name.replace(Regex("\\s+"), " ")
     // A button's state is when it was last pressed, which the row says nothing about: "Press" is

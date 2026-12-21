@@ -36,10 +36,11 @@ enum class ItemStyle { TILE, CHIP }
 enum class TapMode { CONTROLS, QUICK }
 
 /**
- * What an [ItemAction] does, named as Home Assistant's dashboard actions (`tap_action`) are:
+ * What an [ItemAction] does. [MORE_INFO] and [NONE] are named as in Home Assistant's `tap_action`; the other two
+ * say what the app does, which is not always a toggle:
  * - [MORE_INFO] opens the item's controls;
- * - [TOGGLE] does the item's own quick action (toggle, run, press), or opens its controls if it has none;
- * - [ENTITY_ACTION] does the quick action of another entity, [ItemAction.entity]: a garage door's
+ * - [QUICK_ACTION] does the item's own quick action (toggle, run, press), or opens its controls if it has none;
+ * - [RUN_ENTITY] does the quick action of another entity, [ItemAction.entity]: a garage door's
  *   sensor on the tile, a script or button run by the tap;
  * - [NONE] does nothing.
  * A value this version doesn't know (one saved by a newer version) reads as [MORE_INFO], which
@@ -48,15 +49,15 @@ enum class TapMode { CONTROLS, QUICK }
 @Serializable
 enum class ActionType {
     @SerialName("more-info") MORE_INFO,
-    @SerialName("toggle") TOGGLE,
-    @SerialName("entity-action") ENTITY_ACTION,
+    @SerialName("quick-action") QUICK_ACTION,
+    @SerialName("run-entity") RUN_ENTITY,
     @SerialName("none") NONE,
 }
 
 /**
  * What tapping an item, or its icon, does when set to something else than the default
  * ([WidgetItem.tapAction], [WidgetItem.iconAction]). [entity] is the entity an
- * [ActionType.ENTITY_ACTION] runs, and [confirm] whether running it asks first.
+ * [ActionType.RUN_ENTITY] runs, and [confirm] whether running it asks first.
  */
 @Serializable
 data class ItemAction(
@@ -65,10 +66,10 @@ data class ItemAction(
     val confirm: ConfirmMode = ConfirmMode.NONE,
 ) {
     /** The other entity this runs; null for any other action, or one saved without its entity. */
-    val target: String? get() = entity?.takeIf { action == ActionType.ENTITY_ACTION && it.isNotBlank() }
+    val target: String? get() = entity?.takeIf { action == ActionType.RUN_ENTITY && it.isNotBlank() }
 
     /** This action as it is carried out: one that runs another entity but names none opens the controls. */
-    val effective: ItemAction get() = if (action == ActionType.ENTITY_ACTION && target == null) MORE_INFO else this
+    val effective: ItemAction get() = if (action == ActionType.RUN_ENTITY && target == null) MORE_INFO else this
 
     /** This action asking before it runs its entity, or not, as [WidgetItem.withConfirm] does it for the item's own. */
     fun withConfirm(askFirst: Boolean): ItemAction = copy(
@@ -81,11 +82,11 @@ data class ItemAction(
 
     companion object {
         val MORE_INFO = ItemAction(ActionType.MORE_INFO)
-        val TOGGLE = ItemAction(ActionType.TOGGLE)
+        val QUICK_ACTION = ItemAction(ActionType.QUICK_ACTION)
         val NONE = ItemAction(ActionType.NONE)
 
         /** Runs [entityId]'s quick action. */
-        fun entity(entityId: String) = ItemAction(ActionType.ENTITY_ACTION, entityId)
+        fun entity(entityId: String) = ItemAction(ActionType.RUN_ENTITY, entityId)
     }
 }
 
@@ -202,10 +203,10 @@ data class WidgetItem(
     /** What tapping this item (a tile or chip) does: as set, otherwise as [tapMode] says. */
     val effectiveTapAction: ItemAction
         get() = tapAction?.takeUnless { isGroup }?.effective
-            ?: if (tapMode == TapMode.QUICK) ItemAction.TOGGLE else ItemAction.MORE_INFO
+            ?: if (tapMode == TapMode.QUICK) ItemAction.QUICK_ACTION else ItemAction.MORE_INFO
 
     /** What tapping this tile's icon does: as set, otherwise the quick action. */
-    val effectiveIconAction: ItemAction get() = iconAction?.takeUnless { isGroup }?.effective ?: ItemAction.TOGGLE
+    val effectiveIconAction: ItemAction get() = iconAction?.takeUnless { isGroup }?.effective ?: ItemAction.QUICK_ACTION
 
     /**
      * This item, tapped, doing [action]: the default (open the controls, or the quick action, as
@@ -215,9 +216,9 @@ data class WidgetItem(
      */
     fun withTapAction(action: ItemAction, hasQuickAction: Boolean): WidgetItem = when (action.effective.action) {
         ActionType.MORE_INFO -> copy(tapAction = null).withTap(TapMode.CONTROLS, hasQuickAction)
-        ActionType.TOGGLE -> copy(tapAction = null).withTap(TapMode.QUICK, hasQuickAction)
+        ActionType.QUICK_ACTION -> copy(tapAction = null).withTap(TapMode.QUICK, hasQuickAction)
         // Saved even where it is the style's default: made a chip later, it still opens the controls there.
-        ActionType.ENTITY_ACTION, ActionType.NONE -> copy(tapAction = action, tap = TapMode.CONTROLS)
+        ActionType.RUN_ENTITY, ActionType.NONE -> copy(tapAction = action, tap = TapMode.CONTROLS)
     }
 
     /**
@@ -226,9 +227,9 @@ data class WidgetItem(
      */
     fun withIconAction(action: ItemAction, hasQuickAction: Boolean): WidgetItem = copy(
         iconAction = when (action.effective.action) {
-            ActionType.TOGGLE -> null
+            ActionType.QUICK_ACTION -> null
             ActionType.MORE_INFO -> action.effective.takeIf { hasQuickAction }
-            ActionType.ENTITY_ACTION, ActionType.NONE -> action
+            ActionType.RUN_ENTITY, ActionType.NONE -> action
         },
     )
 

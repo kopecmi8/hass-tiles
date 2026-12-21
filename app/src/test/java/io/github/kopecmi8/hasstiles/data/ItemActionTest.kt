@@ -33,7 +33,7 @@ class ItemActionTest {
     @Test
     fun `actions are saved with Home Assistant's names`() {
         val saved = WidgetConfigStore.encode(WidgetConfig(items = listOf(garage)))
-        assertTrue(saved, saved.contains(""""tapAction":{"action":"entity-action","entity":"input_button.garage","confirm":"DIALOG"}"""))
+        assertTrue(saved, saved.contains(""""tapAction":{"action":"run-entity","entity":"input_button.garage","confirm":"DIALOG"}"""))
     }
 
     @Test
@@ -42,10 +42,10 @@ class ItemActionTest {
         val item = decode(saved).items.single()
         assertNull(item.tapAction)
         assertNull(item.iconAction)
-        assertEquals(ItemAction.TOGGLE, item.effectiveTapAction)
-        assertEquals(ItemAction.TOGGLE, item.effectiveIconAction)
+        assertEquals(ItemAction.QUICK_ACTION, item.effectiveTapAction)
+        assertEquals(ItemAction.QUICK_ACTION, item.effectiveIconAction)
         assertEquals(ItemAction.MORE_INFO, WidgetItem("sensor.t").effectiveTapAction)
-        assertEquals(ItemAction.TOGGLE, WidgetItem("light.x", ItemStyle.CHIP).effectiveTapAction)
+        assertEquals(ItemAction.QUICK_ACTION, WidgetItem("light.x", ItemStyle.CHIP).effectiveTapAction)
     }
 
     @Test
@@ -58,7 +58,7 @@ class ItemActionTest {
 
     @Test
     fun `running another entity without one named opens the controls`() {
-        val item = WidgetItem("binary_sensor.door", tapAction = ItemAction(ActionType.ENTITY_ACTION))
+        val item = WidgetItem("binary_sensor.door", tapAction = ItemAction(ActionType.RUN_ENTITY))
         assertEquals(ItemAction.MORE_INFO, item.effectiveTapAction)
         assertEquals(listOf("binary_sensor.door"), item.entityIds)
     }
@@ -110,12 +110,12 @@ class ItemActionTest {
         // Back to a default: kept in tap, as before.
         val back = tile.withTapAction(ItemAction.MORE_INFO, hasQuickAction = false)
         assertEquals(WidgetItem("binary_sensor.door"), back)
-        assertEquals(WidgetItem("light.x", tap = TapMode.QUICK), WidgetItem("light.x", tapAction = ItemAction.NONE).withTapAction(ItemAction.TOGGLE, true))
+        assertEquals(WidgetItem("light.x", tap = TapMode.QUICK), WidgetItem("light.x", tapAction = ItemAction.NONE).withTapAction(ItemAction.QUICK_ACTION, true))
     }
 
     @Test
     fun `the icon's default is saved as none`() {
-        assertNull(WidgetItem("light.x").withIconAction(ItemAction.TOGGLE, true).iconAction)
+        assertNull(WidgetItem("light.x").withIconAction(ItemAction.QUICK_ACTION, true).iconAction)
         assertEquals(ItemAction.MORE_INFO, WidgetItem("light.x").withIconAction(ItemAction.MORE_INFO, true).iconAction)
         // Without a quick action, the icon opens the controls anyway.
         assertNull(WidgetItem("sensor.t").withIconAction(ItemAction.MORE_INFO, false).iconAction)

@@ -360,15 +360,15 @@ internal enum class ActionSlot { TAP, ICON }
 /** What tapping [item] does, as one of the dialog's choices: the quick action only for an entity with one. */
 internal fun tapChoiceOf(item: WidgetItem, hasQuickAction: Boolean): TapChoice = when (item.effectiveTapAction.action) {
     ActionType.MORE_INFO -> TapChoice.CONTROLS
-    ActionType.TOGGLE -> if (hasQuickAction) TapChoice.QUICK else TapChoice.CONTROLS
-    ActionType.ENTITY_ACTION -> TapChoice.ENTITY
+    ActionType.QUICK_ACTION -> if (hasQuickAction) TapChoice.QUICK else TapChoice.CONTROLS
+    ActionType.RUN_ENTITY -> TapChoice.ENTITY
     ActionType.NONE -> TapChoice.NONE
 }
 
 /** What tapping [item]'s icon does, as one of the dialog's choices. */
 internal fun iconChoiceOf(item: WidgetItem, hasQuickAction: Boolean): IconChoice = when (item.effectiveIconAction.action) {
-    ActionType.ENTITY_ACTION -> IconChoice.ENTITY
-    ActionType.TOGGLE -> if (hasQuickAction) IconChoice.QUICK else IconChoice.CONTROLS
+    ActionType.RUN_ENTITY -> IconChoice.ENTITY
+    ActionType.QUICK_ACTION -> if (hasQuickAction) IconChoice.QUICK else IconChoice.CONTROLS
     ActionType.MORE_INFO, ActionType.NONE -> IconChoice.CONTROLS
 }
 
@@ -388,14 +388,14 @@ internal fun WidgetItem.withChoices(
     }
     val onTap = when (tap) {
         TapChoice.CONTROLS -> ItemAction.MORE_INFO
-        TapChoice.QUICK -> ItemAction.TOGGLE
+        TapChoice.QUICK -> ItemAction.QUICK_ACTION
         TapChoice.ENTITY -> runs(tapTarget, tapAction) ?: ItemAction.MORE_INFO
         TapChoice.NONE -> ItemAction.NONE
     }
     val onIcon = when (icon) {
-        IconChoice.QUICK -> ItemAction.TOGGLE
+        IconChoice.QUICK -> ItemAction.QUICK_ACTION
         IconChoice.CONTROLS -> ItemAction.MORE_INFO
-        IconChoice.ENTITY -> runs(iconTarget, iconAction) ?: ItemAction.TOGGLE
+        IconChoice.ENTITY -> runs(iconTarget, iconAction) ?: ItemAction.QUICK_ACTION
     }
     return withTapAction(onTap, hasQuickAction).withIconAction(onIcon, hasQuickAction)
 }
