@@ -508,7 +508,7 @@ private fun EntityEditor(
                 item = opened,
                 defaultName = states[item.entityId]?.friendlyName ?: item.entityId,
                 onDismiss = { editing = null },
-                onSave = { saved, _ -> editor.editItem(opened, saved); editing = null },
+                onSave = { saved, _, _ -> editor.editItem(opened, saved); editing = null },
             )
         }
     }

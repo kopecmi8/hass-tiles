@@ -212,7 +212,10 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
         }
         items(group.members, key = { it }) { entityId ->
             val state = states[entityId]
-            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, onOpen = { onOpen(entityId) })
+            MemberRow(
+                GroupPresenter.shownMember(group.name, group.member(entityId), state), state,
+                showButton = group.showsRowButton(entityId), onOpen = { onOpen(entityId) },
+            )
         }
     }
 }
@@ -220,10 +223,11 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
 /**
  * One of the group's entities: its icon does the quick action, the row opens its controls, or does
  * the quick action too if the member is set so. Lights and the like have a switch at the end,
- * buttons a press button.
+ * buttons a press button, media players, vacuums and covers a button for what they'd do next
+ * ([RowActions]), unless the member is set to have none ([showButton]).
  */
 @Composable
-private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Unit) {
+private fun MemberRow(member: WidgetItem, state: EntityState?, showButton: Boolean, onOpen: () -> Unit) {
     val context = LocalContext.current
     val entityId = member.entityId
     val p: Presentation = EntityPresenter.present(context, member, state)
@@ -234,7 +238,7 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Uni
     fun runQuick(onDone: suspend (Boolean) -> Unit = {}) {
         quick?.let {
             confirmations.run(
-                member, Trigger(p.name, listOf(entityId), it.domain, it.service, optimisticState = it.optimisticState), onDone,
+                member, Trigger(p.name, listOf(entityId), it.domain, it.service, optimisticState = it.optimisticState), onDone = onDone,
             )
         }
     }
@@ -242,7 +246,8 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Uni
     // A button's state is when it was last pressed, which the row says nothing about: "Press" is
     // on the button, so the line under the name would only repeat it (or say "Unknown" for one
     // never pressed).
-    val pressable = state != null && state.domain in PRESS_DOMAINS && state.state != "unavailable" && quick != null
+    val pressable = showButton && state != null && state.domain in PRESS_DOMAINS && state.state != "unavailable" && quick != null
+    val rowAction = if (showButton && state != null) RowActions.of(state) else null
     ListItem(
         modifier = Modifier
             .clickable { if (member.tapMode == TapMode.QUICK && quick != null) runQuick() else onOpen() }
@@ -283,6 +288,23 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Uni
             }
         } else if (pressable) {
             { PressButton(name, press = { onDone -> runQuick { onDone(it) } }) }
+        } else if (rowAction != null) {
+            {
+                val label = stringResource(rowAction.label)
+                val face = RowButtonFace(
+                    text = null,
+                    icon = rowAction.icon,
+                    description = stringResource(R.string.row_action_entity, label, name),
+                    doneDescription = stringResource(R.string.state_sent),
+                )
+                RowButton(
+                    face,
+                    press = { onDone ->
+                        val domain = entityId.substringBefore('.')
+                        confirmations.run(member, Trigger(p.name, listOf(entityId), domain, rowAction.service)) { onDone(it) }
+                    },
+                )
+            }
         } else {
             null
         },

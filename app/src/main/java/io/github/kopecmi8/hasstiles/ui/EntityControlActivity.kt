@@ -157,6 +157,9 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
     val call: (String, String, JsonObject) -> Unit = { domain, service, data ->
         confirmations.run(item, Trigger(p.name, listOf(item.entityId), domain, service, data))
     }
+    val cleanAreas: CleanAreas = { data, onDone, onCancel ->
+        confirmations.run(item, Trigger(p.name, listOf(item.entityId), "vacuum", "clean_area", data), onCancel = onCancel, onDone = onDone)
+    }
 
     // Scrolls when the controls outgrow the screen: a vacuum with many fan speeds and areas, say.
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
@@ -214,7 +217,7 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
         }
 
         if (state != null && state.state != "unavailable") {
-            Controls(state, call)
+            Controls(state, call, cleanAreas)
         }
 
         if (openHa != null) {
@@ -230,7 +233,7 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
 }
 
 @Composable
-private fun Controls(s: EntityState, call: (String, String, JsonObject) -> Unit) {
+private fun Controls(s: EntityState, call: (String, String, JsonObject) -> Unit, cleanAreas: CleanAreas) {
     when (s.domain) {
         "climate" -> ThermostatControl(s, call)
         "light" -> LightControl(s, call)
@@ -241,7 +244,7 @@ private fun Controls(s: EntityState, call: (String, String, JsonObject) -> Unit)
         "scene", "script", "button", "input_button" -> RunControl(s, call)
         "media_player" -> MediaControl(s, call)
         "sensor" -> if (s.state.toDoubleOrNull() != null) SensorControl(s)
-        "vacuum" -> VacuumControl(s, call)
+        "vacuum" -> VacuumControl(s, call, cleanAreas)
         else -> Unit
     }
 }

@@ -27,26 +27,51 @@ import kotlinx.coroutines.launch
 /** Domains whose entities are pressed rather than switched: their rows get a [PressButton]. */
 internal val PRESS_DOMAINS = setOf("button", "input_button")
 
-/** How long the check mark stays after a press went through. */
+/** How long the check mark stays after a call from a row's button went through. */
 internal const val PRESS_DONE_MILLIS = 1_200L
 
 /**
+ * What a row's button shows: its text, or its [icon] alone, [description] for TalkBack, and
+ * [doneDescription] while the check mark after a call that went through shows.
+ */
+internal data class RowButtonFace(val text: String?, val icon: String?, val description: String, val doneDescription: String)
+
+/**
  * A small "Press" button for a group's row, where lights have their switch. [press] makes the call
- * and reports whether it went through. While it runs the button is disabled, and while the check
- * mark shows after it a tap does nothing, so a double tap presses once. The call itself is the
- * caller's, so it still finishes when the sheet closes right after the tap.
+ * and reports whether it went through.
  */
 @Composable
 internal fun PressButton(name: String, press: (onDone: (Boolean) -> Unit) -> Unit, modifier: Modifier = Modifier) {
+    val face = RowButtonFace(
+        text = stringResource(R.string.control_press),
+        icon = null,
+        description = stringResource(R.string.press_entity, name),
+        doneDescription = stringResource(R.string.state_pressed),
+    )
+    RowButton(face, press, modifier)
+}
+
+/**
+ * The button at the end of a group's row: [press] makes the call and reports whether it went
+ * through. While it runs the button is disabled, and while the check mark shows after it a tap does
+ * nothing, so a double tap calls once. Until then it keeps the [face] it was tapped with: a cover
+ * told to close starts closing and its button turns to stop, which the second tap of a double tap
+ * would otherwise hit. The call itself is the caller's, so it still finishes when the sheet closes
+ * right after the tap.
+ */
+@Composable
+internal fun RowButton(face: RowButtonFace, press: (onDone: (Boolean) -> Unit) -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
-    val description = stringResource(R.string.press_entity, name)
-    val pressed = stringResource(R.string.state_pressed)
+    // The face it was tapped with, until it is ready for the next tap.
+    var held by remember { mutableStateOf<RowButtonFace?>(null) }
+    val shown = held ?: face
     FilledTonalButton(
         onClick = {
             if (running || done) return@FilledTonalButton
             running = true
+            held = face
             val result = CompletableDeferred<Boolean>()
             press { result.complete(it) }
             scope.launch {
@@ -57,6 +82,7 @@ internal fun PressButton(name: String, press: (onDone: (Boolean) -> Unit) -> Uni
                     delay(PRESS_DONE_MILLIS)
                     done = false
                 }
+                held = null
             }
         },
         // Not disabled for the check mark, which would gray it out.
@@ -65,14 +91,16 @@ internal fun PressButton(name: String, press: (onDone: (Boolean) -> Unit) -> Uni
         modifier = modifier
             .height(32.dp)
             .semantics {
-                contentDescription = description
-                if (done) stateDescription = pressed
+                contentDescription = shown.description
+                if (done) stateDescription = shown.doneDescription
             },
-        contentPadding = PaddingValues(horizontal = 14.dp),
+        contentPadding = PaddingValues(horizontal = if (shown.text != null) 14.dp else 12.dp),
     ) {
-        // The label keeps its place under the check mark, so the button doesn't change width.
+        // The face keeps its place under the check mark, so the button doesn't change width.
         Box(contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.control_press), modifier = Modifier.alpha(if (done) 0f else 1f))
+            val hidden = Modifier.alpha(if (done) 0f else 1f)
+            if (shown.text != null) Text(shown.text, modifier = hidden)
+            else if (shown.icon != null) Box(hidden) { MdiIcon(shown.icon, contentDescription = null, size = 18.dp) }
             if (done) MdiIcon("check", contentDescription = null, size = 18.dp)
         }
     }

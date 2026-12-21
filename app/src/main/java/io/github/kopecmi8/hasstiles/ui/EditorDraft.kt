@@ -177,6 +177,7 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
             tap = pick(MemberSettings::tap, now),
             groupSwitch = pick(MemberSettings::groupSwitch, now),
             confirm = pick(MemberSettings::confirm, now),
+            rowButton = pick(MemberSettings::rowButton, now),
         )
         if (merged.isDefault) settings.remove(entityId) else settings[entityId] = merged
     }

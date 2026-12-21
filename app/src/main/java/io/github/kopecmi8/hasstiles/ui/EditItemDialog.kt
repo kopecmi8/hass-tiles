@@ -44,8 +44,9 @@ import io.github.kopecmi8.hasstiles.widget.MdiIcons
 /**
  * An entity's own name, icon, what tapping it does and whether triggering it asks first, for an
  * item on the widget or a group's member. [defaultName] shows what an empty name stands for. For a
- * group's member the group's switch can turn on and off, [groupSwitch] is whether it does; [onSave]
- * gives it back as set (null when there is none to set).
+ * group's member the group's switch can turn on and off, [groupSwitch] is whether it does; for one
+ * that can have a button in its row in the group's sheet, [rowButton] is whether it has. [onSave]
+ * gives them back as set (null when there is none to set).
  */
 @Composable
 internal fun EditItemDialog(
@@ -53,13 +54,15 @@ internal fun EditItemDialog(
     defaultName: String,
     onDismiss: () -> Unit,
     groupSwitch: Boolean? = null,
-    onSave: (WidgetItem, Boolean?) -> Unit,
+    rowButton: Boolean? = null,
+    onSave: (item: WidgetItem, groupSwitch: Boolean?, rowButton: Boolean?) -> Unit,
 ) {
     // Saved, so what was set here stays when the screen is rotated.
     var name by rememberSaveable { mutableStateOf(item.name.orEmpty()) }
     var icon by rememberSaveable { mutableStateOf(item.icon.orEmpty()) }
     var tap by rememberSaveable { mutableStateOf(item.tapMode) }
     var inGroupSwitch by rememberSaveable { mutableStateOf(groupSwitch) }
+    var withRowButton by rememberSaveable { mutableStateOf(rowButton) }
     var askFirst by rememberSaveable { mutableStateOf(item.confirm != ConfirmMode.NONE) }
     val confirmable = WidgetItem.confirmable(item.entityId)
     val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
@@ -124,6 +127,9 @@ internal fun EditItemDialog(
                 inGroupSwitch?.let { on ->
                     SettingSwitch(R.string.member_group_switch, R.string.member_group_switch_help, on) { inGroupSwitch = it }
                 }
+                withRowButton?.let { on ->
+                    SettingSwitch(R.string.member_row_button, R.string.member_row_button_help, on) { withRowButton = it }
+                }
                 if (confirmable) {
                     SettingSwitch(R.string.item_confirm, R.string.item_confirm_help, askFirst) { askFirst = it }
                 }
@@ -139,6 +145,7 @@ internal fun EditItemDialog(
                             icon = icon.trim().ifBlank { null },
                         ).withTap(tap, hasQuick).withConfirm(askFirst),
                         inGroupSwitch,
+                        withRowButton,
                     )
                 },
             ) { Text(stringResource(R.string.save)) }

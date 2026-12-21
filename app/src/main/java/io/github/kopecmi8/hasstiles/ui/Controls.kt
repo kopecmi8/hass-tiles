@@ -1,6 +1,8 @@
 package io.github.kopecmi8.hasstiles.ui
 
+import android.content.Context
 import android.widget.Toast
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -73,7 +75,6 @@ import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.data.int
 import io.github.kopecmi8.hasstiles.data.intList
 import io.github.kopecmi8.hasstiles.data.string
-import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.VacuumAreas
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
@@ -536,7 +537,7 @@ fun MediaControl(s: EntityState, call: Call) {
 // ---- vacuum ----
 
 /** Bits of a vacuum's supported_features, as in Home Assistant's VacuumEntityFeature. */
-private object VacuumFeature {
+internal object VacuumFeature {
     const val PAUSE = 4
     const val STOP = 8
     const val RETURN_HOME = 16
@@ -550,12 +551,25 @@ private object VacuumFeature {
 }
 
 /**
+ * Sends `vacuum.clean_area` with its data, through the sheet's confirmations like every other call:
+ * [onDone] gets whether it went through, [onCancel] is called if the user cancelled it.
+ */
+internal typealias CleanAreas = (data: JsonObject, onDone: suspend (Boolean) -> Unit, onCancel: suspend () -> Unit) -> Unit
+
+/** Where the areas a vacuum can clean are read from; a test swaps [load] to skip Home Assistant. */
+internal object VacuumAreasSource {
+    @VisibleForTesting
+    internal var load: suspend (Context, String) -> VacuumAreas? =
+        { context, entityId -> HaRegistry.vacuumAreas(Settings.server(context), entityId) }
+}
+
+/**
  * Like Home Assistant's vacuum dialog: the status with the battery, a row of commands the vacuum
  * supports (start / pause, stop, return home, locate, spot clean), its fan speeds and the areas it
- * can clean.
+ * can clean, sent off by [cleanAreas].
  */
 @Composable
-fun VacuumControl(s: EntityState, call: Call) {
+fun VacuumControl(s: EntityState, call: Call, cleanAreas: CleanAreas) {
     val context = LocalContext.current
     val a = s.attributes
     val features = a.int("supported_features") ?: 0
@@ -676,7 +690,7 @@ fun VacuumControl(s: EntityState, call: Call) {
     }
     if (has(VacuumFeature.CLEAN_AREA)) {
         Spacer(Modifier.height(20.dp))
-        VacuumAreasSection(s.entityId, color)
+        VacuumAreasSection(s.entityId, color, cleanAreas)
     }
 }
 
@@ -696,7 +710,7 @@ internal fun togglePicked(picked: List<String>, areaId: String): List<String> =
  * them again); until then only the heading shows.
  */
 @Composable
-private fun VacuumAreasSection(entityId: String, color: Color) {
+private fun VacuumAreasSection(entityId: String, color: Color, cleanAreas: CleanAreas) {
     val context = LocalContext.current
     // null while loading; failed when HA couldn't be asked.
     var areas by remember(entityId) { mutableStateOf<VacuumAreas?>(null) }
@@ -705,7 +719,7 @@ private fun VacuumAreasSection(entityId: String, color: Color) {
     var picked by rememberSaveable(entityId) { mutableStateOf(listOf<String>()) }
     var sending by remember(entityId) { mutableStateOf(false) }
     LaunchedEffect(entityId) {
-        val result = HaRegistry.vacuumAreas(Settings.server(context), entityId)
+        val result = VacuumAreasSource.load(context, entityId)
         if (result == null) {
             failed = true
         } else {
@@ -759,18 +773,23 @@ private fun VacuumAreasSection(entityId: String, color: Color) {
                 onClick = {
                     val sent = picked
                     sending = true
-                    HaCommands.launch(context, entityId, "vacuum", "clean_area", cleanAreaData(sent)) { ok ->
-                        withContext(Dispatchers.Main) {
-                            sending = false
-                            // Kept on failure, to try again; HA says why only in its log.
-                            if (ok) {
-                                picked = picked - sent.toSet()
-                            } else if (!Settings.server(context).tokenRejected) {
-                                // A rejected token has its own message already.
-                                Toast.makeText(context.applicationContext, R.string.control_clean_areas_send_failed, Toast.LENGTH_LONG).show()
+                    // Asks first if the vacuum is set so; cancelled, the areas stay picked.
+                    cleanAreas(
+                        cleanAreaData(sent),
+                        { ok ->
+                            withContext(Dispatchers.Main) {
+                                sending = false
+                                // Kept on failure, to try again; HA says why only in its log.
+                                if (ok) {
+                                    picked = picked - sent.toSet()
+                                } else if (!Settings.server(context).tokenRejected) {
+                                    // A rejected token has its own message already.
+                                    Toast.makeText(context.applicationContext, R.string.control_clean_areas_send_failed, Toast.LENGTH_LONG).show()
+                                }
                             }
-                        }
-                    }
+                        },
+                        { withContext(Dispatchers.Main) { sending = false } },
+                    )
                 },
                 enabled = picked.isNotEmpty() && !sending,
                 modifier = Modifier.fillMaxWidth(),

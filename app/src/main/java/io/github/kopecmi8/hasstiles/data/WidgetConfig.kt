@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -154,11 +156,11 @@ data class WidgetItem(
     /**
      * How the user confirms [service] called on [entityIds] from this item: as the entity is set,
      * or for a group (its switch, its tile's icon) as the strictest of the members called on. Only
-     * entities that [confirmable] says can ask; stopping a cover or valve never does.
+     * entities that [confirmable] says can ask; stopping a cover or valve, or a vacuum's stop, pause
+     * or return home, never does.
      */
     fun confirmFor(entityIds: List<String>, service: String): ConfirmMode {
-        if (service in NEVER_CONFIRMED) return ConfirmMode.NONE
-        return entityIds.filter(::confirmable).maxOfOrNull { id ->
+        return entityIds.filter { confirmable(it) && "${it.substringBefore('.')}.$service" !in NEVER_CONFIRMED }.maxOfOrNull { id ->
             when {
                 isGroup -> memberSettings[id]?.confirm ?: ConfirmMode.NONE
                 id == entityId -> confirm
@@ -175,6 +177,12 @@ data class WidgetItem(
         members = ids,
         memberSettings = ids.mapNotNull { id -> settings[id]?.takeUnless { it.isDefault }?.let { id to it } }.toMap(),
     )
+
+    /**
+     * Whether [entityId]'s row in the group's sheet has its button (play / pause, open / close, start
+     * cleaning, press...), when it has one: unless the member is set not to.
+     */
+    fun showsRowButton(entityId: String): Boolean = memberSettings[entityId]?.rowButton ?: true
 
     /**
      * Whether the group's switch (in its sheet, and its tile's icon) turns [entityId] on and off:
@@ -278,12 +286,19 @@ data class WidgetItem(
 
         /**
          * The domains whose entities can ask before they are triggered: what opens, unlocks, runs
-         * or presses something. A switch is there too: a garage door is often a relay's switch.
+         * or presses something. A switch is there too: a garage door is often a relay's switch; and a
+         * vacuum, which starts cleaning.
          */
-        private val CONFIRM_DOMAINS = setOf("cover", "valve", "lock", "switch", "button", "input_button", "scene", "script")
+        private val CONFIRM_DOMAINS = setOf("cover", "valve", "lock", "switch", "button", "input_button", "scene", "script", "vacuum")
 
-        /** Services that never ask: stopping a moving door must not wait for a dialog. */
-        private val NEVER_CONFIRMED = setOf("stop_cover", "stop_valve")
+        /**
+         * Calls that never ask, as domain.service: stopping a moving door must not wait for a dialog,
+         * nor stopping a vacuum or sending it home; finding it or setting its fan speed starts nothing.
+         */
+        private val NEVER_CONFIRMED = setOf(
+            "cover.stop_cover", "valve.stop_valve",
+            "vacuum.stop", "vacuum.pause", "vacuum.return_to_base", "vacuum.locate", "vacuum.set_fan_speed",
+        )
 
         /** Whether [entityId] can be set to ask before it is triggered. */
         fun confirmable(entityId: String): Boolean = entityId.substringBefore('.') in CONFIRM_DOMAINS
@@ -328,10 +343,12 @@ data class GroupTile(
 enum class GroupIconAction { LIGHTS, SCENE, NONE }
 
 /**
- * A group member's own name, icon and tap, whether the group's switch turns it on and off, and
- * whether triggering it asks first; null follows Home Assistant, the default tap, or
- * [WidgetItem.groupSwitchDefault].
+ * A group member's own name, icon and tap, whether the group's switch turns it on and off, whether
+ * triggering it asks first, and whether its row in the group's sheet has a button at its end
+ * ([rowButton]); null follows Home Assistant, the default tap, [WidgetItem.groupSwitchDefault], or
+ * shows the button.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class MemberSettings(
     val name: String? = null,
@@ -339,6 +356,8 @@ data class MemberSettings(
     val tap: TapMode? = null,
     @SerialName("roomSwitch") val groupSwitch: Boolean? = null,
     val confirm: ConfirmMode = ConfirmMode.NONE,
+    // Not saved while it is the default, so a group saved before it is saved again as it was.
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val rowButton: Boolean? = null,
 ) {
     val isDefault: Boolean get() = this == MemberSettings()
 }

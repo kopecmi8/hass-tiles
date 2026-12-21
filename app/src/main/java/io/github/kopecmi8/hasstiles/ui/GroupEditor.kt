@@ -398,12 +398,14 @@ internal fun GroupEditor(
                 ?: state?.friendlyName ?: entityId,
             onDismiss = { editingMember = null },
             groupSwitch = if (WidgetItem.groupSwitchable(entityId)) opened.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId) else null,
-            onSave = { edited, groupSwitch ->
+            rowButton = if (RowActions.hasButton(entityId)) opened.rowButton ?: true else null,
+            onSave = { edited, groupSwitch, rowButton ->
                 // Stored only when it differs from the default, so the default can still change.
                 val s = MemberSettings(
                     edited.name, edited.icon, edited.tap,
                     groupSwitch = groupSwitch?.takeIf { it != WidgetItem.groupSwitchDefault(entityId) },
                     confirm = edited.confirm,
+                    rowButton = rowButton?.takeIf { !it },
                 )
                 draft.editMember(entityId, opened, s)
                 editingMember = null

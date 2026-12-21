@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
@@ -24,13 +25,19 @@ import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.Area
+import io.github.kopecmi8.hasstiles.ha.VacuumAreas
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidgetReceiver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -40,6 +47,8 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.Collections
 
 /**
@@ -57,6 +66,7 @@ class ConfirmTriggerTest {
     private var controller: ActivityController<out Activity>? = null
     private val sent: MutableList<Trigger> = Collections.synchronizedList(mutableListOf())
     private val realSend = Triggers.send
+    private val realLoadAreas = VacuumAreasSource.load
 
     @Before
     fun setUp() {
@@ -69,6 +79,8 @@ class ConfirmTriggerTest {
     fun tearDown() {
         controller?.pause()?.stop()?.destroy()
         Triggers.send = realSend
+        VacuumAreasSource.load = realLoadAreas
+        StateRepository.remove(ROBOT)
     }
 
     // --- A widget tap ---
@@ -220,6 +232,67 @@ class ConfirmTriggerTest {
         assertEquals(Trigger("Bell", listOf(BELL), "input_button", "press"), sent.single())
     }
 
+    // --- A vacuum's areas ---
+
+    @Test
+    fun `a vacuum set to ask asks before it cleans the picked areas, and Cancel keeps them picked`() {
+        val replies = cleanAreasSetUp(ok = true)
+        launch(EntityControlActivity::class.java, EntityControlActivity.intent(app, WidgetItem(ROBOT, confirm = ConfirmMode.DIALOG)))
+        pickKitchen()
+        val clean = compose.onNodeWithText(app.getString(R.string.control_clean_selected, 1))
+
+        clean.performScrollTo().performClick()
+        dialogShown("Robot")
+        compose.onNodeWithText(string(R.string.cancel)).performClick()
+        await { !exists(hasText(title("Robot"))) }
+        // Cancelled: nothing sent, no "couldn't start cleaning", and ready to try again.
+        assertEquals(emptyList<Trigger>(), sent.toList())
+        assertNull(ShadowToast.getLatestToast())
+        clean.assertIsEnabled()
+
+        clean.performClick()
+        dialogShown("Robot")
+        compose.onNodeWithText(string(R.string.confirm_trigger_ok)).performClick()
+        await { replies.get() == 1 }
+        assertEquals(Trigger("Robot", listOf(ROBOT), "vacuum", "clean_area", cleanAreaData(listOf("kitchen"))), sent.single())
+        // Sent: the area is no longer picked.
+        await { exists(hasText(string(R.string.control_clean_selected_none))) }
+    }
+
+    @Test
+    fun `a vacuum not set to ask cleans the picked areas at once, and says so when it fails`() {
+        val replies = cleanAreasSetUp(ok = false)
+        launch(EntityControlActivity::class.java, EntityControlActivity.intent(app, WidgetItem(ROBOT)))
+        pickKitchen()
+
+        compose.onNodeWithText(app.getString(R.string.control_clean_selected, 1)).performScrollTo().performClick()
+        await { replies.get() == 1 }
+        assertEquals("vacuum.clean_area", sent.single().let { "${it.domain}.${it.service}" })
+        compose.onNodeWithText(title("Robot")).assertDoesNotExist()
+        await { ShadowToast.getTextOfLatestToast() == string(R.string.control_clean_areas_send_failed) }
+    }
+
+    /**
+     * A docked vacuum that cleans by area, with the kitchen mapped; Home Assistant answers its calls
+     * with [ok], off the main thread as it does. Returns how many calls it has answered.
+     */
+    private fun cleanAreasSetUp(ok: Boolean): AtomicInteger {
+        StateRepository.upsertAll(listOf(ROBOT_STATE))
+        VacuumAreasSource.load = { _, _ -> VacuumAreas(listOf(Area("kitchen", "Kitchen")), configured = true) }
+        val replies = AtomicInteger()
+        Triggers.send = { _, trigger, _, onDone ->
+            sent += trigger
+            CoroutineScope(Dispatchers.Default).launch { onDone(ok); replies.incrementAndGet() }
+        }
+        return replies
+    }
+
+    private fun pickKitchen() {
+        await { exists(hasText("Kitchen")) }
+        compose.onNodeWithText("Kitchen").performScrollTo().performClick()
+        await { exists(hasText(app.getString(R.string.control_clean_selected, 1))) }
+    }
+
     // --- Helpers ---
 
     private fun <T : Activity> launch(type: Class<T>, intent: Intent): T {
@@ -268,5 +341,13 @@ class ConfirmTriggerTest {
         val CHIME_STATE = EntityState(CHIME, PRESSED, JsonObject(mapOf("friendly_name" to JsonPrimitive("Chime"))))
 
         val OPEN_GARAGE = Trigger("Garage", listOf(GARAGE), "cover", "toggle")
+
+        const val ROBOT = "vacuum.robot"
+
+        // A vacuum that reports its state, starts and cleans by area (4096 + 8192 + 16384).
+        val ROBOT_STATE = EntityState(
+            ROBOT, "docked",
+            JsonObject(mapOf("friendly_name" to JsonPrimitive("Robot"), "supported_features" to JsonPrimitive(28672))),
+        )
     }
 }
