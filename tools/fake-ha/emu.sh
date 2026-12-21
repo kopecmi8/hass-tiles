@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Runs the Hass Tiles debug build on an emulator against the fake Home Assistant (fake_ha.py).
+# Runs the Hass Tiles debug build on an emulator against the fake Home Assistant (the :fake-ha module).
 # Only ever talks to an emulator (adb -s emulator-NNNN), never to a phone. See README.md.
 #
+#   tools/fake-ha/emu.sh serve [options]     run the fake here on FAKE_HA_PORT (options: serve --help)
 #   tools/fake-ha/emu.sh up                  start (or reuse) the emulator, adb reverse, install the debug APK
 #   tools/fake-ha/emu.sh connect             point the app at the fake (http://localhost:8765, token "fake-token")
 #   tools/fake-ha/emu.sh group living_room   open the panel of an area from the scenario
@@ -10,7 +11,7 @@
 # Settings (environment):
 #   FAKE_HA_AVD       AVD to start, read-only so several runs can share it (default HT_API33)
 #   FAKE_HA_EMU_PORT  emulator console port; the serial is emulator-<port> (default 5600)
-#   FAKE_HA_PORT      port fake_ha.py listens on, on this computer (default 8765)
+#   FAKE_HA_PORT      port the fake listens on, on this computer (default 8765)
 #   FAKE_HA_HEADLESS  1 to start the emulator without a window
 set -euo pipefail
 
@@ -37,6 +38,13 @@ SCRATCH="${TMPDIR:-/tmp}/fake-ha-$EMU_PORT"
 mkdir -p "$SCRATCH"
 
 die() { echo "emu.sh: $*" >&2; exit 1; }
+
+# Gradle and the fake need a JDK; without a working one (macOS has a /usr/bin/java stub), use Android Studio's.
+if [ -z "${JAVA_HOME:-}" ] && ! java -version >/dev/null 2>&1; then
+  for jbr in "/Applications/Android Studio.app/Contents/jbr/Contents/Home" "$HOME/android-studio/jbr" /opt/android-studio/jbr; do
+    if [ -d "$jbr" ]; then export JAVA_HOME="$jbr"; break; fi
+  done
+fi
 
 # Refuse anything but an emulator: a phone on USB has a serial of its own, never emulator-NNNN.
 case "$SERIAL" in
@@ -86,7 +94,13 @@ cmd_reverse() {
   adb_ reverse "tcp:$DEVICE_PORT" "tcp:$HOST_PORT" >/dev/null
   echo "On $SERIAL, $APP_URL now reaches 127.0.0.1:$HOST_PORT here."
   curl -sf -o /dev/null "http://127.0.0.1:$HOST_PORT/fake/calls" ||
-    echo "Note: nothing answers on 127.0.0.1:$HOST_PORT yet. Start it: python3 tools/fake-ha/fake_ha.py --port $HOST_PORT" >&2
+    echo "Note: nothing answers on 127.0.0.1:$HOST_PORT yet. Start it: tools/fake-ha/emu.sh serve" >&2
+}
+
+# Runs the fake in the foreground, on HOST_PORT unless the options name another --port.
+cmd_serve() {
+  (cd "$ROOT" && ./gradlew -q :fake-ha:installDist)
+  exec "$HERE/build/install/fake-ha/bin/fake-ha" --port "$HOST_PORT" "$@"
 }
 
 cmd_install() {
@@ -111,31 +125,42 @@ dump() {
   adb_ pull /sdcard/fake-ha-ui.xml "$SCRATCH/ui.xml" >/dev/null 2>&1
 }
 
+# One line per node with a text or description: text, description, center x, center y, class (tab-separated).
+nodes() {
+  dump
+  tr '<' '\n' <"$SCRATCH/ui.xml" | awk '
+    function unescape(s) {
+      gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&quot;/, "\"", s); gsub(/&apos;/, "\047", s)
+      gsub(/&#10;/, " ", s); gsub(/&amp;/, "\\&", s)
+      return s
+    }
+    function attr(name) {
+      if (!match($0, " " name "=\"[^\"]*\"")) return ""
+      return unescape(substr($0, RSTART + length(name) + 3, RLENGTH - length(name) - 4))
+    }
+    /^node / {
+      t = attr("text"); d = attr("content-desc")
+      if (t == "" && d == "") next
+      b = attr("bounds"); gsub(/[^0-9]+/, " ", b); split(b, n, " ")
+      c = attr("class"); sub(/.*\./, "", c)
+      printf "%s\t%s\t%d\t%d\t%s\n", t, d, (n[1] + n[3]) / 2, (n[2] + n[4]) / 2, c
+    }'
+}
+
 # Prints "x y" of the [nth] node whose text or description is [text], or else contains it; nothing if none.
 find_node() {
-  dump
-  python3 -I - "$SCRATCH/ui.xml" "$1" "${2:-1}" <<'EOF'
-import re, sys, xml.etree.ElementTree as E
-path, want, nth = sys.argv[1], sys.argv[2], int(sys.argv[3])
-nodes = list(E.parse(path).iter("node"))
-labels = lambda n: (n.get("text") or "", n.get("content-desc") or "")
-exact = [n for n in nodes if want in labels(n)]
-found = exact if len(exact) >= nth else [n for n in nodes if any(want in t for t in labels(n))]
-if len(found) >= nth:
-    a = list(map(int, re.findall(r"\d+", found[nth - 1].get("bounds"))))
-    print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
-EOF
+  nodes | awk -F '\t' -v want="$1" -v nth="${2:-1}" '
+    { t[NR] = $1; d[NR] = $2; xy[NR] = $3 " " $4 }
+    END {
+      k = 0
+      for (i = 1; i <= NR; i++) if (t[i] == want || d[i] == want) if (++k == nth) { print xy[i]; exit }
+      k = 0
+      for (i = 1; i <= NR; i++) if (index(t[i], want) || index(d[i], want)) if (++k == nth) { print xy[i]; exit }
+    }'
 }
 
 cmd_ui() {
-  dump
-  python3 -I - "$SCRATCH/ui.xml" <<'EOF'
-import sys, xml.etree.ElementTree as E
-for n in E.parse(sys.argv[1]).iter("node"):
-    t = n.get("text") or n.get("content-desc")
-    if t:
-        print(repr(t), n.get("bounds"), "(%s)" % n.get("class").split(".")[-1])
-EOF
+  nodes | awk -F '\t' '{ printf "%-40s at %s,%s (%s)\n", "\"" ($1 != "" ? $1 : $2) "\"", $3, $4, $5 }'
 }
 
 cmd_tap() {
@@ -185,7 +210,7 @@ cmd_connect() {
   local waited=0
   until [ -n "$(find_node "Change server")" ]; do
     sleep 1; waited=$((waited + 1))
-    [ "$waited" -lt 15 ] || die "the app didn't connect; is fake_ha.py running and emu.sh reverse done? (see: emu.sh ui)"
+    [ "$waited" -lt 15 ] || die "the app didn't connect; is the fake running (emu.sh serve) and emu.sh reverse done? (see: emu.sh ui)"
   done
   echo "The app now uses $APP_URL with the dummy token."
 }
@@ -200,31 +225,36 @@ remote_am() {
   adb_ shell "$1"
 }
 
+# Quotes [1] for the device's shell.
+q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
 cmd_group() {
   [ $# -ge 1 ] || die "usage: group <area_id>  |  group <name> <entity_id>..."
-  local extras
+  local gid name icon="" members=""
   if [ $# -eq 1 ]; then
-    local area
-    area="$(curl -sf "http://127.0.0.1:$HOST_PORT/fake/areas/$1")" ||
+    [[ "$1" =~ ^[a-z0-9_]+$ ]] || die "not an area id: $1"
+    local area key value
+    area="$(curl -sf "http://127.0.0.1:$HOST_PORT/fake/areas/$1?format=text")" ||
       die "the fake on port $HOST_PORT has no area '$1' (or isn't running). Areas: curl -s 127.0.0.1:$HOST_PORT/fake/areas"
-    extras="$(printf '%s' "$area" | python3 -I -c '
-import json, shlex, sys
-a = json.load(sys.stdin)
-gid = "hasstiles_room." + a["area_id"]
-icon = a.get("icon") or ""
-icon = icon[4:] if icon.startswith("mdi:") else icon
-args = ["-d", "hasstiles://room/" + gid, "--es", "room", gid, "--es", "name", a["name"]]
-if icon: args += ["--es", "icon", icon]
-args += ["--esa", "members", ",".join(a["members"])]
-print(" ".join(shlex.quote(x) for x in args))')"
+    while IFS='=' read -r key value; do
+      case "$key" in
+        area_id) gid="hasstiles_room.$value" ;;
+        name) name="$value" ;;
+        icon) icon="${value#mdi:}" ;;
+        member) members="${members:+$members,}$value" ;;
+      esac
+    done <<<"$area"
   else
-    extras="$(python3 -I -c '
-import re, shlex, sys
-name, members = sys.argv[1], sys.argv[2:]
-gid = "hasstiles_room." + (re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "test")
-args = ["-d", "hasstiles://room/" + gid, "--es", "room", gid, "--es", "name", name, "--esa", "members", ",".join(members)]
-print(" ".join(shlex.quote(x) for x in args))' "$@")"
+    name="$1"
+    shift
+    local slug
+    slug="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/_/g; s/^_+//; s/_+$//')"
+    gid="hasstiles_room.${slug:-test}"
+    members="$(IFS=,; echo "$*")"
   fi
+  local extras="-d $(q "hasstiles://room/$gid") --es room $(q "$gid") --es name $(q "$name")"
+  [ -n "$icon" ] && extras="$extras --es icon $(q "$icon")"
+  extras="$extras --esa members $(q "$members")"
   remote_am "am start -f $SHEET_FLAGS -n $PKG/$UI.GroupControlActivity $extras"
 }
 
@@ -241,10 +271,10 @@ cmd_stop() {
 }
 
 usage() {
-  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
   cat <<EOF
 
-Commands: up [--build] | start | reverse | install [--build] | connect | group <area_id> |
+Commands: serve [options] | up [--build] | start | reverse | install [--build] | connect | group <area_id> |
           group <name> <entity_id>... | entity <entity_id> | ui | tap <text> [nth] | shot [file.png] | stop
 Now: $SERIAL ($AVD), app address $APP_URL -> fake on 127.0.0.1:$HOST_PORT
 EOF
@@ -253,6 +283,7 @@ EOF
 command="${1:-help}"
 [ $# -gt 0 ] && shift
 case "$command" in
+  serve) cmd_serve "$@" ;;
   up) cmd_up "$@" ;;
   start) cmd_start ;;
   reverse) cmd_reverse ;;

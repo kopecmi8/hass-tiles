@@ -1,18 +1,24 @@
 # Fake Home Assistant
 
-A stand-in Home Assistant for trying the app on an emulator. You need no real instance, no token and no installs (Python 3 standard library only). It serves the REST and WebSocket APIs the app uses, with entities from a JSON scenario. It accepts any token and logs every service call as one JSON line.
+This is a stand-in Home Assistant for trying the app on an emulator, so you need neither a real instance nor a token. It is a small Kotlin module, `:fake-ha`, built by the same Gradle build as the app but not part of the app. It serves the REST and WebSocket APIs the app uses, with entities from a JSON scenario. It accepts any token and logs every service call as one JSON line.
 
-- `fake_ha.py` is the server.
-- `scenarios/` holds the entities, areas and devices. `home.json` has every domain the app supports. `minimal.json` has four entities and no areas.
-- `emu.sh` starts an emulator, connects it to the fake, installs the debug build and opens sheets and group panels.
-- `test_fake_ha.py` checks the fake itself: `python3 tools/fake-ha/test_fake_ha.py`.
+The module has two parts:
+
+- **`home/`: the fake home.** It holds the states, areas and devices and decides what service calls do to them. It knows nothing about HTTP, so a demo mode in the app could reuse it later.
+- **`server/`: the API.** It serves that home over Home Assistant's REST and WebSocket APIs, using OkHttp's MockWebServer, the same OkHttp the app uses.
+
+Around them:
+
+- `src/main/resources/scenarios/` holds the built-in scenarios. `home` has every domain the app supports. `minimal` has four entities and no areas.
+- `emu.sh` runs the fake, starts an emulator and connects it to the fake. It also installs the debug build and opens sheets and group panels.
+- `./gradlew :fake-ha:test` checks the fake itself. CI runs it too.
 
 ## Quick start
 
 From the repository root, in one terminal:
 
 ```bash
-python3 tools/fake-ha/fake_ha.py
+tools/fake-ha/emu.sh serve
 ```
 
 In another:
@@ -24,15 +30,19 @@ tools/fake-ha/emu.sh group living_room      # open an area's group panel
 tools/fake-ha/emu.sh entity vacuum.robot    # open one entity's sheet
 ```
 
+`emu.sh serve` builds the fake with Gradle and runs it in the foreground; options go after it (`emu.sh serve --scenario minimal --delay 1`). Without `emu.sh`, run `./gradlew -q :fake-ha:run --args='--port 8765'`. A relative path in `--args` is then read from the repository root.
+
 `emu.sh group` takes an area id from the scenario; `curl -s 127.0.0.1:8765/fake/areas` lists them. For an ad hoc group, give a name and entity ids: `emu.sh group Test light.kitchen cover.garage_door`. Both print the `adb shell am start …` command they run.
 
 To look at and drive the screen, the helper has three more commands:
 
-- `emu.sh ui` lists the texts on screen with their bounds.
+- `emu.sh ui` lists the texts on screen with their positions.
 - `emu.sh tap <text>` taps an element. An exact text or description wins over a substring.
 - `emu.sh shot file.png` saves a screenshot.
 
 When you're done, `emu.sh stop` shuts the emulator down.
+
+`emu.sh` and Gradle need a JDK. When `java` isn't on the PATH and `JAVA_HOME` isn't set, `emu.sh` uses Android Studio's.
 
 ## How the app is pointed at it
 
@@ -45,13 +55,13 @@ The app shows the home address as "Not verified". That's expected: the fake does
 Each call goes to stdout as one line:
 
 ```json
-{"time": "…", "domain": "cover", "service": "close_cover", "entity_ids": ["cover.garage_door"], "data": {}}
+{"time":"…","domain":"cover","service":"close_cover","entity_ids":["cover.garage_door"],"data":{}}
 ```
 
 With `--calls calls.jsonl` the lines are also appended to that file. "Exactly one close" then reads:
 
 ```bash
-test "$(grep -c '"service": "close_cover"' calls.jsonl)" = 1
+test "$(grep -c '"service":"close_cover"' calls.jsonl)" = 1
 ```
 
 The same list is also served over HTTP (no token needed on these `/fake/` paths):
@@ -60,7 +70,7 @@ The same list is also served over HTTP (no token needed on these `/fake/` paths)
 | --- | --- |
 | `GET /fake/calls` | The calls so far, as JSON. |
 | `DELETE /fake/calls` | Forgets the calls so far. |
-| `GET /fake/areas`, `GET /fake/areas/<area_id>` | Areas with their members (own area or the device's; hidden and config/diagnostic entities left out). |
+| `GET /fake/areas`, `GET /fake/areas/<area_id>` | Areas with their members (own area or the device's; hidden and config/diagnostic entities left out). Add `?format=text` for `key=value` lines, which `emu.sh` reads. |
 | `POST /fake/states/<entity_id>` with `{"state": "on", "attributes": {…}}` | Changes an entity as if something outside the app did. Subscribed clients get it live. |
 
 ## What the fake does
@@ -77,13 +87,13 @@ The same list is also served over HTTP (no token needed on these `/fake/` paths)
   - `get_states`, `get_config`, `call_service` and `ping`
 - **State changes:** services change states roughly as Home Assistant would:
   - Covers and valves go through `opening`/`closing` to `open`/`closed` after `--settle` seconds.
-  - Vacuums start cleaning on `start`, `clean_area` and `clean_spot`. `return_to_base` takes them through `returning` to `docked`.
+  - Vacuums start cleaning on `start`, `clean_area` and `clean_spot`. `return_to_base` takes them through `returning` to `docked`. The `status` attribute follows.
   - Locks go through `locking`/`unlocking`.
   - Buttons and scenes take the time of the press as their state.
   - Scripts run for `--settle` seconds.
   - Lights take their brightness and color from the call. Climate, fans, media players and alarms follow their services.
   - An unknown service is logged and changes nothing.
-- **History:** every numeric entity gets a daily wave that ends at its current value. Sensors with a `state_class` also have hourly statistics, which the 7- and 30-day charts use.
+- **History:** every numeric entity gets a daily wave that ends at its current value. Sensors with a `state_class` also have hourly statistics, for up to a year back, which the 7- and 30-day charts use.
 
 Live updates in the app only run while some widget shows entities. Without one, a sheet shows a change (`opening` → `open`) only once it's opened again.
 
@@ -91,9 +101,9 @@ Live updates in the app only run while some widget shows entities. Without one, 
 
 | Option | Default | |
 | --- | --- | --- |
-| `--port` | 8765 | Port to listen on. |
+| `--port` | 8765 (`emu.sh serve`: `FAKE_HA_PORT`) | Port to listen on. |
 | `--bind` | 127.0.0.1 | Address to listen on. |
-| `--scenario` | `scenarios/home.json` | Scenario file. |
+| `--scenario` | `home` | A built-in scenario (`home`, `minimal`) or a JSON file. |
 | `--calls FILE` | | Also append calls to FILE. |
 | `--delay S` | 0 | Each service call takes S seconds, to see the app's busy state. |
 | `--settle S` | 2 | Time from `opening`/`closing`/`returning` to the end state. |
@@ -135,4 +145,4 @@ These environment variables configure the helper:
 
 The emulator runs with `-read-only`: nothing done on it is kept, and several copies of one AVD can run at once. A fresh start therefore needs `connect` again. `emu.sh` only uses `adb -s emulator-<port>`, so it never touches a phone on USB.
 
-To run alongside other people or agents, give each run its own `FAKE_HA_EMU_PORT` (for example 5600, 5610) and `FAKE_HA_PORT` (8765, 8766, …). Start the fake with the same `--port`. The app's address on each emulator stays `http://localhost:8765`.
+To run alongside other people or agents, give each run its own `FAKE_HA_EMU_PORT` (for example 5600, 5610) and `FAKE_HA_PORT` (8765, 8766, …), and start the fake with the same `FAKE_HA_PORT` (`FAKE_HA_PORT=8766 emu.sh serve`). The app's address on each emulator stays `http://localhost:8765`.
