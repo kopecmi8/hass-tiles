@@ -3,9 +3,10 @@ package io.github.kopecmi8.hasstiles.ui
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.ha.Registry
+import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 
-// What a group's tile can show and run, for its settings in the group editor; kept free of Android
-// and Compose so it can be unit tested.
+// What a group's tile, or an item's tap, can show and run, for their settings in the editors; kept
+// free of Android and Compose so it can be unit tested.
 
 /** A reading a group's tile shows, and the sensors that measure it. */
 internal enum class GroupReading(private val deviceClass: String) {
@@ -46,6 +47,13 @@ internal fun readingCandidates(
 /** The scenes and scripts matching [query], those in the group's [area] first. */
 internal fun sceneCandidates(all: List<SearchEntry>, area: String?, registry: Registry, query: String): List<EntityState> =
     nearestFirst(all.filter { it.entity.domain in SCENE_DOMAINS }, emptyList(), area, registry, query)
+
+/**
+ * What tapping an item can run instead of its own entity ([io.github.kopecmi8.hasstiles.data.ActionType.RUN_ENTITY]):
+ * whatever has a quick action, those in the item's [area] first, matching [query].
+ */
+internal fun actionCandidates(all: List<SearchEntry>, area: String?, registry: Registry, query: String): List<EntityState> =
+    nearestFirst(all.filter { EntityPresenter.hasQuickAction(it.entity.entityId) }, emptyList(), area, registry, query)
 
 /** What a group's icon can run: both start with turn_on. */
 internal val SCENE_DOMAINS = setOf("scene", "script")

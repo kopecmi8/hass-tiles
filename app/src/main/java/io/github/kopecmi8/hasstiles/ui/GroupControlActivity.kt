@@ -47,9 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ActionType
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.StateRepository
-import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.HaCommands
@@ -89,8 +90,8 @@ class GroupControlActivity : ComponentActivity() {
         lifecycleScope.launch {
             val saved = WidgetConfigStore.findGroup(this@GroupControlActivity, id)
             val group = saved?.second ?: fromIntent
-            // The sensors the header shows that aren't members.
-            (group.tile.entityIds - members.toSet()).forEach { entityId ->
+            // The sensors the header shows that aren't members, and the entities members' taps run.
+            (group.entityIds - members.toSet()).forEach { entityId ->
                 launch { HaCommands.refresh(applicationContext, entityId) }
             }
             setContent {
@@ -212,18 +213,19 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
         }
         items(group.members, key = { it }) { entityId ->
             val state = states[entityId]
-            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, onOpen = { onOpen(entityId) })
+            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, onOpen = { onOpen(entityId) })
         }
     }
 }
 
 /**
  * One of the group's entities: its icon does the quick action, the row opens its controls, or does
- * the quick action too if the member is set so. Lights and the like have a switch at the end,
- * buttons a press button.
+ * the quick action too if the member is set so; either can run another entity instead, or the row
+ * nothing ([WidgetItem.tapAction], [WidgetItem.iconAction]), whose state is in [states]. Lights
+ * and the like have a switch at the end, buttons a press button.
  */
 @Composable
-private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Unit) {
+private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<String, EntityState>, onOpen: () -> Unit) {
     val context = LocalContext.current
     val entityId = member.entityId
     val p: Presentation = EntityPresenter.present(context, member, state)
@@ -238,6 +240,30 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Uni
             )
         }
     }
+    /** Runs [target]'s quick action, asking first if set so; false if it can't be run now. */
+    fun runEntity(target: String): Boolean {
+        val targetState = states[target]
+        val action = EntityPresenter.quickActionOf(target, targetState) ?: return false
+        confirmations.run(
+            member,
+            Trigger(targetState?.friendlyName ?: target, listOf(target), action.domain, action.service, optimisticState = action.optimisticState),
+        )
+        return true
+    }
+    /** What tapping does as [action] says, or null when it does nothing. */
+    fun onTap(action: ItemAction): (() -> Unit)? = when (action.action) {
+        ActionType.MORE_INFO -> onOpen
+        ActionType.QUICK_ACTION -> if (quick != null) ({ runQuick() }) else onOpen
+        ActionType.RUN_ENTITY -> ({ if (action.target?.let(::runEntity) != true) onOpen() })
+        ActionType.NONE -> null
+    }
+    val onRow = onTap(member.effectiveTapAction)
+    // The icon does the quick action, or what it is set to. One with no quick action opens the
+    // controls, as on the widget: it leaves that to the row when the row opens them too (as before),
+    // and opens them itself when the row runs another entity or does nothing.
+    val onIcon = member.effectiveIconAction.let {
+        if (it.action == ActionType.QUICK_ACTION && quick == null) onOpen.takeUnless { onRow === onOpen } else onTap(it)
+    }
     val name = p.name.replace(Regex("\\s+"), " ")
     // A button's state is when it was last pressed, which the row says nothing about: "Press" is
     // on the button, so the line under the name would only repeat it (or say "Unknown" for one
@@ -245,7 +271,7 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Uni
     val pressable = state != null && state.domain in PRESS_DOMAINS && state.state != "unavailable" && quick != null
     ListItem(
         modifier = Modifier
-            .clickable { if (member.tapMode == TapMode.QUICK && quick != null) runQuick() else onOpen() }
+            .let { m -> if (onRow != null) m.clickable(onClick = onRow) else m }
             .padding(horizontal = 8.dp),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = {
@@ -253,7 +279,7 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, onOpen: () -> Uni
                 Modifier
                     .clip(CircleShape)
                     .let { m ->
-                        if (quick == null) m else m.clickable { runQuick() }
+                        if (onIcon == null) m else m.clickable(onClick = onIcon)
                     },
             ) { TileIcon(p) }
         },
