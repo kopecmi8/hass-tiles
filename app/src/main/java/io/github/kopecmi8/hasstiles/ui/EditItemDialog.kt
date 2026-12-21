@@ -147,15 +147,11 @@ internal fun EditItemDialog(
                     }
                 )
                 val tapFields = @Composable {
-                    Column {
-                        ChoiceField(tapLabel, tapOptions, tapChoice) { choice ->
-                            // Running another entity holds once one is picked.
-                            if (choice == TapChoice.ENTITY && tapTarget == null) picking = ActionSlot.TAP else tapChoice = choice
-                        }
-                        if (tapChoice == TapChoice.ENTITY) {
-                            Linked { EntityField(stringResource(R.string.item_pick_entity), entityName(tapTarget, states)) { picking = ActionSlot.TAP } }
-                        }
-                    }
+                    ActionField(
+                        tapLabel, tapOptions, tapChoice, TapChoice.ENTITY, tapTarget?.let { entityName(it, states) },
+                        onSelect = { tapChoice = it },
+                        onPickEntity = { picking = ActionSlot.TAP },
+                    )
                 }
                 val hasIconTap = item.style == ItemStyle.TILE
                 val iconTapFields = @Composable {
@@ -164,14 +160,11 @@ internal fun EditItemDialog(
                         IconChoice.CONTROLS to stringResource(R.string.item_tap_controls),
                         IconChoice.ENTITY to stringResource(R.string.item_tap_entity),
                     )
-                    Column {
-                        ChoiceField(stringResource(R.string.item_icon_tap), iconOptions, iconChoice) { choice ->
-                            if (choice == IconChoice.ENTITY && iconTarget == null) picking = ActionSlot.ICON else iconChoice = choice
-                        }
-                        if (iconChoice == IconChoice.ENTITY) {
-                            Linked { EntityField(stringResource(R.string.item_pick_entity), entityName(iconTarget, states)) { picking = ActionSlot.ICON } }
-                        }
-                    }
+                    ActionField(
+                        stringResource(R.string.item_icon_tap), iconOptions, iconChoice, IconChoice.ENTITY, iconTarget?.let { entityName(it, states) },
+                        onSelect = { iconChoice = it },
+                        onPickEntity = { picking = ActionSlot.ICON },
+                    )
                 }
 
                 // Sections: how it looks, what tapping it does (and whether that asks first), its place in the group.
@@ -272,9 +265,31 @@ private fun Linked(content: @Composable () -> Unit) {
     }
 }
 
-/** The entity an action runs, by name; empty until one is picked. */
-private fun entityName(target: String?, states: Map<String, EntityState>): String =
-    target?.let { states[it]?.friendlyName ?: it }.orEmpty()
+/** The entity an action runs, by name. */
+private fun entityName(target: String, states: Map<String, EntityState>): String = states[target]?.friendlyName ?: target
+
+/**
+ * What a tap does, one of [options] picked from a drop-down; when it is [runs], running another
+ * entity, that entity ([target], by name) shows in a field linked to it, which picks another
+ * ([onPickEntity]). Picking [runs] with no entity yet picks one first: the choice holds once one is.
+ */
+@Composable
+internal fun <T> ActionField(
+    label: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    runs: T,
+    target: String?,
+    onSelect: (T) -> Unit,
+    onPickEntity: () -> Unit,
+) {
+    Column {
+        ChoiceField(label, options, selected) { choice -> if (choice == runs && target == null) onPickEntity() else onSelect(choice) }
+        if (selected == runs) {
+            Linked { EntityField(stringResource(R.string.item_pick_entity), target.orEmpty(), onPickEntity) }
+        }
+    }
+}
 
 /** One of [options] (a value and its label), picked from a menu under a field showing the one [selected]. */
 @OptIn(ExperimentalMaterial3Api::class)
