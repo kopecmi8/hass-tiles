@@ -1,3 +1,2 @@
-• Klepnutí může spustit jinou entitu: senzor garážových vrat ukazuje, jestli jsou otevřená, a klepnutí na dlaždici nebo její ikonu zmáčkne tlačítko nebo spustí skript, který je otevře. Potvrzení před spuštěním funguje i tady.
-• Klepnutí na dlaždici také nemusí dělat nic.
-• Totéž jde nastavit i pro entity v panelu skupiny.
+• Klepnutí může spustit jinou entitu: senzor garážových vrat ukazuje, jestli jsou otevřená, a klepnutí na dlaždici nebo ikonu stiskne tlačítko nebo spustí skript, který je otevře. Funguje i pro entity v panelu skupiny. Klepnutí také může nedělat nic.
+• Přehlednější nastavení entity: sekce Vzhled a Akce, s rozbalovacími výběry místo dlouhých seznamů.

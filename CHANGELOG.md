@@ -3,6 +3,7 @@
 ## v0.5.0
 
 - **A tap can run another entity.** What a tile shows and what tapping it does can now differ: a garage door's sensor shows whether the door is open, and tapping the tile, or its icon, presses the button or runs the script that opens it. Pick any script, button, scene, switch or other entity with a one-tap action in the entity's settings; asking before triggering works for it too. Tapping a tile can also do nothing. The same works for the entities in a group's panel: their row and icon.
+- **Clearer entity settings.** An entity's settings are split into **Look** (name, icon) and **Actions** (what tapping the tile and its icon does, and asking first), with drop-downs instead of long lists of options. The entity a tap runs is picked right under the choice it belongs to.
 
 ## v0.4.0
 
