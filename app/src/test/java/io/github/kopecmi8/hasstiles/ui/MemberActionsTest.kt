@@ -103,12 +103,31 @@ class MemberActionsTest {
         // The row isn't clickable: only the icon is, in the row.
         assertEquals(0, compose.onAllNodes(hasClickAction() and hasText("Door")).fetchSemanticsNodes().size)
 
-        // The icon: the one thing to tap with neither text nor a description.
-        compose.onNode(hasClickAction() and lacks(SemanticsProperties.Text) and lacks(SemanticsProperties.ContentDescription)).performClick()
+        compose.onNode(icon()).performClick()
 
         await { exists(hasContentDescription(app.getString(R.string.back))) }
         assertEquals(emptyList<Trigger>(), sent.toList())
     }
+
+    @Test
+    fun `a row that runs another entity leaves its icon to open the controls`() {
+        open(MemberSettings(name = "Door", tapAction = ItemAction.entity(BUTTON)))
+
+        compose.onNode(icon()).performClick()
+
+        await { exists(hasContentDescription(app.getString(R.string.back))) }
+        assertEquals(emptyList<Trigger>(), sent.toList())
+    }
+
+    @Test
+    fun `a row that opens the controls keeps its icon part of the row, as before`() {
+        open(MemberSettings(name = "Door"))
+
+        assertEquals(0, compose.onAllNodes(icon()).fetchSemanticsNodes().size)
+    }
+
+    /** The icon, when it has an action of its own: the one thing to tap with neither text nor a description. */
+    private fun icon() = hasClickAction() and lacks(SemanticsProperties.Text) and lacks(SemanticsProperties.ContentDescription)
 
     private fun lacks(key: SemanticsPropertyKey<*>) = SemanticsMatcher.keyNotDefined(key)
 
