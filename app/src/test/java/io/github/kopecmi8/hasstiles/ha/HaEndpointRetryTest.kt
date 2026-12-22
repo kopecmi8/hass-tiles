@@ -60,6 +60,13 @@ class HaEndpointRetryTest {
     }
 
     @Test
+    fun `a service call the address redirected goes to the next address`() {
+        val run = Run(listOf(HaException.Redirected("http://home", "https://home")), idempotent = false)
+        assertEquals("ok from https://remote", run.go().getOrThrow())
+        assertEquals(1, run.invalidated)
+    }
+
+    @Test
     fun `a read that timed out is tried once more`() {
         val run = Run(listOf(SocketTimeoutException("timeout")), idempotent = true)
         assertEquals("ok from https://remote", run.go().getOrThrow())

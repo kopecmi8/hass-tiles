@@ -105,6 +105,11 @@ object HaEndpoint {
         activeFor = null
     }
 
+    /** An address that answered the probe redirected a later request elsewhere. */
+    fun reportRedirect(e: HaException.Redirected) {
+        _redirected.value = e
+    }
+
     /** New settings were saved: what was found out about the old addresses no longer counts. */
     fun settingsSaved() {
         invalidate()
@@ -152,7 +157,12 @@ object HaEndpoint {
         server: ServerSettings,
         idempotent: Boolean = true,
         block: suspend (baseUrl: String) -> T,
-    ): T = callWith({ resolve(server) }, ::invalidate, idempotent, block)
+    ): T = try {
+        callWith({ resolve(server) }, ::invalidate, idempotent, block)
+    } catch (e: HaException.Redirected) {
+        reportRedirect(e)
+        throw e
+    }
 
     /** [call] with the address lookup passed in, so it can be unit tested. */
     internal suspend fun <T> callWith(
@@ -164,9 +174,9 @@ object HaEndpoint {
         val base = resolve()
         return try {
             block(base)
-        } catch (e: HaException) {
-            throw e
         } catch (e: IOException) {
+            // Home Assistant answered: the address is right. A redirect says it no longer is.
+            if (e is HaException && e !is HaException.Redirected) throw e
             invalidate()
             if (!mayRetry(e, idempotent)) throw e
             block(resolve())
@@ -177,9 +187,10 @@ object HaEndpoint {
      * Whether a failed request may be sent again. Reads may always; a service call only when the
      * connection never got as far as sending it (refused, no route, unknown host). OkHttp attaches
      * the failures of its own earlier attempts as suppressed: those have to be connection
-     * failures too, or the call may have gone out before.
+     * failures too, or the call may have gone out before. A redirected request was not carried out.
      */
     internal fun mayRetry(e: IOException, idempotent: Boolean): Boolean = when {
+        e is HaException.Redirected -> true
         e is HaException -> false
         idempotent -> true
         else -> neverConnected(e) && e.suppressed.all(::neverConnected)

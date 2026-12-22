@@ -4,6 +4,7 @@ import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.string
+import io.github.kopecmi8.hasstiles.data.webSocketUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -16,6 +17,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.TimeUnit
@@ -36,17 +39,32 @@ object HaHttp {
      * OkHttp follows a redirect to another host, port or scheme without the Authorization header.
      * Home Assistant there would answer 401 and count a failed login, which looks just like a
      * rejected token. So such a redirect is an error of its own; one within the same address is
-     * followed as usual. (OkHttp doesn't run network interceptors for WebSockets; the address is
-     * probed over REST before one is opened.)
+     * followed as usual. WebSockets skip network interceptors; [openWebSocket] covers them.
      */
     private fun refuseRedirectElsewhere(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
-        val from = chain.request().url
-        val to = response.takeIf { it.isRedirect }?.header("Location")?.let(from::resolve) ?: return response
-        if (from.scheme == to.scheme && from.host == to.host && from.port == to.port) return response
+        val redirected = redirectElsewhere(response) ?: return response
         response.close()
-        throw HaException.Redirected(from.origin(), to.origin())
+        throw redirected
     }
+
+    /** Where [response] redirects, if that is another host, port or scheme. */
+    fun redirectElsewhere(response: Response): HaException.Redirected? {
+        val from = response.request.url
+        val to = response.takeIf { it.isRedirect }?.header("Location")?.let(from::resolve) ?: return null
+        if (from.scheme == to.scheme && from.host == to.host && from.port == to.port) return null
+        return HaException.Redirected(from.origin(), to.origin())
+    }
+
+    /**
+     * Follows no redirect at all: whoever answers a WebSocket asks for the token, and would get it
+     * on another host too.
+     */
+    private val webSocketClient: OkHttpClient by lazy { client.newBuilder().followRedirects(false).build() }
+
+    /** Opens Home Assistant's WebSocket at [baseUrl]; the token goes there in a message. */
+    fun openWebSocket(baseUrl: String, listener: WebSocketListener): WebSocket =
+        webSocketClient.newWebSocket(Request.Builder().url(webSocketUrl(baseUrl)).build(), listener)
 
     /** Without the path and query, which may hold something private and don't belong in an address. */
     private fun HttpUrl.origin(): String =

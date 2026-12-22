@@ -5,6 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,7 +21,9 @@ import org.robolectric.annotation.Config
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
@@ -28,8 +33,11 @@ import kotlin.concurrent.thread
 class HaRedirectTest {
 
     /** Redirects paths in [redirects] to the given Location; elsewhere answers 200, or 401 without a token. */
-    private class Server(private val redirects: Map<String, String> = emptyMap()) {
+    private class Server(redirects: Map<String, String> = emptyMap()) {
         private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        /** Can be changed later, like a proxy's configuration. */
+        @Volatile
+        var redirects = redirects
         val requests = CopyOnWriteArrayList<String>()
         val connections = AtomicInteger()
         val url get() = "http://127.0.0.1:${socket.localPort}"
@@ -145,6 +153,43 @@ class HaRedirectTest {
         // The other address works: nothing to report.
         assertEquals(target.url, runBlocking { HaEndpoint.resolve(settings.copy(remoteUrl = target.url)) })
         assertNull(HaEndpoint.redirected.value)
+    }
+
+    @Test
+    fun `an address in use that starts to redirect gives way to the other one, or is reported`() {
+        HaEndpoint.init(ApplicationProvider.getApplicationContext())
+        val target = server()
+        val old = server()
+        val other = server()
+        val settings = ServerSettings(homeUrl = old.url, remoteUrl = other.url, token = "t")
+        runBlocking { HaRestClient(settings).check() }
+        val inUse = if (HaEndpoint.active.value?.url == old.url) old else other
+        val spare = if (inUse === old) other else old
+
+        inUse.redirects = mapOf("/api/" to "${target.url}/api/", "/api/config" to "${target.url}/api/config")
+        assertEquals("Home", runBlocking { HaRestClient(settings).check() })
+        assertEquals(spare.url, HaEndpoint.active.value?.url)
+        assertNull(HaEndpoint.redirected.value)
+
+        spare.redirects = inUse.redirects
+        redirectOf { HaRestClient(settings).check() }
+        assertEquals(target.url, HaEndpoint.redirected.value?.to)
+        assertTrue(target.requests.isEmpty())
+    }
+
+    @Test
+    fun `a WebSocket is not redirected to another address, which would ask for the token`() {
+        val target = server()
+        val old = server(mapOf("/api/websocket" to "${target.url}/api/websocket"))
+        val failure = CompletableFuture<Response?>()
+        HaHttp.openWebSocket(old.url, object : WebSocketListener() {
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                failure.complete(response)
+            }
+        })
+        val response = failure.get(10, TimeUnit.SECONDS)
+        assertEquals(target.url, response?.let(HaHttp::redirectElsewhere)?.to)
+        assertTrue(target.requests.isEmpty())
     }
 
     @Test

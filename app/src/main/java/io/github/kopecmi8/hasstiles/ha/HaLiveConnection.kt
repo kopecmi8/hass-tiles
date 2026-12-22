@@ -6,7 +6,6 @@ import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.string
-import io.github.kopecmi8.hasstiles.data.webSocketUrl
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -22,7 +21,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -132,6 +130,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = finish()
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Log.i(TAG, "WebSocket failure: ${t.message}")
+                response?.let(HaHttp::redirectElsewhere)?.let(HaEndpoint::reportRedirect)
                 if (TokenRules.isRejectedHandshake(response?.code)) authFailed = true
                 finish()
             }
@@ -147,7 +146,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
             }
         }
 
-        val ws = HaHttp.client.newWebSocket(Request.Builder().url(webSocketUrl(baseUrl)).build(), listener)
+        val ws = HaHttp.openWebSocket(baseUrl, listener)
         socket = ws
         return try {
             done.await()
