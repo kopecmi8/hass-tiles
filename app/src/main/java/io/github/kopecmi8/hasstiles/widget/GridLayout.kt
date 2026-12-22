@@ -15,6 +15,10 @@ internal data class GridLayout(
 
 internal val TILE_GAP = 8.dp
 
+// R.dimen.widget_chip_radius is half of CHIP_HEIGHT: keep them in step.
+internal val CHIP_HEIGHT = 34.dp
+internal val CHIP_GAP = 6.dp
+
 /**
  * Two columns start at 2 × 130 + 8 = 268dp for the grid (288dp for the widget). A full-width
  * widget on a 360dp phone, such as a Huawei P30 lite, is about 300–330dp wide, which is too
@@ -25,7 +29,7 @@ internal val ROOMY_TILE_WIDTH = 150.dp
 private val MIN_TILE_HEIGHT = 56.dp
 private val VERTICAL_FROM = 104.dp
 
-/** A Glance Column holds at most 10 children; more rows than that always scroll. */
+/** A Glance Column holds at most 10 children; more rows, or lines of chips, than that always scroll. */
 private const val MAX_FIXED_ROWS = 10
 
 /**
@@ -50,4 +54,21 @@ internal fun gridLayout(count: Int, width: Dp, height: Dp): GridLayout {
         fits = fits,
         narrow = tileWidth < ROOMY_TILE_WIDTH,
     )
+}
+
+/** The height of [lines] lines of chips with the gaps between them. */
+internal fun chipLinesHeight(lines: Int): Dp =
+    if (lines == 0) 0.dp else CHIP_HEIGHT * lines + CHIP_GAP * (lines - 1)
+
+/**
+ * Whether [lines] lines of chips stay in place above [tiles] tiles: they do while at least one row
+ * of tiles fits below them. Otherwise the chips scroll together with the tiles, so that none is
+ * left out and they don't push the tiles out of the widget.
+ *
+ * [height] is the room for chips and tiles, without the widget's padding and title.
+ */
+internal fun chipsStayInPlace(lines: Int, tiles: Int, height: Dp): Boolean {
+    if (lines == 0) return true
+    val below = if (tiles > 0) TILE_GAP + MIN_TILE_HEIGHT else 0.dp
+    return lines <= MAX_FIXED_ROWS && chipLinesHeight(lines) + below <= height
 }

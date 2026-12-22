@@ -70,4 +70,38 @@ class GridLayoutTest {
         val tall = gridLayout(2, 300.dp, 170.dp)
         assertTrue(tall.vertical)
     }
+
+    @Test
+    fun `chips stay in place while a row of tiles fits below them`() {
+        // Three lines take 114dp, the gap 8dp and a row of tiles 56dp.
+        assertTrue(chipsStayInPlace(lines = 3, tiles = 4, height = 178.dp))
+        assertFalse(chipsStayInPlace(lines = 3, tiles = 4, height = 177.dp))
+        assertFalse(chipsStayInPlace(lines = 4, tiles = 4, height = 178.dp))
+        // A taller widget has room for more than three lines.
+        assertTrue(chipsStayInPlace(lines = 5, tiles = 4, height = 380.dp))
+    }
+
+    @Test
+    fun `chips without tiles scroll only when they don't fit`() {
+        assertTrue(chipsStayInPlace(lines = 4, tiles = 0, height = 154.dp))
+        assertFalse(chipsStayInPlace(lines = 5, tiles = 0, height = 154.dp))
+    }
+
+    @Test
+    fun `more lines than a Glance column can hold always scroll`() {
+        assertTrue(chipsStayInPlace(lines = 10, tiles = 0, height = 1000.dp))
+        assertFalse(chipsStayInPlace(lines = 11, tiles = 0, height = 1000.dp))
+    }
+
+    @Test
+    fun `tiles without chips are laid out by the grid alone`() {
+        assertTrue(chipsStayInPlace(lines = 0, tiles = 4, height = 20.dp))
+    }
+
+    @Test
+    fun `tiles that scroll with the chips keep a comfortable height`() {
+        val layout = gridLayout(1, 300.dp, 0.dp)
+        assertFalse(layout.fits)
+        assertEquals(56.dp, layout.tileHeight)
+    }
 }
