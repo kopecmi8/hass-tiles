@@ -48,6 +48,11 @@ object HaEndpoint {
     /** The address in use, or null before the first connection and after a network change. */
     val active: StateFlow<Active?> = _active.asStateFlow()
 
+    private val _redirected = MutableStateFlow<HaException.Redirected?>(null)
+
+    /** Set while no address works and one of them redirects elsewhere, so the app can say so. */
+    val redirected: StateFlow<HaException.Redirected?> = _redirected.asStateFlow()
+
     private val _networkChanges = MutableStateFlow(0)
 
     /** Goes up whenever the phone switches networks, so open connections choose again. */
@@ -88,6 +93,9 @@ object HaEndpoint {
     private fun networkChanged() {
         _active.value = null
         activeFor = null
+        _redirected.value = null
+        // Before anybody is told to connect again.
+        HaHttp.dropIdleConnections()
         _networkChanges.update { it + 1 }
     }
 
@@ -97,28 +105,46 @@ object HaEndpoint {
         activeFor = null
     }
 
+    /** An address that answered the probe redirected a later request elsewhere. */
+    fun reportRedirect(e: HaException.Redirected) {
+        _redirected.value = e
+    }
+
+    /** New settings were saved: what was found out about the old addresses no longer counts. */
+    fun settingsSaved() {
+        invalidate()
+        _redirected.value = null
+    }
+
     /** The address to use now; probes the candidates when none is known yet. */
     suspend fun resolve(server: ServerSettings): String = mutex.withLock {
         // Another request probed while this one waited for the lock, and HA rejected the token.
         if (TokenRejection.isKnownRejected(server.token)) throw HaException.Unauthorized()
         _active.value?.takeIf { activeFor == server }?.let { return it.url }
         var lastError: IOException? = null
+        var redirected: HaException.Redirected? = null
         for (candidate in candidates(server)) {
             try {
                 probe(candidate.url, server.token)
                 _active.value = candidate
                 activeFor = server
+                _redirected.value = null
                 return candidate.url
             } catch (e: HaException.Unauthorized) {
                 // Home Assistant is there and rejected the token: another address would only be
                 // one more failed login.
+                _redirected.value = null
                 TokenRejection.record(server)
                 throw e
+            } catch (e: HaException.Redirected) {
+                redirected = e
             } catch (e: IOException) {
                 lastError = e
             }
         }
-        throw lastError ?: IOException("No Home Assistant address set")
+        _redirected.value = redirected
+        // Says more than the other address not answering, which is normal away from home.
+        throw redirected ?: lastError ?: IOException("No Home Assistant address set")
     }
 
     /**
@@ -131,7 +157,12 @@ object HaEndpoint {
         server: ServerSettings,
         idempotent: Boolean = true,
         block: suspend (baseUrl: String) -> T,
-    ): T = callWith({ resolve(server) }, ::invalidate, idempotent, block)
+    ): T = try {
+        callWith({ resolve(server) }, ::invalidate, idempotent, block)
+    } catch (e: HaException.Redirected) {
+        reportRedirect(e)
+        throw e
+    }
 
     /** [call] with the address lookup passed in, so it can be unit tested. */
     internal suspend fun <T> callWith(
@@ -143,9 +174,9 @@ object HaEndpoint {
         val base = resolve()
         return try {
             block(base)
-        } catch (e: HaException) {
-            throw e
         } catch (e: IOException) {
+            // Home Assistant answered: the address is right. A redirect says it no longer is.
+            if (e is HaException && e !is HaException.Redirected) throw e
             invalidate()
             if (!mayRetry(e, idempotent)) throw e
             block(resolve())
@@ -156,9 +187,10 @@ object HaEndpoint {
      * Whether a failed request may be sent again. Reads may always; a service call only when the
      * connection never got as far as sending it (refused, no route, unknown host). OkHttp attaches
      * the failures of its own earlier attempts as suppressed: those have to be connection
-     * failures too, or the call may have gone out before.
+     * failures too, or the call may have gone out before. A redirected request was not carried out.
      */
     internal fun mayRetry(e: IOException, idempotent: Boolean): Boolean = when {
+        e is HaException.Redirected -> true
         e is HaException -> false
         idempotent -> true
         else -> neverConnected(e) && e.suppressed.all(::neverConnected)

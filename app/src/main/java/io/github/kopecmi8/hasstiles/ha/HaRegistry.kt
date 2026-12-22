@@ -4,7 +4,6 @@ import android.util.Log
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.string
-import io.github.kopecmi8.hasstiles.data.webSocketUrl
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
@@ -16,7 +15,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -156,7 +154,7 @@ object HaRegistry {
                 done.complete(false)
             }
         }
-        val socket = HaHttp.client.newWebSocket(Request.Builder().url(webSocketUrl(baseUrl)).build(), listener)
+        val socket = HaHttp.openWebSocket(baseUrl, listener)
         try {
             done.await()
             synchronized(results) { commands.indices.map { results[it + 1] } }

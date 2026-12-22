@@ -227,13 +227,16 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                             }
                             val server = unchecked.copy(homeUuid = homeUuid)
                             Settings.saveServer(context, server)
-                            HaEndpoint.invalidate()
+                            HaEndpoint.settingsSaved()
+                            fun redirectNote(kind: HaEndpoint.Kind) =
+                                (results[kind]?.exceptionOrNull() as? HaException.Redirected)
+                                    ?.let { resources.getString(R.string.server_saved_redirected, it.from, it.to) }
                             val homeNote = when {
                                 keepVerifiedHome && instance != null && !usesKeptToken ->
                                     resources.getString(R.string.server_home_other_instance)
                                 keepVerifiedHome -> resources.getString(R.string.server_home_unreachable)
                                 homeTarget == null -> resources.getString(R.string.server_home_not_found)
-                                !homeWorks -> resources.getString(R.string.server_home_unreachable)
+                                !homeWorks -> redirectNote(HaEndpoint.Kind.HOME) ?: resources.getString(R.string.server_home_unreachable)
                                 else -> null
                             }
                             val httpNote = when {
@@ -242,13 +245,15 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                                 else -> resources.getString(R.string.server_home_http_internet, server.homeUrl)
                             }
                             val remoteNote = if (results[HaEndpoint.Kind.REMOTE]?.isFailure == true) {
-                                resources.getString(R.string.server_remote_unreachable)
+                                redirectNote(HaEndpoint.Kind.REMOTE) ?: resources.getString(R.string.server_remote_unreachable)
                             } else {
                                 null
                             }
                             onSaved(server, listOfNotNull(homeNote, httpNote, remoteNote).joinToString(" ").ifEmpty { null })
                         } catch (e: HaException.Unauthorized) {
                             error = resources.getString(R.string.error_unauthorized)
+                        } catch (e: HaException.Redirected) {
+                            error = resources.getString(R.string.error_redirected, e.from, e.to)
                         } catch (e: HaException.Http) {
                             error = resources.getString(R.string.error_http, e.code)
                         } catch (e: Exception) {

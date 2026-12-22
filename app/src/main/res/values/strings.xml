@@ -17,6 +17,7 @@
     <string name="error_token_missing">Paste a long-lived access token.</string>
     <string name="error_unauthorized">Home Assistant rejected the token. Check it and try again.</string>
     <string name="error_http">Home Assistant answered with error %1$d.</string>
+    <string name="error_redirected">The address %1$s redirects to %2$s, and the app doesn\'t send the token there. If that is your Home Assistant, enter it as the address.</string>
     <string name="error_network">Couldn\'t reach Home Assistant (%1$s).</string>
 
     <string name="configure_title">Widget</string>
@@ -144,6 +145,7 @@
     <string name="server_urls_help">Both are optional. At home the app finds Home Assistant on your network by itself and talks only to that instance; enter a home address only if that fails. Elsewhere it uses the away address, e.g. Nabu Casa or your own domain.</string>
     <string name="server_token_keep">Leave empty to keep the current token</string>
     <string name="server_home_unreachable">Saved. The home address isn\'t answering right now, which is fine if you\'re away from home.</string>
+    <string name="server_saved_redirected">Saved, but the address %1$s redirects to %2$s, and the app doesn\'t send the token there. If that is your Home Assistant, enter it as the address.</string>
     <string name="server_remote_unreachable">Saved, but the address away from home isn\'t answering right now. Please check it.</string>
     <string name="server_home_label">Home: %1$s</string>
     <string name="server_remote_label">Away: %1$s</string>
@@ -218,6 +220,7 @@
     <string name="widget_token_rejected">Token invalid or revoked</string>
     <string name="widget_token_rejected_action">Tap to enter a new one</string>
     <string name="toast_token_rejected">Home Assistant rejected the token. Open Hass Tiles and enter a new one.</string>
+    <string name="toast_redirected">Your Home Assistant address redirects elsewhere. Open Hass Tiles to see where.</string>
     <string name="token_rejected_title">Home Assistant rejected the token</string>
     <string name="token_rejected_text">If this happens only away from home, the token\'s user probably has “Local access only” turned on in Home Assistant (Settings → People): turn it off, then tap Try again. Otherwise the token was probably deleted or revoked: create a new one (your profile → Security → Long-lived access tokens) and paste it here. Until then the app sends nothing to Home Assistant, so repeated failed logins don\'t get the phone\'s IP address banned.</string>
     <string name="token_rejected_new">Enter a new token</string>
