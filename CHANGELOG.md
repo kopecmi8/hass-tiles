@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.1
+
+- **"Token rejected" only away from home, explained.** When a widget works at home but not elsewhere, the usual cause is the token's user having **Local access only** turned on in Home Assistant. The app now says so, and the server form and the README warn about it where they recommend a separate user.
+- **An address that redirects is named as the problem.** If your Home Assistant address leads to another one (another host or port, or from `http` to `https`), the app used to say the token was rejected or show an error number. It now says where the address leads, and never sends the token there.
+- Switching between Wi-Fi and mobile data starts with fresh connections, so nothing keeps going over the previous network.
+
 ## v0.5.0
 
 - **A tap can run another entity.** What a tile shows and what tapping it does can now differ: a garage door's sensor shows whether the door is open, and tapping the tile, or its icon, presses the button or runs the script that opens it. Pick any script, button, scene, switch or other entity with a one-tap action in the entity's settings; asking before triggering works for it too. Tapping a tile can also do nothing. The same works for the entities in a group's panel: their row and icon.

@@ -1,0 +1,3 @@
+• Token odmítnutý jen mimo domov? Aplikace teď řekne nejčastější příčinu: uživatel tokenu má v Home Assistantu zapnutý „Jen místní přístup“.
+• Když adresa Home Assistantu přesměrovává jinam, aplikace ukáže kam, místo aby vinila token, a token tam nikdy nepošle.
+• Po přepnutí mezi Wi-Fi a mobilními daty se aplikace vždy připojí znovu.

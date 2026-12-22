@@ -1,0 +1,3 @@
+• Token rejected only away from home? The app now names the usual cause: "Local access only" turned on for the token's user in Home Assistant.
+• If your Home Assistant address redirects elsewhere, the app says where instead of blaming the token, and never sends the token there.
+• Fresh connections after switching between Wi-Fi and mobile data.
