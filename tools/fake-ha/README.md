@@ -11,6 +11,7 @@ Around them:
 
 - `src/main/resources/scenarios/` holds the built-in scenarios. `home` has every domain the app supports. `minimal` has four entities and no areas.
 - `emu.sh` runs the fake, starts an emulator and connects it to the fake. It also installs the debug build and opens sheets and group panels.
+- `release-check.py` checks a release build as an update of the last release; see [releasing.md](../../docs/releasing.md#the-release-check).
 - `./gradlew :fake-ha:test` checks the fake itself. CI runs it too.
 
 ## Quick start
@@ -142,7 +143,21 @@ These environment variables configure the helper:
 | `FAKE_HA_EMU_PORT` | 5600 | Console port. The serial is `emulator-<port>`. |
 | `FAKE_HA_PORT` | 8765 | Port of the fake on this computer. |
 | `FAKE_HA_HEADLESS` | 0 | Set to `1` to start without a window. |
+| `FAKE_HA_PKG` | the debug build | The app `connect` sets up. |
 
 The emulator runs with `-read-only`: nothing done on it is kept, and several copies of one AVD can run at once. A fresh start therefore needs `connect` again. `emu.sh` only uses `adb -s emulator-<port>`, so it never touches a phone on USB.
 
 To run alongside other people or agents, give each run its own `FAKE_HA_EMU_PORT` (for example 5600, 5610) and `FAKE_HA_PORT` (8765, 8766, …), and start the fake with the same `FAKE_HA_PORT` (`FAKE_HA_PORT=8766 emu.sh serve`). The app's address on each emulator stays `http://localhost:8765`.
+
+## Checking a release build here
+
+With the emulator running in English and the fake built:
+
+```bash
+./gradlew :app:assembleRelease :fake-ha:installDist
+gh release download --pattern '*.apk' --dir /tmp/last
+tools/fake-ha/emu.sh start
+tools/fake-ha/release-check.py --resign --old /tmp/last/*.apk --new app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+It starts the fake itself, so stop `emu.sh serve` first, and it removes the release build from the emulator before it begins.

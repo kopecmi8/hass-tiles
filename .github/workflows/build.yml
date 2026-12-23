@@ -41,25 +41,46 @@ jobs:
       - name: Lint, unit tests and debug APK
         run: ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :fake-ha:test
 
+      # The build users get is shrunk by R8 and can fail, or break, where the debug one works. Unsigned:
+      # this job has no key. The release check below tries it.
+      - name: Release APK, unsigned
+        run: ./gradlew --no-daemon :app:assembleRelease :fake-ha:installDist
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hass-tiles-debug
           path: app/build/outputs/apk/debug/*.apk
 
-  # On a version tag (v0.1.0, ...): a signed release APK with build provenance, attached to a
-  # GitHub release. Only this job sees the signing secrets, and it starts without a Gradle cache, so
-  # nothing an earlier build left behind runs next to the key.
-  release:
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+
+      # Packed, as artifacts don't keep files executable.
+      - name: Pack the fake Home Assistant
+        run: tar -czf fake-ha.tar.gz -C tools/fake-ha/build install
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fake-ha
+          path: fake-ha.tar.gz
+
+  # On a version tag (v0.1.0, ...): a signed release APK and Play bundle with build provenance. Only
+  # this job sees the signing secrets, and it starts without a Gradle cache, so nothing an earlier
+  # build left behind runs next to the key. It publishes nothing: that waits for the release check.
+  sign:
     name: Signed release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     environment: release
     permissions:
-      contents: write          # create the GitHub release
+      contents: read
       id-token: write          # get a Sigstore certificate to sign the provenance
       attestations: write      # store the provenance with the repository
       artifact-metadata: write # record the attested files
+    outputs:
+      bundle: ${{ steps.bundle.outputs.built }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,20 +110,15 @@ jobs:
         with:
           subject-path: hass-tiles-${{ github.ref_name }}.apk
 
-      - name: Publish GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          # Notes: this version's section of CHANGELOG.md, from its heading to the next one.
-          awk -v tag="## ${GITHUB_REF_NAME}" '$0 == tag {found=1; next} /^## / {found=0} found' CHANGELOG.md > notes.md
-          if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
-          gh release create "$GITHUB_REF_NAME" "hass-tiles-${GITHUB_REF_NAME}.apk" --verify-tag --title "$GITHUB_REF_NAME" "${notes[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-signed
+          path: hass-tiles-${{ github.ref_name }}.apk
 
       # Google Play: an App Bundle signed with the upload key (Play re-signs it with the app signing
       # key). Skipped until the UPLOAD_* secrets exist. Kept as a workflow artifact and uploaded to Play
-      # below, never put on the GitHub release, so Obtainium and other APK sources only see the APK.
-      # Runs after the GitHub release, so a Play problem never holds up the APK.
+      # by the publish job, never put on the GitHub release, so Obtainium and other APK sources only
+      # see the APK.
       - name: Build Play bundle
         id: bundle
         env:
@@ -133,6 +149,111 @@ jobs:
           name: hass-tiles-${{ github.ref_name }}-play-bundle
           path: hass-tiles-${{ github.ref_name }}.aab
 
+  # The release build, installed over the last release on an emulator with a widget on its home screen
+  # (tools/fake-ha/release-check.py). On a tag it is the signed APK, and nothing is published unless
+  # it passes. On a pull request it is the unsigned one, signed with a throwaway key, so a problem
+  # shows before there is a tag. No secrets here.
+  release-check:
+    name: Release check on an emulator
+    needs: [build, sign]
+    # The sign job is skipped on a pull request, which by default would skip this one too.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.sign.result == 'success' || github.event_name == 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ github.event_name == 'pull_request' && 'release-unsigned' || 'release-signed' }}
+          path: new
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fake-ha
+
+      - name: Last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download --pattern '*.apk' --dir old
+
+      - name: Emulator
+        env:
+          IMAGE: system-images;android-36;default;x86_64
+          FAKE_HA_AVD: release-check
+          FAKE_HA_HEADLESS: "1"
+        run: |
+          # Lets the emulator use the runner's hardware acceleration.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd" # avdmanager and the emulator look in different places
+          mkdir -p "$ANDROID_AVD_HOME"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          "$tools/avdmanager" create avd --name "$FAKE_HA_AVD" --package "$IMAGE" --device pixel_6
+          tools/fake-ha/emu.sh start
+
+      - name: Update the last release and try it
+        env:
+          RESIGN: ${{ github.event_name == 'pull_request' && '--resign' || '' }}
+        run: |
+          mkdir -p tools/fake-ha/build
+          tar -xzf fake-ha.tar.gz -C tools/fake-ha/build
+          # shellcheck disable=SC2086 # RESIGN is one option or nothing
+          tools/fake-ha/release-check.py --old old/*.apk --new new/*.apk --out release-check $RESIGN
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: release-check-logs
+          path: release-check
+
+  # What the check tried: the APK on a GitHub release, then the bundle to Google Play. A Play problem
+  # never holds up the APK.
+  publish:
+    name: Publish the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [sign, release-check]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # sign in to Google Cloud
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-signed
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Notes: this version's section of CHANGELOG.md, from its heading to the next one.
+          awk -v tag="## ${GITHUB_REF_NAME}" '$0 == tag {found=1; next} /^## / {found=0} found' CHANGELOG.md > notes.md
+          if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
+          gh release create "$GITHUB_REF_NAME" "hass-tiles-${GITHUB_REF_NAME}.apk" --verify-tag --title "$GITHUB_REF_NAME" "${notes[@]}"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.sign.outputs.bundle == 'true'
+        with:
+          name: hass-tiles-${{ github.ref_name }}-play-bundle
+
       # Google Play testing: uploads the bundle to the PLAY_TRACK track ("alpha", Play Console's
       # default closed testing track, when the variable is unset). Signs in to Google with workload
       # identity federation when the PLAY_WIF_PROVIDER and PLAY_SERVICE_ACCOUNT variables are set (no
@@ -142,7 +263,7 @@ jobs:
       # the release waits in Play Console for you to send it for review; "completed" sends it at once.
       - name: Release notes for Google Play
         id: play
-        if: steps.bundle.outputs.built == 'true'
+        if: needs.sign.outputs.bundle == 'true'
         env:
           PLAY_WIF_PROVIDER: ${{ vars.PLAY_WIF_PROVIDER }}
           PLAY_SERVICE_ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
