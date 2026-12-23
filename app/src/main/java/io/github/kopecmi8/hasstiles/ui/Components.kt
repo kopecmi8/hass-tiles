@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -26,8 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,7 +126,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var homeUrl by rememberSaveable { mutableStateOf(existing?.homeUrl.orEmpty()) }
+    val homeField = rememberTextFieldState(existing?.homeUrl.orEmpty())
+    val homeUrl = homeField.text.toString()
     var remoteUrl by rememberSaveable { mutableStateOf(existing?.remoteUrl.orEmpty()) }
     var token by remember { mutableStateOf("") }
     // Only whether a token was typed survives a rotation (the token itself doesn't), so the form
@@ -133,6 +138,7 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var consent by remember { mutableStateOf<ServerFormRules.Consent?>(null) }
+    LaunchedEffect(homeUrl) { error = null }
     val home = Settings.normalizeUrl(homeUrl)
     val remote = Settings.normalizeUrl(remoteUrl, defaultScheme = "https")
     val addressChanged = ServerFormRules.addressChanged(existing, home, remote)
@@ -267,11 +273,12 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
-            value = homeUrl,
-            onValueChange = { homeUrl = it; error = null },
+            state = homeField,
+            // Minimized even when empty, so the default address shows without tapping the field.
+            labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
             label = { Text(stringResource(R.string.server_url)) },
             placeholder = { Text(ServerSettings.DEFAULT_HOME_URL) },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
         )
