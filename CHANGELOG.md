@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Live updates are back sooner after Home Assistant restarts.** The app could take up to a minute to notice that Home Assistant had ended the connection, and until then said it was connected while the widgets kept old states. Now it reconnects within seconds.
+- **Live updates are back sooner after Home Assistant restarts.** The app could take up to a minute to notice that Home Assistant had ended the connection, and until then said it was connected while the widgets kept old states. Now it notices at once, and reconnects within about ten seconds of Home Assistant being back.
 
 ## v0.6.0
 

@@ -54,6 +54,8 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
     private suspend fun runLoop(server: ServerSettings, entityIds: Set<String>) {
         var backoff = INITIAL_BACKOFF
         var failures = 0
+        // When the last connection that worked ended.
+        var lostAt: Long? = null
         while (scope.isActive) {
             LiveStatusHolder.status.value =
                 if (backoff == INITIAL_BACKOFF) LiveStatus.CONNECTING else LiveStatus.RECONNECTING
@@ -78,6 +80,7 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
                     continue
                 }
                 Outcome.CLOSED_AFTER_CONNECT -> {
+                    lostAt = System.nanoTime()
                     backoff = INITIAL_BACKOFF
                     failures = 0
                 }
@@ -93,7 +96,7 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
             HaEndpoint.invalidate()
             LiveStatusHolder.status.value = LiveStatus.RECONNECTING
             delay(backoff)
-            backoff = min(backoff * 2, MAX_BACKOFF)
+            backoff = nextBackoff(backoff, lostAt?.let { (System.nanoTime() - it) / 1_000_000 })
         }
     }
 
@@ -247,7 +250,17 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
 
     private fun JsonObject.primitive(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
-    private companion object {
+    internal companion object {
+        /**
+         * How long to wait after a wait of [backoff], [sinceLostMs] after a connection that worked ended
+         * (null: there was none). Home Assistant takes a minute or two to restart: waits that kept
+         * doubling would by then be so long that the widgets came back well after it.
+         */
+        fun nextBackoff(backoff: Long, sinceLostMs: Long?): Long =
+            min(backoff * 2, if (sinceLostMs != null && sinceLostMs < RESTART_MS) RESTART_BACKOFF else MAX_BACKOFF)
+
+        const val RESTART_MS = 5 * 60_000L
+        const val RESTART_BACKOFF = 10_000L
         const val TAG = "HaLiveConnection"
         const val SUBSCRIPTION_ID = 1
         const val FAILURES_UNTIL_OFFLINE = 2

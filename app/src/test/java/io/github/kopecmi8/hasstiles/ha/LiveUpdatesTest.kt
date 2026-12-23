@@ -184,6 +184,15 @@ class LiveUpdatesTest {
         states { it[LIGHT]?.state == "on" }
     }
 
+    @Test
+    fun `while Home Assistant restarts it is tried often, later and without a connection before less so`() {
+        fun waits(sinceLostMs: Long?) = generateSequence(2_000L) { HaLiveConnection.nextBackoff(it, sinceLostMs) }.take(7).toList()
+        assertEquals(listOf(2_000L, 4_000L, 8_000L, 10_000L, 10_000L, 10_000L, 10_000L), waits(sinceLostMs = 60_000))
+        val slower = listOf(2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 60_000L, 60_000L)
+        assertEquals(slower, waits(sinceLostMs = 10 * 60_000))
+        assertEquals(slower, waits(sinceLostMs = null))
+    }
+
     private companion object {
         const val LIGHT = "light.desk"
         const val SENSOR = "sensor.room_temperature"

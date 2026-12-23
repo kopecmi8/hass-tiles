@@ -6,7 +6,7 @@ Pushing a tag like `v0.1.1` builds and signs the release in [build.yml](../.gith
 2. An App Bundle signed with the upload key, kept as a workflow artifact. Google Play re-signs it with the release key, so Play and GitHub builds share one signature.
 3. The bundle uploaded to a Google Play testing track as a draft, with this version's changelogs from `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` as the release notes (at most 500 characters each).
 
-Only the sign and publish jobs, in the `release` environment, see these; the emulator check doesn't. Each step is skipped while its settings are missing.
+Only the jobs in the `release` environment (sign, Play bundle, upload to Play) see these; the emulator check doesn't. Each step is skipped while its settings are missing.
 
 | Setting | Kind | Used for |
 | --- | --- | --- |

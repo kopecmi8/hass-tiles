@@ -197,13 +197,13 @@ class Fake:
 
 # ---- APKs ----
 
-def resign(apk, out):
+def resign(apk, out, name):
     tools = sorted((SDK / "build-tools").iterdir(), key=lambda d: [int(n) for n in re.findall(r"\d+", d.name)])[-1]
     keystore = out / "throwaway.jks"
     if not keystore.exists():
         run("keytool", "-genkeypair", "-keystore", str(keystore), "-storepass", "throwaway", "-alias", "throwaway",
             "-keyalg", "RSA", "-keysize", "2048", "-validity", "30", "-dname", "CN=release-check")
-    signed = out / f"resigned-{apk.name}"
+    signed = out / f"{name}-{apk.name}"
     run(str(tools / "apksigner"), "sign", "--ks", str(keystore), "--ks-pass", "pass:throwaway", "--out", str(signed), str(apk))
     return signed
 
@@ -256,7 +256,6 @@ def crashes():
 
 def check(old, new, fake):
     step("The last release, with a widget")
-    adb("logcat", "-b", "all", "-c")
     subprocess.run([ADB, "-s", SERIAL, "uninstall", PKG], capture_output=True, timeout=120)
     install(old)
     emu("reverse")
@@ -267,6 +266,7 @@ def check(old, new, fake):
 
     step("The update")
     before = fake.subscriptions()
+    adb("logcat", "-b", "all", "-c")  # A crash of the last release says nothing about the new one.
     install(new, "-r")
     # The app isn't opened: the widgets have to come back by themselves, as after an update from a store.
     wait_for("live updates starting after the update", lambda: fake.subscriptions() > before, 60)
@@ -343,7 +343,7 @@ def main():
     if args.resign:
         # Its own folder, so [out] can be shared without the key.
         keys = Path(tempfile.mkdtemp(prefix="release-check-key-"))
-        old, new = resign(old, keys), resign(new, keys)
+        old, new = resign(old, keys, "old"), resign(new, keys, "new")
     fake = Fake(out)
     try:
         check(old, new, fake)
