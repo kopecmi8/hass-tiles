@@ -29,6 +29,11 @@ data class ServerSettings(
     val token: String,
     val homeUuid: String = "",
     /**
+     * [homeUrl] is on another port than the one that instance announces, and that is the one that was
+     * tested: it is used on that machine instead of the announced one.
+     */
+    val homeAsTyped: Boolean = false,
+    /**
      * [homeUrl] is plain http and didn't work when it was saved, so nothing says that Home Assistant
      * is there. On a stranger's Wi-Fi another device may have that address, so the token doesn't
      * go to it until the settings are saved where it works.
@@ -69,6 +74,7 @@ object Settings {
     internal val KEY_URL = stringPreferencesKey("base_url")
     internal val KEY_REMOTE_URL = stringPreferencesKey("remote_url")
     internal val KEY_HOME_UUID = stringPreferencesKey("home_uuid")
+    internal val KEY_HOME_AS_TYPED = booleanPreferencesKey("home_as_typed")
     internal val KEY_HOME_UNCONFIRMED = booleanPreferencesKey("home_unconfirmed")
     internal val KEY_TOKEN = stringPreferencesKey("token_encrypted")
     internal val KEY_LIVE = booleanPreferencesKey("live_updates")
@@ -84,6 +90,7 @@ object Settings {
                     remoteUrl = prefs[KEY_REMOTE_URL].orEmpty(),
                     token = prefs[KEY_TOKEN]?.let(TokenCipher::decrypt).orEmpty(),
                     homeUuid = prefs[KEY_HOME_UUID].orEmpty(),
+                    homeAsTyped = prefs[KEY_HOME_AS_TYPED] ?: false,
                     homeUnconfirmed = prefs[KEY_HOME_UNCONFIRMED] ?: false,
                     homeChecked = prefs[KEY_HOME_UNCONFIRMED] != null,
                     tokenRejected = TokenRules.isRejected(prefs[KEY_TOKEN], prefs[KEY_TOKEN_REJECTED]),
@@ -100,6 +107,7 @@ object Settings {
             it[KEY_URL] = server.homeUrl
             it[KEY_REMOTE_URL] = server.remoteUrl
             it[KEY_HOME_UUID] = server.homeUuid
+            it[KEY_HOME_AS_TYPED] = server.homeAsTyped
             it[KEY_HOME_UNCONFIRMED] = server.homeUnconfirmed
             it[KEY_TOKEN] = encrypted
             // Saving checked the token with Home Assistant first.

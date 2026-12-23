@@ -172,8 +172,9 @@
     <string name="server_home_unverified">Home Assistant se na adrese %1$s v síti neohlásil, takže aplikace nepozná domácí síť od cizí. Token tam pošle nešifrovaně, ať je telefon kdekoli. Použij adresu s https, nebo v Home Assistantu zapni zeroconf a ulož nastavení znovu doma.</string>
     <string name="server_home_unverified_label">Neověřeno: token jde na tuto adresu nešifrovaně v jakékoli síti.</string>
     <string name="home_consent_title">Jsi doma?</string>
-    <string name="home_consent_text">Aplikace pošle uložený token na adresu %1$s v této síti a zapamatuje si ji jako tvůj domácí Home Assistant. V cizí síti to nepotvrzuj, token by mohl získat někdo jiný.</string>
+    <string name="home_consent_text">Aplikace pošle token na adresu %1$s v této síti a zapamatuje si ji jako tvůj domácí Home Assistant. V cizí síti to nepotvrzuj, token by mohl získat někdo jiný.</string>
     <string name="home_consent_ok">Ano, připojit</string>
+    <string name="home_consent_away">Nejsem doma</string>
     <string name="home_doubtful_title">Domácí adresa neodpovídá</string>
     <string name="home_doubtful_text">Na adrese %1$s jsem se k Home Assistantu nepřipojil, adresa mimo domov ale funguje. Pokud jsi doma, je domácí adresa nejspíš špatně. Pokud doma nejsi, můžeš ji uložit a ověřit později.</string>
     <string name="home_doubtful_found">Na adrese %1$s jsem se k Home Assistantu nepřipojil. V této síti je ale Home Assistant na adrese %2$s. Pokud jsi doma, bude to nejspíš ta správná. Pokud doma nejsi, nepoužívej ji: může být cizí.</string>

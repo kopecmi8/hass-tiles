@@ -74,7 +74,7 @@ class DoubtfulAddressTest {
         val away = startHomeAssistant()
         // Port 1: nothing listens there.
         val existing = ServerSettings("http://127.0.0.1:1", away, token = "", homeUnconfirmed = true)
-        asksInsteadOfSaving(existing, R.string.home_doubtful_title)
+        asksInsteadOfSaving(existing, R.string.home_doubtful_title, afterConnect = ::sayAtHome)
     }
 
     @Test
@@ -84,6 +84,12 @@ class DoubtfulAddressTest {
             compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.server_remote_url)))
                 .performScrollTo().performTextInput("http://127.0.0.1:1")
         }
+    }
+
+    /** The address never worked, so whether this is home is asked before trying it. */
+    private fun sayAtHome() {
+        await { shown(R.string.home_consent_title) }
+        click(R.string.home_consent_ok)
     }
 
     private fun startHomeAssistant(): String {
@@ -96,12 +102,13 @@ class DoubtfulAddressTest {
         return "http://127.0.0.1:${server.address.port}"
     }
 
-    private fun asksInsteadOfSaving(existing: ServerSettings, title: Int, edit: () -> Unit = {}) {
+    private fun asksInsteadOfSaving(existing: ServerSettings, title: Int, afterConnect: () -> Unit = {}, edit: () -> Unit = {}) {
         var saved: ServerSettings? = null
         show { ServerForm(existing, onSaved = { s, _ -> saved = s }, Modifier.verticalScroll(rememberScrollState())) }
         edit()
         compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.server_token))).performScrollTo().performTextInput("t")
         compose.onNodeWithText(app.getString(R.string.server_connect)).performScrollTo().performClick()
+        afterConnect()
         await { shown(title) }
         assertNull(saved)
 
@@ -134,6 +141,7 @@ class DoubtfulAddressTest {
         show { ServerForm(existing, onSaved = { _, _ -> }, Modifier.verticalScroll(rememberScrollState())) }
         compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.server_token))).performScrollTo().performTextInput("t")
         compose.onNodeWithText(app.getString(R.string.server_connect)).performScrollTo().performClick()
+        sayAtHome()
         await { shown(R.string.home_doubtful_title) }
         click(R.string.address_doubtful_save)
         val prefix = app.getString(R.string.error_network, "").substringBefore("(")

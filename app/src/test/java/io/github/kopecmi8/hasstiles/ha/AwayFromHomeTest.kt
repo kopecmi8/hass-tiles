@@ -11,11 +11,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
@@ -62,18 +63,17 @@ class AwayFromHomeTest {
     }
 
     @Test
-    fun `on mobile data the live connection gives up instead of retrying`() = runBlocking {
+    fun `on mobile data the live connection waits for a way home instead of retrying`() = runBlocking<Unit> {
         on(network, NetworkCapabilities.TRANSPORT_CELLULAR)
         val scope = CoroutineScope(Job() + Dispatchers.Default)
         try {
-            HaLiveConnection(scope).start(homeOnly, setOf("light.a"))
-            withTimeout(5_000) {
-                LiveStatusHolder.status.first { it == LiveStatus.AWAY }
-                // The loop has ended: nothing is left to wake up and try again.
-                scope.coroutineContext.job.children.forEach { it.join() }
-            }
-            assertEquals(LiveStatus.AWAY, LiveStatusHolder.status.value)
+            HaLiveConnection(scope, awayCheckMs = 20).start(homeOnly, setOf("light.a"))
+            withTimeout(5_000) { LiveStatusHolder.status.first { it == LiveStatus.AWAY } }
+            assertNull("no try to connect", withTimeoutOrNull(500) { LiveStatusHolder.status.first { it != LiveStatus.AWAY } })
             assertEquals(true, Reachability.offline.value)
+            // A way home opens and nobody restarts the connection, as with the phone's own hotspot.
+            on(network, NetworkCapabilities.TRANSPORT_WIFI)
+            withTimeout(5_000) { LiveStatusHolder.status.first { it != LiveStatus.AWAY } }
         } finally {
             scope.cancel()
         }

@@ -47,7 +47,13 @@ object WidgetUpdater {
     /** Redraws every widget when Home Assistant stops or starts being reachable. */
     suspend fun redrawOnReachability(context: Context) {
         // The first value is what the widgets were drawn with.
-        Reachability.offline.drop(1).collect { HassTilesWidget().updateAll(context) }
+        Reachability.offline.drop(1).collect { offline ->
+            HassTilesWidget().updateAll(context)
+            // Back, but the live connection isn't (a proxy that doesn't pass WebSockets on), so it
+            // doesn't bring the states that changed meanwhile.
+            val live = LiveStatusHolder.status.value
+            if (!offline && (live == LiveStatus.CONNECTING || live == LiveStatus.RECONNECTING)) RefreshWorker.refreshSoon(context)
+        }
     }
 
     /**

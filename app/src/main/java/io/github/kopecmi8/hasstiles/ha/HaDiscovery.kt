@@ -31,7 +31,20 @@ object HaDiscovery {
         val externalUrl: String?,
         /** Every address it announced, as [HttpUrl.host] writes them; [url] uses one of them. */
         val hosts: Set<String> = emptySet(),
-    )
+    ) {
+        /** Whether [address] leads to the machine this instance runs on, on whatever port (a proxy's, say). */
+        fun runsAt(address: String): Boolean {
+            val host = address.toHttpUrlOrNull()?.host ?: return false
+            return host in hosts || listOfNotNull(url, internalUrl).any { it.toHttpUrlOrNull()?.host == host }
+        }
+
+        /** [typed], an address of this instance's machine, at the host the machine has now. */
+        fun urlAsTyped(typed: String): String {
+            if (runsAt(typed)) return typed
+            val host = url.toHttpUrlOrNull()?.host ?: return url
+            return typed.toHttpUrlOrNull()?.newBuilder()?.host(host)?.build()?.toString()?.trimEnd('/') ?: url
+        }
+    }
 
     private const val TAG = "HaDiscovery"
     private const val SERVICE_TYPE = "_home-assistant._tcp"

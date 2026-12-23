@@ -92,6 +92,14 @@ class HaEndpointRetryTest {
     }
 
     @Test
+    fun `an error of the proxy isn't retried, but the address is probed again next time`() {
+        val run = Run(listOf(HaException.Http(502)), idempotent = true)
+        assertTrue(run.go().exceptionOrNull() is HaException.Http)
+        assertEquals(1, run.sent.size)
+        assertEquals(1, run.invalidated)
+    }
+
+    @Test
     fun `which failures may be retried`() {
         assertTrue(HaEndpoint.mayRetry(SocketTimeoutException(), idempotent = true))
         assertTrue(HaEndpoint.mayRetry(ConnectException(), idempotent = false))

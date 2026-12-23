@@ -32,7 +32,7 @@ import kotlin.math.min
  * `subscribe_entities`, which pushes a compact diff on every state change.
  * https://developers.home-assistant.io/docs/api/websocket
  */
-class HaLiveConnection(private val scope: CoroutineScope) {
+class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckMs: Long = AWAY_CHECK_MS) {
 
     private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, NO_ANSWER, AUTH_FAILED, ONLY_AT_HOME }
 
@@ -67,10 +67,15 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                 }
                 Outcome.ONLY_AT_HOME -> {
                     // Trying again changes nothing here; LiveUpdateService connects again when the
-                    // phone changes network or the settings do.
+                    // phone changes network or the settings do. Only the phone's own hotspot or USB
+                    // tethering opens a way that Android doesn't report as a change of network.
+                    // Looking for it sends nothing.
                     LiveStatusHolder.status.value = LiveStatus.AWAY
                     Reachability.lost()
-                    return
+                    do delay(awayCheckMs) while (HaEndpoint.noWayFromHere(server))
+                    backoff = INITIAL_BACKOFF
+                    failures = 0
+                    continue
                 }
                 Outcome.CLOSED_AFTER_CONNECT -> {
                     backoff = INITIAL_BACKOFF
@@ -79,7 +84,10 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                 // One failure is common while the phone switches networks: no reason to grey out the widgets.
                 Outcome.NO_ANSWER -> if (++failures >= FAILURES_UNTIL_OFFLINE) Reachability.lost()
                 // Something answered, only the WebSocket didn't work (a proxy that doesn't pass it on).
-                Outcome.FAILED -> failures = 0
+                Outcome.FAILED -> {
+                    failures = 0
+                    Reachability.reached()
+                }
             }
             // The address may no longer be the right one (left home, VPN off): choose again.
             HaEndpoint.invalidate()
@@ -237,5 +245,6 @@ class HaLiveConnection(private val scope: CoroutineScope) {
         const val FAILURES_UNTIL_OFFLINE = 2
         const val INITIAL_BACKOFF = 2_000L
         const val MAX_BACKOFF = 60_000L
+        const val AWAY_CHECK_MS = 15_000L
     }
 }

@@ -14,6 +14,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.Collections
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** HaRestClient against a minimal HTTP/1.1 server on localhost, no new dependencies. */
@@ -21,9 +22,9 @@ class HaRestClientTest {
 
     /**
      * Answers every request, with [status] (a body like HA's for errors); a POST [breakOnPost] gets
-     * its connection reset instead.
+     * its connection reset instead, and a POST [silentOnPost] no answer for a long time.
      */
-    private class Server(private val breakOnPost: Boolean, private val status: Int = 200) {
+    private class Server(private val breakOnPost: Boolean, private val status: Int = 200, private val silentOnPost: Boolean = false) {
         private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
         val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val url get() = "http://127.0.0.1:${socket.localPort}"
@@ -59,6 +60,7 @@ class HaRestClientTest {
                 }
                 repeat(length) { input.read() }
                 requests += requestLine
+                if (silentOnPost && requestLine.startsWith("POST")) return Thread.sleep(5_000)
                 if (breakOnPost && requestLine.startsWith("POST")) {
                     // HA ran the service, then the connection died before its answer.
                     s.setSoLinger(true, 0)
@@ -151,6 +153,17 @@ class HaRestClientTest {
             assertTrue("$result", result.exceptionOrNull() is IOException)
         }
         assertEquals(1, server.requests.count { it.startsWith("POST /api/services/cover/toggle ") })
+    }
+
+    @Test
+    fun `a service call without an answer in time may still be running, a read is an outage`() {
+        val server = Server(breakOnPost = false, silentOnPost = true).also { servers += it }
+        val settings = ServerSettings(homeUrl = server.url, token = "t")
+        val impatient = HaHttp.serviceClient.newBuilder().readTimeout(200, TimeUnit.MILLISECONDS).build()
+        val client = HaRestClient(settings, fixedBaseUrl = server.url, serviceClient = impatient)
+        val result = runBlocking { runCatching { client.callService("script", "turn_on", JsonObject(emptyMap())) } }
+        assertTrue("$result", result.exceptionOrNull() is ServiceStillRunning)
+        assertEquals(1, server.requests.size)
     }
 
     @Test

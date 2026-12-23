@@ -97,11 +97,16 @@ object HaCommands {
         } catch (e: Exception) {
             Log.w(TAG, "$domain.$service failed for ${entityIds.joinToString()}: ${e.message}")
             // Otherwise the tile just flips back, and nothing says why.
-            when (TokenRules.of(e)) {
-                HaFailure.TOKEN_REJECTED -> TokenRejection.tellUser(context)
-                HaFailure.REDIRECTED -> TokenRejection.tellUser(context, R.string.toast_redirected)
-                HaFailure.UNREACHABLE -> TokenRejection.tellUser(context, R.string.toast_unreachable)
-                else -> Unit
+            when {
+                // Told that it failed, the user would tap again and run it twice.
+                e is ServiceStillRunning -> Unit
+                e is HaException.Http && e.isFromGateway -> TokenRejection.tellUser(context, R.string.toast_unreachable)
+                else -> when (TokenRules.of(e)) {
+                    HaFailure.TOKEN_REJECTED -> TokenRejection.tellUser(context)
+                    HaFailure.REDIRECTED -> TokenRejection.tellUser(context, R.string.toast_redirected)
+                    HaFailure.UNREACHABLE -> TokenRejection.tellUser(context, R.string.toast_unreachable)
+                    HaFailure.SERVER_ERROR -> Unit
+                }
             }
             if (shown.isNotEmpty()) {
                 shown.zip(before).forEach { (shownState, beforeState) ->
@@ -154,6 +159,15 @@ object HaCommands {
     ): Job {
         val app = context.applicationContext
         return scope.launch { onDone(call(app, entityIds, domain, service, data, optimistic, afterLocalChange)) }
+    }
+
+    /** [RefreshWorker.refresh] that goes on even if whoever asked stops waiting; [onDone] runs after it. */
+    fun launchRefresh(context: Context, onDone: suspend () -> Unit): Job {
+        val app = context.applicationContext
+        return scope.launch {
+            RefreshWorker.refresh(app)
+            onDone()
+        }
     }
 
     /** Fetches one entity, so a screen opened from the widget shows its state as it is now. */
