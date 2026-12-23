@@ -3,6 +3,7 @@ package io.github.kopecmi8.hasstiles.ui
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.ha.HaDiscovery
 import io.github.kopecmi8.hasstiles.ui.ServerFormRules.Home
+import io.github.kopecmi8.hasstiles.ui.ServerFormRules.HomeTrust
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -178,5 +179,47 @@ class ServerFormRulesTest {
         assertFalse(ServerFormRules.clipboardHoldsPastedToken(newToken, oldToken))
         assertFalse(ServerFormRules.clipboardHoldsPastedToken(newToken, ""))
         assertFalse(ServerFormRules.clipboardHoldsPastedToken(newToken, header.take(10)))
+    }
+
+    // What is remembered about the home address after the test
+
+    private val typed = "http://192.168.1.10:8123"
+
+    private fun trust(existing: ServerSettings?, home: String = typed, instance: HaDiscovery.Instance? = null, works: Boolean) =
+        ServerFormRules.homeTrust(existing, home, instance, works)
+
+    @Test
+    fun `an http home that didn't work is unconfirmed, even with an instance found`() {
+        assertEquals(HomeTrust("", unconfirmed = true), trust(null, works = false))
+        assertEquals(HomeTrust("", unconfirmed = true), trust(null, instance = home, works = false))
+        // A public name can lead elsewhere on a stranger's network too.
+        assertEquals(HomeTrust("", unconfirmed = true), trust(null, home = "http://ha.example.com", works = false))
+    }
+
+    @Test
+    fun `an http home that worked is confirmed, and verified when its instance was found`() {
+        assertEquals(HomeTrust("home-uuid", unconfirmed = false), trust(null, instance = home, works = true))
+        assertEquals(HomeTrust("", unconfirmed = false), trust(null, works = true))
+        assertEquals(HomeTrust("", unconfirmed = false), trust(saved(typed).copy(homeUnconfirmed = true), works = true))
+    }
+
+    @Test
+    fun `an unconfirmed home stays so until it works, one that worked before keeps its state`() {
+        assertEquals(HomeTrust("", unconfirmed = true), trust(saved(typed).copy(homeUnconfirmed = true), works = false))
+        assertEquals(HomeTrust("", unconfirmed = false), trust(saved(typed), works = false))
+        // Another address starts over.
+        assertEquals(HomeTrust("", unconfirmed = true), trust(saved("http://10.8.0.1:8123"), works = false))
+    }
+
+    @Test
+    fun `a verified home that doesn't answer now stays verified`() {
+        assertEquals(HomeTrust("home-uuid", unconfirmed = false), trust(saved(typed, homeUuid = "home-uuid"), instance = home, works = false))
+        assertEquals(HomeTrust("home-uuid", unconfirmed = false), trust(saved(typed, homeUuid = "home-uuid"), works = false))
+    }
+
+    @Test
+    fun `https and empty home addresses are never unconfirmed`() {
+        assertEquals(HomeTrust("", unconfirmed = false), trust(null, home = "https://ha.example.com", works = false))
+        assertEquals(HomeTrust("", unconfirmed = false), trust(null, home = "", works = false))
     }
 }

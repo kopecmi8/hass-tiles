@@ -229,6 +229,8 @@ object HaEndpoint {
             // Only our own instance, where it says it is; mDNS doesn't cross into mobile data.
             server.homeUuid.isNotBlank() ->
                 if (local) find(server.homeUuid)?.takeIf { it.uuid == server.homeUuid }?.let { Active(it.url, Kind.HOME) } else null
+            // Never seen working: whoever has that address on this network would get the token.
+            server.homeUnconfirmed -> null
             // Typed in by hand and no instance found by mDNS at setup (a VPN address, zeroconf
             // turned off): the user's explicit choice. The implicit default is never tried blind.
             server.homeUrl.isNotBlank() -> Active(url, Kind.HOME)

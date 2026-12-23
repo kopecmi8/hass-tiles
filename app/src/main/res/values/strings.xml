@@ -164,6 +164,8 @@
     <string name="server_token_reenter">You changed an address, so paste the token again. The saved one is only used with the addresses it was saved with.</string>
     <string name="server_token_clipboard_cleared">Pasted. The token was removed from the clipboard.</string>
     <string name="error_home_not_here">Your Home Assistant isn\'t on this network, so there\'s nothing to connect to. Save again at home, or add an away address.</string>
+    <string name="server_home_unconfirmed">Saved, but Home Assistant didn\'t answer at the home address %1$s, so the app won\'t use it for now: on another network a different device could have that address and get the token. Save the settings again with the token when you\'re at home.</string>
+    <string name="server_home_unconfirmed_label">Not used yet: it didn\'t answer when you saved it. Save the settings again with the token when you\'re at home.</string>
     <string name="server_home_unverified">Home Assistant didn\'t announce itself on the network at %1$s, so the app can\'t tell your home network from others. It sends the token there unencrypted wherever the phone is. Use an https address, or turn on zeroconf in Home Assistant and save again at home.</string>
     <string name="server_home_unverified_label">Not verified: the token goes to this address unencrypted on any network.</string>
     <string name="error_token_new_home">Found a Home Assistant on this network that isn\'t verified as your home one. If this is your home network, paste the token again to connect to it. Never do that on someone else\'s network.</string>

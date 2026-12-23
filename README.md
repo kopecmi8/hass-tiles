@@ -59,7 +59,8 @@ The widget logs in to Home Assistant with your long-lived access token. This is 
 **Good to know:**
 - If the widget works at home but says the token is invalid when you're out, check the token's user in Home Assistant (**Settings** → **People**): with **Local access only** on, Home Assistant refuses its token from outside your home network. Turn it off, then tap **Try again** in the app.
 - Over a plain `http://` home address the token travels unencrypted on your home network, as it does for any Home Assistant client. Use an `https://` home address if you don't trust everyone on that network.
-- If you typed an `http://` home address and the app didn't find your Home Assistant there over mDNS when you saved it (a VPN address, zeroconf turned off), it uses that address as you typed it, on whatever network the phone is on. The app warns about this when you save and in its settings.
+- An `http://` home address that didn't answer when you saved it (you were away, say) isn't used until you save the settings again where it works. Otherwise the token could go to another device with the same address on a stranger's Wi-Fi. Until then the app uses the away address.
+- If you typed an `http://` home address that works and the app didn't find your Home Assistant there over mDNS when you saved it (a VPN address, zeroconf turned off), it uses that address as you typed it, on whatever network the phone is on. The app warns about this when you save and in its settings.
 
 To check that a downloaded APK is the real one, or to report a security problem, see [SECURITY.md](SECURITY.md).
 

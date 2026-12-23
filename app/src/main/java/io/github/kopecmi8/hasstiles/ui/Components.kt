@@ -220,12 +220,9 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                             if (failures.any { it is HaException.Unauthorized }) throw HaException.Unauthorized()
 
                             val homeWorks = results[HaEndpoint.Kind.HOME]?.isSuccess == true
-                            val homeUuid = when {
-                                keepVerifiedHome -> verifiedUuid
-                                homeWorks -> instance?.uuid.orEmpty()
-                                else -> ""
-                            }
-                            val server = unchecked.copy(homeUuid = homeUuid)
+                            // The verified instance isn't here (keepVerifiedHome) counts as not working: it stays verified.
+                            val trust = ServerFormRules.homeTrust(existing, home, instance, works = homeWorks)
+                            val server = unchecked.copy(homeUuid = trust.uuid, homeUnconfirmed = trust.unconfirmed)
                             Settings.saveServer(context, server)
                             HaEndpoint.settingsSaved()
                             fun redirectNote(kind: HaEndpoint.Kind) =
@@ -236,6 +233,10 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                                     resources.getString(R.string.server_home_other_instance)
                                 keepVerifiedHome -> resources.getString(R.string.server_home_unreachable)
                                 homeTarget == null -> resources.getString(R.string.server_home_not_found)
+                                trust.unconfirmed -> listOfNotNull(
+                                    redirectNote(HaEndpoint.Kind.HOME),
+                                    resources.getString(R.string.server_home_unconfirmed, home),
+                                ).joinToString(" ")
                                 !homeWorks -> redirectNote(HaEndpoint.Kind.HOME) ?: resources.getString(R.string.server_home_unreachable)
                                 else -> null
                             }

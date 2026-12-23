@@ -165,6 +165,8 @@
     <string name="server_token_reenter">Adresa se změnila, vlož proto token znovu. Uložený token se používá jen s adresami, se kterými byl uložen.</string>
     <string name="server_token_clipboard_cleared">Vloženo. Token jsem ze schránky odstranil.</string>
     <string name="error_home_not_here">Tvůj Home Assistant v této síti není, takže není kam se připojit. Ulož nastavení znovu doma, nebo přidej adresu mimo domov.</string>
+    <string name="server_home_unconfirmed">Uloženo, ale na domácí adrese %1$s Home Assistant neodpověděl, takže ji aplikace zatím nepoužívá: v jiné síti může stejnou adresu mít cizí zařízení a token by šel k němu. Až budeš doma, ulož nastavení znovu i s tokenem.</string>
+    <string name="server_home_unconfirmed_label">Zatím se nepoužívá: při uložení neodpověděla. Až budeš doma, ulož nastavení znovu i s tokenem.</string>
     <string name="server_home_unverified">Home Assistant se na adrese %1$s v síti neohlásil, takže aplikace nepozná domácí síť od cizí. Token tam pošle nešifrovaně, ať je telefon kdekoli. Použij adresu s https, nebo v Home Assistantu zapni zeroconf a ulož nastavení znovu doma.</string>
     <string name="server_home_unverified_label">Neověřeno: token jde na tuto adresu nešifrovaně v jakékoli síti.</string>
     <string name="error_token_new_home">V této síti jsem našel Home Assistant, který není ověřený jako tvůj domácí. Pokud jsi doma, vlož token znovu a připojím se k němu. V cizí síti to nikdy nedělej.</string>

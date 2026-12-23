@@ -70,6 +70,27 @@ internal object ServerFormRules {
         else -> (instance?.url ?: home.ifBlank { null })?.let { Home.Test(it) } ?: Home.None
     }
 
+    /** What is saved about who answers at the home address, see [ServerSettings]. */
+    data class HomeTrust(val uuid: String, val unconfirmed: Boolean)
+
+    /**
+     * What to remember about the home address once the settings were tested. [works]: it answered and
+     * took the token. An instance verified before ([verifiedUuid]) stays verified when it doesn't
+     * answer now. A plain-http address that never worked is unconfirmed; one that did when it was
+     * saved before is not, even if it doesn't answer right now (a VPN that is off).
+     */
+    fun homeTrust(
+        existing: ServerSettings?,
+        home: String,
+        instance: HaDiscovery.Instance?,
+        works: Boolean,
+    ): HomeTrust {
+        val uuid = if (works) instance?.uuid.orEmpty() else verifiedUuid(existing, home)
+        val workedBefore = !homeChanged(existing, home) && existing?.homeUnconfirmed == false
+        val unconfirmed = !works && uuid.isBlank() && !workedBefore && home.startsWith("http://", ignoreCase = true)
+        return HomeTrust(uuid, unconfirmed)
+    }
+
     /**
      * What a change put into the field: [new] without the start and end it shares with [old]. A new
      * token pasted over an old one shares its JWT header with it, so this can be shorter than the paste.

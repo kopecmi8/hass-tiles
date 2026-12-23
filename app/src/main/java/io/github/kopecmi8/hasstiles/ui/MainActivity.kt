@@ -151,6 +151,13 @@ private fun SettingsScreen(editServer: Boolean) {
                             else -> stringResource(R.string.server_home_missing)
                         }
                         Text(homeLine, style = MaterialTheme.typography.bodyMedium)
+                        if (current.homeUnconfirmed) {
+                            Text(
+                                stringResource(R.string.server_home_unconfirmed_label),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         if (current.homeIsUnverifiedHttp) {
                             Text(
                                 stringResource(R.string.server_home_unverified_label),
