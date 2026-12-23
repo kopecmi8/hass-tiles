@@ -5,6 +5,7 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  workflow_dispatch: # to run the release check on any branch
 
 # Read-only by default. Only the release job, which runs on version tags, may write.
 permissions:
@@ -46,11 +47,14 @@ jobs:
           name: hass-tiles-debug
           path: app/build/outputs/apk/debug/*.apk
 
-  # The build users get is shrunk by R8 and can fail, or break, where the debug one works. Unsigned:
-  # this job has no key. Next to the job above, not in it, so tests don't wait for it. On a tag only
-  # the fake Home Assistant is built here: the sign job builds the APK.
+  # What the release check below needs, for a release's pull request ("Release v...") or a run by
+  # hand: the release APK, which is shrunk by R8 and can fail, or break, where the debug one works.
+  # Unsigned: this job has no key. On a tag only the fake Home Assistant: the sign job builds the APK.
   release-unsigned:
     name: Release build, unsigned
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' ||
+      startsWith(github.event.pull_request.title, 'Release v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,14 +70,14 @@ jobs:
           cache: gradle # zizmor: ignore[cache-poisoning]
 
       - name: Release APK
-        if: "!startsWith(github.ref, 'refs/tags/')"
+        if: github.event_name != 'push'
         run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Fake Home Assistant
         run: ./gradlew --no-daemon :fake-ha:installDist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: "!startsWith(github.ref, 'refs/tags/')"
+        if: github.event_name != 'push'
         with:
           name: release-unsigned
           path: app/build/outputs/apk/release/app-release-unsigned.apk
@@ -92,7 +96,7 @@ jobs:
   # build left behind runs next to the key. It publishes nothing: that waits for the release check.
   sign:
     name: Signed release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     environment: release
@@ -173,15 +177,15 @@ jobs:
 
   # The release build, installed over the last release on an emulator with a widget on its home screen
   # (tools/fake-ha/release-check.py). On a tag it is the signed APK, and nothing is published unless
-  # it passes. On a pull request it is the unsigned one, signed with a throwaway key, so a problem
-  # shows before there is a tag. No secrets here.
+  # it passes. On a release's pull request it is the unsigned one, signed with a throwaway key, so a
+  # problem shows before there is a tag, which can't be moved. No secrets here.
   release-check:
     name: Release check on an emulator
     needs: [build, release-unsigned, sign]
-    # The sign job is skipped on a pull request, which by default would skip this one too.
+    # The sign job only runs on a tag; skipped, it would by default skip this one too.
     if: >-
       !cancelled() && needs.build.result == 'success' && needs.release-unsigned.result == 'success' &&
-      (needs.sign.result == 'success' || github.event_name == 'pull_request')
+      (needs.sign.result == 'success' || github.event_name != 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -196,7 +200,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ github.event_name == 'pull_request' && 'release-unsigned' || 'release-signed' }}
+          name: ${{ needs.sign.result == 'success' && 'release-signed' || 'release-unsigned' }}
           path: new
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -228,7 +232,7 @@ jobs:
 
       - name: Update the last release and try it
         env:
-          RESIGN: ${{ github.event_name == 'pull_request' && '--resign' || '' }}
+          RESIGN: ${{ needs.sign.result != 'success' && '--resign' || '' }}
         run: |
           mkdir -p tools/fake-ha/build
           tar -xzf fake-ha.tar.gz -C tools/fake-ha/build
@@ -245,7 +249,7 @@ jobs:
   # never holds up the APK.
   publish:
     name: Publish the release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [sign, release-check]
     runs-on: ubuntu-latest
     environment: release

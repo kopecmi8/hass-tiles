@@ -30,6 +30,6 @@ The Google service account may only release Hass Tiles to testing tracks, so thi
 
 If it fails, nothing is published, on GitHub or on Google Play. The logs and the last screen are in the run's `release-check-logs` artifact. When the emulator is to blame, **Re-run failed jobs** tries the same APK again. When the app is, fix it and release under a new version: a pushed tag can't be moved.
 
-Pull requests run the same check with a throwaway signature, so look at it there, before the tag. It isn't required for merging.
+The release's pull request, titled `Release v…`, runs the same check with a throwaway signature: look at it there, before the tag. It isn't required for merging. Other pull requests skip it; to try one, run the **Build** workflow by hand on its branch.
 
 It doesn't cover switching between Wi-Fi and mobile data, finding Home Assistant over mDNS, a real Home Assistant, or phones' own launchers. Try those by hand when a release touches them.
