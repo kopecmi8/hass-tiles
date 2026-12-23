@@ -16,7 +16,7 @@
 - Tap a tile to open its controls over the home screen: a thermostat dial with modes, brightness, color temperature and colors for lights, fan speed, cover and valve position, open and close, lock and unlock, media buttons and volume, for robot vacuums start, pause, return home, fan speed and cleaning chosen areas with the battery level, and for sensors a history graph of the last day, week or month. **Open in Home Assistant** goes straight to the entity's details in the Home Assistant app.
 - Tap a tile's icon to toggle lights, switches and fans, run scenes and scripts, press buttons. Per entity you can make the whole tile do that instead, or have the tile or its icon run another entity: a garage door's sensor shows whether it's open, and a tap presses the button or runs the script that opens it. Chips toggle or run by default. Locks, alarms and thermostats have no one-tap action, so an accidental tap can't unlock a door. Anything that triggers something, like a garage door, a lock or a button, can be set to ask before it does.
 - **Groups:** a group tile sums up entities you pick: how many lights are on, the temperature and the humidity. Tap it for a panel with its entities, where buttons have a **Press** button and lights their switch, or tap its icon to switch its lights. Each entity in the panel can have its own tap action too, such as running another entity. Fill a group in from a Home Assistant area, then change it as you like.
-- **Show only when:** a tile, chip, group or a group's entity can show only while conditions hold, and the rest of the widget takes its room. A condition looks at an entity's state or one of its attributes (`person.michal` is `home`, the alarm is not `disarmed`, `sun.sun` is `below_horizon`), or at whether the app reaches Home Assistant at its home or its away address. All of an item's conditions have to hold. For a time of day, "any of" or anything more, make a helper in Home Assistant (a schedule, Times of the Day, a template sensor) and show by its state. Home or away goes by the address that answers, so a home address reached over a VPN counts as home.
+- **Show only when:** a tile, chip, group or a group's entity can show only while your conditions hold. See [A widget that fits the moment](#a-widget-that-fits-the-moment).
 - An entity deleted in Home Assistant, or given another ID, says **Not in Home Assistant** on the widget, and the widget's settings mark it wherever it is used, conditions included (a condition on it is ignored).
 - Entities that are on (a light shining, a door open) get a tile tinted in their color, the light's own color for RGB lights.
 - Home and away address: connects directly at home and through Nabu Casa or your own domain elsewhere, switching by itself when the phone changes network. A plain-http home address is used only where the Home Assistant found at setup answers, so the token doesn't go to whoever answers to that address on a stranger's Wi-Fi.
@@ -24,6 +24,22 @@
 - Material You colors, light and dark mode. English and Czech.
 
 Hass Tiles is an independent community project, not affiliated with Home Assistant, Nabu Casa or the Open Home Foundation.
+
+## A widget that fits the moment
+
+<p align="center">
+  <a href="docs/conditions.md"><img src="docs/images/conditions-home.png" width="240" alt="A widget while somebody is home: lights, the TV and the heating"></a>
+  <a href="docs/conditions.md"><img src="docs/images/conditions-away.png" width="240" alt="The same widget once everyone has left: the alarm, the front door, the open garage door and the vacuum"></a>
+</p>
+
+Tiles can show only when they matter, and the rest of the widget takes their room. The two pictures are one widget, while somebody is home and once everyone has left. Conditions go by:
+
+- **an entity's state or attribute:** `person.anna` is `home`, the garage door is not `closed`, `sun.sun` is `below_horizon`,
+- **how this phone reaches Home Assistant:** at its home or its away address.
+
+They work for tiles, chips, groups and the entities in a group's panel, and the widget follows them live. For a time of day, a limit or "any of", show by a helper made in Home Assistant.
+
+**[Guide to conditions, with examples](docs/conditions.md)**
 
 ## Setup
 
@@ -39,7 +55,7 @@ Hass Tiles is an independent community project, not affiliated with Home Assista
    - **Home address** is optional: left empty, the app uses `http://homeassistant.local:8123`. Enter it if your Home Assistant runs elsewhere, e.g. `http://192.168.1.10:8123`. On saving, the app finds your Home Assistant on the network and remembers it; an `http://` home address is then used only where that same instance answers.
    - **Away address** is optional too: your Nabu Casa or own-domain URL (`https://`), so the widget keeps working when you're out. On your home Wi-Fi the home address is tried first, elsewhere the away one.
 4. Search for entities to add. Things you control (lights, switches, covers, scenes, ...) come first; words match in any order.
-5. Drag entities by their handle (or hold a row) to set the order. Tap one to rename it, pick another icon, choose what tapping it and its icon does (open the controls, toggle / run, run another entity, or for the tile nothing) or make it ask before triggering. Turn on **Chip** to show it in the compact rows at the top. **Add a group of entities** adds a group tile.
+5. Drag entities by their handle (or hold a row) to set the order. Tap one to rename it, pick another icon, choose what tapping it and its icon does (open the controls, toggle / run, run another entity, or for the tile nothing), make it ask before triggering, or show it only when [conditions](docs/conditions.md) hold. Turn on **Chip** to show it in the compact rows at the top. **Add a group of entities** adds a group tile.
 
 To change a widget later, open the Hass Tiles app and pick it under **Your widgets**. On Android 12+ you can also long-press the widget and choose **Reconfigure**.
 

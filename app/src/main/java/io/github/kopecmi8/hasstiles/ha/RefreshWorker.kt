@@ -92,18 +92,29 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 // Switching from one network to another often goes through none.
                 delay(NETWORK_SETTLE_MS)
                 refreshSoon(context, retry = true)
-                // Right after Wi-Fi connects mDNS may not find Home Assistant yet, and the away
-                // address answers instead: once more a little later, so it isn't taken for away.
-                delay(HOME_RECHECK_MS)
-                if (ConnectionPlace.home.value == false && HaEndpoint.mayFindHomeLater(Settings.server(context))) {
-                    HaEndpoint.invalidate()
-                    refreshSoon(context, retry = true)
+            }
+        }
+
+        /**
+         * On Wi-Fi the away address may be taken although the phone is at home: right after Wi-Fi
+         * connects, or while Home Assistant restarts, mDNS may not find it yet. Tries the home one
+         * a few more times, so items shown only at home don't stay hidden until the next network.
+         */
+        suspend fun recheckHomeWhenAway(context: Context) {
+            HaEndpoint.active.collectLatest { active ->
+                if (active?.kind != HaEndpoint.Kind.REMOTE) return@collectLatest
+                if (!WidgetConfigStore.followsConnectionFlow(context).first()) return@collectLatest
+                for (wait in HOME_RECHECKS_MS) {
+                    delay(wait)
+                    if (!HaEndpoint.recheckHome(Settings.server(context))) break
                 }
             }
         }
 
         private const val NETWORK_SETTLE_MS = 3_000L
-        private const val HOME_RECHECK_MS = 20_000L
+
+        /** Not for long: on somebody else's Wi-Fi the home address never answers. */
+        private val HOME_RECHECKS_MS = listOf(20_000L, 60_000L, 180_000L, 600_000L)
 
         fun cancelAll(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)

@@ -8,6 +8,7 @@ Home-screen widgets for your Home Assistant: many entities in one widget, update
 • Tap a tile's icon to toggle lights, switches and fans, run scenes and scripts, press buttons. Locks and alarms have no one-tap action, so a stray tap can't unlock a door.
 • A tap can run another entity: a garage door's sensor shows whether the door is open, and tapping it presses the button or runs the script that opens it. Anything that triggers something can ask before it does.
 • Groups: one tile sums up the entities you pick, like how many lights are on, the temperature and the humidity. Tap it for a panel with its entities, or tap its icon to switch its lights. Fill a group in from a Home Assistant area.
+• Show only when: a tile, chip or group can show only while your conditions hold, and the others take its room. The alarm once everyone has left, the vacuum while it cleans, the garage door only when it's open.
 • Home and away address: connects directly at home and through Nabu Casa or your own domain elsewhere, switching by itself when the phone changes network.
 • Any mdi: icon, exactly as in Home Assistant, picked from a searchable grid, plus your own names. Drag and drop to reorder.
 • Material You colors, light and dark mode. English and Czech.

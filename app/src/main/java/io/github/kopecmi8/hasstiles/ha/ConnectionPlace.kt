@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * Whether the app last reached Home Assistant at its home address or at the away one, for items
  * shown only at home or only away ([io.github.kopecmi8.hasstiles.data.ConnectionCondition]).
  *
- * It is the last address that answered, kept across process restarts, not where the phone is: a
- * home address reached over a VPN counts as home. After a network change it stays as it was until
+ * It is the last address that answered, kept across process restarts, not where the phone is: on
+ * mobile data the away address goes first, so a VPN home usually counts as away. After a network change it stays as it was until
  * an address answers on the new network. Null before the first connection, and with one address.
  */
 object ConnectionPlace {

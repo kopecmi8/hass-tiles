@@ -100,6 +100,25 @@ class HaRedirectTest {
         HaHttp.dropIdleConnections()
         HaEndpoint.invalidate()
         TokenRejection.forget()
+        ConnectionPlace.record(null)
+    }
+
+    @Test
+    fun `a home address that answers later is used again, and items for home show`() = runBlocking {
+        val away = server()
+        val home = server(mapOf("/api/" to "${away.url}/api/"))
+        val settings = ServerSettings(homeUrl = home.url, remoteUrl = away.url, token = "t")
+        HaEndpoint.init(ApplicationProvider.getApplicationContext())
+        assertEquals(away.url, HaEndpoint.resolve(settings))
+        assertEquals(false, ConnectionPlace.home.value)
+
+        assertTrue("home doesn't answer yet: try again", HaEndpoint.recheckHome(settings))
+        assertEquals(HaEndpoint.Kind.REMOTE, HaEndpoint.active.value?.kind)
+
+        home.redirects = emptyMap()
+        assertFalse(HaEndpoint.recheckHome(settings))
+        assertEquals(home.url, HaEndpoint.resolve(settings))
+        assertEquals(true, ConnectionPlace.home.value)
     }
 
     @Test

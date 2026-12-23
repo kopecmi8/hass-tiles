@@ -152,6 +152,34 @@ object HaEndpoint {
      */
     fun mayFindHomeLater(server: ServerSettings): Boolean = access() == Access.LOCAL && server.tellsHomeFromAway
 
+    /**
+     * Where [mayFindHomeLater] and the away address is in use: tries the home one again, and
+     * switches to it if it answers. The away one stays in use meanwhile. False when trying again
+     * later makes no sense: home answered, or rejected the token (each try is a failed login), or
+     * something else changed which address is used.
+     */
+    suspend fun recheckHome(server: ServerSettings): Boolean {
+        val away = _active.value
+        val network = networkChanges.value
+        if (away?.kind != Kind.REMOTE || !mayFindHomeLater(server)) return false
+        val home = candidates(server, Access.LOCAL) { uuid -> HaDiscovery.find(app, uuid) }
+            .firstOrNull { it.kind == Kind.HOME } ?: return true
+        try {
+            probe(home.url, server.token)
+        } catch (_: HaException.Unauthorized) {
+            return false
+        } catch (_: IOException) {
+            return true
+        }
+        mutex.withLock {
+            if (_active.value == away && activeFor == server && networkChanges.value == network) {
+                _active.value = home
+                ConnectionPlace.record(Kind.HOME)
+            }
+        }
+        return false
+    }
+
     /** Whether trying to connect is pointless until the phone changes network. */
     suspend fun noWayFromHere(server: ServerSettings): Boolean {
         val access = access()

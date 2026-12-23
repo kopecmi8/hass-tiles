@@ -317,7 +317,7 @@
     <string name="condition_connection_pick_help">At home or away, by the address the app uses</string>
     <string name="condition_home">At home (home address)</string>
     <string name="condition_away">Away (away address)</string>
-    <string name="condition_connection_note">Goes by the address that answers: a home address reached over a VPN counts as home.</string>
+    <string name="condition_connection_note">Goes by the address the app is using. On mobile data that\'s usually the away one, even with a VPN to your home.</string>
     <string name="condition_change">Change</string>
     <string name="condition_state">State</string>
     <string name="condition_attribute">Attribute %1$s</string>

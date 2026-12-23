@@ -34,6 +34,7 @@ class HassTilesApp : Application() {
         appScope.launch { WidgetUpdater.redrawOnTokenRejection(this@HassTilesApp) }
         appScope.launch { WidgetUpdater.redrawOnConnectionChange(this@HassTilesApp) }
         appScope.launch { RefreshWorker.refreshOnNetworkChange(this@HassTilesApp) }
+        appScope.launch { RefreshWorker.recheckHomeWhenAway(this@HassTilesApp) }
         appScope.launch { WidgetUpdater.redrawOnReachability(this@HassTilesApp) }
         appScope.launch { WidgetUpdater.checkOnNetworkChange(this@HassTilesApp) }
         redrawOnNightModeChange(resources.configuration)
