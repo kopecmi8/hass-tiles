@@ -94,6 +94,10 @@ class Node:
         self.clickable = element.get("clickable") == "true"
         self.left, self.top, self.right, self.bottom = map(int, re.findall(r"-?\d+", element.get("bounds")))
 
+    def __contains__(self, other):
+        return (self.left <= other.left and other.right <= self.right
+                and self.top <= other.top and other.bottom <= self.bottom)
+
     @property
     def center(self):
         return (self.left + self.right) // 2, (self.top + self.bottom) // 2
@@ -238,14 +242,11 @@ def add_widget():
 
 
 def light_icon():
-    """The icon in the light's tile: the clickable node left of its name, on the same row."""
+    """The icon in the light's tile: a clickable node within the clickable tile that has its name."""
     nodes = [n for n in screen() if n.package == PKG]
     name = next((n for n in nodes if n.text == LIGHT_NAME), None)
-    if name is None:
-        return None
-    x, y = name.center
-    icons = [n for n in nodes if n.clickable and n.top <= y <= n.bottom and n.right <= name.left]
-    return max(icons, key=lambda n: n.left, default=None)
+    tile = name and next((n for n in nodes if n.clickable and name in n), None)
+    return tile and next((n for n in nodes if n.clickable and n is not tile and n in tile), None)
 
 
 def crashes():
