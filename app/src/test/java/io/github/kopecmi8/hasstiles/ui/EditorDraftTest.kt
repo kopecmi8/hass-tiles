@@ -5,6 +5,7 @@ import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.GroupTile
+import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import org.junit.Assert.assertEquals
@@ -110,6 +111,21 @@ class EditorDraftTest {
         assertTrue(id.startsWith(WidgetItem.GROUP_PREFIX))
         draft.closeGroup(keep = true)
         assertEquals(WidgetItem(id, name = "Hall", members = listOf("light.hall")), draft.items.last())
+    }
+
+    @Test
+    fun `a group has edits only once something is changed, also one saved in another form`() {
+        // Defaults spelled out, which this editor saves as none.
+        val spelledOut = kitchen.copy(tap = TapMode.CONTROLS, groupTile = GroupTile(), memberSettings = mapOf("light.a" to MemberSettings()))
+        val group = GroupDraft(spelledOut)
+        assertFalse(group.hasEdits)
+        group.members.add("light.c")
+        assertTrue(group.hasEdits)
+
+        val new = GroupDraft(null)
+        assertFalse(new.hasEdits)
+        new.name = "Hall"
+        assertTrue(new.hasEdits)
     }
 
     @Test

@@ -175,7 +175,12 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         was.withMembers(was.members, was.memberSettings + (entityId to (settings[entityId] ?: MemberSettings())))
     }
 
-    val hasEdits: Boolean get() = base?.let { edited() != it.withAreaIconSaved() } ?: true
+    /**
+     * Whether leaving would lose anything. Compared as this editor saves the group, so one saved in
+     * another form (by an older version, say) has no edits until something is changed; a new group has
+     * some once anything is filled in.
+     */
+    val hasEdits: Boolean get() = edited() != (base?.let(::GroupDraft) ?: GroupDraft(WidgetItem(id))).edited()
 
     /**
      * Puts the edits from a member's dialog, from [before] (its settings as the dialog got them) to

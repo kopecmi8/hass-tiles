@@ -417,16 +417,51 @@ class ConfigureActivityTest {
     }
 
     @Test
-    fun `saving when leaving saves the list`() {
+    fun `the back arrow asks too`() {
         launch(fromLauncher())
         listShown()
         titleField().performTextReplacement("Mine")
 
-        back()
-        clickDialog(R.string.save)
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
 
-        await { stored().title == "Mine" && activity().isFinishing }
-        assertEquals(Activity.RESULT_OK, shadowOf(activity()).resultCode)
+        await { exists(hasText(string(R.string.leave_title))) }
+        assertFalse(activity().isFinishing)
+    }
+
+    @Test
+    fun `leaving a group's editor with edits asks, and discarding goes back to the list without them`() {
+        launch(fromLauncher())
+        listShown()
+        compose.onNodeWithText("Kitchen").performClick()
+        groupEditorShown("Kitchen")
+        nameField("Kitchen").performTextReplacement("Kitchen 2")
+
+        back()
+        clickDialog(R.string.leave_stay)
+        groupEditorShown("Kitchen 2")
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+        clickDialog(R.string.leave_discard)
+
+        listShown()
+        compose.onNodeWithText("Kitchen").assertExists()
+        assertFalse(draft().hasEdits)
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+    }
+
+    @Test
+    fun `leaving a group's editor without edits doesn't ask, nor does a new group left empty`() {
+        launch(fromLauncher())
+        listShown()
+        compose.onNodeWithText("Kitchen").performClick()
+        groupEditorShown("Kitchen")
+        back()
+        listShown()
+
+        compose.runOnIdle { draft().openGroup(null) }
+        await { exists(hasText(string(R.string.group_new))) }
+        back()
+        listShown()
+        assertEquals(listOf(KITCHEN, LAMP), draft().items.toList())
     }
 
     // --- Rotated, or after the process was gone ---
