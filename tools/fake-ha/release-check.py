@@ -238,13 +238,13 @@ def add_widget():
 
 
 def light_icon():
-    """The icon in the light's tile: the clickable image left of its name, on the same row."""
+    """The icon in the light's tile: the clickable node left of its name, on the same row."""
     nodes = [n for n in screen() if n.package == PKG]
     name = next((n for n in nodes if n.text == LIGHT_NAME), None)
     if name is None:
         return None
     x, y = name.center
-    icons = [n for n in nodes if n.cls == "ImageView" and n.clickable and n.top <= y <= n.bottom and n.right <= name.left]
+    icons = [n for n in nodes if n.clickable and n.top <= y <= n.bottom and n.right <= name.left]
     return max(icons, key=lambda n: n.left, default=None)
 
 
@@ -315,6 +315,11 @@ def check(old, new, fake):
 
 def save_evidence(out):
     """The screen and the logs, to see what went wrong."""
+    print("On the screen:", file=sys.stderr)
+    for n in screen():
+        if n.text or n.clickable:
+            print(f"  {n.package} {n.cls}{' clickable' if n.clickable else ''} "
+                  f"[{n.left},{n.top}][{n.right},{n.bottom}] {n.text!r}", file=sys.stderr)
     with open(out / "screen.png", "wb") as f:
         subprocess.run([ADB, "-s", SERIAL, "exec-out", "screencap", "-p"], stdout=f, timeout=60)
     for name, args in (("screen.xml", ("shell", "cat /sdcard/check.xml")), ("logcat.txt", ("logcat", "-d", "-b", "all"))):
