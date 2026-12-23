@@ -1,0 +1,2 @@
+• Po restartu Home Assistantu se živé aktualizace vrátí dřív: aplikace si ztraceného spojení všimne hned a připojí se asi do deseti sekund od chvíle, kdy Home Assistant znovu běží.
+• V nastavení widgetu a skupiny je očko u položky s podmínkami přeškrtnuté, když se položka právě nezobrazuje.

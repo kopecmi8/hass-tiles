@@ -1,0 +1,2 @@
+• Live updates are back sooner after Home Assistant restarts: the app notices the lost connection at once and reconnects within about ten seconds of Home Assistant being back.
+• In the settings of widgets and groups, the eye of an item with conditions is crossed out while the item is hidden.
