@@ -35,8 +35,15 @@ Live Android home-screen widgets for Home Assistant: many entities in one widget
 
 **Groups on your widget.** A group tile sums up the entities you pick: how many lights are on, the temperature and the humidity. Tap it for the group's devices, where buttons have a **Press** button, or tap its icon to switch its lights. Fill a group in from a Home Assistant area, then change it as you like.
 
+<p align="center">
+  <a href="images/conditions-home.png"><img src="images/conditions-home.png" width="270" alt="A widget while somebody is home: lights, the TV and the heating"></a>
+  <a href="images/conditions-away.png"><img src="images/conditions-away.png" width="270" alt="The same widget once everyone has left: the alarm, the front door, the open garage door and the vacuum"></a>
+</p>
+
+**A widget that fits the moment.** A tile, chip or group can show only when it matters, and the others take its room: the lights and the TV while somebody is home, the alarm and the open garage door once everyone has left. See the [guide to conditions](conditions.md).
+
 ---
 
-The screenshots show the app connected to Home Assistant's demo integration, not a real home.
+The screenshots show the app connected to Home Assistant's demo integration or a made-up home, not a real one.
 
-[Install Hass Tiles](../README.md#install) · [Setup](../README.md#setup) · [Privacy policy](../PRIVACY.md)
+[Install Hass Tiles](../README.md#install) · [Setup](../README.md#setup) · [Conditions](conditions.md) · [Privacy policy](../PRIVACY.md)

@@ -1,0 +1,3 @@
+• Zobrazit, jen když: dlaždice, čipy a skupiny se mohou ukázat, jen když platí vaše podmínky: podle stavu nebo atributu entity, nebo podle připojení doma či mimo domov. Najdete to v nastavení entity v části Zobrazení.
+• Seznam entit k přidání už nekončí po 150 a tlačítkem se vrátíte nahoru.
+• Entity smazané nebo přejmenované v Home Assistantu jsou na widgetu i v nastavení označené, místo věčného „Načítám…“.

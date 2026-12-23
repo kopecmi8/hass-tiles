@@ -1,0 +1,3 @@
+• Show only when: tiles, chips and groups can show only while your conditions hold, by an entity's state or attribute, or by whether you connect at home or away. Find it under Visibility in an entity's settings.
+• The list for adding entities no longer ends after 150, and a button takes you back to the top.
+• Entities deleted or renamed in Home Assistant are marked on the widget and in its settings instead of "Loading…" forever.
