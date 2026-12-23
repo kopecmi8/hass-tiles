@@ -84,6 +84,7 @@ internal fun GroupEditor(
     registry: Registry,
     onCancel: () -> Unit,
     onSave: () -> Unit,
+    savesNow: Boolean,
 ) {
     val context = LocalContext.current
     // The group's fields live in the editor's draft, which follows the group as saved elsewhere.
@@ -370,7 +371,7 @@ internal fun GroupEditor(
                     if (name.isBlank()) return@Button
                     onSave()
                 },
-            ) { Text(stringResource(R.string.save)) }
+            ) { Text(stringResource(if (savesNow) R.string.save else R.string.done)) }
         }
     }
 
@@ -406,6 +407,8 @@ internal fun GroupEditor(
             actions = ActionChoices(listOf(searchable, registry, members.toList(), draft.areaId)) { q ->
                 actionCandidates(searchable, groupArea(members, registry, draft.areaId), registry, q)
             },
+            // Saved with the group.
+            savesNow = false,
             onSave = { edited, groupSwitch ->
                 // Stored only when it differs from the default, so the default can still change.
                 val s = MemberSettings(

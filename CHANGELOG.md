@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **An entity's settings are saved at once.** On a widget that is already on the home screen, **Save** in an entity's settings now saves them right away, as it does for a group; no second Save in the widget's settings is needed. Where the change is only saved later, with the widget or the group, the button says **Done**.
+- Leaving the widget's settings with unsaved changes asks whether to save or discard them instead of losing them silently.
+
 ## v0.5.1
 
 - **"Token rejected" only away from home, explained.** When a widget works at home but not elsewhere, the usual cause is the token's user having **Local access only** turned on in Home Assistant. The app now says so, and the server form and the README warn about it where they recommend a separate user.

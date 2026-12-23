@@ -34,6 +34,11 @@
     <string name="change_server">Change server</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
+    <string name="done">Done</string>
+    <string name="leave_title">Save changes?</string>
+    <string name="leave_text">Your changes to the widget aren\'t saved yet.</string>
+    <string name="leave_stay">Stay</string>
+    <string name="leave_discard">Discard</string>
     <string name="item_name">Name</string>
     <string name="item_icon">Icon</string>
     <string name="item_icon_default">Default</string>

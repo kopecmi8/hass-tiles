@@ -190,7 +190,7 @@ class IconPickerTest {
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
         val dining = Area("dining", "Dining room", null)
         val draft = GroupDraft(WidgetItem.group("Kitchen", null, listOf("light.kitchen")).copy(areaId = "kitchen", areaIcon = "mdi:countertop"))
-        show { GroupEditor(draft, all = emptyList(), registry = Registry(emptyMap(), listOf(kitchen, dining)), onCancel = {}, onSave = {}) }
+        show { GroupEditor(draft, all = emptyList(), registry = Registry(emptyMap(), listOf(kitchen, dining)), onCancel = {}, onSave = {}, savesNow = true) }
 
         area("Kitchen").assertIsSelected()
         area("Dining room").assertIsNotSelected()
@@ -220,7 +220,7 @@ class IconPickerTest {
         val kitchen = Area("kitchen", "Kitchen", "mdi:countertop")
         val light = EntityState("light.kitchen", "on", HaJson.parseToJsonElement("""{"friendly_name":"Kitchen light"}""") as JsonObject)
         val registry = Registry(mapOf(light.entityId to RegistryInfo(null, false, areaId = "kitchen")), listOf(kitchen))
-        show { GroupEditor(draft, all = listOf(light), registry = registry, onCancel = {}, onSave = {}) }
+        show { GroupEditor(draft, all = listOf(light), registry = registry, onCancel = {}, onSave = {}, savesNow = true) }
         // Before an area: the group's own default.
         field(string(R.string.item_icon_default)).performClick()
         compose.onNodeWithText(GroupPresenter.DEFAULT_ICON).assertIsDisplayed()

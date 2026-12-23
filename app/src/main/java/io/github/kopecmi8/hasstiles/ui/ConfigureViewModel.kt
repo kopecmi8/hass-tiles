@@ -13,6 +13,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
+import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
@@ -90,10 +91,22 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
      */
     internal suspend fun saveGroupToList(): Boolean {
         val open = editor ?: return false
-        val id = open.group?.base?.entityId
-        val onWidget = id != null && open.base.items.any { it.entityId == id }
+        val onWidget = open.group?.base?.let { open.isSaved(it.entityId) } == true
         if (onWidget) saveGroup()
         open.closeGroup(keep = true)
+        return onWidget
+    }
+
+    /**
+     * Takes the edits from the dialog of the item [before] (as the dialog got it) to [after] into the
+     * list and, when the item is on the widget already, saves just them at once. As with
+     * [saveGroupToList], the rest of the list's edits stay unsaved. Returns whether it was saved.
+     */
+    internal suspend fun saveItemToList(before: WidgetItem, after: WidgetItem): Boolean {
+        val open = editor ?: return false
+        val onWidget = open.isSaved(before.entityId)
+        open.editItem(before, after)
+        if (onWidget) WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, before, after)
         return onWidget
     }
 

@@ -9,8 +9,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -174,6 +176,105 @@ class ConfigureActivityTest {
         assertFalse(activity().isFinishing)
     }
 
+    // --- An entity's dialog ---
+    // The dialog itself can't be shown here (see EditItemDialogTest): these save what it would.
+
+    @Test
+    fun `an entity's Save saves just that entity at once, and the list's own edits stay unsaved`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Not saved")
+
+        saveItem(LAMP, LAMP.copy(name = "Lamp 2"))
+
+        await { stored().items.last().name == "Lamp 2" }
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP.copy(name = "Lamp 2"))), stored())
+        listShown()
+        titleField().assert(hasText("Not saved"))
+        assertFalse(activity().isFinishing)
+    }
+
+    @Test
+    fun `after an entity's Save there is nothing left to ask about when leaving`() {
+        launch(fromLauncher())
+        listShown()
+        saveItem(LAMP, LAMP.copy(name = "Lamp 2"))
+        await { stored().items.last().name == "Lamp 2" && !draft().hasEdits }
+
+        back()
+
+        await { activity().isFinishing }
+    }
+
+    @Test
+    fun `an entity not on the widget yet isn't saved from its dialog, but with the list`() {
+        launch(fromLauncher())
+        listShown()
+        val new = WidgetItem("light.new", name = "New")
+        compose.runOnIdle { draft().items.add(new) }
+        assertFalse(draft().isSaved(new.entityId))
+
+        saveItem(new, new.copy(name = "New 2"))
+
+        await { exists(hasText("New 2")) }
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+        clickSave()
+        await { stored().items.lastOrNull()?.name == "New 2" }
+    }
+
+    // --- Leaving with unsaved edits ---
+
+    @Test
+    fun `leaving without edits doesn't ask`() {
+        launch(fromLauncher())
+        listShown()
+
+        back()
+
+        await { activity().isFinishing }
+    }
+
+    @Test
+    fun `leaving with edits asks, and staying keeps them`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Mine")
+
+        back()
+        clickDialog(R.string.leave_stay)
+
+        await { !exists(hasText(string(R.string.leave_title))) }
+        titleField().assert(hasText("Mine"))
+        assertFalse(activity().isFinishing)
+    }
+
+    @Test
+    fun `discarding when leaving saves nothing`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Mine")
+
+        back()
+        clickDialog(R.string.leave_discard)
+
+        await { activity().isFinishing }
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(activity()).resultCode)
+    }
+
+    @Test
+    fun `saving when leaving saves the list`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Mine")
+
+        back()
+        clickDialog(R.string.save)
+
+        await { stored().title == "Mine" && activity().isFinishing }
+        assertEquals(Activity.RESULT_OK, shadowOf(activity()).resultCode)
+    }
+
     // --- Rotated, or after the process was gone ---
 
     @Test
@@ -295,6 +396,19 @@ class ConfigureActivityTest {
 
     /** Save, in the list or the group's editor, whichever is open (each has one). */
     private fun clickSave() = compose.onNodeWithText(string(R.string.save)).performClick()
+
+    /** The button [label] of the open dialog; the list behind it may have one of the same name. */
+    private fun clickDialog(label: Int) =
+        compose.onNode(hasText(string(label)) and hasAnyAncestor(isDialog())).performClick()
+
+    /** Saves what the dialog of [before] would, edited to [after]. */
+    private fun saveItem(before: WidgetItem, after: WidgetItem) = compose.runOnIdle {
+        activity().saveItemToList(before, after)
+    }
+
+    private fun back() = compose.runOnIdle { activity().onBackPressedDispatcher.onBackPressed() }
+
+    private fun draft(): EditorDraft = ViewModelProvider(activity())[ConfigureViewModel::class.java].editor!!
 
     /**
      * Waits for [condition], letting the main thread run what was posted to it meanwhile (the next
