@@ -43,10 +43,18 @@ object HaHttp {
      * followed as usual. WebSockets skip network interceptors; [openWebSocket] covers them.
      */
     private fun refuseRedirectElsewhere(chain: Interceptor.Chain): Response {
+        // Network interceptors run once there is a connection to send the request on.
+        chain.request().tag(Sent::class.java)?.sent = true
         val response = chain.proceed(chain.request())
         val redirected = redirectElsewhere(response) ?: return response
         response.close()
         throw redirected
+    }
+
+    /** A tag on a request, to tell one that timed out while connecting from one that went out. */
+    internal class Sent {
+        @Volatile
+        var sent = false
     }
 
     /** Where [response] redirects, if that is another host, port or scheme. */
@@ -87,11 +95,20 @@ object HaHttp {
 
 sealed class HaException(message: String) : IOException(message) {
     class Unauthorized : HaException("Unauthorized")
-    class Http(val code: Int) : HaException("HTTP $code")
+    class Http(val code: Int) : HaException("HTTP $code") {
+        /** Home Assistant didn't answer; the proxy or tunnel in front of it says so (52x and 530 are Cloudflare's). */
+        val isFromGateway: Boolean get() = code in 502..504 || code in 520..530
+    }
 
     /** The address [from] redirects to [to], where the token isn't sent. */
     class Redirected(val from: String, val to: String) : HaException("$from redirects to $to")
 }
+
+/**
+ * A service call went out, and no answer came in time. Home Assistant answers only once the service
+ * is done, so it may well be there and still running it (a script with delays).
+ */
+class ServiceStillRunning(cause: SocketTimeoutException) : IOException(cause.message, cause)
 
 /**
  * Home Assistant REST API: https://developers.home-assistant.io/docs/api/rest
@@ -104,6 +121,7 @@ class HaRestClient(
     private val server: ServerSettings,
     private val fixedBaseUrl: String? = null,
     private val recordsRejection: Boolean = true,
+    private val serviceClient: OkHttpClient = HaHttp.serviceClient,
 ) {
 
     private suspend fun <T> execute(
@@ -116,35 +134,40 @@ class HaRestClient(
         // (A check of one fixed address, as when saving the settings, is the user's own try.)
         if (server.tokenRejected) throw HaException.Unauthorized()
         if (fixedBaseUrl == null && TokenRejection.isKnownRejected(server.token)) throw HaException.Unauthorized()
-        var asked = false
         suspend fun run(baseUrl: String): T = withContext(Dispatchers.IO) {
-            asked = true
+            val sent = HaHttp.Sent()
             val request = Request.Builder()
                 .url(baseUrl + path)
                 .header("Authorization", "Bearer ${server.token}")
                 .apply(build)
+                .tag(HaHttp.Sent::class.java, sent)
                 .build()
-            val client = if (idempotent) HaHttp.client else HaHttp.serviceClient
-            client.newCall(request).execute().use { response ->
-                when (TokenRules.ofHttp(response.code)) {
-                    null -> parse(response.body.string())
-                    HaFailure.TOKEN_REJECTED -> {
-                        if (recordsRejection) TokenRejection.record(server)
-                        throw HaException.Unauthorized()
+            val client = if (idempotent) HaHttp.client else serviceClient
+            try {
+                client.newCall(request).execute().use { response ->
+                    when (TokenRules.ofHttp(response.code)) {
+                        null -> parse(response.body.string())
+                        HaFailure.TOKEN_REJECTED -> {
+                            if (recordsRejection) TokenRejection.record(server)
+                            throw HaException.Unauthorized()
+                        }
+                        else -> throw HaException.Http(response.code)
                     }
-                    else -> throw HaException.Http(response.code)
                 }
+            } catch (e: SocketTimeoutException) {
+                throw if (!idempotent && sent.sent) ServiceStillRunning(e) else e
             }
         }
         if (fixedBaseUrl != null) return run(fixedBaseUrl)
         return try {
             HaEndpoint.call(server, idempotent, ::run).also { Reachability.reached() }
         } catch (e: HaException) {
-            if (e is HaException.Http) Reachability.reached()
+            if (e is HaException.Http) {
+                if (e.isFromGateway) Reachability.requestFailed() else Reachability.reached()
+            }
             throw e
         } catch (e: IOException) {
-            // A service that takes long (a script with delays) times out although HA is there.
-            if (idempotent || !asked || e !is SocketTimeoutException) Reachability.requestFailed()
+            if (e !is ServiceStillRunning) Reachability.requestFailed()
             throw e
         }
     }

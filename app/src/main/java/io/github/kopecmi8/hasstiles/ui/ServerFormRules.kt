@@ -32,6 +32,14 @@ internal object ServerFormRules {
     fun verifiedUuid(existing: ServerSettings?, home: String): String =
         if (homeChanged(existing, home)) "" else existing?.homeUuid.orEmpty()
 
+    /** Whether [home] was saved as an address that never worked, and still is the same one. */
+    fun homeUnconfirmed(existing: ServerSettings?, home: String): Boolean =
+        !homeChanged(existing, home) && existing?.homeUnconfirmed == true
+
+    /** [ServerSettings.homeAsTyped], which stands as long as [verifiedUuid] does. */
+    fun homeAsTyped(existing: ServerSettings?, home: String): Boolean =
+        verifiedUuid(existing, home).isNotBlank() && existing?.homeAsTyped == true
+
     /**
      * Which discovered instance is the home one: the one verified before ([verifiedUuid]), the one
      * at the typed address, or the only one on the network. With several and no match, none, and
@@ -60,13 +68,7 @@ internal object ServerFormRules {
         val isIp = ':' in host || host.split('.').let { parts -> parts.size == 4 && parts.all { it.toIntOrNull() != null } }
         if (!isIp || instance.internalUrl?.let { sameUrl(it, home) } == true) return false
         val ports = setOf(HttpUrl.defaultPort("http"), instance.url.toHttpUrlOrNull()?.port)
-        return !sameMachine(home, instance) || typed.port !in ports
-    }
-
-    /** Whether [home] is an address of the machine [instance] runs on, on whatever port (a proxy's, say). */
-    fun sameMachine(home: String, instance: HaDiscovery.Instance): Boolean {
-        val host = home.toHttpUrlOrNull()?.host ?: return false
-        return host in instance.hosts || listOfNotNull(instance.url, instance.internalUrl).any { it.toHttpUrlOrNull()?.host == host }
+        return !instance.runsAt(home) || typed.port !in ports
     }
 
     sealed interface Home {
@@ -76,22 +78,22 @@ internal object ServerFormRules {
         /** Leave the home address out: the verified instance isn't here; keep it verified. */
         data object KeepVerified : Home
 
-        /** Only the saved token, for a home not seen working before: the user has to say it's theirs. */
+        /** For a home not seen working before: the user has to say it's theirs. */
         data class NeedsConsent(val consent: Consent) : Home
 
         /** No home address to test (nothing found and none typed). */
         data object None : Home
     }
 
-    /** The user's word that the saved token may go to [url], and to the instance [uuid] found there. */
+    /** The user's word that the token may go to [url], and to the instance [uuid] found there. */
     data class Consent(val url: String, val uuid: String)
 
     /**
      * Where the token may go to reach the home instance. Over https the certificate proves who
      * answers. Over plain http only the verified instance gets it; without one, the instance found
      * now (or the address typed in by hand) does. The saved token goes to a first-time instance,
-     * or to an address that never worked ([unconfirmed]), only once the user [agreed] to exactly
-     * that: the network may be a stranger's.
+     * and any token to a saved address that never worked ([unconfirmed]), only once the user [agreed]
+     * to exactly that: the network may be a stranger's. [asTyped]: see [ServerSettings.homeAsTyped].
      */
     fun home(
         home: String,
@@ -100,15 +102,20 @@ internal object ServerFormRules {
         usesKeptToken: Boolean,
         unconfirmed: Boolean = false,
         agreed: Consent? = null,
+        asTyped: Boolean = false,
     ): Home {
         if (verifiedUuid.isNotBlank() && !home.startsWith("https://", ignoreCase = true) && instance?.uuid != verifiedUuid) {
             return Home.KeepVerified
         }
-        val found = instance?.url?.takeUnless { typedElsewhere(home, instance, verifiedUuid) }
+        val found = when {
+            instance == null || typedElsewhere(home, instance, verifiedUuid) -> null
+            asTyped && verifiedUuid.isNotBlank() -> instance.urlAsTyped(home)
+            else -> instance.url
+        }
         val url = found ?: home.ifBlank { null } ?: return Home.None
         val consent = Consent(url, instance?.uuid.orEmpty())
-        val firstTime = verifiedUuid.isBlank() && (instance != null || unconfirmed)
-        return if (usesKeptToken && firstTime && agreed != consent) Home.NeedsConsent(consent) else Home.Test(url)
+        val asks = verifiedUuid.isBlank() && (unconfirmed || (usesKeptToken && instance != null))
+        return if (asks && agreed != consent) Home.NeedsConsent(consent) else Home.Test(url)
     }
 
     /**
@@ -126,7 +133,7 @@ internal object ServerFormRules {
         remoteRefused || (homeRefused && (homeKnown || !remoteWorks))
 
     /** What is saved about who answers at the home address, see [ServerSettings]. */
-    data class HomeTrust(val uuid: String, val unconfirmed: Boolean)
+    data class HomeTrust(val uuid: String, val unconfirmed: Boolean, val asTyped: Boolean = false)
 
     /**
      * What to remember about the home address once the settings were tested. [works]: it answered and
@@ -146,7 +153,9 @@ internal object ServerFormRules {
         val uuid = if (works) instance?.uuid.orEmpty() else verifiedUuid(existing, home)
         val workedBefore = !homeChanged(existing, home) && existing?.homeUnconfirmed == false && existing.homeChecked && !refused
         val unconfirmed = !works && uuid.isBlank() && !workedBefore && home.startsWith("http://", ignoreCase = true)
-        return HomeTrust(uuid, unconfirmed)
+        val asTyped = uuid.isNotBlank() &&
+            (homeAsTyped(existing, home) || (works && typedElsewhere(home, instance, verifiedUuid(existing, home))))
+        return HomeTrust(uuid, unconfirmed, asTyped)
     }
 
     /**

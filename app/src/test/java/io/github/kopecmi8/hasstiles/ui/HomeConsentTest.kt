@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sun.net.httpserver.HttpServer
@@ -23,6 +24,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -46,14 +48,21 @@ class HomeConsentTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val tokens = CopyOnWriteArrayList<String>()
+    private val awayTokens = CopyOnWriteArrayList<String>()
     private lateinit var ha: HttpServer
+    private lateinit var away: HttpServer
     private lateinit var controller: ActivityController<ComponentActivity>
     private var saved: ServerSettings? = null
 
     @Before
     fun setUp() {
         FakeAndroidKeyStore.install()
-        ha = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0).apply {
+        ha = homeAssistant(tokens)
+        away = homeAssistant(awayTokens)
+    }
+
+    private fun homeAssistant(tokens: MutableList<String>) =
+        HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0).apply {
             createContext("/") { exchange ->
                 tokens += exchange.requestHeaders.getFirst("Authorization").orEmpty()
                 val body = """{"message":"API running."}""".toByteArray()
@@ -62,9 +71,12 @@ class HomeConsentTest {
             }
             start()
         }
+
+    /** Connect in the form, up to the question. [newToken]: entered instead of keeping the saved one. */
+    private fun connect(remoteUrl: String = "", newToken: String? = null) {
         val existing = ServerSettings(
             homeUrl = "http://127.0.0.1:${ha.address.port}",
-            remoteUrl = "",
+            remoteUrl = remoteUrl,
             token = "saved-token",
             homeUnconfirmed = true,
         )
@@ -74,6 +86,7 @@ class HomeConsentTest {
                 ServerForm(existing, onSaved = { server, _ -> saved = server }, Modifier.verticalScroll(rememberScrollState()))
             }
         }
+        newToken?.let { compose.onNodeWithText(app.getString(R.string.server_token)).performScrollTo().performTextInput(it) }
         compose.onNodeWithText(app.getString(R.string.server_connect)).performScrollTo().performClick()
         await {
             compose.onAllNodes(hasText(app.getString(R.string.home_consent_title))).fetchSemanticsNodes().isNotEmpty()
@@ -90,10 +103,12 @@ class HomeConsentTest {
     fun tearDown() {
         controller.pause().stop().destroy()
         ha.stop(0)
+        away.stop(0)
     }
 
     @Test
     fun `yes connects with the saved token and confirms the address`() {
+        connect()
         compose.onNodeWithText(app.getString(R.string.home_consent_ok)).performClick()
         await { saved != null }
         assertEquals("saved-token", saved!!.token)
@@ -102,7 +117,30 @@ class HomeConsentTest {
     }
 
     @Test
+    fun `a new token isn't sent to an address that never worked before the answer either`() {
+        connect(newToken = "new-token")
+        compose.onNodeWithText(app.getString(R.string.home_consent_ok)).performClick()
+        await { saved != null }
+        assertEquals("new-token", saved!!.token)
+        assertEquals(setOf("Bearer new-token"), tokens.toSet())
+    }
+
+    @Test
+    fun `not at home saves the new token without sending it to the home address`() {
+        connect(remoteUrl = "http://127.0.0.1:${away.address.port}", newToken = "new-token")
+        compose.onNodeWithText(app.getString(R.string.home_consent_away)).performClick()
+        await { saved != null }
+        assertEquals("new-token", saved!!.token)
+        assertTrue(saved!!.homeUnconfirmed)
+        assertEquals(emptyList<String>(), tokens.toList())
+        assertEquals(setOf("Bearer new-token"), awayTokens.toSet())
+    }
+
+    @Test
     fun `cancel sends and saves nothing`() {
+        connect()
+        // Without an away address there is nothing to connect through elsewhere.
+        assertEquals(0, compose.onAllNodesWithText(app.getString(R.string.home_consent_away)).fetchSemanticsNodes().size)
         compose.onNodeWithText(app.getString(R.string.cancel)).performClick()
         compose.waitForIdle()
         assertEquals(0, compose.onAllNodesWithText(app.getString(R.string.home_consent_title)).fetchSemanticsNodes().size)

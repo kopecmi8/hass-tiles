@@ -6,7 +6,6 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
-import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import kotlinx.coroutines.withTimeoutOrNull
 
 object ActionKeys {
@@ -42,17 +41,17 @@ class ServiceAction : ActionCallback {
         // while: a usual answer still arrives while the broadcast keeps the app in the foreground.
         withTimeoutOrNull(BROADCAST_WAIT_MS) { call.join() }
     }
-
-    private companion object {
-        const val BROADCAST_WAIT_MS = 5_000L
-    }
 }
+
+private const val BROADCAST_WAIT_MS = 5_000L
 
 /** Tap on the refresh icon. */
 class RefreshAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         LiveUpdateService.start(context)
-        RefreshWorker.refresh(context)
-        HassTilesWidget().update(context, glanceId)
+        val app = context.applicationContext
+        val refresh = HaCommands.launchRefresh(app) { HassTilesWidget().update(app, glanceId) }
+        // As in ServiceAction: with no answer from any address this takes longer than a broadcast may.
+        withTimeoutOrNull(BROADCAST_WAIT_MS) { refresh.join() }
     }
 }

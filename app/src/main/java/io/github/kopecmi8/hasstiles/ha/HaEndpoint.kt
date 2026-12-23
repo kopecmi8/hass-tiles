@@ -33,7 +33,8 @@ import java.util.concurrent.TimeUnit
  * The token must not leak to whoever answers a home address on a foreign network (a café Wi-Fi
  * where someone answers to homeassistant.local or 192.168.1.10). So a plain-http home address is
  * only used for the instance whose uuid was recorded at setup, found on this network by mDNS, and
- * at the address it announces. https home addresses are trusted through their certificate.
+ * at the address it announces (or on another port of that machine, if that is what was typed and
+ * tested). https home addresses are trusted through their certificate.
  */
 object HaEndpoint {
 
@@ -219,7 +220,8 @@ object HaEndpoint {
             block(base)
         } catch (e: IOException) {
             // Home Assistant answered: the address is right. A redirect says it no longer is.
-            if (e is HaException && e !is HaException.Redirected) throw e
+            // An error from the proxy in front of it says that Home Assistant isn't there: probe again next time.
+            if (e is HaException && e !is HaException.Redirected && !(e is HaException.Http && e.isFromGateway)) throw e
             invalidate()
             if (!mayRetry(e, idempotent)) throw e
             block(resolve())
@@ -273,7 +275,12 @@ object HaEndpoint {
             url.startsWith("https://", ignoreCase = true) -> Active(url, Kind.HOME)
             // Only our own instance, where it says it is; mDNS doesn't cross into mobile data.
             server.homeUuid.isNotBlank() ->
-                if (access == Access.LOCAL) find(server.homeUuid)?.takeIf { it.uuid == server.homeUuid }?.let { Active(it.url, Kind.HOME) } else null
+                if (access == Access.LOCAL) {
+                    find(server.homeUuid)?.takeIf { it.uuid == server.homeUuid }
+                        ?.let { Active(if (server.homeAsTyped) it.urlAsTyped(url) else it.url, Kind.HOME) }
+                } else {
+                    null
+                }
             // Never seen working: whoever has that address on this network would get the token.
             server.homeUnconfirmed -> null
             // Typed in by hand and no instance found by mDNS at setup (a VPN address, zeroconf
@@ -309,7 +316,7 @@ object HaEndpoint {
     private fun hostOf(url: String): String? = url.toHttpUrlOrNull()?.host?.trimEnd('.')
 
     /**
-     * Whether [url] leads into the home network, so mobile data can't reach it without a VPN. Not
+     * Whether [url] leads into the home network (or a VPN), so mobile data can't reach it without a VPN. Not
      * so for a public IPv6 address, or for Home Assistant running on the phone itself.
      */
     private fun isInsideHome(url: String): Boolean {
@@ -318,8 +325,17 @@ object HaEndpoint {
             host == "localhost" || host.endsWith(".localhost") || host.startsWith("127.") -> false
             // fe80::/10 (link-local) and fc00::/7 (the private ranges of IPv6)
             ':' in host -> Regex("^(fe[89ab]|f[cd])[0-9a-f]", RegexOption.IGNORE_CASE).containsMatchIn(host)
-            else -> isLocalHost(host)
+            else -> isLocalHost(host) || isCarrierNat(host)
         }
+    }
+
+    /**
+     * 100.64.0.0/10: Tailscale's addresses, which need its VPN. Mobile carriers give the same ones to
+     * their own customers, so without the VPN a stranger's phone may have it.
+     */
+    private fun isCarrierNat(host: String): Boolean {
+        val ip = host.split('.').mapNotNull { it.toIntOrNull() }
+        return ip.size == 4 && ip[0] == 100 && ip[1] in 64..127
     }
 
     /**

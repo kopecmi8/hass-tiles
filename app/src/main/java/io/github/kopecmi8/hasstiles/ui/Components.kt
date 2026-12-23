@@ -120,7 +120,8 @@ fun TileIcon(p: Presentation, size: Dp = 40.dp) {
  * [onSaved] gets a note to show when an address didn't answer or the home one couldn't be verified.
  *
  * The saved token is kept only while the addresses stay the same, and goes to a home not verified
- * yet only after the user says they are at home ([HomeConsentDialog]). A token typed or pasted here lives only in memory
+ * yet only after the user says they are at home ([HomeConsentDialog]); so does a new one to a home
+ * address that never worked. A token typed or pasted here lives only in memory
  * (not in the saved instance state), and the window is kept out of screenshots and recents.
  */
 @Composable
@@ -180,8 +181,9 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         }
     }
 
-    // [question]: what the user said yes to below, null on the first try.
-    fun connect(question: ConsentQuestion?) {
+    // [question]: what the user was asked below, null on the first try. [atHome]: their answer; when
+    // they aren't, the home address is saved without sending anything there.
+    fun connect(question: ConsentQuestion?, atHome: Boolean = true) {
         // Decided now, not after the network search below: typing into the field meanwhile
         // must not turn the kept token into a "new" one that may go anywhere.
         val usesKeptToken = token.isBlank() && keepsToken
@@ -201,11 +203,16 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                     } else {
                         null
                     }
-                    val decision = ServerFormRules.home(
-                        home, instance, verifiedUuid, usesKeptToken,
-                        unconfirmed = existing?.homeUnconfirmed == true,
-                        agreed = question?.consent,
-                    )
+                    val decision = if (!atHome) {
+                        ServerFormRules.Home.None
+                    } else {
+                        ServerFormRules.home(
+                            home, instance, verifiedUuid, usesKeptToken,
+                            unconfirmed = ServerFormRules.homeUnconfirmed(existing, home),
+                            agreed = question?.consent,
+                            asTyped = ServerFormRules.homeAsTyped(existing, home),
+                        )
+                    }
                     if (decision is ServerFormRules.Home.NeedsConsent) {
                         consent = ConsentQuestion(decision.consent, instance)
                         return@reportingErrors
@@ -247,9 +254,9 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                     // The verified instance isn't here (keepVerifiedHome) counts as not working: it stays verified.
                     // An instance found on another machine than the one tested isn't known to be the
                     // same one. Asking it would take sending it the token.
-                    val homeInstance = instance?.takeIf { !typedElsewhere || ServerFormRules.sameMachine(home, it) }
+                    val homeInstance = instance?.takeIf { !typedElsewhere || it.runsAt(home) }
                     val trust = ServerFormRules.homeTrust(existing, home, homeInstance, works = homeWorks, refused = refused(HaEndpoint.Kind.HOME))
-                    val server = unchecked.copy(homeUuid = trust.uuid, homeUnconfirmed = trust.unconfirmed)
+                    val server = unchecked.copy(homeUuid = trust.uuid, homeAsTyped = trust.asTyped, homeUnconfirmed = trust.unconfirmed)
                     fun redirect(kind: HaEndpoint.Kind) = results[kind]?.exceptionOrNull() as? HaException.Redirected
                     fun redirectNote(kind: HaEndpoint.Kind) =
                         redirect(kind)?.let { resources.getString(R.string.server_saved_redirected, it.from, it.to) }
@@ -257,6 +264,11 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                         keepVerifiedHome && instance != null && !usesKeptToken ->
                             resources.getString(R.string.server_home_other_instance)
                         keepVerifiedHome -> resources.getString(R.string.server_home_unreachable)
+                        !atHome -> when {
+                            trust.unconfirmed -> resources.getString(R.string.server_home_unconfirmed_label)
+                            home.isBlank() -> resources.getString(R.string.server_home_missing)
+                            else -> null
+                        }
                         homeTarget == null -> resources.getString(R.string.server_home_not_found)
                         trust.unconfirmed -> listOfNotNull(
                             redirectNote(HaEndpoint.Kind.HOME),
@@ -296,6 +308,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         HomeConsentDialog(
             url = it.consent.url,
             onConfirm = { consent = null; connect(it) },
+            // Only with another address to connect through.
+            onAway = if (remote.isBlank()) null else ({ consent = null; connect(it, atHome = false) }),
             onDismiss = { consent = null },
         )
     }
@@ -387,15 +401,21 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     }
 }
 
-/** Asks whether the saved token may go to [url], where no home instance has been verified yet. */
+/**
+ * Asks whether the token may go to [url], where no home instance has been verified yet. [onAway]
+ * saves the settings without trying it.
+ */
 @Composable
-internal fun HomeConsentDialog(url: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun HomeConsentDialog(url: String, onConfirm: () -> Unit, onAway: (() -> Unit)?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.home_consent_title)) },
         text = { Text(stringResource(R.string.home_consent_text, url)) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.home_consent_ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            onAway?.let { TextButton(onClick = it) { Text(stringResource(R.string.home_consent_away)) } }
+        },
     )
 }
 
@@ -412,7 +432,7 @@ private class DoubtfulAddress(
     val foundUrl: String? = null,
 )
 
-/** Where the user is asked to send the saved token, and the instance found there. */
+/** Where the user is asked to send the token, and the instance found there. */
 private class ConsentQuestion(val consent: ServerFormRules.Consent, val instance: HaDiscovery.Instance?)
 
 /**

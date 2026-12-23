@@ -33,6 +33,10 @@ class ReachabilityTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val webSockets = AtomicInteger()
 
+    /** Home Assistant is down, and the proxy in front of it says so. */
+    @Volatile
+    private var badGateway = false
+
     /** Answers every request with an empty list, but no WebSocket, like a proxy that doesn't pass them on. */
     private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress()).also { server ->
         thread(isDaemon = true) {
@@ -43,7 +47,7 @@ class ReachabilityTest {
                         val path = s.getInputStream().bufferedReader().run {
                             readLine().orEmpty().also { while (!readLine().isNullOrEmpty()) Unit }
                         }
-                        val status = if ("websocket" in path) "400 Bad Request" else "200 OK"
+                        val status = if (badGateway) "502 Bad Gateway" else if ("websocket" in path) "400 Bad Request" else "200 OK"
                         s.getOutputStream().write("HTTP/1.1 $status\r\nContent-Length: 2\r\nConnection: close\r\n\r\n[]".toByteArray())
                         if ("websocket" in path) webSockets.incrementAndGet()
                     }
@@ -82,6 +86,30 @@ class ReachabilityTest {
         socket.close()
         callFails()
         assertTrue(Reachability.offline.value)
+    }
+
+    @Test
+    fun `a proxy saying that Home Assistant is down is offline`() {
+        runBlocking { HaRestClient(server).states() }
+        assertFalse(Reachability.offline.value)
+        badGateway = true
+        callFails()
+        assertTrue(Reachability.offline.value)
+        // The address was dropped, so the next request probes it, and doesn't take the 502 for an answer.
+        callFails()
+        assertTrue(Reachability.offline.value)
+    }
+
+    @Test
+    fun `an address that answers ends offline even when it refuses the WebSocket`() = runBlocking {
+        Reachability.lost()
+        val scope = CoroutineScope(Job() + Dispatchers.Default)
+        try {
+            HaLiveConnection(scope).start(server, setOf("light.a"))
+            withTimeout(10_000) { while (Reachability.offline.value) delay(50) }
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test

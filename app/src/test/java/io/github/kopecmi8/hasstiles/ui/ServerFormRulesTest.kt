@@ -116,9 +116,9 @@ class ServerFormRulesTest {
     fun `another port is tested as typed, but on the same machine it is the same instance`() {
         val proxy = "http://192.168.1.10:8080"
         assertTrue(ServerFormRules.typedElsewhere(proxy, home, ""))
-        assertTrue(ServerFormRules.sameMachine(proxy, home))
-        assertFalse(ServerFormRules.sameMachine("http://192.168.1.250:8123", home))
-        assertFalse(ServerFormRules.sameMachine("http://192.168.1.10:81234", home))
+        assertTrue(home.runsAt(proxy))
+        assertFalse(home.runsAt("http://192.168.1.250:8123"))
+        assertFalse(home.runsAt("http://192.168.1.10:81234"))
     }
 
     @Test
@@ -219,6 +219,26 @@ class ServerFormRulesTest {
             Home.NeedsConsent(Consent(typed, home.uuid)),
             ServerFormRules.home(typed, home, "", usesKeptToken = true, unconfirmed = true),
         )
+    }
+
+    @Test
+    fun `a new token goes to a saved address that never worked only with consent too`() {
+        val typed = "http://192.168.1.250:8123"
+        val alone = Consent(typed, "")
+        assertEquals(Home.NeedsConsent(alone), ServerFormRules.home(typed, null, "", usesKeptToken = false, unconfirmed = true))
+        assertEquals(Home.Test(typed), ServerFormRules.home(typed, null, "", usesKeptToken = false, unconfirmed = true, agreed = alone))
+        // Only for the address that was saved so: one typed just now is the user's own try.
+        val existing = saved(typed).copy(homeUnconfirmed = true)
+        assertTrue(ServerFormRules.homeUnconfirmed(existing, typed))
+        assertFalse(ServerFormRules.homeUnconfirmed(existing, home.url))
+        assertFalse(ServerFormRules.homeUnconfirmed(null, typed))
+    }
+
+    @Test
+    fun `a port that was verified as typed is tested again, not the announced one`() {
+        val proxy = "http://192.168.1.10:8080"
+        assertEquals(Home.Test(proxy), ServerFormRules.home(proxy, home, "home-uuid", usesKeptToken = true, asTyped = true))
+        assertEquals(Home.Test(home.url), ServerFormRules.home(proxy, home, "home-uuid", usesKeptToken = true))
     }
 
     @Test
@@ -328,6 +348,19 @@ class ServerFormRulesTest {
         assertEquals(HomeTrust("home-uuid", unconfirmed = false), trust(null, instance = home, works = true))
         assertEquals(HomeTrust("", unconfirmed = false), trust(null, works = true))
         assertEquals(HomeTrust("", unconfirmed = false), trust(saved(typed).copy(homeUnconfirmed = true), works = true))
+    }
+
+    @Test
+    fun `another port that worked is remembered as the one to use`() {
+        val proxy = "http://192.168.1.10:8080"
+        val verified = HomeTrust("home-uuid", unconfirmed = false, asTyped = true)
+        assertEquals(verified, trust(null, home = proxy, instance = home, works = true))
+        val existing = saved(proxy, homeUuid = "home-uuid").copy(homeAsTyped = true)
+        assertEquals(verified, trust(existing, home = proxy, instance = home, works = true))
+        assertEquals(verified, trust(existing, home = proxy, works = false))
+        // Another address starts over, and one verified at the announced port keeps using that.
+        assertEquals(HomeTrust("home-uuid", unconfirmed = false), trust(existing, instance = home, works = true))
+        assertEquals(HomeTrust("home-uuid", unconfirmed = false), trust(saved(proxy, homeUuid = "home-uuid"), home = proxy, instance = home, works = true))
     }
 
     @Test
