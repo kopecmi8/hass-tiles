@@ -34,8 +34,8 @@
     <string name="save">Uložit</string>
     <string name="cancel">Zrušit</string>
     <string name="done">Hotovo</string>
-    <string name="leave_title">Uložit změny?</string>
-    <string name="leave_text">Změny widgetu ještě nejsou uložené.</string>
+    <string name="leave_title">Zahodit změny?</string>
+    <string name="leave_text">Změny ještě nejsou uložené.</string>
     <string name="leave_stay">Zůstat</string>
     <string name="leave_discard">Zahodit</string>
     <string name="item_name">Název</string>

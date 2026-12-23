@@ -127,7 +127,11 @@ internal fun GroupEditor(
         }
     }
     LaunchedEffect(query) { listState.scrollToItem(0) }
-    BackHandler(onBack = onCancel)
+    // Saved, so the question stays when the screen is rotated. Cancel discards without asking.
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    fun leave() { if (draft.hasEdits) leaving = true else onCancel() }
+    BackHandler(onBack = ::leave)
+    if (leaving) LeaveDialog(onDiscard = { leaving = false; onCancel() }, onStay = { leaving = false })
 
     fun memberItem(entityId: String): WidgetItem {
         val s = settings[entityId]
@@ -165,7 +169,7 @@ internal fun GroupEditor(
 
     Column(Modifier.fillMaxSize().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onCancel) { MdiIcon("arrow-left", stringResource(R.string.back)) }
+            IconButton(onClick = ::leave) { MdiIcon("arrow-left", stringResource(R.string.back)) }
             Text(
                 if (draft.base == null) stringResource(R.string.group_new) else stringResource(R.string.group),
                 style = MaterialTheme.typography.titleLarge,

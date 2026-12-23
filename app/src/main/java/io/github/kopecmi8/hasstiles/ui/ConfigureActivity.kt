@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -231,16 +232,28 @@ private fun ConfigureScreen(
     var leaving by rememberSaveable { mutableStateOf(false) }
     // Leaving the list with edits not saved asks first; a group's editor has its own way back.
     BackHandler(enabled = editor.group == null && editor.hasEdits) { leaving = true }
+    // From the server's form, opened from the list, back to the list.
+    BackHandler(enabled = editingServer) { editingServer = false }
     if (leaving) {
         LeaveDialog(
-            onSave = { leaving = false; onSave() },
             onDiscard = { leaving = false; onDiscard() },
             onStay = { leaving = false },
         )
     }
+    val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Scaffold(
         // Opened for a group, the group's editor has its own title.
-        topBar = { if (!editor.groupAlone) TopAppBar(title = { Text(stringResource(R.string.configure_title)) }) },
+        topBar = {
+            if (!editor.groupAlone) TopAppBar(
+                title = { Text(stringResource(R.string.configure_title)) },
+                // Does what the back gesture does. An open group's editor has its own arrow.
+                navigationIcon = {
+                    if (editor.group == null) IconButton(onClick = { back?.onBackPressed() }) {
+                        MdiIcon("arrow-left", stringResource(R.string.back))
+                    }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
@@ -558,18 +571,15 @@ private fun EntityEditor(
     }
 }
 
-/** Asks what to do with the list's unsaved edits before leaving the editor. */
+/** Asks whether to discard unsaved edits before leaving the list or a group's editor. */
 @Composable
-private fun LeaveDialog(onSave: () -> Unit, onDiscard: () -> Unit, onStay: () -> Unit) {
+internal fun LeaveDialog(onDiscard: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
         title = { Text(stringResource(R.string.leave_title)) },
         text = { Text(stringResource(R.string.leave_text)) },
-        confirmButton = { TextButton(onClick = onSave) { Text(stringResource(R.string.save)) } },
-        dismissButton = {
-            TextButton(onClick = onStay) { Text(stringResource(R.string.leave_stay)) }
-            TextButton(onClick = onDiscard) { Text(stringResource(R.string.leave_discard)) }
-        },
+        confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.leave_discard)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.leave_stay)) } },
     )
 }
 
