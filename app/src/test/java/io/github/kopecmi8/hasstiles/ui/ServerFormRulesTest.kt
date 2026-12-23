@@ -93,6 +93,25 @@ class ServerFormRulesTest {
         assertSame(home, ServerFormRules.pickHomeInstance("", listOf(home), ""))
     }
 
+    @Test
+    fun `a typed IP address the only instance doesn't announce is tested as typed`() {
+        assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.250:8123", home, ""))
+        assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.10:8124", home, ""))
+        assertTrue(ServerFormRules.typedElsewhere("http://[fd00::1]:8123", home, ""))
+    }
+
+    @Test
+    fun `an announced address, a name or a verified instance is not elsewhere`() {
+        assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.10:8123", home, ""))
+        val internal = instance("i", "http://192.168.1.10:8123", internalUrl = "http://10.0.0.5:8123/")
+        assertFalse(ServerFormRules.typedElsewhere("http://10.0.0.5:8123", internal, ""))
+        assertFalse(ServerFormRules.typedElsewhere("http://homeassistant.local:8123", home, ""))
+        assertFalse(ServerFormRules.typedElsewhere("", home, ""))
+        // Its address may have changed since.
+        assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.250:8123", home, "home-uuid"))
+        assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.250:8123", null, ""))
+    }
+
     // Where the token may go
 
     @Test

@@ -199,7 +199,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                             // Somewhere else than the verified instance (a foreign network, another
                             // instance, nothing found) the home address is left out and stays verified.
                             val keepVerifiedHome = decision == ServerFormRules.Home.KeepVerified
-                            val homeTarget = (decision as? ServerFormRules.Home.Test)?.url
+                            val typedElsewhere = ServerFormRules.typedElsewhere(home, instance, verifiedUuid)
+                            val homeTarget = (decision as? ServerFormRules.Home.Test)?.url?.let { if (typedElsewhere) home else it }
                             val targets = buildMap {
                                 homeTarget?.let { put(HaEndpoint.Kind.HOME, it) }
                                 remote.ifBlank { null }?.let { put(HaEndpoint.Kind.REMOTE, it) }
@@ -221,7 +222,13 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
 
                             val homeWorks = results[HaEndpoint.Kind.HOME]?.isSuccess == true
                             // The verified instance isn't here (keepVerifiedHome) counts as not working: it stays verified.
-                            val trust = ServerFormRules.homeTrust(existing, home, instance, works = homeWorks)
+                            // The typed address works, but the instance found announces another one: it is
+                            // the same Home Assistant only if it takes the token too.
+                            val homeInstance = instance?.takeIf {
+                                !typedElsewhere ||
+                                    (homeWorks && runCatching { HaRestClient(unchecked, fixedBaseUrl = it.url).check() }.isSuccess)
+                            }
+                            val trust = ServerFormRules.homeTrust(existing, home, homeInstance, works = homeWorks)
                             val server = unchecked.copy(homeUuid = trust.uuid, homeUnconfirmed = trust.unconfirmed)
                             Settings.saveServer(context, server)
                             HaEndpoint.settingsSaved()

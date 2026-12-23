@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.ui
 
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.ha.HaDiscovery
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * The decisions [ServerForm] makes about where the token may go, kept free of Android and Compose
@@ -41,6 +42,19 @@ internal object ServerFormRules {
         return instances.firstOrNull { instance ->
             listOfNotNull(instance.url, instance.internalUrl).any { sameUrl(it, home) }
         } ?: instances.singleOrNull()
+    }
+
+    /**
+     * Whether [home] is a typed IP address that the first-time [instance] doesn't announce. Then the
+     * typed address is tested as typed: the only instance on this network may be somebody else's,
+     * and a mistyped address must not pass as verified. A name can't be told apart like this (it may
+     * well lead to [instance]), and an instance verified before may have got a new address.
+     */
+    fun typedElsewhere(home: String, instance: HaDiscovery.Instance?, verifiedUuid: String): Boolean {
+        if (instance == null || verifiedUuid.isNotBlank()) return false
+        val host = home.toHttpUrlOrNull()?.host ?: return false
+        val isIp = ':' in host || host.split('.').let { parts -> parts.size == 4 && parts.all { it.toIntOrNull() != null } }
+        return isIp && listOfNotNull(instance.url, instance.internalUrl).none { sameUrl(it, home) }
     }
 
     sealed interface Home {
