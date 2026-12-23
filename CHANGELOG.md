@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **All entities can be picked.** The list for adding entities to a widget or a group ended after the first 150, so in a larger Home Assistant most sensors could only be found by searching. Now it goes on to the last one.
+- **All entities can be picked.** The list for adding entities to a widget or a group ended after the first 150, so in a larger Home Assistant most sensors could only be found by searching. Now it goes on to the last one, and a button takes you back to the top.
 
 ## v0.5.2
 
