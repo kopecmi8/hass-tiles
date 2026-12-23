@@ -96,6 +96,8 @@ internal fun GroupEditor(
     var tap by draft::tap
     // Saved, so a member's dialog stays open when the screen is rotated.
     var editingMember by rememberSaveable { mutableStateOf<String?>(null) }
+    // The group's condition open, out here: a lazy item scrolled away would close its dialog.
+    val editingCondition = rememberSaveable { mutableStateOf<Int?>(null) }
     var tilePick by remember { mutableStateOf<TilePick?>(null) }
     var query by remember { mutableStateOf("") }
     var triedToSave by remember { mutableStateOf(false) }
@@ -263,7 +265,10 @@ internal fun GroupEditor(
             if (!searching) item(key = "visibility_header") { SectionHeader(stringResource(R.string.item_section_visibility)) }
             if (!searching) item(key = "visibility") {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
-                    VisibilitySection(draft.visibility, { draft.visibility = it }, all ?: states.values)
+                    VisibilitySection(
+                        draft.visibility, { draft.visibility = it }, all ?: states.values,
+                        editingState = editingCondition, withDialog = false,
+                    )
                 }
             }
             if (!searching) item(key = "members_header") { SectionHeader(stringResource(R.string.group_members)) }
@@ -398,6 +403,8 @@ internal fun GroupEditor(
             registry = registry,
         )
     }
+
+    VisibilityDialog(editingCondition, draft.visibility, { draft.visibility = it }, all ?: states.values)
 
     // A member removed elsewhere takes its dialog with it.
     editingMember?.takeIf { it in members }?.let { entityId ->

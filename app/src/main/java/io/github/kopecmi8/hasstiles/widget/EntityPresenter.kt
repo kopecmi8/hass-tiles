@@ -335,7 +335,7 @@ object EntityPresenter {
         }
     }
 
-    private fun binarySensorText(s: EntityState, str: (Int) -> String): String {
+    internal fun binarySensorText(s: EntityState, str: (Int) -> String): String {
         val on = s.state == "on"
         val id = when (s.deviceClass) {
             "door", "window", "garage_door", "opening" -> if (on) R.string.state_open else R.string.state_closed

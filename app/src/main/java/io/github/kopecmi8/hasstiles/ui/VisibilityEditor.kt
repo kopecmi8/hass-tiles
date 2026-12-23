@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -64,8 +65,9 @@ import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 /**
  * When an item shows: its conditions, each to edit or remove, and a button to add one. [entities]
  * are Home Assistant's, to pick a condition's entity from and to name it by; those of [sameDevice],
- * the item's own device, are offered first. Its heading is the
- * section's around it.
+ * the item's own device, are offered first. Its heading is the section's around it. Inside a lazy
+ * list, which drops what scrolls away, its condition's dialog goes outside it: [editing] hoisted,
+ * [withDialog] off, and [VisibilityDialog] next to the list.
  */
 @Composable
 internal fun VisibilitySection(
@@ -73,12 +75,13 @@ internal fun VisibilitySection(
     onChange: (List<VisibilityCondition>) -> Unit,
     entities: Collection<EntityState>,
     sameDevice: List<String> = emptyList(),
+    // -1 adds a new condition; saved, so the dialog stays open when the screen is rotated.
+    editingState: MutableState<Int?> = rememberSaveable { mutableStateOf(null) },
+    withDialog: Boolean = true,
 ) {
     val context = LocalContext.current
     val byId = remember(entities) { entities.associateBy { it.entityId } }
-    // -1 adds a new condition; saved, so the dialog stays open when the screen is rotated.
-    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-    val server by remember { Settings.serverFlow(context) }.collectAsState(null)
+    var editing by editingState
 
     // As the dialog's other sections: fields, 12dp apart, each condition one, the first "Show when",
     // the next ones "and also", since all have to hold.
@@ -112,6 +115,22 @@ internal fun VisibilitySection(
         }
     }
 
+    if (withDialog) VisibilityDialog(editingState, conditions, onChange, entities, sameDevice)
+}
+
+/** The dialog of the condition [editingState] says (-1 a new one), for [VisibilitySection]. */
+@Composable
+internal fun VisibilityDialog(
+    editingState: MutableState<Int?>,
+    conditions: List<VisibilityCondition>,
+    onChange: (List<VisibilityCondition>) -> Unit,
+    entities: Collection<EntityState>,
+    sameDevice: List<String> = emptyList(),
+) {
+    val context = LocalContext.current
+    var editing by editingState
+    val byId = remember(entities) { entities.associateBy { it.entityId } }
+    val server by remember { Settings.serverFlow(context) }.collectAsState(null)
     editing?.let { index ->
         val initial = conditions.getOrNull(index)
         ConditionDialog(
@@ -173,9 +192,9 @@ internal fun conditionText(context: Context, condition: VisibilityCondition, sta
             val subject = condition.attribute?.let { "$name · $it" } ?: name
             val or = context.getString(R.string.condition_or)
             if (condition.state.isNotEmpty()) {
-                context.getString(R.string.condition_summary_is, subject, condition.state.joinToString(or) { EntityPresenter.translate(context, it) })
+                context.getString(R.string.condition_summary_is, subject, condition.state.joinToString(or) { valueLabel(context, states[condition.entity], condition.attribute, it) })
             } else {
-                context.getString(R.string.condition_summary_is_not, subject, condition.stateNot.joinToString(or) { EntityPresenter.translate(context, it) })
+                context.getString(R.string.condition_summary_is_not, subject, condition.stateNot.joinToString(or) { valueLabel(context, states[condition.entity], condition.attribute, it) })
             }
         }
         is ConnectionCondition -> context.getString(if (condition.home) R.string.condition_summary_home else R.string.condition_summary_away)
@@ -343,13 +362,15 @@ private fun ConditionDialog(
                         val choices = remember(entity, attribute, entities) {
                             attribute?.let { attributeValueChoices(entity, it) } ?: stateChoices(entity, id, entities.values)
                         }
+                        val shown = (choices + values).distinct()
+                        val labels = remember(shown, entity, attribute) { valueLabels(shown) { valueLabel(context, entity, attribute, it) } }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            (choices + values).distinct().forEach { value ->
+                            shown.forEach { value ->
                                 val selected = value in values
                                 FilterChip(
                                     selected = selected,
                                     onClick = { if (selected) values.remove(value) else values.add(value) },
-                                    label = { Text(EntityPresenter.translate(context, value), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    label = { Text(labels.getValue(value), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 )
                             }
                         }
@@ -364,11 +385,8 @@ private fun ConditionDialog(
                             TextButton(
                                 enabled = other.isNotBlank(),
                                 onClick = {
-                                    // Typed as the app shows it ("Idle"), it is the value it stands for (idle).
-                                    val typed = other.trim()
-                                    val value = (choices + values).firstOrNull {
-                                        it.equals(typed, ignoreCase = true) || EntityPresenter.translate(context, it).equals(typed, ignoreCase = true)
-                                    } ?: typed
+                                    // Typed as the app shows it ("Idle", a door's "Open"), it is the value it stands for.
+                                    val value = typedValue(other, shown) { valueLabel(context, entity, attribute, it) }
                                     if (values.none { it.equals(value, ignoreCase = true) }) values.add(value)
                                     other = ""
                                 },
@@ -395,6 +413,37 @@ private fun ConditionDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/**
+ * [value] as the widget shows it: a binary sensor's by its kind ("Open", "Detected"), others' in
+ * words where the app has them ("Idle"), an attribute's as it is but for known states.
+ */
+internal fun valueLabel(context: Context, entity: EntityState?, attribute: String?, value: String): String =
+    if (attribute == null && entity?.domain == "binary_sensor" && value in BINARY_STATES) {
+        EntityPresenter.binarySensorText(entity.copy(state = value), context::getString)
+    } else {
+        EntityPresenter.translate(context, value)
+    }
+
+private val BINARY_STATES = setOf("on", "off")
+
+/** Each of [values] by [label], with the value itself after the ones that would read the same ("Off (standby)"). */
+internal fun valueLabels(values: List<String>, label: (String) -> String): Map<String, String> {
+    val labels = values.associateWith(label)
+    val repeated = labels.values.groupingBy { it.lowercase() }.eachCount().filterValues { it > 1 }.keys
+    return labels.mapValues { (value, text) -> if (text.lowercase() in repeated && !text.equals(value, ignoreCase = true)) "$text ($value)" else text }
+}
+
+/**
+ * What a value typed in stands for: one of [offered] it is (any case), else the one shown as it
+ * ([label]), else as typed.
+ */
+internal fun typedValue(typed: String, offered: List<String>, label: (String) -> String): String {
+    val text = typed.trim()
+    return offered.firstOrNull { it.equals(text, ignoreCase = true) }
+        ?: offered.firstOrNull { label(it).equals(text, ignoreCase = true) }
+        ?: text
 }
 
 /** A heading in the entity list. */

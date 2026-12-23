@@ -97,4 +97,20 @@ class VisibilityChoicesTest {
         val saved = with(StringListSaver) { SaverScope { true }.save(mutableStateListOf()) }
         assertEquals(emptyList<String>(), saved?.let { StringListSaver.restore(it) }?.toList())
     }
+
+    @Test
+    fun `a value typed as the widget shows it is the value it stands for, an exact one first`() {
+        val names = mapOf("on" to "Open", "off" to "Closed", "standby" to "Off")
+        val label = { v: String -> names.getValue(v) }
+        assertEquals("on", typedValue(" open ", listOf("on", "off"), label))
+        // "Off" is off itself, not standby that reads the same.
+        assertEquals("off", typedValue("Off", listOf("standby", "off")) { "Off" })
+        assertEquals("Ajar", typedValue("Ajar", listOf("on", "off"), label))
+    }
+
+    @Test
+    fun `values that would read the same say which they are`() {
+        val labels = valueLabels(listOf("off", "standby", "on")) { mapOf("off" to "Off", "standby" to "Off", "on" to "On").getValue(it) }
+        assertEquals(mapOf("off" to "Off", "standby" to "Off (standby)", "on" to "On"), labels)
+    }
 }
