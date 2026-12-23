@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -29,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -93,7 +95,9 @@ import io.github.kopecmi8.hasstiles.ha.TokenRules
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
 import io.github.kopecmi8.hasstiles.widget.presentItem
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -127,6 +131,7 @@ class ConfigureActivity : ComponentActivity() {
                     ConfigureScreen(
                         server, editor,
                         onSave = ::save, onSaveGroup = ::saveGroup, onSaveGroupToList = ::saveGroupToList, onCancelGroup = ::backToGroup,
+                        onSaveItem = ::saveItemToList, onSaveMember = ::saveMember, onDiscard = ::finish,
                         onAreasLoaded = model::updateAreas,
                     )
                 }
@@ -156,9 +161,22 @@ class ConfigureActivity : ComponentActivity() {
 
     /** Saves just the edits to a group opened from the widget's list, and goes back to the list. */
     private fun saveGroupToList() {
-        lifecycleScope.launch {
-            if (model.saveGroupToList()) saved()
-        }
+        saveThrough { if (model.saveGroupToList()) saved() }
+    }
+
+    /** Saves just the edits from an entity's dialog, if the entity is on the widget already. */
+    internal fun saveItemToList(before: WidgetItem, after: WidgetItem) {
+        saveThrough { if (model.saveItemToList(before, after)) saved() }
+    }
+
+    /** Saves just the edits to a member of the group open now, if it is in the group on the widget already. */
+    internal fun saveMember(entityId: String) {
+        saveThrough { if (model.saveMember(entityId)) saved() }
+    }
+
+    /** Runs [save] to its end, also when the user leaves or rotates the screen, which stays open, meanwhile. */
+    private fun saveThrough(save: suspend () -> Unit) {
+        lifecycleScope.launch { withContext(NonCancellable) { save() } }
     }
 
     private suspend fun saved() {
@@ -201,11 +219,25 @@ private fun ConfigureScreen(
     onSaveGroup: () -> Unit,
     onSaveGroupToList: () -> Unit,
     onCancelGroup: () -> Unit,
+    onSaveItem: (WidgetItem, WidgetItem) -> Unit,
+    onSaveMember: (String) -> Unit,
+    onDiscard: () -> Unit,
     onAreasLoaded: (List<Area>) -> Unit,
 ) {
     var editingServer by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    // Saved, so the question stays when the screen is rotated.
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    // Leaving the list with edits not saved asks first; a group's editor has its own way back.
+    BackHandler(enabled = editor.group == null && editor.hasEdits) { leaving = true }
+    if (leaving) {
+        LeaveDialog(
+            onSave = { leaving = false; onSave() },
+            onDiscard = { leaving = false; onDiscard() },
+            onStay = { leaving = false },
+        )
+    }
     Scaffold(
         // Opened for a group, the group's editor has its own title.
         topBar = { if (!editor.groupAlone) TopAppBar(title = { Text(stringResource(R.string.configure_title)) }) },
@@ -224,7 +256,7 @@ private fun ConfigureScreen(
                     modifier = Modifier.padding(16.dp),
                 )
                 else -> EntityEditor(
-                    server, editor, onSave, onSaveGroup, onSaveGroupToList, onCancelGroup, onAreasLoaded,
+                    server, editor, onSave, onSaveGroup, onSaveGroupToList, onCancelGroup, onSaveItem, onSaveMember, onAreasLoaded,
                     onChangeServer = { editingServer = true },
                 )
             }
@@ -241,6 +273,8 @@ private fun EntityEditor(
     onSaveGroup: () -> Unit,
     onSaveGroupToList: () -> Unit,
     onCancelGroup: () -> Unit,
+    onSaveItem: (WidgetItem, WidgetItem) -> Unit,
+    onSaveMember: (String) -> Unit,
     onAreasLoaded: (List<Area>) -> Unit,
     onChangeServer: () -> Unit,
 ) {
@@ -309,19 +343,19 @@ private fun EntityEditor(
 
     editor.group?.let { group ->
         // A group's Save saves just that group, at once: opened from its sheet, it goes back to the
-        // sheet; from the list, back to the list. A new group joins the list, saved with it.
+        // sheet; from the list, back to the list. A new group joins the list,
+        // which adds it to the widget when saved.
         key(group) {
             GroupEditor(
                 draft = group,
+                savesNow = editor.groupAlone || group.base?.let { editor.isSaved(it.entityId) } == true,
+                // A new group's members are saved with it.
+                onSaveMember = onSaveMember.takeIf { group.base?.let { editor.isSaved(it.entityId) } == true },
                 all = all,
                 registry = registry,
                 onCancel = { if (editor.groupAlone) onCancelGroup() else editor.closeGroup(keep = false) },
                 onSave = {
-                    when {
-                        editor.groupAlone -> onSaveGroup()
-                        group.base != null -> onSaveGroupToList()
-                        else -> editor.closeGroup(keep = true)
-                    }
+                    if (editor.groupAlone) onSaveGroup() else onSaveGroupToList()
                 },
             )
         }
@@ -517,10 +551,26 @@ private fun EntityEditor(
                 actions = ActionChoices(listOf(searchable, registry)) { q ->
                     actionCandidates(searchable, registry.entities[item.entityId]?.areaId, registry, q)
                 },
-                onSave = { saved, _ -> editor.editItem(opened, saved); editing = null },
+                savesNow = editor.isSaved(item.entityId),
+                onSave = { edited, _ -> onSaveItem(opened, edited); editing = null },
             )
         }
     }
+}
+
+/** Asks what to do with the list's unsaved edits before leaving the editor. */
+@Composable
+private fun LeaveDialog(onSave: () -> Unit, onDiscard: () -> Unit, onStay: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onStay,
+        title = { Text(stringResource(R.string.leave_title)) },
+        text = { Text(stringResource(R.string.leave_text)) },
+        confirmButton = { TextButton(onClick = onSave) { Text(stringResource(R.string.save)) } },
+        dismissButton = {
+            TextButton(onClick = onStay) { Text(stringResource(R.string.leave_stay)) }
+            TextButton(onClick = onDiscard) { Text(stringResource(R.string.leave_discard)) }
+        },
+    )
 }
 
 @Composable

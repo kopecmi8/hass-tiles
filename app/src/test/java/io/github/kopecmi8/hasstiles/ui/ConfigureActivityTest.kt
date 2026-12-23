@@ -9,8 +9,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -22,8 +24,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ItemStyle
+import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -174,6 +179,256 @@ class ConfigureActivityTest {
         assertFalse(activity().isFinishing)
     }
 
+    // --- An entity's dialog ---
+    // The dialog itself can't be shown here (see EditItemDialogTest): these save what it would.
+
+    @Test
+    fun `an entity's Save saves just that entity at once, and the list's own edits stay unsaved`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Not saved")
+
+        saveItem(LAMP, LAMP.copy(name = "Lamp 2"))
+
+        await { stored().items.last().name == "Lamp 2" }
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP.copy(name = "Lamp 2"))), stored())
+        listShown()
+        titleField().assert(hasText("Not saved"))
+        assertFalse(activity().isFinishing)
+    }
+
+    @Test
+    fun `after an entity's Save there is nothing left to ask about when leaving`() {
+        launch(fromLauncher())
+        listShown()
+        saveItem(LAMP, LAMP.copy(name = "Lamp 2"))
+        await { stored().items.last().name == "Lamp 2" && !draft().hasEdits }
+
+        back()
+
+        await { activity().isFinishing }
+    }
+
+    @Test
+    fun `an entity just added isn't saved from its dialog, but by the list's Save`() {
+        launch(fromLauncher())
+        listShown()
+        val new = WidgetItem("light.new", name = "New")
+        compose.runOnIdle { draft().items.add(new) }
+        assertFalse(draft().isSaved(new.entityId))
+
+        saveItem(new, new.copy(name = "New 2"))
+
+        await { exists(hasText("New 2")) }
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+        clickSave()
+        await { stored() == WidgetConfig(items = listOf(KITCHEN, LAMP, new.copy(name = "New 2"))) }
+    }
+
+    @Test
+    fun `an entity taken off the list and added again is saved as the list shows it`() {
+        saveElsewhere(WidgetConfig(items = listOf(KITCHEN, LAMP.copy(icon = "mdi:lamp"))))
+        launch(fromLauncher())
+        listShown()
+        val again = WidgetItem(LAMP.entityId)
+        compose.runOnIdle { draft().items[1] = again }
+
+        saveItem(again, again.copy(icon = "mdi:fridge"))
+
+        await { stored().items.last().icon == "mdi:fridge" }
+        assertEquals(again.copy(icon = "mdi:fridge"), stored().items.last())
+        await { !draft().hasEdits }
+    }
+
+    @Test
+    fun `a member removed from the group elsewhere isn't put back by its dialog's Save`() {
+        val two = KITCHEN.copy(members = listOf("light.kitchen", "light.bar"))
+        saveElsewhere(WidgetConfig(items = listOf(two, LAMP)))
+        launch(pencil(two))
+        groupEditorShown("Kitchen")
+        saveElsewhere(WidgetConfig(items = listOf(KITCHEN, LAMP)))
+        await { draft().group!!.members.toList() == KITCHEN.members }
+
+        compose.runOnIdle { activity().saveMember("light.bar") }
+
+        compose.waitForIdle()
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+    }
+
+    @Test
+    fun `on a widget being added nothing is saved before the list's Save`() {
+        runBlocking { WidgetConfigStore.delete(app, intArrayOf(W1)) }
+        await { stored() == WidgetConfig() }
+        launch(fromLauncher())
+        listShown()
+        compose.runOnIdle { draft().items.add(LAMP) }
+
+        saveItem(LAMP, LAMP.copy(name = "Lamp 2"))
+
+        await { exists(hasText("Lamp 2")) }
+        assertEquals(WidgetConfig(), stored())
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(activity()).resultCode)
+        clickSave()
+        await { stored() == WidgetConfig(items = listOf(LAMP.copy(name = "Lamp 2"))) }
+    }
+
+    @Test
+    fun `a new group is Done in its editor, and added by the list's Save`() {
+        launch(fromLauncher())
+        listShown()
+        compose.runOnIdle {
+            draft().openGroup(null)
+            draft().group!!.name = "Hall"
+            draft().group!!.members.add("light.hall")
+        }
+        groupEditorShown("Hall")
+
+        compose.onNodeWithText(string(R.string.done)).performClick()
+
+        listShown()
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+        clickSave()
+        await { stored().items.lastOrNull()?.name == "Hall" }
+    }
+
+    @Test
+    fun `a member's Save saves just that member at once, and the group's other edits stay unsaved`() {
+        launch(pencil(KITCHEN))
+        groupEditorShown("Kitchen")
+        nameField("Kitchen").performTextReplacement("Not saved")
+        compose.runOnIdle {
+            val group = draft().group!!
+            group.members.add("light.new")
+            group.editMember("light.kitchen", MemberSettings(), MemberSettings(name = "Ceiling"))
+            activity().saveMember("light.kitchen")
+        }
+
+        val named = KITCHEN.copy(memberSettings = mapOf("light.kitchen" to MemberSettings(name = "Ceiling")))
+        await { stored() == WidgetConfig(items = listOf(named, LAMP)) }
+        await { draft().group!!.base == named }
+        assertEquals(listOf("light.kitchen", "light.new"), draft().group!!.members.toList())
+        groupEditorShown("Not saved")
+        assertFalse(activity().isFinishing)
+    }
+
+    @Test
+    fun `a member just added isn't saved from its dialog, but by the group's Save`() {
+        launch(pencil(KITCHEN))
+        groupEditorShown("Kitchen")
+        compose.runOnIdle {
+            val group = draft().group!!
+            group.members.add("light.new")
+            group.editMember("light.new", MemberSettings(), MemberSettings(name = "New"))
+            activity().saveMember("light.new")
+        }
+        compose.waitForIdle()
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+
+        clickSave()
+
+        val withNew = KITCHEN.copy(members = listOf("light.kitchen", "light.new"), memberSettings = mapOf("light.new" to MemberSettings(name = "New")))
+        await { stored() == WidgetConfig(items = listOf(withNew, LAMP)) }
+    }
+
+    @Test
+    fun `a member of a group not on the widget yet isn't saved before the group`() {
+        launch(fromLauncher())
+        listShown()
+        compose.runOnIdle {
+            draft().openGroup(null)
+            draft().group!!.members.add("light.hall")
+            activity().saveMember("light.hall")
+        }
+
+        compose.waitForIdle()
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+    }
+
+    @Test
+    fun `an entity made a tile in the list is saved as one with its dialog, so its tap stays as set there`() {
+        val chip = LAMP.copy(style = ItemStyle.CHIP, tap = TapMode.CONTROLS)
+        saveElsewhere(WidgetConfig(items = listOf(KITCHEN, chip)))
+        launch(fromLauncher())
+        listShown()
+        val tile = chip.copy(style = ItemStyle.TILE)
+        compose.runOnIdle { draft().items[1] = tile }
+
+        // Opening the controls is a tile's default, saved as none; a chip's would be the quick action.
+        val renamed = tile.copy(name = "Lamp 2").withTap(TapMode.CONTROLS, hasQuickAction = true)
+        saveItem(tile, renamed)
+
+        await { stored().items.last().name == "Lamp 2" }
+        assertEquals(renamed, stored().items.last())
+        assertEquals(TapMode.CONTROLS, stored().items.last().tapMode)
+    }
+
+    @Test
+    fun `an entity's Save goes through when the screen is closed right after it`() {
+        launch(fromLauncher())
+        listShown()
+
+        compose.runOnUiThread {
+            activity().saveItemToList(LAMP, LAMP.copy(name = "Lamp 2"))
+            controller!!.pause().stop().destroy()
+            controller = null
+        }
+
+        await { stored().items.last().name == "Lamp 2" }
+    }
+
+    // --- Leaving with unsaved edits ---
+
+    @Test
+    fun `leaving without edits doesn't ask`() {
+        launch(fromLauncher())
+        listShown()
+
+        back()
+
+        await { activity().isFinishing }
+    }
+
+    @Test
+    fun `leaving with edits asks, and staying keeps them`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Mine")
+
+        back()
+        clickDialog(R.string.leave_stay)
+
+        await { !exists(hasText(string(R.string.leave_title))) }
+        titleField().assert(hasText("Mine"))
+        assertFalse(activity().isFinishing)
+    }
+
+    @Test
+    fun `discarding when leaving saves nothing`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Mine")
+
+        back()
+        clickDialog(R.string.leave_discard)
+
+        await { activity().isFinishing }
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(activity()).resultCode)
+    }
+
+    @Test
+    fun `saving when leaving saves the list`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Mine")
+
+        back()
+        clickDialog(R.string.save)
+
+        await { stored().title == "Mine" && activity().isFinishing }
+        assertEquals(Activity.RESULT_OK, shadowOf(activity()).resultCode)
+    }
+
     // --- Rotated, or after the process was gone ---
 
     @Test
@@ -295,6 +550,19 @@ class ConfigureActivityTest {
 
     /** Save, in the list or the group's editor, whichever is open (each has one). */
     private fun clickSave() = compose.onNodeWithText(string(R.string.save)).performClick()
+
+    /** The button [label] of the open dialog; the list behind it may have one of the same name. */
+    private fun clickDialog(label: Int) =
+        compose.onNode(hasText(string(label)) and hasAnyAncestor(isDialog())).performClick()
+
+    /** Saves what the dialog of [before] would, edited to [after]. */
+    private fun saveItem(before: WidgetItem, after: WidgetItem) = compose.runOnIdle {
+        activity().saveItemToList(before, after)
+    }
+
+    private fun back() = compose.runOnIdle { activity().onBackPressedDispatcher.onBackPressed() }
+
+    private fun draft(): EditorDraft = ViewModelProvider(activity())[ConfigureViewModel::class.java].editor!!
 
     /**
      * Waits for [condition], letting the main thread run what was posted to it meanwhile (the next

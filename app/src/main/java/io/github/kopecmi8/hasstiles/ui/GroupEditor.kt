@@ -84,6 +84,9 @@ internal fun GroupEditor(
     registry: Registry,
     onCancel: () -> Unit,
     onSave: () -> Unit,
+    savesNow: Boolean,
+    /** Saves a member the group had at once, once its dialog's edits are in [draft]; null when the group itself is new. */
+    onSaveMember: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     // The group's fields live in the editor's draft, which follows the group as saved elsewhere.
@@ -370,7 +373,7 @@ internal fun GroupEditor(
                     if (name.isBlank()) return@Button
                     onSave()
                 },
-            ) { Text(stringResource(R.string.save)) }
+            ) { Text(stringResource(if (savesNow) R.string.save else R.string.done)) }
         }
     }
 
@@ -387,7 +390,8 @@ internal fun GroupEditor(
         )
     }
 
-    editingMember?.let { entityId ->
+    // A member removed elsewhere takes its dialog with it.
+    editingMember?.takeIf { it in members }?.let { entityId ->
         val state = states[entityId]
         // The member's settings as the dialog got them: its edits go on top of the settings as they
         // are when it closes, which may have been saved elsewhere meanwhile.
@@ -406,6 +410,7 @@ internal fun GroupEditor(
             actions = ActionChoices(listOf(searchable, registry, members.toList(), draft.areaId)) { q ->
                 actionCandidates(searchable, groupArea(members, registry, draft.areaId), registry, q)
             },
+            savesNow = onSaveMember != null && draft.hadMember(entityId),
             onSave = { edited, groupSwitch ->
                 // Stored only when it differs from the default, so the default can still change.
                 val s = MemberSettings(
@@ -416,6 +421,7 @@ internal fun GroupEditor(
                     iconAction = edited.iconAction,
                 )
                 draft.editMember(entityId, opened, s)
+                onSaveMember?.invoke(entityId)
                 editingMember = null
             },
         )

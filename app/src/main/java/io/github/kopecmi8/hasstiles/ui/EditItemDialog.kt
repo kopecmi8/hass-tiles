@@ -76,6 +76,7 @@ internal fun EditItemDialog(
     groupSwitch: Boolean? = null,
     actions: ActionChoices,
     inGroup: Boolean = false,
+    savesNow: Boolean,
     onSave: (WidgetItem, Boolean?) -> Unit,
 ) {
     // Saved, so what was set here stays when the screen is rotated.
@@ -202,7 +203,7 @@ internal fun EditItemDialog(
                         inGroupSwitch,
                     )
                 },
-            ) { Text(stringResource(R.string.save)) }
+            ) { Text(stringResource(if (savesNow) R.string.save else R.string.done)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

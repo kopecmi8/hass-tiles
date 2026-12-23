@@ -23,7 +23,7 @@ import kotlinx.serialization.Serializable
 internal class EditorDraft private constructor(base: WidgetConfig, edited: WidgetConfig) {
 
     /** The widget as saved when the edits here were last put on top of it. */
-    var base: WidgetConfig = base
+    var base: WidgetConfig by mutableStateOf(base)
         private set
 
     /** The title as typed; saved trimmed, and blank as none. */
@@ -45,6 +45,12 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
 
     /** Whether saving would change anything, or a group's editor is open. */
     val hasEdits: Boolean get() = edited() != base || group?.hasEdits == true
+
+    /**
+     * Whether the item [id] is on the widget as saved, so its own Save saves it at once. One just added
+     * to the list, as all are when a widget is being added, is only added by the list's Save.
+     */
+    fun isSaved(id: String): Boolean = base.items.any { it.entityId == id }
 
     /** Opens the editor of the group [id], or of a new group when null. */
     fun openGroup(id: String?) {
@@ -159,6 +165,14 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
             )
             .withMembers(members.toList(), settings)
         return group.withTap(tap, hasQuickAction(group))
+    }
+
+    /** Whether [entityId] is a member of the group as it was taken; one just added isn't. */
+    fun hadMember(entityId: String): Boolean = base?.let { entityId in it.members } == true
+
+    /** The group as it was taken, with just its member [entityId]'s settings as they are here; null if it had no such member. */
+    fun savedWith(entityId: String): WidgetItem? = base?.takeIf { hadMember(entityId) && entityId in members }?.let { was ->
+        was.withMembers(was.members, was.memberSettings + (entityId to (settings[entityId] ?: MemberSettings())))
     }
 
     val hasEdits: Boolean get() = base?.let { edited() != it.withAreaIconSaved() } ?: true

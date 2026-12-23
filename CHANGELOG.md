@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Save saves at once.** On a widget that is already on the home screen, **Save** in the settings of an entity, a group or an entity in a group now saves right away; no second Save in the widget's settings is needed. For something you have just added the button says **Done**: saving the widget, or the group, is what adds it.
+- Leaving the widget's settings with unsaved changes asks whether to save or discard them instead of losing them silently.
 - **All chips are in the widget.** Chips that didn't fit in three lines used to be left out silently. Now they all show: a tall widget keeps them above the tiles, and where they would leave no room for a row of tiles, the chips scroll together with the tiles.
 
 ## v0.5.1
