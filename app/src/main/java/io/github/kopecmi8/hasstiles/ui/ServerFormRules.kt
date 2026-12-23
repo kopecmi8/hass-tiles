@@ -2,6 +2,8 @@ package io.github.kopecmi8.hasstiles.ui
 
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.ha.HaDiscovery
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * The decisions [ServerForm] makes about where the token may go, kept free of Android and Compose
@@ -43,6 +45,30 @@ internal object ServerFormRules {
         } ?: instances.singleOrNull()
     }
 
+    /**
+     * Whether [home] is a typed IP address that the first-time [instance] doesn't announce. Then the
+     * typed address is tested as typed: the only instance on this network may be somebody else's,
+     * and a mistyped address must not pass as verified. A name can't be told apart like this (it may
+     * well lead to [instance]), and an instance verified before may have got a new address. An
+     * address typed without its port still means the instance there; one that isn't an address at
+     * all (a port of 81234) means nobody.
+     */
+    fun typedElsewhere(home: String, instance: HaDiscovery.Instance?, verifiedUuid: String): Boolean {
+        if (instance == null || verifiedUuid.isNotBlank() || home.isBlank()) return false
+        val typed = home.toHttpUrlOrNull() ?: return true
+        val host = typed.host
+        val isIp = ':' in host || host.split('.').let { parts -> parts.size == 4 && parts.all { it.toIntOrNull() != null } }
+        if (!isIp || instance.internalUrl?.let { sameUrl(it, home) } == true) return false
+        val ports = setOf(HttpUrl.defaultPort("http"), instance.url.toHttpUrlOrNull()?.port)
+        return !sameMachine(home, instance) || typed.port !in ports
+    }
+
+    /** Whether [home] is an address of the machine [instance] runs on, on whatever port (a proxy's, say). */
+    fun sameMachine(home: String, instance: HaDiscovery.Instance): Boolean {
+        val host = home.toHttpUrlOrNull()?.host ?: return false
+        return host in instance.hosts || listOfNotNull(instance.url, instance.internalUrl).any { it.toHttpUrlOrNull()?.host == host }
+    }
+
     sealed interface Home {
         /** Test the token against this home address. */
         data class Test(val url: String) : Home
@@ -50,25 +76,93 @@ internal object ServerFormRules {
         /** Leave the home address out: the verified instance isn't here; keep it verified. */
         data object KeepVerified : Home
 
-        /** A first-time instance and only the saved token: the user has to enter the token. */
-        data object NeedsNewToken : Home
+        /** Only the saved token, for a home not seen working before: the user has to say it's theirs. */
+        data class NeedsConsent(val consent: Consent) : Home
 
         /** No home address to test (nothing found and none typed). */
         data object None : Home
     }
 
+    /** The user's word that the saved token may go to [url], and to the instance [uuid] found there. */
+    data class Consent(val url: String, val uuid: String)
+
     /**
      * Where the token may go to reach the home instance. Over https the certificate proves who
      * answers. Over plain http only the verified instance gets it; without one, the instance found
-     * now (or the address typed in by hand) does, but never with the saved token: verifying a new
-     * instance takes a token the user enters now.
+     * now (or the address typed in by hand) does. The saved token goes to a first-time instance,
+     * or to an address that never worked ([unconfirmed]), only once the user [agreed] to exactly
+     * that: the network may be a stranger's.
      */
-    fun home(home: String, instance: HaDiscovery.Instance?, verifiedUuid: String, usesKeptToken: Boolean): Home = when {
-        usesKeptToken && verifiedUuid.isBlank() && instance != null -> Home.NeedsNewToken
-        verifiedUuid.isNotBlank() && !home.startsWith("https://", ignoreCase = true) && instance?.uuid != verifiedUuid ->
-            Home.KeepVerified
-        else -> (instance?.url ?: home.ifBlank { null })?.let { Home.Test(it) } ?: Home.None
+    fun home(
+        home: String,
+        instance: HaDiscovery.Instance?,
+        verifiedUuid: String,
+        usesKeptToken: Boolean,
+        unconfirmed: Boolean = false,
+        agreed: Consent? = null,
+    ): Home {
+        if (verifiedUuid.isNotBlank() && !home.startsWith("https://", ignoreCase = true) && instance?.uuid != verifiedUuid) {
+            return Home.KeepVerified
+        }
+        val found = instance?.url?.takeUnless { typedElsewhere(home, instance, verifiedUuid) }
+        val url = found ?: home.ifBlank { null } ?: return Home.None
+        val consent = Consent(url, instance?.uuid.orEmpty())
+        val firstTime = verifiedUuid.isBlank() && (instance != null || unconfirmed)
+        return if (usesKeptToken && firstTime && agreed != consent) Home.NeedsConsent(consent) else Home.Test(url)
     }
+
+    /**
+     * Whether a 401 from the home address says something about the token: only when it is known to be
+     * Home Assistant. An unverified http address may be a router or a NAS that wants its own login.
+     */
+    fun homeKnown(home: String, verifiedUuid: String): Boolean =
+        verifiedUuid.isNotBlank() || home.startsWith("https://", ignoreCase = true)
+
+    /**
+     * Whether the save stops because the token was refused. An unknown home address ([homeKnown])
+     * that refuses a token the away address takes just isn't the user's Home Assistant.
+     */
+    fun tokenRefused(homeRefused: Boolean, remoteRefused: Boolean, remoteWorks: Boolean, homeKnown: Boolean): Boolean =
+        remoteRefused || (homeRefused && (homeKnown || !remoteWorks))
+
+    /** What is saved about who answers at the home address, see [ServerSettings]. */
+    data class HomeTrust(val uuid: String, val unconfirmed: Boolean)
+
+    /**
+     * What to remember about the home address once the settings were tested. [works]: it answered and
+     * took the token. An instance verified before ([verifiedUuid]) stays verified when it doesn't
+     * answer now. A plain-http address that never worked is unconfirmed; one that did when it was
+     * saved before is not, even if it doesn't answer right now (a VPN that is off).
+     * Unless it [refused] the token the away address took: then something else is there now, and using
+     * it would mark the token as rejected.
+     */
+    fun homeTrust(
+        existing: ServerSettings?,
+        home: String,
+        instance: HaDiscovery.Instance?,
+        works: Boolean,
+        refused: Boolean = false,
+    ): HomeTrust {
+        val uuid = if (works) instance?.uuid.orEmpty() else verifiedUuid(existing, home)
+        val workedBefore = !homeChanged(existing, home) && existing?.homeUnconfirmed == false && existing.homeChecked && !refused
+        val unconfirmed = !works && uuid.isBlank() && !workedBefore && home.startsWith("http://", ignoreCase = true)
+        return HomeTrust(uuid, unconfirmed)
+    }
+
+    /**
+     * Whether to ask before saving a home address that didn't answer when it was tested ([works]):
+     * the user may be away, or it may be mistyped, and the app can't tell which. Not again for one
+     * that worked before.
+     */
+    fun asksAboutHome(existing: ServerSettings?, home: String, tested: Boolean, works: Boolean, unconfirmed: Boolean): Boolean =
+        home.isNotBlank() && tested && !works && (unconfirmed || homeChanged(existing, home))
+
+    /**
+     * The same for the away address, which the home one worked without. Asked only for a new one: it
+     * may be down for now, or the router doesn't let its own public address be reached from inside.
+     */
+    fun asksAboutRemote(existing: ServerSettings?, remote: String, works: Boolean): Boolean =
+        remote.isNotBlank() && !works && remote != existing?.remoteUrl
 
     /**
      * What a change put into the field: [new] without the start and end it shares with [old]. A new

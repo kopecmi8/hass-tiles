@@ -179,6 +179,15 @@ class HaEndpointTest {
     }
 
     @Test
+    fun `an http home that never worked gets no token, on any network`() {
+        val s = server("http://192.168.1.10:8123", remote = "https://ha.example.com").copy(homeUnconfirmed = true)
+        assertEquals(listOf(Active("https://ha.example.com", REMOTE)), candidates(s, access = LOCAL))
+        assertEquals(listOf(Active("https://ha.example.com", REMOTE)), candidates(s, access = OUTSIDE))
+        // It isn't used, so it isn't what the "unencrypted on any network" warning is about.
+        assertFalse(s.homeIsUnverifiedHttp)
+    }
+
+    @Test
     fun `home comes first on Wi-Fi, remote first on mobile data`() {
         val s = server("https://ha.local.example.com", remote = "https://ha.example.com")
         val home = Active("https://ha.local.example.com", HOME)

@@ -2,7 +2,9 @@ package io.github.kopecmi8.hasstiles.ui
 
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.ha.HaDiscovery
+import io.github.kopecmi8.hasstiles.ui.ServerFormRules.Consent
 import io.github.kopecmi8.hasstiles.ui.ServerFormRules.Home
+import io.github.kopecmi8.hasstiles.ui.ServerFormRules.HomeTrust
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -92,6 +94,69 @@ class ServerFormRulesTest {
         assertSame(home, ServerFormRules.pickHomeInstance("", listOf(home), ""))
     }
 
+    @Test
+    fun `a typed IP address the only instance doesn't announce is tested as typed`() {
+        assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.250:8123", home, ""))
+        assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.10:8124", home, ""))
+        assertTrue(ServerFormRules.typedElsewhere("http://[fd00::1]:8123", home, ""))
+        assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.250", home, ""))
+        // Not an address: the port is a typo.
+        assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.10:81234", home, ""))
+    }
+
+    @Test
+    fun `the instance's other addresses are its own`() {
+        val wired = home.copy(hosts = setOf("192.168.1.10", "192.168.1.11", "fd00::1"))
+        assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.11:8123", wired, ""))
+        assertFalse(ServerFormRules.typedElsewhere("http://[fd00:0:0:0:0:0:0:1]:8123", wired, ""))
+        assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.12:8123", wired, ""))
+    }
+
+    @Test
+    fun `another port is tested as typed, but on the same machine it is the same instance`() {
+        val proxy = "http://192.168.1.10:8080"
+        assertTrue(ServerFormRules.typedElsewhere(proxy, home, ""))
+        assertTrue(ServerFormRules.sameMachine(proxy, home))
+        assertFalse(ServerFormRules.sameMachine("http://192.168.1.250:8123", home))
+        assertFalse(ServerFormRules.sameMachine("http://192.168.1.10:81234", home))
+    }
+
+    @Test
+    fun `an IP address typed without its port means the instance there`() {
+        assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.10", home, ""))
+        assertEquals(Home.Test(home.url), ServerFormRules.home("http://192.168.1.10", home, "", usesKeptToken = false))
+    }
+
+    @Test
+    fun `a refusal by an unknown home address doesn't outweigh the away one`() {
+        fun refused(home: Boolean, remote: Boolean, remoteWorks: Boolean, known: Boolean) =
+            ServerFormRules.tokenRefused(home, remote, remoteWorks, known)
+        assertFalse(refused(home = true, remote = false, remoteWorks = true, known = false))
+        assertTrue(refused(home = true, remote = false, remoteWorks = true, known = true))
+        assertTrue(refused(home = true, remote = false, remoteWorks = false, known = false))
+        assertTrue(refused(home = false, remote = true, remoteWorks = false, known = false))
+        assertFalse(refused(home = false, remote = false, remoteWorks = true, known = true))
+    }
+
+    @Test
+    fun `only a verified or https home address is known to be Home Assistant`() {
+        assertTrue(ServerFormRules.homeKnown("", "home-uuid"))
+        assertTrue(ServerFormRules.homeKnown("https://ha.example.com", ""))
+        assertFalse(ServerFormRules.homeKnown("http://192.168.1.1", ""))
+    }
+
+    @Test
+    fun `an announced address, a name or a verified instance is not elsewhere`() {
+        assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.10:8123", home, ""))
+        val internal = instance("i", "http://192.168.1.10:8123", internalUrl = "http://10.0.0.5:8123/")
+        assertFalse(ServerFormRules.typedElsewhere("http://10.0.0.5:8123", internal, ""))
+        assertFalse(ServerFormRules.typedElsewhere("http://homeassistant.local:8123", home, ""))
+        assertFalse(ServerFormRules.typedElsewhere("", home, ""))
+        // Its address may have changed since.
+        assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.250:8123", home, "home-uuid"))
+        assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.250:8123", null, ""))
+    }
+
     // Where the token may go
 
     @Test
@@ -120,10 +185,46 @@ class ServerFormRulesTest {
     }
 
     @Test
-    fun `the saved token never verifies a first-time instance`() {
-        assertEquals(Home.NeedsNewToken, ServerFormRules.home("", stranger, "", usesKeptToken = true))
-        // Not even one that answers at the typed address.
-        assertEquals(Home.NeedsNewToken, ServerFormRules.home(stranger.url, stranger, "", usesKeptToken = true))
+    fun `the saved token goes to a first-time instance only with consent`() {
+        val consent = Consent(stranger.url, stranger.uuid)
+        assertEquals(Home.NeedsConsent(consent), ServerFormRules.home("", stranger, "", usesKeptToken = true))
+        // Not even to one that answers at the typed address.
+        assertEquals(Home.NeedsConsent(consent), ServerFormRules.home(stranger.url, stranger, "", usesKeptToken = true))
+        assertEquals(Home.Test(stranger.url), ServerFormRules.home("", stranger, "", usesKeptToken = true, agreed = consent))
+    }
+
+    @Test
+    fun `consent covers only the instance and address it was given for`() {
+        val consent = Consent(home.url, home.uuid)
+        assertEquals(
+            Home.NeedsConsent(Consent(stranger.url, stranger.uuid)),
+            ServerFormRules.home("", stranger, "", usesKeptToken = true, agreed = consent),
+        )
+        assertEquals(
+            Home.NeedsConsent(Consent(test.url, test.uuid)),
+            ServerFormRules.home("", test, "", usesKeptToken = true, agreed = consent),
+        )
+        // Nor does it reach past an instance verified before.
+        assertEquals(Home.KeepVerified, ServerFormRules.home("", stranger, "home-uuid", usesKeptToken = true, agreed = Consent(stranger.url, stranger.uuid)))
+    }
+
+    @Test
+    fun `the saved token goes to an address that never worked only with consent`() {
+        val typed = "http://192.168.1.250:8123"
+        val alone = Consent(typed, "")
+        assertEquals(Home.NeedsConsent(alone), ServerFormRules.home(typed, null, "", usesKeptToken = true, unconfirmed = true))
+        assertEquals(Home.Test(typed), ServerFormRules.home(typed, null, "", usesKeptToken = true, unconfirmed = true, agreed = alone))
+        // The question names the typed address, which is tested, not the one of the instance found.
+        assertEquals(
+            Home.NeedsConsent(Consent(typed, home.uuid)),
+            ServerFormRules.home(typed, home, "", usesKeptToken = true, unconfirmed = true),
+        )
+    }
+
+    @Test
+    fun `a typed address the instance doesn't announce is the one tested`() {
+        val typed = "http://192.168.1.250:8123"
+        assertEquals(Home.Test(typed), ServerFormRules.home(typed, home, "", usesKeptToken = false))
     }
 
     @Test
@@ -178,5 +279,89 @@ class ServerFormRulesTest {
         assertFalse(ServerFormRules.clipboardHoldsPastedToken(newToken, oldToken))
         assertFalse(ServerFormRules.clipboardHoldsPastedToken(newToken, ""))
         assertFalse(ServerFormRules.clipboardHoldsPastedToken(newToken, header.take(10)))
+    }
+
+    // Asking about a home address that didn't answer
+
+    @Test
+    fun `a new home address that doesn't answer is asked about before saving`() {
+        fun asks(existing: ServerSettings?, home: String, tested: Boolean = true, works: Boolean = false, unconfirmed: Boolean = false) =
+            ServerFormRules.asksAboutHome(existing, home, tested, works, unconfirmed)
+        assertTrue(asks(null, "http://192.168.1.99:8123", unconfirmed = true))
+        assertTrue(asks(saved("http://192.168.1.10:8123"), "https://typo.example.com"))
+        // Saved before without ever working: still in doubt.
+        assertTrue(asks(saved("http://192.168.1.99:8123"), "http://192.168.1.99:8123", unconfirmed = true))
+        // Worked before: just away, or a VPN that is off.
+        assertFalse(asks(saved("http://10.8.0.1:8123"), "http://10.8.0.1:8123"))
+        assertFalse(asks(null, "http://192.168.1.10:8123", works = true))
+        assertFalse(asks(saved(homeUuid = "home-uuid"), "", tested = false))
+        assertFalse(asks(null, ""))
+    }
+
+    @Test
+    fun `a new away address that doesn't answer is asked about, one saved before isn't`() {
+        val existing = saved(remoteUrl = "https://ha.example.com")
+        assertTrue(ServerFormRules.asksAboutRemote(null, "https://typo.example.com", works = false))
+        assertTrue(ServerFormRules.asksAboutRemote(existing, "https://typo.example.com", works = false))
+        assertFalse(ServerFormRules.asksAboutRemote(existing, "https://ha.example.com", works = false))
+        assertFalse(ServerFormRules.asksAboutRemote(null, "https://ha.example.com", works = true))
+        assertFalse(ServerFormRules.asksAboutRemote(existing, "", works = false))
+    }
+
+    // What is remembered about the home address after the test
+
+    private val typed = "http://192.168.1.10:8123"
+
+    private fun trust(existing: ServerSettings?, home: String = typed, instance: HaDiscovery.Instance? = null, works: Boolean) =
+        ServerFormRules.homeTrust(existing, home, instance, works)
+
+    @Test
+    fun `an http home that didn't work is unconfirmed, even with an instance found`() {
+        assertEquals(HomeTrust("", unconfirmed = true), trust(null, works = false))
+        assertEquals(HomeTrust("", unconfirmed = true), trust(null, instance = home, works = false))
+        // A public name can lead elsewhere on a stranger's network too.
+        assertEquals(HomeTrust("", unconfirmed = true), trust(null, home = "http://ha.example.com", works = false))
+    }
+
+    @Test
+    fun `an http home that worked is confirmed, and verified when its instance was found`() {
+        assertEquals(HomeTrust("home-uuid", unconfirmed = false), trust(null, instance = home, works = true))
+        assertEquals(HomeTrust("", unconfirmed = false), trust(null, works = true))
+        assertEquals(HomeTrust("", unconfirmed = false), trust(saved(typed).copy(homeUnconfirmed = true), works = true))
+    }
+
+    @Test
+    fun `an unconfirmed home stays so until it works, one that worked before keeps its state`() {
+        assertEquals(HomeTrust("", unconfirmed = true), trust(saved(typed).copy(homeUnconfirmed = true), works = false))
+        assertEquals(HomeTrust("", unconfirmed = false), trust(saved(typed), works = false))
+        // Another address starts over.
+        assertEquals(HomeTrust("", unconfirmed = true), trust(saved("http://10.8.0.1:8123"), works = false))
+    }
+
+    @Test
+    fun `an address saved by a version that didn't check is unconfirmed once it doesn't answer`() {
+        val old = saved(typed).copy(homeChecked = false)
+        assertEquals(HomeTrust("", unconfirmed = true), trust(old, works = false))
+        assertEquals(HomeTrust("", unconfirmed = false), trust(old, works = true))
+    }
+
+    @Test
+    fun `an address that refuses a good token is no longer used, even if it worked before`() {
+        assertEquals(
+            HomeTrust("", unconfirmed = true),
+            ServerFormRules.homeTrust(saved(typed), typed, null, works = false, refused = true),
+        )
+    }
+
+    @Test
+    fun `a verified home that doesn't answer now stays verified`() {
+        assertEquals(HomeTrust("home-uuid", unconfirmed = false), trust(saved(typed, homeUuid = "home-uuid"), instance = home, works = false))
+        assertEquals(HomeTrust("home-uuid", unconfirmed = false), trust(saved(typed, homeUuid = "home-uuid"), works = false))
+    }
+
+    @Test
+    fun `https and empty home addresses are never unconfirmed`() {
+        assertEquals(HomeTrust("", unconfirmed = false), trust(null, home = "https://ha.example.com", works = false))
+        assertEquals(HomeTrust("", unconfirmed = false), trust(null, home = "", works = false))
     }
 }

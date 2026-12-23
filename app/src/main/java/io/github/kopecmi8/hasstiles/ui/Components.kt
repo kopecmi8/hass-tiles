@@ -10,18 +10,29 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +58,7 @@ import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.ha.HaRestClient
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.Presentation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** A Material Design Icon in the current content color. */
@@ -61,6 +73,34 @@ fun MdiIcon(
     val px = with(LocalDensity.current) { size.roundToPx() }
     val bitmap = remember(name, px) { MdiIcons.render(context, name, Color.WHITE, px, null).asImageBitmap() }
     Icon(bitmap = bitmap, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(size))
+}
+
+/** A warning that is hard to overlook: an icon and [text] on the theme's error color. */
+@Composable
+fun WarningNotice(text: String, modifier: Modifier = Modifier) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MdiIcon("alert", contentDescription = null)
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/**
+ * What to warn about at the home address in the settings, if anything: the [note] from saving just
+ * now, which says it in full, or its short version later on.
+ */
+@Composable
+internal fun homeWarning(server: ServerSettings, note: String?): String? = when {
+    server.homeUnconfirmed -> note ?: stringResource(R.string.server_home_unconfirmed_label)
+    server.homeIsUnverifiedHttp -> note ?: stringResource(R.string.server_home_unverified_label)
+    else -> null
 }
 
 /** The same round, colored icon the widget tile shows. */
@@ -79,8 +119,8 @@ fun TileIcon(p: Presentation, size: Dp = 40.dp) {
  * before saving; one that doesn't answer is fine (you may be away from home) as long as one does.
  * [onSaved] gets a note to show when an address didn't answer or the home one couldn't be verified.
  *
- * The saved token is kept only while the addresses stay the same, so somebody holding the unlocked
- * phone can't point it at their own server. A token typed or pasted here lives only in memory
+ * The saved token is kept only while the addresses stay the same, and goes to a home not verified
+ * yet only after the user says they are at home ([HomeConsentDialog]). A token typed or pasted here lives only in memory
  * (not in the saved instance state), and the window is kept out of screenshots and recents.
  */
 @Composable
@@ -88,7 +128,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var homeUrl by rememberSaveable { mutableStateOf(existing?.homeUrl.orEmpty()) }
+    val homeField = rememberTextFieldState(existing?.homeUrl.orEmpty())
+    val homeUrl = homeField.text.toString()
     var remoteUrl by rememberSaveable { mutableStateOf(existing?.remoteUrl.orEmpty()) }
     var token by remember { mutableStateOf("") }
     // Only whether a token was typed survives a rotation (the token itself doesn't), so the form
@@ -98,6 +139,9 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     var clipboardCleared by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var consent by remember { mutableStateOf<ConsentQuestion?>(null) }
+    var doubtful by remember { mutableStateOf<DoubtfulAddress?>(null) }
+    LaunchedEffect(homeUrl) { error = null }
     val home = Settings.normalizeUrl(homeUrl)
     val remote = Settings.normalizeUrl(remoteUrl, defaultScheme = "https")
     val addressChanged = ServerFormRules.addressChanged(existing, home, remote)
@@ -111,13 +155,175 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
 
+    suspend fun save(server: ServerSettings, note: String?) {
+        Settings.saveServer(context, server)
+        HaEndpoint.settingsSaved()
+        onSaved(server, note)
+    }
+
+    suspend fun reportingErrors(block: suspend () -> Unit) {
+        busy = true
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HaException.Unauthorized) {
+            error = resources.getString(R.string.error_unauthorized)
+        } catch (e: HaException.Redirected) {
+            error = resources.getString(R.string.error_redirected, e.from, e.to)
+        } catch (e: HaException.Http) {
+            error = resources.getString(R.string.error_http, e.code)
+        } catch (e: Exception) {
+            error = resources.getString(R.string.error_network, e.message ?: e.javaClass.simpleName)
+        } finally {
+            busy = false
+        }
+    }
+
+    // [question]: what the user said yes to below, null on the first try.
+    fun connect(question: ConsentQuestion?) {
+        // Decided now, not after the network search below: typing into the field meanwhile
+        // must not turn the kept token into a "new" one that may go anywhere.
+        val usesKeptToken = token.isBlank() && keepsToken
+        val finalToken = token.trim().ifBlank { if (keepsToken) existing.token else "" }
+        val verifiedUuid = ServerFormRules.verifiedUuid(existing, home)
+        when {
+            finalToken.isBlank() -> error = resources.getString(R.string.error_token_missing)
+            else -> scope.launch {
+                reportingErrors {
+                    // Look for the home instance by mDNS first; that sends no token. A local
+                    // http address then only ever gets the token from this instance.
+                    val instance = if (question != null) {
+                        // The one the user agreed to; another search might miss it.
+                        question.instance
+                    } else if (HaEndpoint.needsVerification(home)) {
+                        ServerFormRules.pickHomeInstance(home, HaDiscovery.discover(context), verifiedUuid)
+                    } else {
+                        null
+                    }
+                    val decision = ServerFormRules.home(
+                        home, instance, verifiedUuid, usesKeptToken,
+                        unconfirmed = existing?.homeUnconfirmed == true,
+                        agreed = question?.consent,
+                    )
+                    if (decision is ServerFormRules.Home.NeedsConsent) {
+                        consent = ConsentQuestion(decision.consent, instance)
+                        return@reportingErrors
+                    }
+                    // Somewhere else than the verified instance (a foreign network, another
+                    // instance, nothing found) the home address is left out and stays verified.
+                    val keepVerifiedHome = decision == ServerFormRules.Home.KeepVerified
+                    val typedElsewhere = ServerFormRules.typedElsewhere(home, instance, verifiedUuid)
+                    val homeTarget = (decision as? ServerFormRules.Home.Test)?.url
+                    val targets = buildMap {
+                        homeTarget?.let { put(HaEndpoint.Kind.HOME, it) }
+                        remote.ifBlank { null }?.let { put(HaEndpoint.Kind.REMOTE, it) }
+                    }
+                    if (targets.isEmpty()) {
+                        error = resources.getString(
+                            if (keepVerifiedHome) R.string.error_home_not_here else R.string.error_default_not_found,
+                        )
+                        return@reportingErrors
+                    }
+
+                    val unchecked = ServerSettings(homeUrl = home, remoteUrl = remote, token = finalToken)
+                    val homeKnown = ServerFormRules.homeKnown(home, verifiedUuid)
+                    val results = targets.mapValues { (kind, url) ->
+                        val known = kind == HaEndpoint.Kind.REMOTE || homeKnown
+                        runCatching { HaRestClient(unchecked, fixedBaseUrl = url, recordsRejection = known).check() }
+                    }
+                    val failures = results.values.mapNotNull { it.exceptionOrNull() }
+                    if (failures.size == results.size) throw failures.firstOrNull { it is HaException } ?: failures.first()
+                    fun refused(kind: HaEndpoint.Kind) = results[kind]?.exceptionOrNull() is HaException.Unauthorized
+                    val tokenRefused = ServerFormRules.tokenRefused(
+                        homeRefused = refused(HaEndpoint.Kind.HOME),
+                        remoteRefused = refused(HaEndpoint.Kind.REMOTE),
+                        remoteWorks = results[HaEndpoint.Kind.REMOTE]?.isSuccess == true,
+                        homeKnown = homeKnown,
+                    )
+                    if (tokenRefused) throw HaException.Unauthorized()
+
+                    val homeWorks = results[HaEndpoint.Kind.HOME]?.isSuccess == true
+                    // The verified instance isn't here (keepVerifiedHome) counts as not working: it stays verified.
+                    // An instance found on another machine than the one tested isn't known to be the
+                    // same one. Asking it would take sending it the token.
+                    val homeInstance = instance?.takeIf { !typedElsewhere || ServerFormRules.sameMachine(home, it) }
+                    val trust = ServerFormRules.homeTrust(existing, home, homeInstance, works = homeWorks, refused = refused(HaEndpoint.Kind.HOME))
+                    val server = unchecked.copy(homeUuid = trust.uuid, homeUnconfirmed = trust.unconfirmed)
+                    fun redirect(kind: HaEndpoint.Kind) = results[kind]?.exceptionOrNull() as? HaException.Redirected
+                    fun redirectNote(kind: HaEndpoint.Kind) =
+                        redirect(kind)?.let { resources.getString(R.string.server_saved_redirected, it.from, it.to) }
+                    val homeNote = when {
+                        keepVerifiedHome && instance != null && !usesKeptToken ->
+                            resources.getString(R.string.server_home_other_instance)
+                        keepVerifiedHome -> resources.getString(R.string.server_home_unreachable)
+                        homeTarget == null -> resources.getString(R.string.server_home_not_found)
+                        trust.unconfirmed -> listOfNotNull(
+                            redirectNote(HaEndpoint.Kind.HOME),
+                            resources.getString(R.string.server_home_unconfirmed, home),
+                        ).joinToString(" ")
+                        !homeWorks -> redirectNote(HaEndpoint.Kind.HOME) ?: resources.getString(R.string.server_home_unreachable)
+                        else -> null
+                    }
+                    val httpNote = when {
+                        !server.homeIsUnverifiedHttp -> null
+                        HaEndpoint.needsVerification(server.homeUrl) -> resources.getString(R.string.server_home_unverified, server.homeUrl)
+                        else -> resources.getString(R.string.server_home_http_internet, server.homeUrl)
+                    }
+                    val remoteNote = if (results[HaEndpoint.Kind.REMOTE]?.isFailure == true) {
+                        redirectNote(HaEndpoint.Kind.REMOTE) ?: resources.getString(R.string.server_remote_unreachable)
+                    } else {
+                        null
+                    }
+                    val note = listOfNotNull(homeNote, httpNote, remoteNote).joinToString(" ").ifEmpty { null }
+                    if (ServerFormRules.asksAboutHome(existing, home, homeTarget != null, homeWorks, trust.unconfirmed)) {
+                        doubtful = DoubtfulAddress(
+                            server, note, home = true,
+                            redirect = redirect(HaEndpoint.Kind.HOME),
+                            foundUrl = instance?.url?.takeIf { typedElsewhere },
+                        )
+                    } else if (ServerFormRules.asksAboutRemote(existing, remote, works = results[HaEndpoint.Kind.REMOTE]?.isSuccess == true)) {
+                        doubtful = DoubtfulAddress(server, note, home = false, redirect = redirect(HaEndpoint.Kind.REMOTE))
+                    } else {
+                        save(server, note)
+                    }
+                }
+            }
+        }
+    }
+
+    consent?.let {
+        HomeConsentDialog(
+            url = it.consent.url,
+            onConfirm = { consent = null; connect(it) },
+            onDismiss = { consent = null },
+        )
+    }
+
+    doubtful?.let { asked ->
+        DoubtfulAddressDialog(
+            url = if (asked.home) asked.server.homeUrl else asked.server.remoteUrl,
+            home = asked.home,
+            redirect = asked.redirect,
+            foundUrl = asked.foundUrl,
+            // Only fills the field: the token goes there when the user connects again.
+            onUseFound = { doubtful = null; homeField.setTextAndPlaceCursorAtEnd(it) },
+            onSaveAnyway = {
+                doubtful = null
+                scope.launch { reportingErrors { save(asked.server, asked.note) } }
+            },
+            onDismiss = { doubtful = null },
+        )
+    }
+
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
-            value = homeUrl,
-            onValueChange = { homeUrl = it; error = null },
+            state = homeField,
+            // Minimized even when empty, so the default address shows without tapping the field.
+            labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
             label = { Text(stringResource(R.string.server_url)) },
             placeholder = { Text(ServerSettings.DEFAULT_HOME_URL) },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -173,102 +379,78 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
         Button(
             enabled = !busy,
-            onClick = {
-                // Decided now, not after the network search below: typing into the field meanwhile
-                // must not turn the kept token into a "new" one that may go anywhere.
-                val usesKeptToken = token.isBlank() && keepsToken
-                val finalToken = token.trim().ifBlank { if (keepsToken) existing.token else "" }
-                val verifiedUuid = ServerFormRules.verifiedUuid(existing, home)
-                when {
-                    finalToken.isBlank() -> error = resources.getString(R.string.error_token_missing)
-                    else -> scope.launch {
-                        busy = true
-                        try {
-                            // Look for the home instance by mDNS first; that sends no token. A local
-                            // http address then only ever gets the token from this instance.
-                            val instance = if (HaEndpoint.needsVerification(home)) {
-                                ServerFormRules.pickHomeInstance(home, HaDiscovery.discover(context), verifiedUuid)
-                            } else {
-                                null
-                            }
-                            val decision = ServerFormRules.home(home, instance, verifiedUuid, usesKeptToken)
-                            if (decision == ServerFormRules.Home.NeedsNewToken) {
-                                error = resources.getString(R.string.error_token_new_home)
-                                return@launch
-                            }
-                            // Somewhere else than the verified instance (a foreign network, another
-                            // instance, nothing found) the home address is left out and stays verified.
-                            val keepVerifiedHome = decision == ServerFormRules.Home.KeepVerified
-                            val homeTarget = (decision as? ServerFormRules.Home.Test)?.url
-                            val targets = buildMap {
-                                homeTarget?.let { put(HaEndpoint.Kind.HOME, it) }
-                                remote.ifBlank { null }?.let { put(HaEndpoint.Kind.REMOTE, it) }
-                            }
-                            if (targets.isEmpty()) {
-                                error = resources.getString(
-                                    if (keepVerifiedHome) R.string.error_home_not_here else R.string.error_default_not_found,
-                                )
-                                return@launch
-                            }
-
-                            val unchecked = ServerSettings(homeUrl = home, remoteUrl = remote, token = finalToken)
-                            val results = targets.mapValues { (_, url) ->
-                                runCatching { HaRestClient(unchecked, fixedBaseUrl = url).check() }
-                            }
-                            val failures = results.values.mapNotNull { it.exceptionOrNull() }
-                            if (failures.size == results.size) throw failures.firstOrNull { it is HaException } ?: failures.first()
-                            if (failures.any { it is HaException.Unauthorized }) throw HaException.Unauthorized()
-
-                            val homeWorks = results[HaEndpoint.Kind.HOME]?.isSuccess == true
-                            val homeUuid = when {
-                                keepVerifiedHome -> verifiedUuid
-                                homeWorks -> instance?.uuid.orEmpty()
-                                else -> ""
-                            }
-                            val server = unchecked.copy(homeUuid = homeUuid)
-                            Settings.saveServer(context, server)
-                            HaEndpoint.settingsSaved()
-                            fun redirectNote(kind: HaEndpoint.Kind) =
-                                (results[kind]?.exceptionOrNull() as? HaException.Redirected)
-                                    ?.let { resources.getString(R.string.server_saved_redirected, it.from, it.to) }
-                            val homeNote = when {
-                                keepVerifiedHome && instance != null && !usesKeptToken ->
-                                    resources.getString(R.string.server_home_other_instance)
-                                keepVerifiedHome -> resources.getString(R.string.server_home_unreachable)
-                                homeTarget == null -> resources.getString(R.string.server_home_not_found)
-                                !homeWorks -> redirectNote(HaEndpoint.Kind.HOME) ?: resources.getString(R.string.server_home_unreachable)
-                                else -> null
-                            }
-                            val httpNote = when {
-                                !server.homeIsUnverifiedHttp -> null
-                                HaEndpoint.needsVerification(server.homeUrl) -> resources.getString(R.string.server_home_unverified, server.homeUrl)
-                                else -> resources.getString(R.string.server_home_http_internet, server.homeUrl)
-                            }
-                            val remoteNote = if (results[HaEndpoint.Kind.REMOTE]?.isFailure == true) {
-                                redirectNote(HaEndpoint.Kind.REMOTE) ?: resources.getString(R.string.server_remote_unreachable)
-                            } else {
-                                null
-                            }
-                            onSaved(server, listOfNotNull(homeNote, httpNote, remoteNote).joinToString(" ").ifEmpty { null })
-                        } catch (e: HaException.Unauthorized) {
-                            error = resources.getString(R.string.error_unauthorized)
-                        } catch (e: HaException.Redirected) {
-                            error = resources.getString(R.string.error_redirected, e.from, e.to)
-                        } catch (e: HaException.Http) {
-                            error = resources.getString(R.string.error_http, e.code)
-                        } catch (e: Exception) {
-                            error = resources.getString(R.string.error_network, e.message ?: e.javaClass.simpleName)
-                        } finally {
-                            busy = false
-                        }
-                    }
-                }
-            },
+            onClick = { connect(null) },
         ) {
             if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             else Text(stringResource(R.string.server_connect))
         }
     }
+}
+
+/** Asks whether the saved token may go to [url], where no home instance has been verified yet. */
+@Composable
+internal fun HomeConsentDialog(url: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.home_consent_title)) },
+        text = { Text(stringResource(R.string.home_consent_text, url)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.home_consent_ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/**
+ * Settings ready to be saved with an address that didn't answer: the [home] one or the away one.
+ * [redirect]: where it leads instead. [foundUrl]: a Home Assistant found on this network instead of
+ * the home one.
+ */
+private class DoubtfulAddress(
+    val server: ServerSettings,
+    val note: String?,
+    val home: Boolean,
+    val redirect: HaException.Redirected?,
+    val foundUrl: String? = null,
+)
+
+/** Where the user is asked to send the saved token, and the instance found there. */
+private class ConsentQuestion(val consent: ServerFormRules.Consent, val instance: HaDiscovery.Instance?)
+
+/**
+ * One address works, the other one ([url]) doesn't: it is mistyped, or can't be reached from here.
+ * Asked before saving, so a wrong address isn't quietly kept.
+ */
+@Composable
+internal fun DoubtfulAddressDialog(
+    url: String,
+    home: Boolean,
+    redirect: HaException.Redirected?,
+    foundUrl: String?,
+    onUseFound: (String) -> Unit,
+    onSaveAnyway: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { MdiIcon("alert", null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text(stringResource(if (home) R.string.home_doubtful_title else R.string.remote_doubtful_title)) },
+        text = {
+            Text(
+                when {
+                    redirect != null -> stringResource(R.string.error_redirected, redirect.from, redirect.to)
+                    !home -> stringResource(R.string.remote_doubtful_text, url)
+                    foundUrl != null -> stringResource(R.string.home_doubtful_found, url, foundUrl)
+                    else -> stringResource(R.string.home_doubtful_text, url)
+                },
+            )
+        },
+        confirmButton = {
+            if (foundUrl != null) {
+                TextButton(onClick = { onUseFound(foundUrl) }) { Text(stringResource(R.string.home_doubtful_use_found)) }
+            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.address_doubtful_fix)) }
+        },
+        dismissButton = { TextButton(onClick = onSaveAnyway) { Text(stringResource(R.string.address_doubtful_save)) } },
+    )
 }
 
 /**
