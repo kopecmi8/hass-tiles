@@ -42,6 +42,11 @@ class ReachabilityTest {
         thread(isDaemon = true) {
             while (true) {
                 val s = runCatching { server.accept() }.getOrNull() ?: break
+                // An accept() already waiting when the socket is closed may still take one more connection.
+                if (server.isClosed) {
+                    s.close()
+                    break
+                }
                 thread(isDaemon = true) {
                     s.use {
                         val path = s.getInputStream().bufferedReader().run {
