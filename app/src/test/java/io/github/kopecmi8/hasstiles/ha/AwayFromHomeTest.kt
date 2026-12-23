@@ -93,6 +93,18 @@ class AwayFromHomeTest {
     }
 
     @Test
+    fun `it is known without trying that there is no way`() = runBlocking {
+        val withRemote = homeOnly.copy(remoteUrl = "https://ha.example.com")
+        on(network, NetworkCapabilities.TRANSPORT_CELLULAR)
+        assertEquals(true, HaEndpoint.noWayFromHere(homeOnly))
+        assertEquals(false, HaEndpoint.noWayFromHere(withRemote))
+        callback.onLost(network)
+        assertEquals(true, HaEndpoint.noWayFromHere(withRemote))
+        on(network, NetworkCapabilities.TRANSPORT_WIFI)
+        assertEquals(false, HaEndpoint.noWayFromHere(homeOnly))
+    }
+
+    @Test
     fun `Wi-Fi coming up under a VPN counts as a network change`() {
         on(network, NetworkCapabilities.TRANSPORT_VPN, NetworkCapabilities.TRANSPORT_CELLULAR)
         assertEquals(1, changesDuring { on(network, NetworkCapabilities.TRANSPORT_VPN, NetworkCapabilities.TRANSPORT_WIFI) })

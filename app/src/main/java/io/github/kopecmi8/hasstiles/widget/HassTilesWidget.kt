@@ -101,7 +101,7 @@ class HassTilesWidget : GlanceAppWidget() {
             val offline by Reachability.offline.collectAsState()
 
             GlanceTheme {
-                CompositionLocalProvider(LocalOffline provides (offline == true)) {
+                CompositionLocalProvider(LocalOffline provides offline) {
                     WidgetContent(appWidgetId, config, server, states)
                 }
             }

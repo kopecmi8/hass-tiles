@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetAddress
 
 class HaEndpointTest {
 
@@ -164,6 +165,22 @@ class HaEndpointTest {
             assertEquals(it, listOf(Active(it, HOME)), candidates(server(it), access = OTHER))
             assertEquals(it, listOf(Active(it, HOME)), candidates(server(it), access = LOCAL))
         }
+    }
+
+    @Test
+    fun `a device on the phone's own hotspot is tried on mobile data`() {
+        val s = server("http://192.168.43.20:8123")
+        val list = runBlocking { HaEndpoint.candidates(s, OUTSIDE, tethered = { it == "192.168.43.20" }) { null } }
+        assertEquals(listOf(Active("http://192.168.43.20:8123", HOME)), list)
+    }
+
+    @Test
+    fun `an address is matched to the hotspot's subnet`() {
+        val hotspot = InetAddress.getByName("192.168.43.1")
+        assertTrue(HaEndpoint.inSubnet("192.168.43.20", hotspot, 24))
+        assertFalse(HaEndpoint.inSubnet("192.168.1.10", hotspot, 24))
+        assertFalse(HaEndpoint.inSubnet("homeassistant.local", hotspot, 24))
+        assertFalse(HaEndpoint.inSubnet("192.168.43.20", InetAddress.getByName("fe80::1"), 64))
     }
 
     @Test

@@ -1,0 +1,113 @@
+package io.github.kopecmi8.hasstiles.ha
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import io.github.kopecmi8.hasstiles.data.ServerSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
+import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+
+/** What counts as Home Assistant being reachable. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class ReachabilityTest {
+
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val webSockets = AtomicInteger()
+
+    /** Answers every request with an empty list, but no WebSocket, like a proxy that doesn't pass them on. */
+    private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress()).also { server ->
+        thread(isDaemon = true) {
+            while (true) {
+                val s = runCatching { server.accept() }.getOrNull() ?: break
+                thread(isDaemon = true) {
+                    s.use {
+                        val path = s.getInputStream().bufferedReader().run {
+                            readLine().orEmpty().also { while (!readLine().isNullOrEmpty()) Unit }
+                        }
+                        val status = if ("websocket" in path) "400 Bad Request" else "200 OK"
+                        s.getOutputStream().write("HTTP/1.1 $status\r\nContent-Length: 2\r\nConnection: close\r\n\r\n[]".toByteArray())
+                        if ("websocket" in path) webSockets.incrementAndGet()
+                    }
+                }
+            }
+        }
+    }
+    private val server = ServerSettings(homeUrl = "", remoteUrl = "http://127.0.0.1:${socket.localPort}", token = "reachable")
+
+    @Before
+    fun setUp() {
+        HaEndpoint.init(app)
+        HaEndpoint.invalidate()
+        Reachability.init(app)
+        LiveStatusHolder.status.value = LiveStatus.OFF
+    }
+
+    @After
+    fun tearDown() {
+        socket.close()
+        Reachability.reached()
+        LiveStatusHolder.status.value = LiveStatus.OFF
+    }
+
+    private fun callFails() = assertTrue(
+        runCatching { runBlocking { HaRestClient(server).callService("light", "turn_on", JsonObject(emptyMap())) } }
+            .exceptionOrNull() is IOException,
+    )
+
+    @Test
+    fun `a call that worked ends offline, one that found nobody starts it`() {
+        Reachability.lost()
+        runBlocking { HaRestClient(server).callService("light", "turn_on", JsonObject(emptyMap())) }
+        assertFalse(Reachability.offline.value)
+
+        socket.close()
+        callFails()
+        assertTrue(Reachability.offline.value)
+    }
+
+    @Test
+    fun `one failed call doesn't outweigh an open live connection`() {
+        LiveStatusHolder.status.value = LiveStatus.CONNECTED
+        socket.close()
+        callFails()
+        assertFalse(Reachability.offline.value)
+    }
+
+    @Test
+    fun `offline survives the end of the process`() {
+        Reachability.lost()
+        Reachability.init(app)
+        assertTrue(Reachability.offline.value)
+    }
+
+    @Test
+    fun `a WebSocket refused by something that answers isn't offline`() = runBlocking {
+        val scope = CoroutineScope(Job() + Dispatchers.Default)
+        try {
+            HaLiveConnection(scope).start(server, setOf("light.a"))
+            withTimeout(20_000) { while (webSockets.get() < 3) delay(50) }
+            assertFalse(Reachability.offline.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+}

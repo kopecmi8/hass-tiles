@@ -17,7 +17,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.io.IOException
 import java.net.ConnectException
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.NoRouteToHostException
+import java.net.SocketException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
@@ -137,6 +141,15 @@ object HaEndpoint {
     fun settingsSaved() {
         invalidate()
         _redirected.value = null
+        // Only settings with an address that answered are saved.
+        Reachability.reached()
+    }
+
+    /** Whether trying to connect is pointless until the phone changes network. */
+    suspend fun noWayFromHere(server: ServerSettings): Boolean {
+        val access = access()
+        if (access == Access.LOCAL) return false
+        return current?.network == null || candidates(server, access, ::isTethered) { null }.isEmpty()
     }
 
     /**
@@ -150,7 +163,7 @@ object HaEndpoint {
         var lastError: IOException? = null
         var redirected: HaException.Redirected? = null
         val access = access()
-        val candidates = candidates(server, access) { uuid -> HaDiscovery.find(app, uuid) }
+        val candidates = candidates(server, access, ::isTethered) { uuid -> HaDiscovery.find(app, uuid) }
         // On Wi-Fi an empty list may only mean that mDNS hasn't found the instance yet.
         if (candidates.isEmpty() && access != Access.LOCAL) throw OnlyAtHome()
         for (candidate in candidates) {
@@ -231,15 +244,17 @@ object HaEndpoint {
 
     /**
      * The addresses to try, in order: on Wi-Fi or Ethernet home first, on mobile data the remote
-     * one first. [find] looks for the instance with a uuid on this network (mDNS).
+     * one first. [find] looks for the instance with a uuid on this network (mDNS); [tethered] says
+     * whether a host is a device connected to the phone itself.
      * Kept free of Android calls so it can be unit tested.
      */
     internal suspend fun candidates(
         server: ServerSettings,
         access: Access,
+        tethered: (host: String) -> Boolean = { false },
         find: suspend (uuid: String) -> HaDiscovery.Instance?,
     ): List<Active> {
-        val home = homeCandidate(server, access, find)
+        val home = homeCandidate(server, access, tethered, find)
         val remote = server.remoteUrl.takeIf { it.isNotBlank() && it != home?.url }?.let { Active(it, Kind.REMOTE) }
         return if (access == Access.LOCAL) listOfNotNull(home, remote) else listOfNotNull(remote, home)
     }
@@ -247,12 +262,13 @@ object HaEndpoint {
     private suspend fun homeCandidate(
         server: ServerSettings,
         access: Access,
+        tethered: (host: String) -> Boolean,
         find: suspend (uuid: String) -> HaDiscovery.Instance?,
     ): Active? {
         val url = server.effectiveHomeUrl
         return when {
             // No way there; at worst the mobile network has a stranger's device at that address.
-            access == Access.OUTSIDE && isInsideHome(url) -> null
+            access == Access.OUTSIDE && isInsideHome(url) && hostOf(url)?.let(tethered) != true -> null
             // The certificate proves who answers.
             url.startsWith("https://", ignoreCase = true) -> Active(url, Kind.HOME)
             // Only our own instance, where it says it is; mDNS doesn't cross into mobile data.
@@ -305,6 +321,34 @@ object HaEndpoint {
             else -> isLocalHost(host)
         }
     }
+
+    /**
+     * Whether the IPv4 address [host] belongs to a device connected to the phone's hotspot or USB:
+     * reachable although the phone itself is on mobile data.
+     */
+    private fun isTethered(host: String): Boolean {
+        val manager = app.getSystemService(ConnectivityManager::class.java)
+        val mobile = manager.getLinkProperties(manager.activeNetwork)?.interfaceName ?: return false
+        return try {
+            NetworkInterface.getNetworkInterfaces().asSequence()
+                // Also leaves out "v4-rmnet0", the IPv4 side of an IPv6-only mobile network.
+                .filter { it.isUp && !it.isLoopback && !it.name.endsWith(mobile) }
+                .flatMap { it.interfaceAddresses }
+                .any { inSubnet(host, it.address, it.networkPrefixLength.toInt()) }
+        } catch (_: SocketException) {
+            false
+        }
+    }
+
+    internal fun inSubnet(host: String, address: InetAddress, prefix: Int): Boolean {
+        val own = (address as? Inet4Address)?.address?.toBits() ?: return false
+        val parts = host.split('.').map { it.toIntOrNull()?.takeIf { n -> n in 0..255 } ?: return false }
+        if (parts.size != 4 || prefix !in 1..32) return false
+        val other = parts.fold(0) { bits, n -> (bits shl 8) or n }
+        return (own xor other) ushr (32 - prefix) == 0
+    }
+
+    private fun ByteArray.toBits(): Int = fold(0) { bits, b -> (bits shl 8) or (b.toInt() and 0xFF) }
 
     private fun isLocalHost(host: String): Boolean {
         // No dot: a single-label name, resolved by the local network (or an IPv6 literal).

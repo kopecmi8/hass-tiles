@@ -34,7 +34,7 @@ import kotlin.math.min
  */
 class HaLiveConnection(private val scope: CoroutineScope) {
 
-    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, AUTH_FAILED, ONLY_AT_HOME }
+    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, NO_ANSWER, AUTH_FAILED, ONLY_AT_HOME }
 
     private var job: Job? = null
     private var socket: WebSocket? = null
@@ -77,7 +77,9 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                     failures = 0
                 }
                 // One failure is common while the phone switches networks: no reason to grey out the widgets.
-                Outcome.FAILED -> if (++failures >= FAILURES_UNTIL_OFFLINE) Reachability.lost()
+                Outcome.NO_ANSWER -> if (++failures >= FAILURES_UNTIL_OFFLINE) Reachability.lost()
+                // Something answered, only the WebSocket didn't work (a proxy that doesn't pass it on).
+                Outcome.FAILED -> failures = 0
             }
             // The address may no longer be the right one (left home, VPN off): choose again.
             HaEndpoint.invalidate()
@@ -98,13 +100,18 @@ class HaLiveConnection(private val scope: CoroutineScope) {
             return Outcome.ONLY_AT_HOME
         } catch (e: IOException) {
             Log.i(TAG, "No address reachable: ${e.message}")
-            return Outcome.FAILED
+            return Outcome.NO_ANSWER
         }
         val done = CompletableDeferred<Outcome>()
         var connected = false
         var authFailed = false
+        var answered = false
 
         val listener = object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                answered = true
+            }
+
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val msg = runCatching { HaJson.parseToJsonElement(text) as JsonObject }
                     .getOrNull() ?: return
@@ -147,6 +154,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Log.i(TAG, "WebSocket failure: ${t.message}")
                 response?.let(HaHttp::redirectElsewhere)?.let(HaEndpoint::reportRedirect)
+                if (response != null) answered = true
                 if (TokenRules.isRejectedHandshake(response?.code)) authFailed = true
                 finish()
             }
@@ -156,7 +164,8 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                     when {
                         authFailed -> Outcome.AUTH_FAILED
                         connected -> Outcome.CLOSED_AFTER_CONNECT
-                        else -> Outcome.FAILED
+                        answered -> Outcome.FAILED
+                        else -> Outcome.NO_ANSWER
                     }
                 )
             }
