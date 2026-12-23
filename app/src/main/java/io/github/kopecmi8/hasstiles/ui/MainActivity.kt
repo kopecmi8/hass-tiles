@@ -325,4 +325,5 @@ private fun LiveStatus.label(): Int = when (this) {
     LiveStatus.PAUSED -> R.string.status_paused
     LiveStatus.RECONNECTING -> R.string.status_reconnecting
     LiveStatus.AUTH_FAILED -> R.string.status_auth_failed
+    LiveStatus.AWAY -> R.string.status_away
 }

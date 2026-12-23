@@ -19,6 +19,7 @@
     <string name="error_http">Home Assistant answered with error %1$d.</string>
     <string name="error_redirected">The address %1$s redirects to %2$s, and the app doesn\'t send the token there. If that is your Home Assistant, enter it as the address.</string>
     <string name="error_network">Couldn\'t reach Home Assistant (%1$s).</string>
+    <string name="error_only_at_home">You\'re not on your home network, and no away address is set.</string>
 
     <string name="configure_title">Widget</string>
     <string name="configure_widget_title">Title (optional)</string>
@@ -97,6 +98,7 @@
     <string name="status_paused">paused while the screen is off</string>
     <string name="status_reconnecting">reconnecting…</string>
     <string name="status_auth_failed">token rejected, change the server settings</string>
+    <string name="status_away">away from home, connects on your home network</string>
 
     <string name="state_loading">Loading…</string>
     <string name="state_unavailable">Unavailable</string>

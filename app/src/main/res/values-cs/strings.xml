@@ -18,6 +18,7 @@
     <string name="error_http">Home Assistant odpověděl chybou %1$d.</string>
     <string name="error_redirected">Adresa %1$s přesměrovává na %2$s a tam aplikace token neposílá. Pokud je to tvůj Home Assistant, zadej tuhle adresu.</string>
     <string name="error_network">Home Assistant není dostupný (%1$s).</string>
+    <string name="error_only_at_home">Nejsi v domácí síti a adresa mimo domov není nastavená.</string>
 
     <string name="configure_title">Widget</string>
     <string name="configure_widget_title">Nadpis (nepovinný)</string>
@@ -98,6 +99,7 @@
     <string name="status_paused">pozastaveno, displej je zhasnutý</string>
     <string name="status_reconnecting">znovu se připojuji…</string>
     <string name="status_auth_failed">token byl odmítnut, změň nastavení serveru</string>
+    <string name="status_away">mimo domov, připojí se v domácí síti</string>
 
     <string name="state_loading">Načítám…</string>
     <string name="state_unavailable">Nedostupné</string>

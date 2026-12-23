@@ -34,7 +34,7 @@ import kotlin.math.min
  */
 class HaLiveConnection(private val scope: CoroutineScope) {
 
-    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, AUTH_FAILED }
+    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, AUTH_FAILED, ONLY_AT_HOME }
 
     private var job: Job? = null
     private var socket: WebSocket? = null
@@ -64,6 +64,12 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                     TokenRejection.record(server)
                     return
                 }
+                Outcome.ONLY_AT_HOME -> {
+                    // Trying again changes nothing here; LiveUpdateService connects again when the
+                    // phone changes network or the settings do.
+                    LiveStatusHolder.status.value = LiveStatus.AWAY
+                    return
+                }
                 Outcome.CLOSED_AFTER_CONNECT -> backoff = INITIAL_BACKOFF
                 Outcome.FAILED -> Unit
             }
@@ -81,6 +87,9 @@ class HaLiveConnection(private val scope: CoroutineScope) {
             HaEndpoint.resolve(server)
         } catch (e: HaException.Unauthorized) {
             return Outcome.AUTH_FAILED
+        } catch (e: HaEndpoint.OnlyAtHome) {
+            Log.i(TAG, "Waiting for another network: ${e.message}")
+            return Outcome.ONLY_AT_HOME
         } catch (e: IOException) {
             Log.i(TAG, "No address reachable: ${e.message}")
             return Outcome.FAILED

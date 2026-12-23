@@ -2,7 +2,12 @@ package io.github.kopecmi8.hasstiles.ha
 
 import kotlinx.coroutines.flow.MutableStateFlow
 
-enum class LiveStatus { OFF, CONNECTING, CONNECTED, PAUSED, RECONNECTING, AUTH_FAILED }
+enum class LiveStatus {
+    OFF, CONNECTING, CONNECTED, PAUSED, RECONNECTING, AUTH_FAILED,
+
+    /** Only a home address is set and the phone is away from home: waits for another network. */
+    AWAY,
+}
 
 /** What the live connection is doing right now; shown in the app's settings screen. */
 object LiveStatusHolder {

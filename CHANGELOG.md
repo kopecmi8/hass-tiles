@@ -5,6 +5,7 @@
 - **Save saves at once.** On a widget that is already on the home screen, **Save** in the settings of an entity, a group or an entity in a group now saves right away; no second Save in the widget's settings is needed. For something you have just added the button says **Done**: saving the widget, or the group, is what adds it.
 - Leaving the widget's or a group's settings with unsaved changes asks before discarding them instead of losing them silently. The widget's settings have a back arrow.
 - **All chips are in the widget.** Chips that didn't fit in three lines used to be left out silently. Now they all show: a tall widget keeps them above the tiles, and where they would leave no room for a row of tiles, the chips scroll together with the tiles.
+- **No pointless connecting away from home.** With only a home address set, the app kept trying to connect on mobile data too. It now waits until the phone changes network, and its settings say so. A home address inside your network, such as `192.168.1.10`, is no longer tried over mobile data without a VPN.
 
 ## v0.5.1
 
