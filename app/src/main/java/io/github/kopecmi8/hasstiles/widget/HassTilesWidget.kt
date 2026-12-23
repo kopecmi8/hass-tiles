@@ -7,7 +7,9 @@ import android.content.res.Configuration
 import android.os.Build
 import android.graphics.Color as AndroidColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -67,6 +69,7 @@ import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.Reachability
 import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
 import io.github.kopecmi8.hasstiles.ui.MainActivity
@@ -95,12 +98,25 @@ class HassTilesWidget : GlanceAppWidget() {
             val config by configFlow.collectAsState(initialConfig)
             val server by serverFlow.collectAsState(initialServer)
             val states by StateRepository.states.collectAsState()
+            val offline by Reachability.offline.collectAsState()
 
             GlanceTheme {
-                WidgetContent(appWidgetId, config, server, states)
+                CompositionLocalProvider(LocalOffline provides offline) {
+                    WidgetContent(appWidgetId, config, server, states)
+                }
             }
         }
     }
+}
+
+/** Home Assistant can't be reached: the states are the last known ones and shown without color. */
+private val LocalOffline = compositionLocalOf { false }
+
+/** [item] as the widget shows it: a color would claim that a light is on now, which nobody knows offline. */
+@Composable
+private fun shownItem(item: WidgetItem, states: Map<String, EntityState>): Presentation {
+    val p = presentItem(LocalContext.current, item, states)
+    return if (LocalOffline.current) p.copy(color = EntityPresenter.GRAY, active = false, highlight = false) else p
 }
 
 @Composable
@@ -118,12 +134,25 @@ private fun WidgetContent(
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     )
 
-    Column(
+    // The title row says that the widget is offline. Without one a badge over the corner does:
+    // a row of its own would push the tiles around each time the phone leaves home.
+    val badge = LocalOffline.current && config.title.isNullOrBlank() &&
+        server.isConfigured && !server.tokenRejected && config.items.isNotEmpty()
+    Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_radius, R.drawable.widget_shape_r24)
-            .padding(10.dp),
+            .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_radius, R.drawable.widget_shape_r24),
+        contentAlignment = Alignment.BottomEnd,
     ) {
+        WidgetBody(config, server, states, configure)
+        if (badge) OfflineBadge()
+    }
+}
+
+@Composable
+private fun WidgetBody(config: WidgetConfig, server: ServerSettings, states: Map<String, EntityState>, configure: Action) {
+    val context = LocalContext.current
+    Column(modifier = GlanceModifier.fillMaxSize().padding(10.dp)) {
         when {
             !server.isConfigured -> Message(context.getString(R.string.widget_not_connected), configure)
             server.tokenRejected -> TokenRejectedMessage()
@@ -134,7 +163,7 @@ private fun WidgetContent(
 
                 if (!config.title.isNullOrBlank()) Header(config.title, configure)
                 val chipViews = chips.map { item ->
-                    val p = presentItem(context, item, states)
+                    val p = shownItem(item, states)
                     ChipView(item, p, chipText(p, item))
                 }
                 val chipLines = wrapChips(chipViews, LocalSize.current.width - 20.dp)
@@ -169,6 +198,15 @@ private fun Header(title: String, configure: Action) {
             modifier = GlanceModifier.defaultWeight().clickable(configure),
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium),
         )
+        if (LocalOffline.current) {
+            OfflineIcon(contentDescription = null)
+            Text(
+                text = context.getString(R.string.widget_offline),
+                maxLines = 1,
+                modifier = GlanceModifier.padding(start = 4.dp, end = 10.dp),
+                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp),
+            )
+        }
         Image(
             provider = ImageProvider(MdiIcons.render(context, "refresh", AndroidColor.WHITE, dpToPx(context, 20), null)),
             contentDescription = context.getString(R.string.refresh),
@@ -179,6 +217,34 @@ private fun Header(title: String, configure: Action) {
 }
 
 private val HEADER_HEIGHT = 30.dp
+
+@Composable
+private fun OfflineIcon(contentDescription: String?) {
+    val context = LocalContext.current
+    Image(
+        provider = ImageProvider(MdiIcons.render(context, "cloud-off-outline", AndroidColor.WHITE, dpToPx(context, 16), null)),
+        contentDescription = contentDescription,
+        colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+        modifier = GlanceModifier.size(16.dp),
+    )
+}
+
+/** In the corner of a widget without a title; a tap tries again, like the title row's refresh icon. */
+@Composable
+private fun OfflineBadge() {
+    val context = LocalContext.current
+    Box(modifier = GlanceModifier.padding(4.dp)) {
+        Box(
+            modifier = GlanceModifier
+                .size(28.dp)
+                .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
+                .clickable(actionRunCallback<RefreshAction>(), roundedRipple(R.drawable.widget_ripple_r17)),
+            contentAlignment = Alignment.Center,
+        ) {
+            OfflineIcon(contentDescription = context.getString(R.string.widget_offline_retry))
+        }
+    }
+}
 
 private data class ChipView(val item: WidgetItem, val p: Presentation, val text: String)
 
@@ -321,7 +387,7 @@ private fun TileRow(row: List<WidgetItem>, states: Map<String, EntityState>, lay
 @Composable
 private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: GridLayout) {
     val context = LocalContext.current
-    val p = presentItem(context, item, states)
+    val p = shownItem(item, states)
     // The tile opens the entity's controls; its icon does the quick action (toggle, run, press),
     // like Mushroom cards. Things without a quick action (sensors, locks) open the controls too.
     // The user can make the whole tile do the quick action instead. A group's tile opens the group,

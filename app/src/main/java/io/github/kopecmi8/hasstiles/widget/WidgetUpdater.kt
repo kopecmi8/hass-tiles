@@ -4,7 +4,14 @@ import android.content.Context
 import androidx.glance.appwidget.updateAll
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.ha.HaEndpoint
+import io.github.kopecmi8.hasstiles.ha.LiveStatus
+import io.github.kopecmi8.hasstiles.ha.LiveStatusHolder
+import io.github.kopecmi8.hasstiles.ha.Reachability
+import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -36,4 +43,31 @@ object WidgetUpdater {
             .filter { (index, rejected) -> index > 0 || rejected }
             .collect { HassTilesWidget().updateAll(context) }
     }
+
+    /** Redraws every widget when Home Assistant stops or starts being reachable. */
+    suspend fun redrawOnReachability(context: Context) {
+        // The first value is what the widgets were drawn with.
+        Reachability.offline.drop(1).collect { HassTilesWidget().updateAll(context) }
+    }
+
+    /**
+     * Without live updates nothing else would notice a network change until the next periodic
+     * refresh, which doesn't even run without a network.
+     */
+    suspend fun checkOnNetworkChange(context: Context) {
+        HaEndpoint.networkChanges.drop(1).collectLatest {
+            // Switching from one network to another often goes through none.
+            delay(NETWORK_SETTLE_MS)
+            if (LiveStatusHolder.status.value != LiveStatus.OFF) return@collectLatest
+            val server = Settings.server(context)
+            when {
+                !server.isConfigured || server.tokenRejected -> Unit
+                HaEndpoint.noWayFromHere(server) -> Reachability.lost()
+                // Right after Wi-Fi connects, mDNS may not find Home Assistant yet: hence the retries.
+                Reachability.offline.value -> RefreshWorker.refreshSoon(context, retry = true)
+            }
+        }
+    }
+
+    private const val NETWORK_SETTLE_MS = 3_000L
 }

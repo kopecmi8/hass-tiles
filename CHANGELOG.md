@@ -9,6 +9,8 @@
 - **No pasting the token again at home.** When the app was set up away from home, saving the settings at home now asks whether you are at home and uses the saved token, instead of wanting it pasted again.
 - When a new home or away address doesn't answer but the other one does, the app asks whether it is right before saving it. For the home one it offers the address of a Home Assistant found on the network.
 - An empty home address in the server form shows the default one, `http://homeassistant.local:8123`, without tapping the field.
+- **No pointless connecting away from home.** With only a home address set, the app kept trying to connect on mobile data too. It now waits until the phone changes network, and its settings say so. A home address inside your network, such as `192.168.1.10`, is no longer tried over mobile data without a VPN.
+- **The widget shows when it's offline.** When Home Assistant can't be reached, the tiles keep their last known states but lose their color, and the title row, or a small icon in the corner of a widget without a title, says so. A tap that can't reach Home Assistant now tells you instead of the tile just flipping back.
 
 ## v0.5.1
 

@@ -18,6 +18,7 @@
     <string name="error_http">Home Assistant odpověděl chybou %1$d.</string>
     <string name="error_redirected">Adresa %1$s přesměrovává na %2$s a tam aplikace token neposílá. Pokud je to tvůj Home Assistant, zadej tuhle adresu.</string>
     <string name="error_network">Home Assistant není dostupný (%1$s).</string>
+    <string name="error_only_at_home">Nejsi v domácí síti a adresa mimo domov není nastavená.</string>
 
     <string name="configure_title">Widget</string>
     <string name="configure_widget_title">Nadpis (nepovinný)</string>
@@ -98,6 +99,7 @@
     <string name="status_paused">pozastaveno, displej je zhasnutý</string>
     <string name="status_reconnecting">znovu se připojuji…</string>
     <string name="status_auth_failed">token byl odmítnut, změň nastavení serveru</string>
+    <string name="status_away">mimo domov, připojí se v domácí síti</string>
 
     <string name="state_loading">Načítám…</string>
     <string name="state_unavailable">Nedostupné</string>
@@ -237,6 +239,9 @@
     <!-- Home Assistant odmítl token (smazaný nebo odvolaný) -->
     <string name="widget_token_rejected">Token je neplatný nebo odvolaný</string>
     <string name="widget_token_rejected_action">Klepni a zadej nový</string>
+    <string name="widget_offline">Offline</string>
+    <string name="widget_offline_retry">Offline, zkusit znovu</string>
+    <string name="toast_unreachable">Home Assistant je momentálně nedostupný.</string>
     <string name="toast_token_rejected">Home Assistant odmítl token. Otevři Hass Tiles a zadej nový.</string>
     <string name="toast_redirected">Adresa Home Assistantu přesměrovává jinam. Otevři Hass Tiles, uvidíš kam.</string>
     <string name="token_rejected_title">Home Assistant odmítl token</string>

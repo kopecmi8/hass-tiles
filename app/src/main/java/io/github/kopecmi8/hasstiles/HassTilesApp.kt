@@ -8,6 +8,7 @@ import androidx.core.content.edit
 import androidx.glance.appwidget.updateAll
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.ha.HaEndpoint
+import io.github.kopecmi8.hasstiles.ha.Reachability
 import io.github.kopecmi8.hasstiles.ha.TokenRejection
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
 import io.github.kopecmi8.hasstiles.widget.WidgetUpdater
@@ -22,11 +23,14 @@ class HassTilesApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Reachability.init(this)
         HaEndpoint.init(this)
         TokenRejection.init(this)
         StateRepository.init(this, appScope)
         appScope.launch { WidgetUpdater.redrawOnChanges(this@HassTilesApp) }
         appScope.launch { WidgetUpdater.redrawOnTokenRejection(this@HassTilesApp) }
+        appScope.launch { WidgetUpdater.redrawOnReachability(this@HassTilesApp) }
+        appScope.launch { WidgetUpdater.checkOnNetworkChange(this@HassTilesApp) }
         redrawOnNightModeChange(resources.configuration)
     }
 

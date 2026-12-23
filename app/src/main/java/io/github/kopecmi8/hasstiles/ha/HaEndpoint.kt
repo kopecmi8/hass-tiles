@@ -17,7 +17,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.io.IOException
 import java.net.ConnectException
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.NoRouteToHostException
+import java.net.SocketException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
@@ -36,6 +40,21 @@ object HaEndpoint {
     enum class Kind { HOME, REMOTE }
 
     data class Active(val url: String, val kind: Kind)
+
+    /** What the phone's network can reach. */
+    internal enum class Access {
+        /** Wi-Fi or Ethernet, which may be the home network. */
+        LOCAL,
+
+        /** A VPN over mobile data or anything else that may lead home: typed addresses are worth a try. */
+        OTHER,
+
+        /** Mobile data without a VPN, or no network: no way to an address inside the home network. */
+        OUTSIDE,
+    }
+
+    /** The only address is one on the home network, and the phone isn't on a network that leads there. */
+    class OnlyAtHome : IOException("The home address can't be reached from this network")
 
     private lateinit var app: Context
     private val mutex = Mutex()
@@ -58,6 +77,12 @@ object HaEndpoint {
     /** Goes up whenever the phone switches networks, so open connections choose again. */
     val networkChanges: StateFlow<Int> = _networkChanges.asStateFlow()
 
+    /** The current network and what it can reach; null until Android has reported one. */
+    private data class Current(val network: Network?, val access: Access)
+
+    @Volatile
+    private var current: Current? = null
+
     /** Short timeouts: an address that isn't reachable from here should not hold things up. */
     internal val probeClient by lazy {
         HaHttp.client.newBuilder()
@@ -71,23 +96,25 @@ object HaEndpoint {
         app = context.applicationContext
         app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
             object : ConnectivityManager.NetworkCallback() {
-                private var current: Network? = null
-
-                override fun onAvailable(network: Network) {
-                    if (network != current) {
-                        current = network
-                        networkChanged()
-                    }
-                }
+                // Always follows onAvailable. Also comes when a VPN stays up while the network under
+                // it changes from mobile data to Wi-Fi, which is a way home that wasn't there before.
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) =
+                    networkIs(network, accessOf(capabilities))
 
                 override fun onLost(network: Network) {
-                    if (network == current) {
-                        current = null
-                        networkChanged()
-                    }
+                    if (network == current?.network) networkIs(null, Access.OUTSIDE)
                 }
             },
         )
+    }
+
+    /** Capabilities also change with the signal strength; only what matters here counts as a change. */
+    private fun networkIs(network: Network?, access: Access) {
+        val now = Current(network, access)
+        if (now == current) return
+        // Before anybody is told to connect again.
+        current = now
+        networkChanged()
     }
 
     private fun networkChanged() {
@@ -114,16 +141,32 @@ object HaEndpoint {
     fun settingsSaved() {
         invalidate()
         _redirected.value = null
+        // Only settings with an address that answered are saved.
+        Reachability.reached()
     }
 
-    /** The address to use now; probes the candidates when none is known yet. */
+    /** Whether trying to connect is pointless until the phone changes network. */
+    suspend fun noWayFromHere(server: ServerSettings): Boolean {
+        val access = access()
+        if (access == Access.LOCAL) return false
+        return current?.network == null || candidates(server, access, ::isTethered) { null }.isEmpty()
+    }
+
+    /**
+     * The address to use now; probes the candidates when none is known yet. Throws [OnlyAtHome]
+     * when there is nothing to try until the phone changes network.
+     */
     suspend fun resolve(server: ServerSettings): String = mutex.withLock {
         // Another request probed while this one waited for the lock, and HA rejected the token.
         if (TokenRejection.isKnownRejected(server.token)) throw HaException.Unauthorized()
         _active.value?.takeIf { activeFor == server }?.let { return it.url }
         var lastError: IOException? = null
         var redirected: HaException.Redirected? = null
-        for (candidate in candidates(server)) {
+        val access = access()
+        val candidates = candidates(server, access, ::isTethered) { uuid -> HaDiscovery.find(app, uuid) }
+        // On Wi-Fi an empty list may only mean that mDNS hasn't found the instance yet.
+        if (candidates.isEmpty() && access != Access.LOCAL) throw OnlyAtHome()
+        for (candidate in candidates) {
             try {
                 probe(candidate.url, server.token)
                 _active.value = candidate
@@ -199,36 +242,38 @@ object HaEndpoint {
     private fun neverConnected(e: Throwable) =
         e is ConnectException || e is UnknownHostException || e is NoRouteToHostException
 
-    private suspend fun candidates(server: ServerSettings): List<Active> =
-        candidates(server, onLocalNetwork()) { uuid -> HaDiscovery.find(app, uuid) }
-
     /**
-     * The addresses to try, in order: on Wi-Fi or Ethernet ([local]) home first, on mobile data
-     * the remote one first. [find] looks for the instance with a uuid on this network (mDNS).
+     * The addresses to try, in order: on Wi-Fi or Ethernet home first, on mobile data the remote
+     * one first. [find] looks for the instance with a uuid on this network (mDNS); [tethered] says
+     * whether a host is a device connected to the phone itself.
      * Kept free of Android calls so it can be unit tested.
      */
     internal suspend fun candidates(
         server: ServerSettings,
-        local: Boolean,
+        access: Access,
+        tethered: (host: String) -> Boolean = { false },
         find: suspend (uuid: String) -> HaDiscovery.Instance?,
     ): List<Active> {
-        val home = homeCandidate(server, local, find)
+        val home = homeCandidate(server, access, tethered, find)
         val remote = server.remoteUrl.takeIf { it.isNotBlank() && it != home?.url }?.let { Active(it, Kind.REMOTE) }
-        return if (local) listOfNotNull(home, remote) else listOfNotNull(remote, home)
+        return if (access == Access.LOCAL) listOfNotNull(home, remote) else listOfNotNull(remote, home)
     }
 
     private suspend fun homeCandidate(
         server: ServerSettings,
-        local: Boolean,
+        access: Access,
+        tethered: (host: String) -> Boolean,
         find: suspend (uuid: String) -> HaDiscovery.Instance?,
     ): Active? {
         val url = server.effectiveHomeUrl
         return when {
+            // No way there; at worst the mobile network has a stranger's device at that address.
+            access == Access.OUTSIDE && isInsideHome(url) && hostOf(url)?.let(tethered) != true -> null
             // The certificate proves who answers.
             url.startsWith("https://", ignoreCase = true) -> Active(url, Kind.HOME)
             // Only our own instance, where it says it is; mDNS doesn't cross into mobile data.
             server.homeUuid.isNotBlank() ->
-                if (local) find(server.homeUuid)?.takeIf { it.uuid == server.homeUuid }?.let { Active(it.url, Kind.HOME) } else null
+                if (access == Access.LOCAL) find(server.homeUuid)?.takeIf { it.uuid == server.homeUuid }?.let { Active(it.url, Kind.HOME) } else null
             // Never seen working: whoever has that address on this network would get the token.
             server.homeUnconfirmed -> null
             // Typed in by hand and no instance found by mDNS at setup (a VPN address, zeroconf
@@ -257,8 +302,55 @@ object HaEndpoint {
     fun needsVerification(homeUrl: String): Boolean {
         if (homeUrl.isBlank()) return true
         if (homeUrl.startsWith("https://", ignoreCase = true)) return false
-        // "homeassistant." is the same name as "homeassistant" to DNS.
-        val host = homeUrl.toHttpUrlOrNull()?.host?.trimEnd('.') ?: return true
+        return isLocalHost(hostOf(homeUrl) ?: return true)
+    }
+
+    // "homeassistant." is the same name as "homeassistant" to DNS.
+    private fun hostOf(url: String): String? = url.toHttpUrlOrNull()?.host?.trimEnd('.')
+
+    /**
+     * Whether [url] leads into the home network, so mobile data can't reach it without a VPN. Not
+     * so for a public IPv6 address, or for Home Assistant running on the phone itself.
+     */
+    private fun isInsideHome(url: String): Boolean {
+        val host = hostOf(url) ?: return false
+        return when {
+            host == "localhost" || host.endsWith(".localhost") || host.startsWith("127.") -> false
+            // fe80::/10 (link-local) and fc00::/7 (the private ranges of IPv6)
+            ':' in host -> Regex("^(fe[89ab]|f[cd])[0-9a-f]", RegexOption.IGNORE_CASE).containsMatchIn(host)
+            else -> isLocalHost(host)
+        }
+    }
+
+    /**
+     * Whether the IPv4 address [host] belongs to a device connected to the phone's hotspot or USB:
+     * reachable although the phone itself is on mobile data.
+     */
+    private fun isTethered(host: String): Boolean {
+        val manager = app.getSystemService(ConnectivityManager::class.java)
+        val mobile = manager.getLinkProperties(manager.activeNetwork)?.interfaceName ?: return false
+        return try {
+            NetworkInterface.getNetworkInterfaces().asSequence()
+                // Also leaves out "v4-rmnet0", the IPv4 side of an IPv6-only mobile network.
+                .filter { it.isUp && !it.isLoopback && !it.name.endsWith(mobile) }
+                .flatMap { it.interfaceAddresses }
+                .any { inSubnet(host, it.address, it.networkPrefixLength.toInt()) }
+        } catch (_: SocketException) {
+            false
+        }
+    }
+
+    internal fun inSubnet(host: String, address: InetAddress, prefix: Int): Boolean {
+        val own = (address as? Inet4Address)?.address?.toBits() ?: return false
+        val parts = host.split('.').map { it.toIntOrNull()?.takeIf { n -> n in 0..255 } ?: return false }
+        if (parts.size != 4 || prefix !in 1..32) return false
+        val other = parts.fold(0) { bits, n -> (bits shl 8) or n }
+        return (own xor other) ushr (32 - prefix) == 0
+    }
+
+    private fun ByteArray.toBits(): Int = fold(0) { bits, b -> (bits shl 8) or (b.toInt() and 0xFF) }
+
+    private fun isLocalHost(host: String): Boolean {
         // No dot: a single-label name, resolved by the local network (or an IPv6 literal).
         if ('.' !in host) return true
         if (LOCAL_SUFFIXES.any { host.endsWith(it, ignoreCase = true) }) return true
@@ -270,11 +362,22 @@ object HaEndpoint {
             (ip[0] == 169 && ip[1] == 254)
     }
 
-    private fun onLocalNetwork(): Boolean {
+    /**
+     * As last reported to the callback, so an [OnlyAtHome] is always followed by a network change
+     * once there is a way home.
+     */
+    private fun access(): Access {
+        current?.let { return it.access }
         val manager = app.getSystemService(ConnectivityManager::class.java)
-        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return true
-        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        return manager.getNetworkCapabilities(manager.activeNetwork)?.let(::accessOf) ?: Access.LOCAL
+    }
+
+    internal fun accessOf(capabilities: NetworkCapabilities): Access = when {
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Access.LOCAL
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+            !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> Access.OUTSIDE
+        else -> Access.OTHER
     }
 
     /**

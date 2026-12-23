@@ -20,6 +20,7 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
@@ -115,7 +116,9 @@ class HaRestClient(
         // (A check of one fixed address, as when saving the settings, is the user's own try.)
         if (server.tokenRejected) throw HaException.Unauthorized()
         if (fixedBaseUrl == null && TokenRejection.isKnownRejected(server.token)) throw HaException.Unauthorized()
+        var asked = false
         suspend fun run(baseUrl: String): T = withContext(Dispatchers.IO) {
+            asked = true
             val request = Request.Builder()
                 .url(baseUrl + path)
                 .header("Authorization", "Bearer ${server.token}")
@@ -133,7 +136,17 @@ class HaRestClient(
                 }
             }
         }
-        return if (fixedBaseUrl != null) run(fixedBaseUrl) else HaEndpoint.call(server, idempotent, ::run)
+        if (fixedBaseUrl != null) return run(fixedBaseUrl)
+        return try {
+            HaEndpoint.call(server, idempotent, ::run).also { Reachability.reached() }
+        } catch (e: HaException) {
+            if (e is HaException.Http) Reachability.reached()
+            throw e
+        } catch (e: IOException) {
+            // A service that takes long (a script with delays) times out although HA is there.
+            if (idempotent || !asked || e !is SocketTimeoutException) Reachability.requestFailed()
+            throw e
+        }
     }
 
     /** Checks the URL and token; returns the name of the Home Assistant instance. */

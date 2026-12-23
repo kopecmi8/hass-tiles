@@ -34,7 +34,7 @@ import kotlin.math.min
  */
 class HaLiveConnection(private val scope: CoroutineScope) {
 
-    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, AUTH_FAILED }
+    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, NO_ANSWER, AUTH_FAILED, ONLY_AT_HOME }
 
     private var job: Job? = null
     private var socket: WebSocket? = null
@@ -53,6 +53,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
 
     private suspend fun runLoop(server: ServerSettings, entityIds: Set<String>) {
         var backoff = INITIAL_BACKOFF
+        var failures = 0
         while (scope.isActive) {
             LiveStatusHolder.status.value =
                 if (backoff == INITIAL_BACKOFF) LiveStatus.CONNECTING else LiveStatus.RECONNECTING
@@ -64,8 +65,21 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                     TokenRejection.record(server)
                     return
                 }
-                Outcome.CLOSED_AFTER_CONNECT -> backoff = INITIAL_BACKOFF
-                Outcome.FAILED -> Unit
+                Outcome.ONLY_AT_HOME -> {
+                    // Trying again changes nothing here; LiveUpdateService connects again when the
+                    // phone changes network or the settings do.
+                    LiveStatusHolder.status.value = LiveStatus.AWAY
+                    Reachability.lost()
+                    return
+                }
+                Outcome.CLOSED_AFTER_CONNECT -> {
+                    backoff = INITIAL_BACKOFF
+                    failures = 0
+                }
+                // One failure is common while the phone switches networks: no reason to grey out the widgets.
+                Outcome.NO_ANSWER -> if (++failures >= FAILURES_UNTIL_OFFLINE) Reachability.lost()
+                // Something answered, only the WebSocket didn't work (a proxy that doesn't pass it on).
+                Outcome.FAILED -> failures = 0
             }
             // The address may no longer be the right one (left home, VPN off): choose again.
             HaEndpoint.invalidate()
@@ -81,15 +95,23 @@ class HaLiveConnection(private val scope: CoroutineScope) {
             HaEndpoint.resolve(server)
         } catch (e: HaException.Unauthorized) {
             return Outcome.AUTH_FAILED
+        } catch (e: HaEndpoint.OnlyAtHome) {
+            Log.i(TAG, "Waiting for another network: ${e.message}")
+            return Outcome.ONLY_AT_HOME
         } catch (e: IOException) {
             Log.i(TAG, "No address reachable: ${e.message}")
-            return Outcome.FAILED
+            return Outcome.NO_ANSWER
         }
         val done = CompletableDeferred<Outcome>()
         var connected = false
         var authFailed = false
+        var answered = false
 
         val listener = object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                answered = true
+            }
+
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val msg = runCatching { HaJson.parseToJsonElement(text) as JsonObject }
                     .getOrNull() ?: return
@@ -110,6 +132,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                     "auth_ok" -> {
                         connected = true
                         LiveStatusHolder.status.value = LiveStatus.CONNECTED
+                        Reachability.reached()
                         webSocket.send(buildJsonObject {
                             put("id", SUBSCRIPTION_ID)
                             put("type", "subscribe_entities")
@@ -131,6 +154,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Log.i(TAG, "WebSocket failure: ${t.message}")
                 response?.let(HaHttp::redirectElsewhere)?.let(HaEndpoint::reportRedirect)
+                if (response != null) answered = true
                 if (TokenRules.isRejectedHandshake(response?.code)) authFailed = true
                 finish()
             }
@@ -140,7 +164,8 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                     when {
                         authFailed -> Outcome.AUTH_FAILED
                         connected -> Outcome.CLOSED_AFTER_CONNECT
-                        else -> Outcome.FAILED
+                        answered -> Outcome.FAILED
+                        else -> Outcome.NO_ANSWER
                     }
                 )
             }
@@ -209,6 +234,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
     private companion object {
         const val TAG = "HaLiveConnection"
         const val SUBSCRIPTION_ID = 1
+        const val FAILURES_UNTIL_OFFLINE = 2
         const val INITIAL_BACKOFF = 2_000L
         const val MAX_BACKOFF = 60_000L
     }

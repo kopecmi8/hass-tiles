@@ -100,6 +100,7 @@ object HaCommands {
             when (TokenRules.of(e)) {
                 HaFailure.TOKEN_REJECTED -> TokenRejection.tellUser(context)
                 HaFailure.REDIRECTED -> TokenRejection.tellUser(context, R.string.toast_redirected)
+                HaFailure.UNREACHABLE -> TokenRejection.tellUser(context, R.string.toast_unreachable)
                 else -> Unit
             }
             if (shown.isNotEmpty()) {
