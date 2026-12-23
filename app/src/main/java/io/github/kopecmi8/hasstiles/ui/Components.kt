@@ -56,6 +56,7 @@ import io.github.kopecmi8.hasstiles.ha.HaException
 import io.github.kopecmi8.hasstiles.ha.HaDiscovery
 import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.ha.HaRestClient
+import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.Presentation
 import kotlinx.coroutines.CancellationException
@@ -159,6 +160,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     suspend fun save(server: ServerSettings, note: String?) {
         Settings.saveServer(context, server)
         HaEndpoint.settingsSaved()
+        // Without live updates the widgets would keep the old states until the next periodic refresh.
+        RefreshWorker.refreshSoon(context)
         onSaved(server, note)
     }
 

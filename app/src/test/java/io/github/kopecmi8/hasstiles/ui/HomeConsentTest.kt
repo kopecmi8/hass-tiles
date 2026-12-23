@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.sun.net.httpserver.HttpServer
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ServerSettings
@@ -57,6 +59,7 @@ class HomeConsentTest {
     @Before
     fun setUp() {
         FakeAndroidKeyStore.install()
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
         ha = homeAssistant(tokens)
         away = homeAssistant(awayTokens)
     }
@@ -113,6 +116,8 @@ class HomeConsentTest {
         await { saved != null }
         assertEquals("saved-token", saved!!.token)
         assertFalse(saved!!.homeUnconfirmed)
+        // The widgets get their states now, not at the next periodic refresh.
+        assertEquals(1, WorkManager.getInstance(app).getWorkInfosForUniqueWork("refresh_now").get().size)
         assertEquals(setOf("Bearer saved-token"), tokens.toSet())
     }
 
