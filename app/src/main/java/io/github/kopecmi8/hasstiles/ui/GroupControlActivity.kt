@@ -53,6 +53,7 @@ import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.ConnectionPlace
 import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
@@ -90,7 +91,8 @@ class GroupControlActivity : ComponentActivity() {
         lifecycleScope.launch {
             val saved = WidgetConfigStore.findGroup(this@GroupControlActivity, id)
             val group = saved?.second ?: fromIntent
-            // The sensors the header shows that aren't members, and the entities members' taps run.
+            // The sensors the header shows that aren't members, the entities members' taps run and what
+            // the members' visibility looks at.
             (group.entityIds - members.toSet()).forEach { entityId ->
                 launch { HaCommands.refresh(applicationContext, entityId) }
             }
@@ -163,6 +165,9 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
     val switched = GroupPresenter.groupSwitched(group, states)
     val switchedOn = GroupPresenter.groupSwitchedOn(group, states)
     val confirmations = LocalConfirmations.current
+    // Members whose visibility conditions don't hold now are left out; the summary still counts them.
+    val home by ConnectionPlace.home.collectAsState()
+    val shown = group.members.filter { group.member(it).isShown(states, home) }
 
     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "header") {
@@ -211,7 +216,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
             }
             Spacer(Modifier.height(16.dp))
         }
-        items(group.members, key = { it }) { entityId ->
+        items(shown, key = { it }) { entityId ->
             val state = states[entityId]
             MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, onOpen = { onOpen(entityId) })
         }

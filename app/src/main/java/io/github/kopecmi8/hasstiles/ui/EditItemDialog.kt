@@ -62,16 +62,20 @@ import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 
 /**
- * An entity's own name, icon, what tapping it does and whether triggering it asks first, for an
- * item on the widget or a group's member. [defaultName] shows what an empty name stands for. For a
- * group's member the group's switch can turn on and off, [groupSwitch] is whether it does; [onSave]
- * gives it back as set (null when there is none to set); [inGroup] says it is a group's member, a row in its sheet. Its tap and its icon can also run another
- * entity, one of [actions], or the tap nothing.
+ * An entity's own name, icon, what tapping it does, whether triggering it asks first and when it
+ * shows, for an item on the widget or a group's member. [defaultName] shows what an empty name
+ * stands for; [entities] are Home Assistant's, for the visibility conditions, those of [sameDevice]
+ * (the entity's own device) first. For a group's member
+ * the group's switch can turn on and off, [groupSwitch] is whether it does; [onSave] gives it back
+ * as set (null when there is none to set); [inGroup] says it is a group's member, a row in its
+ * sheet. Its tap and its icon can also run another entity, one of [actions], or the tap nothing.
  */
 @Composable
 internal fun EditItemDialog(
     item: WidgetItem,
     defaultName: String,
+    entities: Collection<EntityState>,
+    sameDevice: List<String> = emptyList(),
     onDismiss: () -> Unit,
     groupSwitch: Boolean? = null,
     actions: ActionChoices,
@@ -84,6 +88,7 @@ internal fun EditItemDialog(
     var icon by rememberSaveable { mutableStateOf(item.icon.orEmpty()) }
     var inGroupSwitch by rememberSaveable { mutableStateOf(groupSwitch) }
     var askFirst by rememberSaveable { mutableStateOf(item.asksFirst) }
+    var visibility by rememberSaveable(stateSaver = VisibilitySaver) { mutableStateOf(item.visibility) }
     val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
     // What tapping the item and its tile's icon do, with the entity each runs when set to run one.
     var tapChoice by rememberSaveable { mutableStateOf(tapChoiceOf(item, hasQuick)) }
@@ -187,6 +192,9 @@ internal fun EditItemDialog(
                         SettingSwitch(R.string.member_group_switch, R.string.member_group_switch_help, on) { inGroupSwitch = it }
                     }
                 }
+                Section(stringResource(R.string.item_section_visibility)) {
+                    VisibilitySection(visibility, { visibility = it }, entities, sameDevice)
+                }
             }
         },
         confirmButton = {
@@ -199,7 +207,7 @@ internal fun EditItemDialog(
                             icon = icon.trim().ifBlank { null },
                         ).let {
                             it.withChoices(tapChoice, tapTarget, iconChoice, iconTarget, hasQuick)
-                        }.withConfirm(askFirst),
+                        }.withConfirm(askFirst).copy(visibility = visibility),
                         inGroupSwitch,
                     )
                 },

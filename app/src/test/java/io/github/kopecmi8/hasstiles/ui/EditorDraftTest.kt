@@ -1,9 +1,11 @@
 package io.github.kopecmi8.hasstiles.ui
 
 import io.github.kopecmi8.hasstiles.data.ConfirmMode
+import io.github.kopecmi8.hasstiles.data.ConnectionCondition
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
+import io.github.kopecmi8.hasstiles.data.StateCondition
 import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
@@ -253,5 +255,25 @@ class EditorDraftTest {
         val draft = GroupDraft(earlier)
         assertEquals("", draft.icon)
         assertFalse(draft.hasEdits)
+    }
+
+    @Test
+    fun `a member's dialog changing its visibility applies onto the member as it is when it closes`() {
+        val draft = EditorDraft.open(saved, kitchen.entityId)
+        val group = draft.group!!
+        val opened = group.settings["light.a"] ?: MemberSettings()
+        draft.rebase(saved.copy(items = listOf(kitchen.copy(memberSettings = mapOf("light.a" to MemberSettings(name = "Ceiling"))), coffee)))
+        val conditions = listOf(ConnectionCondition(home = true))
+        group.editMember("light.a", opened, opened.copy(visibility = conditions))
+        assertEquals(MemberSettings(name = "Ceiling", visibility = conditions), group.settings["light.a"])
+    }
+
+    @Test
+    fun `a group's visibility is saved with it`() {
+        val draft = EditorDraft.open(saved, kitchen.entityId)
+        val conditions = listOf(StateCondition("person.michal", state = listOf("home")))
+        draft.group!!.visibility = conditions
+        draft.closeGroup(keep = true)
+        assertEquals(conditions, draft.items.first { it.entityId == kitchen.entityId }.visibility)
     }
 }

@@ -387,6 +387,13 @@ object EntityPresenter {
             "returning" -> R.string.state_returning
             "error" -> R.string.state_error
             "disarmed" -> R.string.state_disarmed
+            "armed_home" -> R.string.state_armed_home
+            "armed_away" -> R.string.state_armed_away
+            "armed_night" -> R.string.state_armed_night
+            "armed_vacation" -> R.string.state_armed_vacation
+            "armed_custom_bypass" -> R.string.state_armed_custom
+            "unavailable" -> R.string.state_unavailable
+            "unknown" -> R.string.state_unknown
             "triggered" -> R.string.state_triggered
             "arming" -> R.string.state_arming
             "pending" -> R.string.state_pending

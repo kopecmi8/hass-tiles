@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Show only when.** A tile, chip, group or an entity in a group's panel can show only while conditions hold, and the rest of the widget takes its room. A condition looks at an entity's state or attribute (someone is home, the alarm is not disarmed, the sun is down), or at whether the app reaches Home Assistant at its home or away address. For a time of day or "any of", show by a helper made in Home Assistant. An eye marks such items in the widget's settings.
 - **All entities can be picked.** The list for adding entities to a widget or a group ended after the first 150, so in a larger Home Assistant most sensors could only be found by searching. Now it goes on to the last one, and a button takes you back to the top.
 
 ## v0.5.2

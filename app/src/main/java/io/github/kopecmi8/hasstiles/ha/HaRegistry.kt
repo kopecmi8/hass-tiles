@@ -22,9 +22,9 @@ import okhttp3.WebSocketListener
 /**
  * What the entity registry says about an entity beyond its state: whether Home Assistant files it
  * under configuration or diagnostics, or hides it. HA's own UI puts those out of the way; so does
- * the entity picker. [areaId] is the entity's area, its own or else its device's.
+ * the entity picker. [areaId] is the entity's area, its own or else its device's; [deviceId] its device.
  */
-data class RegistryInfo(val category: String?, val hidden: Boolean, val areaId: String? = null) {
+data class RegistryInfo(val category: String?, val hidden: Boolean, val areaId: String? = null, val deviceId: String? = null) {
     /** A config or diagnostic entity, or a hidden one. */
     val secondary: Boolean get() = category != null || hidden
 }
@@ -43,6 +43,12 @@ data class Area(
 data class Registry(val entities: Map<String, RegistryInfo>, val areas: List<Area> = emptyList()) {
     /** The entities in [areaId]: those set to it and those whose device is. */
     fun entitiesIn(areaId: String): List<String> = entities.filterValues { it.areaId == areaId }.keys.toList()
+
+    /** The other entities of [entityId]'s device; none for one without a device. */
+    fun sameDevice(entityId: String): List<String> {
+        val device = entities[entityId]?.deviceId ?: return emptyList()
+        return entities.filter { (id, info) -> info.deviceId == device && id != entityId }.keys.toList()
+    }
 }
 
 /**
@@ -195,8 +201,9 @@ object HaRegistry {
             val id = entity.string("ei") ?: return@mapNotNull null
             val category = (entity["ec"] as? JsonPrimitive)?.intOrNull?.let { categories[it.toString()] }
             val hidden = (entity["hb"] as? JsonPrimitive)?.let { it.booleanOrNull ?: (it.contentOrNull != null) } ?: false
-            val area = entity.string("ai") ?: entity.string("di")?.let(deviceAreas::get)
-            id to RegistryInfo(category, hidden, area)
+            val device = entity.string("di")
+            val area = entity.string("ai") ?: device?.let(deviceAreas::get)
+            id to RegistryInfo(category, hidden, area, device)
         }.toMap()
         return Registry(infos, parseAreas(areas))
     }

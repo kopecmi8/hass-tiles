@@ -260,6 +260,12 @@ internal fun GroupEditor(
                     onPick = { tilePick = it },
                 )
             }
+            if (!searching) item(key = "visibility_header") { SectionHeader(stringResource(R.string.item_section_visibility)) }
+            if (!searching) item(key = "visibility") {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                    VisibilitySection(draft.visibility, { draft.visibility = it }, all ?: states.values)
+                }
+            }
             if (!searching) item(key = "members_header") { SectionHeader(stringResource(R.string.group_members)) }
             if (!searching && members.isEmpty()) item(key = "members_empty") {
                 Text(
@@ -316,7 +322,8 @@ internal fun GroupEditor(
                                     switched -> stringResource(R.string.member_in_group_switch)
                                     else -> stringResource(R.string.member_not_in_group_switch)
                                 }
-                                Text(listOfNotNull(note, p.stateText.ifEmpty { null }).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val conditional = settings[entityId]?.visibility.orEmpty().isNotEmpty()
+                                StateAndVisibility(listOfNotNull(note, p.stateText.ifEmpty { null }).joinToString(" · "), conditional)
                             },
                             trailingContent = {
                                 IconButton(onClick = { members.remove(entityId) }) { MdiIcon("close", stringResource(R.string.remove)) }
@@ -402,9 +409,12 @@ internal fun GroupEditor(
             item = WidgetItem(
                 entityId, name = opened.name, icon = opened.icon, tap = opened.tap, confirm = opened.confirm,
                 tapAction = opened.tapAction, iconAction = opened.iconAction,
+                visibility = opened.visibility,
             ),
             defaultName = GroupPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
+            entities = all ?: states.values,
+            sameDevice = registry.sameDevice(entityId),
             onDismiss = { editingMember = null },
             inGroup = true,
             groupSwitch = if (WidgetItem.groupSwitchable(entityId)) opened.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId) else null,
@@ -421,6 +431,7 @@ internal fun GroupEditor(
                     confirm = edited.confirm,
                     tapAction = edited.tapAction,
                     iconAction = edited.iconAction,
+                    visibility = edited.visibility,
                 )
                 draft.editMember(entityId, opened, s)
                 onSaveMember?.invoke(entityId)

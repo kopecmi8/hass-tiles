@@ -54,6 +54,12 @@ object StateRepository {
 
     fun remove(entityId: String) = _states.update { it - entityId }
 
+    /** Forgets [entityIds]: Home Assistant no longer has them (renamed, deleted). */
+    fun removeAll(entityIds: Collection<String>) {
+        if (entityIds.isEmpty()) return
+        _states.update { it - entityIds.toSet() }
+    }
+
     private fun persist(map: Map<String, EntityState>) {
         val file = cacheFile ?: return
         runCatching {

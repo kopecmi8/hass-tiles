@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.glance.appwidget.updateAll
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.ha.ConnectionPlace
 import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.ha.LiveStatus
 import io.github.kopecmi8.hasstiles.ha.LiveStatusHolder
@@ -42,6 +43,14 @@ object WidgetUpdater {
         Settings.serverFlow(context).map { it.tokenRejected }.distinctUntilChanged().withIndex()
             .filter { (index, rejected) -> index > 0 || rejected }
             .collect { HassTilesWidget().updateAll(context) }
+    }
+
+    /**
+     * Redraws every widget when the app starts reaching Home Assistant at home, or away: items shown
+     * only at home or only away come and go. A widget whose Glance session has ended doesn't see it.
+     */
+    suspend fun redrawOnConnectionChange(context: Context) {
+        ConnectionPlace.home.drop(1).collect { HassTilesWidget().updateAll(context) }
     }
 
     /** Redraws every widget when Home Assistant stops or starts being reachable. */

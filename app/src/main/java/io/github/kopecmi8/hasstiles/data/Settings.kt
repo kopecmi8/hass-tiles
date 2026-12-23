@@ -49,6 +49,18 @@ data class ServerSettings(
 ) {
     /** What the user entered, or Home Assistant's default address when that is empty. */
     val effectiveHomeUrl: String get() = homeUrl.ifBlank { DEFAULT_HOME_URL }
+    /**
+     * Both addresses are set, differ, and the app would try the home one (as
+     * [io.github.kopecmi8.hasstiles.ha.HaEndpoint] does), so which one answers says whether the phone
+     * is at home. A plain-http home address that never worked, or the default one with no instance
+     * found, is never tried: every connection would be away.
+     */
+    val tellsHomeFromAway: Boolean
+        get() = remoteUrl.isNotBlank() && !remoteUrl.equals(effectiveHomeUrl, ignoreCase = true) && homeIsTried
+
+    private val homeIsTried: Boolean
+        get() = effectiveHomeUrl.startsWith("https://", ignoreCase = true) || homeUuid.isNotBlank() ||
+            (!homeUnconfirmed && homeUrl.isNotBlank())
     val urls: List<String> get() = listOf(effectiveHomeUrl, remoteUrl).filter { it.isNotBlank() }.distinct()
     val isConfigured: Boolean get() = token.isNotBlank()
 
