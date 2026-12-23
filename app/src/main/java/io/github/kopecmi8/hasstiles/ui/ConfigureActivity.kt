@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -408,7 +406,7 @@ private fun EntityEditor(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
+        EntityList(listState, Modifier.weight(1f)) {
             if (!searching) item(key = "title") {
                 OutlinedTextField(
                     value = title,
@@ -610,9 +608,10 @@ internal fun SectionHeader(text: String) {
 
 /**
  * The entities matching [query], best first: things to control before sensors before config,
- * diagnostic and hidden ones; then how well they match; then by name.
+ * diagnostic and hidden ones; then how well they match; then by name. All of them: the lists
+ * showing them are lazy, and a cut would hide entities without a word.
  */
-internal fun rankCandidates(searchable: List<SearchEntry>, query: String, registry: Registry, limit: Int = 150): List<EntityState> {
+internal fun rankCandidates(searchable: List<SearchEntry>, query: String, registry: Registry): List<EntityState> {
     val tokens = searchTokens(query)
     return searchable
         .mapNotNull { entry -> matchRank(entry, tokens)?.let { entry.entity to it } }
@@ -624,7 +623,6 @@ internal fun rankCandidates(searchable: List<SearchEntry>, query: String, regist
             )
         )
         .map { it.first }
-        .take(limit)
 }
 
 /** Domains you act on from a widget; offered first. */

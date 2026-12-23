@@ -29,6 +29,7 @@
     <string name="configure_search">Hledat entitu k přidání</string>
     <string name="move_up">Posunout nahoru</string>
     <string name="move_down">Posunout dolů</string>
+    <string name="scroll_to_top">Zpět nahoru</string>
     <string name="remove">Odebrat</string>
     <string name="retry">Zkusit znovu</string>
     <string name="change_server">Změnit server</string>

@@ -1,6 +1,7 @@
 package io.github.kopecmi8.hasstiles.ui
 
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.ha.Registry
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -69,5 +70,17 @@ class EntitySearchTest {
         assertNull(rank(bedLight, "."))
         assertNull(rank(bedLight, "_"))
         assertNull(rank(bedLight, "._"))
+    }
+
+    @Test
+    fun `a large home's entities are all offered, sensors after everything to control`() {
+        val lights = List(400) { entry("light.l$it", "Light $it") }
+        val sensors = List(600) { entry("sensor.s$it", "Sensor $it") }
+
+        val offered = rankCandidates(sensors + lights, "", Registry(emptyMap())).map { it.entityId }
+
+        assertEquals(1000, offered.size)
+        assertEquals(lights.map { it.entity.entityId }.toSet(), offered.take(400).toSet())
+        assertEquals(600, rankCandidates(sensors + lights, "sensor", Registry(emptyMap())).size)
     }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **All entities can be picked.** The list for adding entities to a widget or a group ended after the first 150, so in a larger Home Assistant most sensors could only be found by searching. Now it goes on to the last one, and a button takes you back to the top.
+
 ## v0.5.2
 
 - **Save saves at once.** On a widget that is already on the home screen, **Save** in the settings of an entity, a group or an entity in a group now saves right away; no second Save in the widget's settings is needed. For something you have just added the button says **Done**: saving the widget, or the group, is what adds it.
