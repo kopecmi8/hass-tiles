@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Live updates are back sooner after Home Assistant restarts.** The app could take up to a minute to notice that Home Assistant had ended the connection, and until then said it was connected while the widgets kept old states. Now it notices at once, and reconnects within about ten seconds of Home Assistant being back.
+- **The eye says whether an item shows now.** In the widget's and a group's settings, the eye of a tile, chip, group or entity with conditions is crossed out while they don't hold and the item is hidden, and follows the states live. It is still red when a condition uses an entity missing from Home Assistant.
 
 ## v0.6.0
 

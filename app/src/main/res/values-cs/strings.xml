@@ -311,8 +311,10 @@
     <string name="visibility_help">Musí platit všechny podmínky. Pro denní dobu nebo „aspoň jedna z“ si v Home Assistantu udělej pomocníka (rozvrh, šablonový senzor) a použij jeho stav.</string>
     <string name="visibility_add">Přidat podmínku</string>
     <string name="visibility_remove">Odebrat podmínku</string>
-    <string name="visibility_conditional">Zobrazuje se jen někdy</string>
-    <string name="visibility_missing">Zobrazuje se jen někdy, podle entity, která v Home Assistantu není</string>
+    <string name="visibility_shown_now">Zobrazuje se jen někdy, teď ano</string>
+    <string name="visibility_hidden_now">Zobrazuje se jen někdy, teď ne</string>
+    <string name="visibility_missing_shown">Teď se zobrazuje; podmínka používá entitu, která v Home Assistantu není</string>
+    <string name="visibility_missing_hidden">Teď se nezobrazuje; podmínka používá entitu, která v Home Assistantu není</string>
     <string name="uses_missing">Používá entitu, která v Home Assistantu není</string>
     <string name="condition_title">Zobrazit jen když</string>
     <string name="condition_search">Hledat entitu</string>

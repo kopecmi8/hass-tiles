@@ -61,6 +61,7 @@ import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateCondition
 import io.github.kopecmi8.hasstiles.data.UnknownCondition
 import io.github.kopecmi8.hasstiles.data.VisibilityCondition
+import io.github.kopecmi8.hasstiles.data.allMet
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 
 /**
@@ -495,21 +496,42 @@ internal val StringListSaver = Saver<SnapshotStateList<String>, ArrayList<String
 /** Whether any of these conditions looks at an entity Home Assistant doesn't have. */
 internal fun List<VisibilityCondition>.usesAny(isMissing: (String) -> Boolean): Boolean = any { it.entityIds.any(isMissing) }
 
+/** What the eye in an item's row says: whether the item shows now, and whether a condition [isBroken]. */
+internal data class VisibilityMark(val shownNow: Boolean, val isBroken: Boolean)
+
 /**
- * An item's row in a list: its state, after a small eye when it shows only sometimes. Its dialog
- * says when; the row keeps to one line, as without conditions. An entity Home Assistant doesn't have
- * ([missing]) has its state in the error color. The eye is in it when a condition looks at such an
- * entity ([conditionMissing]); one used elsewhere ([usesMissing]: in an action, a group) has an alert.
+ * The eye for an item with these conditions, decided as the widget does ([allMet]); null when it
+ * always shows. A condition on an entity Home Assistant doesn't have is ignored, and marked.
+ */
+internal fun List<VisibilityCondition>.mark(states: Map<String, EntityState>, home: Boolean?, isMissing: (String) -> Boolean): VisibilityMark? =
+    if (isEmpty()) null else VisibilityMark(shownNow = allMet(states, home), isBroken = usesAny(isMissing))
+
+/**
+ * An item's row in a list: its state, after a small eye when it shows only sometimes ([visibility]),
+ * crossed out while it is hidden. Its dialog says when; the row keeps to one line, as without
+ * conditions. An entity Home Assistant doesn't have ([missing]) has its state in the error color.
+ * The eye is in it when a condition looks at such an entity; one used elsewhere ([usesMissing]: in
+ * an action, a group) has an alert.
  */
 @Composable
-internal fun StateAndVisibility(state: String, conditional: Boolean, conditionMissing: Boolean = false, missing: Boolean = false, usesMissing: Boolean = false) {
+internal fun StateAndVisibility(state: String, visibility: VisibilityMark?, missing: Boolean = false, usesMissing: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (conditional) {
+        if (visibility != null) {
+            val shown = visibility.shownNow
             MdiIcon(
-                "eye-outline",
-                stringResource(if (conditionMissing) R.string.visibility_missing else R.string.visibility_conditional),
+                if (shown) "eye-outline" else "eye-off-outline",
+                stringResource(
+                    when {
+                        visibility.isBroken -> if (shown) R.string.visibility_missing_shown else R.string.visibility_missing_hidden
+                        else -> if (shown) R.string.visibility_shown_now else R.string.visibility_hidden_now
+                    }
+                ),
                 size = 16.dp,
-                tint = if (conditionMissing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                tint = when {
+                    visibility.isBroken -> MaterialTheme.colorScheme.error
+                    shown -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
             Spacer(Modifier.width(6.dp))
         }

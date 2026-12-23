@@ -306,8 +306,10 @@
     <string name="visibility_help">All conditions have to hold. For a time of day or \"any of\", make a helper in Home Assistant (a schedule, a template sensor) and use its state.</string>
     <string name="visibility_add">Add condition</string>
     <string name="visibility_remove">Remove condition</string>
-    <string name="visibility_conditional">Shows only sometimes</string>
-    <string name="visibility_missing">Shows only sometimes, by an entity that isn\'t in Home Assistant</string>
+    <string name="visibility_shown_now">Shows only sometimes, shown now</string>
+    <string name="visibility_hidden_now">Shows only sometimes, hidden now</string>
+    <string name="visibility_missing_shown">Shown now; a condition uses an entity that isn\'t in Home Assistant</string>
+    <string name="visibility_missing_hidden">Hidden now; a condition uses an entity that isn\'t in Home Assistant</string>
     <string name="uses_missing">Uses an entity that isn\'t in Home Assistant</string>
     <string name="condition_title">Show only when</string>
     <string name="condition_search">Search for an entity</string>

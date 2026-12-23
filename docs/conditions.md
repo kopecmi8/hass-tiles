@@ -25,7 +25,7 @@ Back to the [README](../README.md) · [All screenshots](showcase.md)
 4. Choose **is** or **is not** and one or more values. The app offers the usual ones; type any other under **Other value**. To go by an attribute instead of the state, switch **State** to that attribute.
 5. Save.
 
-In the widget's settings, an eye marks everything that shows only sometimes.
+In the widget's settings, an eye marks everything that shows only sometimes. It goes by the current states: the eye is open while the item shows on the widget, and crossed out while it is hidden.
 
 ## How conditions work
 

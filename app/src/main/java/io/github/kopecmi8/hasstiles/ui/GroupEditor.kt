@@ -59,6 +59,7 @@ import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
+import io.github.kopecmi8.hasstiles.ha.ConnectionPlace
 import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
@@ -106,6 +107,8 @@ internal fun GroupEditor(
     // With many areas only the first few show, until the user asks for all.
     var allAreas by remember { mutableStateOf(false) }
     val states by StateRepository.states.collectAsState()
+    // Home or away as the widget has it, for the conditions that ask.
+    val home by ConnectionPlace.home.collectAsState()
     val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
     // Without an icon of its own the group shows its area's: as HA has it now, until the areas
     // load as it was last read.
@@ -331,11 +334,9 @@ internal fun GroupEditor(
                                     switched -> stringResource(R.string.member_in_group_switch)
                                     else -> stringResource(R.string.member_not_in_group_switch)
                                 }
-                                val visibility = settings[entityId]?.visibility.orEmpty()
                                 StateAndVisibility(
                                     listOfNotNull(note, p.stateText.ifEmpty { null }).joinToString(" · "),
-                                    conditional = visibility.isNotEmpty(),
-                                    conditionMissing = visibility.usesAny(isMissing),
+                                    settings[entityId]?.visibility.orEmpty().mark(states, home, isMissing),
                                     missing = missing,
                                     usesMissing = memberItem(entityId).entityIds.any { it != entityId && isMissing(it) },
                                 )
