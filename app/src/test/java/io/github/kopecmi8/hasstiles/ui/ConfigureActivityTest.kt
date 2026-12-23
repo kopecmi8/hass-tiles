@@ -25,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ItemStyle
+import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.TapMode
@@ -209,19 +210,92 @@ class ConfigureActivityTest {
     }
 
     @Test
-    fun `an entity not on the widget yet isn't saved from its dialog, but with the list`() {
+    fun `an entity new to the widget is added by its Save, and the list's other edits stay unsaved`() {
         launch(fromLauncher())
         listShown()
         val new = WidgetItem("light.new", name = "New")
-        compose.runOnIdle { draft().items.add(new) }
-        assertFalse(draft().isSaved(new.entityId))
+        val other = WidgetItem("light.other", name = "Other")
+        compose.runOnIdle { draft().items.addAll(1, listOf(other, new)) }
 
         saveItem(new, new.copy(name = "New 2"))
 
-        await { exists(hasText("New 2")) }
-        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+        await { stored().items.size == 3 }
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, new.copy(name = "New 2"), LAMP)), stored())
+        await { draft().base == stored() }
+        assertEquals(listOf(KITCHEN, other, new.copy(name = "New 2"), LAMP), draft().items.toList())
+    }
+
+    @Test
+    fun `on a widget being added nothing is saved before the list's Save`() {
+        runBlocking { WidgetConfigStore.delete(app, intArrayOf(W1)) }
+        await { stored() == WidgetConfig() }
+        launch(fromLauncher())
+        listShown()
+        compose.runOnIdle { draft().items.add(LAMP) }
+
+        saveItem(LAMP, LAMP.copy(name = "Lamp 2"))
+
+        await { exists(hasText("Lamp 2")) }
+        assertEquals(WidgetConfig(), stored())
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(activity()).resultCode)
         clickSave()
-        await { stored().items.lastOrNull()?.name == "New 2" }
+        await { stored() == WidgetConfig(items = listOf(LAMP.copy(name = "Lamp 2"))) }
+    }
+
+    @Test
+    fun `a new group is added by its Save, and the list's other edits stay unsaved`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("Not saved")
+        compose.runOnIdle {
+            draft().openGroup(null)
+            draft().group!!.name = "Hall"
+            draft().group!!.members.add("light.hall")
+        }
+        groupEditorShown("Hall")
+
+        clickSave()
+
+        await { stored().items.size == 3 }
+        assertEquals("Hall", stored().items.last().name)
+        assertEquals(null, stored().title)
+        listShown()
+        titleField().assert(hasText("Not saved"))
+    }
+
+    @Test
+    fun `a member's Save saves just that member at once, and the group's other edits stay unsaved`() {
+        launch(pencil(KITCHEN))
+        groupEditorShown("Kitchen")
+        nameField("Kitchen").performTextReplacement("Not saved")
+        compose.runOnIdle {
+            val group = draft().group!!
+            group.members.addAll(listOf("light.other", "light.new"))
+            group.editMember("light.new", MemberSettings(), MemberSettings(name = "New"))
+            activity().saveMember("light.new")
+        }
+
+        await { stored().items.first().members.size == 2 }
+        val withNew = KITCHEN.copy(members = listOf("light.kitchen", "light.new"), memberSettings = mapOf("light.new" to MemberSettings(name = "New")))
+        assertEquals(WidgetConfig(items = listOf(withNew, LAMP)), stored())
+        await { draft().group!!.base == withNew }
+        assertEquals(listOf("light.kitchen", "light.other", "light.new"), draft().group!!.members.toList())
+        groupEditorShown("Not saved")
+        assertFalse(activity().isFinishing)
+    }
+
+    @Test
+    fun `a member of a group not on the widget yet isn't saved before the group`() {
+        launch(fromLauncher())
+        listShown()
+        compose.runOnIdle {
+            draft().openGroup(null)
+            draft().group!!.members.add("light.hall")
+            activity().saveMember("light.hall")
+        }
+
+        compose.waitForIdle()
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
     }
 
     @Test

@@ -131,7 +131,7 @@ class ConfigureActivity : ComponentActivity() {
                     ConfigureScreen(
                         server, editor,
                         onSave = ::save, onSaveGroup = ::saveGroup, onSaveGroupToList = ::saveGroupToList, onCancelGroup = ::backToGroup,
-                        onSaveItem = ::saveItemToList, onDiscard = ::finish,
+                        onSaveItem = ::saveItemToList, onSaveMember = ::saveMember, onDiscard = ::finish,
                         onAreasLoaded = model::updateAreas,
                     )
                 }
@@ -164,9 +164,14 @@ class ConfigureActivity : ComponentActivity() {
         saveThrough { if (model.saveGroupToList()) saved() }
     }
 
-    /** Saves just the edits from an entity's dialog, if the entity is on the widget already. */
+    /** Saves just the edits from an entity's dialog, unless the widget is being added. */
     internal fun saveItemToList(before: WidgetItem, after: WidgetItem) {
         saveThrough { if (model.saveItemToList(before, after)) saved() }
+    }
+
+    /** Saves just the edits to a member of the group open now, if the group is on the widget. */
+    internal fun saveMember(entityId: String) {
+        saveThrough { if (model.saveMember(entityId)) saved() }
     }
 
     /** Runs [save] to its end, also when the user leaves or rotates the screen, which stays open, meanwhile. */
@@ -215,6 +220,7 @@ private fun ConfigureScreen(
     onSaveGroupToList: () -> Unit,
     onCancelGroup: () -> Unit,
     onSaveItem: (WidgetItem, WidgetItem) -> Unit,
+    onSaveMember: (String) -> Unit,
     onDiscard: () -> Unit,
     onAreasLoaded: (List<Area>) -> Unit,
 ) {
@@ -250,7 +256,7 @@ private fun ConfigureScreen(
                     modifier = Modifier.padding(16.dp),
                 )
                 else -> EntityEditor(
-                    server, editor, onSave, onSaveGroup, onSaveGroupToList, onCancelGroup, onSaveItem, onAreasLoaded,
+                    server, editor, onSave, onSaveGroup, onSaveGroupToList, onCancelGroup, onSaveItem, onSaveMember, onAreasLoaded,
                     onChangeServer = { editingServer = true },
                 )
             }
@@ -268,6 +274,7 @@ private fun EntityEditor(
     onSaveGroupToList: () -> Unit,
     onCancelGroup: () -> Unit,
     onSaveItem: (WidgetItem, WidgetItem) -> Unit,
+    onSaveMember: (String) -> Unit,
     onAreasLoaded: (List<Area>) -> Unit,
     onChangeServer: () -> Unit,
 ) {
@@ -336,20 +343,19 @@ private fun EntityEditor(
 
     editor.group?.let { group ->
         // A group's Save saves just that group, at once: opened from its sheet, it goes back to the
-        // sheet; from the list, back to the list. A new group joins the list, saved with it.
+        // sheet; from the list, back to the list. While the widget is being added, the group joins
+        // the list, saved with it.
         key(group) {
             GroupEditor(
                 draft = group,
-                savesNow = editor.groupAlone || group.base?.let { editor.isSaved(it.entityId) } == true,
+                savesNow = editor.groupAlone || editor.placed,
+                // A new group's members are saved with it.
+                onSaveMember = onSaveMember.takeIf { group.base?.let { editor.isSaved(it.entityId) } == true },
                 all = all,
                 registry = registry,
                 onCancel = { if (editor.groupAlone) onCancelGroup() else editor.closeGroup(keep = false) },
                 onSave = {
-                    when {
-                        editor.groupAlone -> onSaveGroup()
-                        group.base != null -> onSaveGroupToList()
-                        else -> editor.closeGroup(keep = true)
-                    }
+                    if (editor.groupAlone) onSaveGroup() else onSaveGroupToList()
                 },
             )
         }
@@ -545,7 +551,7 @@ private fun EntityEditor(
                 actions = ActionChoices(listOf(searchable, registry)) { q ->
                     actionCandidates(searchable, registry.entities[item.entityId]?.areaId, registry, q)
                 },
-                savesNow = editor.isSaved(item.entityId),
+                savesNow = editor.placed,
                 onSave = { edited, _ -> onSaveItem(opened, edited); editing = null },
             )
         }
