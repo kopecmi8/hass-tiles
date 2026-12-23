@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sun.net.httpserver.HttpServer
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.ha.HaException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,6 +34,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.security.Security
 
 /** A mistyped address next to one that works: the form asks instead of saving it. */
 @RunWith(AndroidJUnit4::class)
@@ -55,6 +57,11 @@ class DoubtfulAddressTest {
     private fun click(text: Int) = compose.onNodeWithText(app.getString(text)).performClick()
 
     private fun shown(text: Int) = compose.onAllNodesWithText(app.getString(text)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun await(condition: () -> Boolean) = compose.waitUntil(timeoutMillis = 10_000) {
+        shadowOf(Looper.getMainLooper()).idle()
+        condition()
+    }
 
     @After
     fun tearDown() {
@@ -95,10 +102,7 @@ class DoubtfulAddressTest {
         edit()
         compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.server_token))).performScrollTo().performTextInput("t")
         compose.onNodeWithText(app.getString(R.string.server_connect)).performScrollTo().performClick()
-        compose.waitUntil(timeoutMillis = 10_000) {
-            shadowOf(Looper.getMainLooper()).idle()
-            shown(title)
-        }
+        await { shown(title) }
         assertNull(saved)
 
         click(R.string.address_doubtful_fix)
@@ -110,15 +114,36 @@ class DoubtfulAddressTest {
     @Test
     fun `the address found on the network is offered`() {
         var used: String? = null
-        show { DoubtfulAddressDialog("http://192.168.1.99:8123", home = true, "http://192.168.1.10:8123", { used = it }, {}, {}) }
+        show { DoubtfulAddressDialog("http://192.168.1.99:8123", home = true, redirect = null, "http://192.168.1.10:8123", { used = it }, {}, {}) }
         click(R.string.home_doubtful_use_found)
         assertEquals("http://192.168.1.10:8123", used)
     }
 
     @Test
+    fun `a redirect is named with where it leads`() {
+        val redirect = HaException.Redirected("http://ha.example.com", "https://ha.example.com")
+        show { DoubtfulAddressDialog(redirect.from, home = false, redirect, null, {}, {}, {}) }
+        compose.onNodeWithText(app.getString(R.string.error_redirected, redirect.from, redirect.to)).assertExists()
+    }
+
+    @Test
+    fun `saving that fails after Save anyway shows an error in the form`() {
+        // Encrypting the token needs the Android Keystore; other tests may have left a fake one.
+        Security.removeProvider("AndroidKeyStore")
+        val existing = ServerSettings("http://127.0.0.1:1", startHomeAssistant(), token = "", homeUnconfirmed = true)
+        show { ServerForm(existing, onSaved = { _, _ -> }, Modifier.verticalScroll(rememberScrollState())) }
+        compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.server_token))).performScrollTo().performTextInput("t")
+        compose.onNodeWithText(app.getString(R.string.server_connect)).performScrollTo().performClick()
+        await { shown(R.string.home_doubtful_title) }
+        click(R.string.address_doubtful_save)
+        val prefix = app.getString(R.string.error_network, "").substringBefore("(")
+        await { compose.onAllNodesWithText(prefix, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
     fun `without one found, it can be fixed or saved anyway`() {
         var savedAnyway = false
-        show { DoubtfulAddressDialog("http://192.168.1.99:8123", home = true, null, {}, { savedAnyway = true }, {}) }
+        show { DoubtfulAddressDialog("http://192.168.1.99:8123", home = true, redirect = null, null, {}, { savedAnyway = true }, {}) }
         assertTrue(!shown(R.string.home_doubtful_use_found))
         click(R.string.address_doubtful_save)
         assertTrue(savedAnyway)

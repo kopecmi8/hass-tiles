@@ -18,8 +18,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sun.net.httpserver.HttpServer
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -50,6 +52,7 @@ class HomeConsentTest {
 
     @Before
     fun setUp() {
+        FakeAndroidKeyStore.install()
         ha = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0).apply {
             createContext("/") { exchange ->
                 tokens += exchange.requestHeaders.getFirst("Authorization").orEmpty()
@@ -89,11 +92,12 @@ class HomeConsentTest {
         ha.stop(0)
     }
 
-    // Saving itself needs the Android Keystore, which isn't here; ServerFormRulesTest covers what is saved.
     @Test
-    fun `yes sends the saved token to the home address`() {
+    fun `yes connects with the saved token and confirms the address`() {
         compose.onNodeWithText(app.getString(R.string.home_consent_ok)).performClick()
-        await { tokens.isNotEmpty() }
+        await { saved != null }
+        assertEquals("saved-token", saved!!.token)
+        assertFalse(saved!!.homeUnconfirmed)
         assertEquals(setOf("Bearer saved-token"), tokens.toSet())
     }
 

@@ -58,9 +58,15 @@ internal object ServerFormRules {
         val typed = home.toHttpUrlOrNull() ?: return true
         val host = typed.host
         val isIp = ':' in host || host.split('.').let { parts -> parts.size == 4 && parts.all { it.toIntOrNull() != null } }
-        return isIp && listOfNotNull(instance.url, instance.internalUrl).none {
-            sameUrl(it, home) || (typed.port == HttpUrl.defaultPort("http") && it.toHttpUrlOrNull()?.host == host)
-        }
+        if (!isIp || instance.internalUrl?.let { sameUrl(it, home) } == true) return false
+        val ports = setOf(HttpUrl.defaultPort("http"), instance.url.toHttpUrlOrNull()?.port)
+        return !sameMachine(home, instance) || typed.port !in ports
+    }
+
+    /** Whether [home] is an address of the machine [instance] runs on, on whatever port (a proxy's, say). */
+    fun sameMachine(home: String, instance: HaDiscovery.Instance): Boolean {
+        val host = home.toHttpUrlOrNull()?.host ?: return false
+        return host in instance.hosts || listOfNotNull(instance.url, instance.internalUrl).any { it.toHttpUrlOrNull()?.host == host }
     }
 
     sealed interface Home {
@@ -127,15 +133,18 @@ internal object ServerFormRules {
      * took the token. An instance verified before ([verifiedUuid]) stays verified when it doesn't
      * answer now. A plain-http address that never worked is unconfirmed; one that did when it was
      * saved before is not, even if it doesn't answer right now (a VPN that is off).
+     * Unless it [refused] the token the away address took: then something else is there now, and using
+     * it would mark the token as rejected.
      */
     fun homeTrust(
         existing: ServerSettings?,
         home: String,
         instance: HaDiscovery.Instance?,
         works: Boolean,
+        refused: Boolean = false,
     ): HomeTrust {
         val uuid = if (works) instance?.uuid.orEmpty() else verifiedUuid(existing, home)
-        val workedBefore = !homeChanged(existing, home) && existing?.homeUnconfirmed == false
+        val workedBefore = !homeChanged(existing, home) && existing?.homeUnconfirmed == false && existing.homeChecked && !refused
         val unconfirmed = !works && uuid.isBlank() && !workedBefore && home.startsWith("http://", ignoreCase = true)
         return HomeTrust(uuid, unconfirmed)
     }

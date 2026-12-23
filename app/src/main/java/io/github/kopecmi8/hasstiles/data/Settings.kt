@@ -34,6 +34,8 @@ data class ServerSettings(
      * go to it until the settings are saved where it works.
      */
     val homeUnconfirmed: Boolean = false,
+    /** False for settings of a version that didn't note whether [homeUrl] worked ([homeUnconfirmed]). */
+    val homeChecked: Boolean = true,
     /**
      * Home Assistant rejected [token] (deleted, revoked): nothing is sent with it until the user
      * saves a new one or asks to try again. See [io.github.kopecmi8.hasstiles.ha.TokenRules].
@@ -83,6 +85,7 @@ object Settings {
                     token = prefs[KEY_TOKEN]?.let(TokenCipher::decrypt).orEmpty(),
                     homeUuid = prefs[KEY_HOME_UUID].orEmpty(),
                     homeUnconfirmed = prefs[KEY_HOME_UNCONFIRMED] ?: false,
+                    homeChecked = prefs[KEY_HOME_UNCONFIRMED] != null,
                     tokenRejected = TokenRules.isRejected(prefs[KEY_TOKEN], prefs[KEY_TOKEN_REJECTED]),
                 )
             }

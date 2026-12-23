@@ -105,6 +105,23 @@ class ServerFormRulesTest {
     }
 
     @Test
+    fun `the instance's other addresses are its own`() {
+        val wired = home.copy(hosts = setOf("192.168.1.10", "192.168.1.11", "fd00::1"))
+        assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.11:8123", wired, ""))
+        assertFalse(ServerFormRules.typedElsewhere("http://[fd00:0:0:0:0:0:0:1]:8123", wired, ""))
+        assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.12:8123", wired, ""))
+    }
+
+    @Test
+    fun `another port is tested as typed, but on the same machine it is the same instance`() {
+        val proxy = "http://192.168.1.10:8080"
+        assertTrue(ServerFormRules.typedElsewhere(proxy, home, ""))
+        assertTrue(ServerFormRules.sameMachine(proxy, home))
+        assertFalse(ServerFormRules.sameMachine("http://192.168.1.250:8123", home))
+        assertFalse(ServerFormRules.sameMachine("http://192.168.1.10:81234", home))
+    }
+
+    @Test
     fun `an IP address typed without its port means the instance there`() {
         assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.10", home, ""))
         assertEquals(Home.Test(home.url), ServerFormRules.home("http://192.168.1.10", home, "", usesKeptToken = false))
@@ -319,6 +336,21 @@ class ServerFormRulesTest {
         assertEquals(HomeTrust("", unconfirmed = false), trust(saved(typed), works = false))
         // Another address starts over.
         assertEquals(HomeTrust("", unconfirmed = true), trust(saved("http://10.8.0.1:8123"), works = false))
+    }
+
+    @Test
+    fun `an address saved by a version that didn't check is unconfirmed once it doesn't answer`() {
+        val old = saved(typed).copy(homeChecked = false)
+        assertEquals(HomeTrust("", unconfirmed = true), trust(old, works = false))
+        assertEquals(HomeTrust("", unconfirmed = false), trust(old, works = true))
+    }
+
+    @Test
+    fun `an address that refuses a good token is no longer used, even if it worked before`() {
+        assertEquals(
+            HomeTrust("", unconfirmed = true),
+            ServerFormRules.homeTrust(saved(typed), typed, null, works = false, refused = true),
+        )
     }
 
     @Test
