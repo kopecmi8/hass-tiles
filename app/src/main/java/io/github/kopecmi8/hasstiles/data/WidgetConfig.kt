@@ -574,6 +574,10 @@ object WidgetConfigStore {
 
     suspend fun get(context: Context, appWidgetId: Int): WidgetConfig = flow(context, appWidgetId).first()
 
+    /** Whether the widget was ever saved, if only empty; one being added wasn't. */
+    suspend fun isSaved(context: Context, appWidgetId: Int): Boolean =
+        key(appWidgetId) in context.applicationContext.widgetStore.data.first()
+
     suspend fun save(context: Context, appWidgetId: Int, config: WidgetConfig) {
         context.applicationContext.widgetStore.edit { it[key(appWidgetId)] = encode(config) }
     }

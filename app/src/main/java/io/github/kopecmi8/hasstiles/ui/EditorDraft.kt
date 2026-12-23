@@ -46,12 +46,6 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     /** Whether saving would change anything, or a group's editor is open. */
     val hasEdits: Boolean get() = edited() != base || group?.hasEdits == true
 
-    /**
-     * Whether the widget was saved before, so any Save in the editor saves at once. One being added
-     * has nothing saved: it is saved as a whole, by the list's Save, which is what adds it.
-     */
-    val placed: Boolean get() = base != WidgetConfig()
-
     /** Whether the item [id] is on the widget as saved. */
     fun isSaved(id: String): Boolean = base.items.any { it.entityId == id }
 
@@ -178,8 +172,8 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         return group.withTap(tap, hasQuickAction(group))
     }
 
-    /** The group as it was taken, with just the member [entityId] and its settings as they are here; null for a new group. */
-    fun savedWith(entityId: String): WidgetItem? = base?.let { was ->
+    /** The group as it was taken, with just the member [entityId] and its settings as they are here; null for a new group, or no such member. */
+    fun savedWith(entityId: String): WidgetItem? = base?.takeIf { entityId in members }?.let { was ->
         val ids = if (entityId in was.members) was.members else was.members.withAdded(entityId, members)
         was.withMembers(ids, was.memberSettings + (entityId to (settings[entityId] ?: MemberSettings())))
     }

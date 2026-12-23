@@ -226,6 +226,48 @@ class ConfigureActivityTest {
     }
 
     @Test
+    fun `an entity taken off the list and added again is saved as the list shows it`() {
+        saveElsewhere(WidgetConfig(items = listOf(KITCHEN, LAMP.copy(icon = "mdi:lamp"))))
+        launch(fromLauncher())
+        listShown()
+        val again = WidgetItem(LAMP.entityId)
+        compose.runOnIdle { draft().items[1] = again }
+
+        saveItem(again, again.copy(icon = "mdi:fridge"))
+
+        await { stored().items.last().icon == "mdi:fridge" }
+        assertEquals(again.copy(icon = "mdi:fridge"), stored().items.last())
+        await { !draft().hasEdits }
+    }
+
+    @Test
+    fun `an entity's Save saves at once on a placed widget saved empty`() {
+        saveElsewhere(WidgetConfig())
+        launch(fromLauncher())
+        listShown()
+        compose.runOnIdle { draft().items.add(LAMP) }
+
+        saveItem(LAMP, LAMP.copy(name = "Lamp 2"))
+
+        await { stored() == WidgetConfig(items = listOf(LAMP.copy(name = "Lamp 2"))) }
+    }
+
+    @Test
+    fun `a member removed from the group elsewhere isn't put back by its dialog's Save`() {
+        val two = KITCHEN.copy(members = listOf("light.kitchen", "light.bar"))
+        saveElsewhere(WidgetConfig(items = listOf(two, LAMP)))
+        launch(pencil(two))
+        groupEditorShown("Kitchen")
+        saveElsewhere(WidgetConfig(items = listOf(KITCHEN, LAMP)))
+        await { draft().group!!.members.toList() == KITCHEN.members }
+
+        compose.runOnIdle { activity().saveMember("light.bar") }
+
+        compose.waitForIdle()
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+    }
+
+    @Test
     fun `on a widget being added nothing is saved before the list's Save`() {
         runBlocking { WidgetConfigStore.delete(app, intArrayOf(W1)) }
         await { stored() == WidgetConfig() }

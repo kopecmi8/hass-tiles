@@ -36,6 +36,13 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
     internal var editor by mutableStateOf<EditorDraft?>(null)
         private set
 
+    /**
+     * Whether the widget was saved before, if only empty, so any Save in the editor saves at once. One
+     * being added has nothing saved: it is saved as a whole, by the list's Save, which is what adds it.
+     */
+    internal var placed by mutableStateOf(false)
+        private set
+
     init {
         val restored = handle.get<Bundle>(KEY_DRAFT)?.getString(KEY_DRAFT)
             ?.let { runCatching { HaJson.decodeFromString<EditorDraft.Snapshot>(it) }.getOrNull() }
@@ -45,6 +52,7 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) viewModelScope.launch {
             MdiIcons.ensureLoaded(app)
             WidgetConfigStore.flow(app, appWidgetId).collect { saved ->
+                placed = WidgetConfigStore.isSaved(app, appWidgetId)
                 val open = editor
                 when {
                     open != null -> open.rebase(saved)
@@ -103,17 +111,19 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
 
     /**
      * Takes the edits from the dialog of the item [before] (as the dialog got it) to [after] into the
-     * list and saves just them at once; an item new to the widget is added to it. As with
-     * [saveGroupToList], the rest of the list's edits stay unsaved, but for the item's own style: the
-     * dialog set what tapping it does for that style (its default is saved as none), so they go
-     * together. While the widget is being added, nothing is saved. Returns whether it was saved.
+     * list and saves just that item at once; one new to the widget is added to it. The rest of the
+     * list's edits stay unsaved, as with [saveGroupToList]. The item is saved as the list has it, so
+     * its chip switch goes too (what a tap does by default depends on it), and one taken off the list
+     * and added again doesn't keep its old settings. While the widget is being added, nothing is
+     * saved. Returns whether it was saved.
      */
     internal suspend fun saveItemToList(before: WidgetItem, after: WidgetItem): Boolean {
         val open = editor ?: return false
-        val saved = open.base.items.firstOrNull { it.entityId == before.entityId }
+        val id = before.entityId
         open.editItem(before, after)
-        if (saved == null) return addToWidget(open, before.entityId)
-        WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, before.copy(style = saved.style), after)
+        val saved = open.base.items.firstOrNull { it.entityId == id } ?: return addToWidget(open, id)
+        val edited = open.items.firstOrNull { it.entityId == id } ?: return false
+        WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, saved, edited)
         return true
     }
 
@@ -133,7 +143,7 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
 
     /** Adds just the list's item [id] to the widget as saved, unless the widget itself is being added. */
     private suspend fun addToWidget(open: EditorDraft, id: String): Boolean {
-        if (!open.placed) return false
+        if (!placed) return false
         val base = open.base
         val edited = open.savedWith(id) ?: return false
         WidgetConfigStore.saveEdits(getApplication(), appWidgetId, base, edited)

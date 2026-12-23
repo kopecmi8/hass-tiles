@@ -390,7 +390,8 @@ internal fun GroupEditor(
         )
     }
 
-    editingMember?.let { entityId ->
+    // A member removed elsewhere takes its dialog with it.
+    editingMember?.takeIf { it in members }?.let { entityId ->
         val state = states[entityId]
         // The member's settings as the dialog got them: its edits go on top of the settings as they
         // are when it closes, which may have been saved elsewhere meanwhile.

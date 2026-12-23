@@ -129,7 +129,7 @@ class ConfigureActivity : ComponentActivity() {
                 val server by serverFlow.collectAsState(initial = null)
                 model.editor?.let { editor ->
                     ConfigureScreen(
-                        server, editor,
+                        server, editor, model.placed,
                         onSave = ::save, onSaveGroup = ::saveGroup, onSaveGroupToList = ::saveGroupToList, onCancelGroup = ::backToGroup,
                         onSaveItem = ::saveItemToList, onSaveMember = ::saveMember, onDiscard = ::finish,
                         onAreasLoaded = model::updateAreas,
@@ -215,6 +215,7 @@ class ConfigureActivity : ComponentActivity() {
 private fun ConfigureScreen(
     server: ServerSettings?,
     editor: EditorDraft,
+    placed: Boolean,
     onSave: () -> Unit,
     onSaveGroup: () -> Unit,
     onSaveGroupToList: () -> Unit,
@@ -256,7 +257,7 @@ private fun ConfigureScreen(
                     modifier = Modifier.padding(16.dp),
                 )
                 else -> EntityEditor(
-                    server, editor, onSave, onSaveGroup, onSaveGroupToList, onCancelGroup, onSaveItem, onSaveMember, onAreasLoaded,
+                    server, editor, placed, onSave, onSaveGroup, onSaveGroupToList, onCancelGroup, onSaveItem, onSaveMember, onAreasLoaded,
                     onChangeServer = { editingServer = true },
                 )
             }
@@ -269,6 +270,7 @@ private fun ConfigureScreen(
 private fun EntityEditor(
     server: ServerSettings,
     editor: EditorDraft,
+    placed: Boolean,
     onSave: () -> Unit,
     onSaveGroup: () -> Unit,
     onSaveGroupToList: () -> Unit,
@@ -348,7 +350,7 @@ private fun EntityEditor(
         key(group) {
             GroupEditor(
                 draft = group,
-                savesNow = editor.groupAlone || editor.placed,
+                savesNow = editor.groupAlone || placed,
                 // A new group's members are saved with it.
                 onSaveMember = onSaveMember.takeIf { group.base?.let { editor.isSaved(it.entityId) } == true },
                 all = all,
@@ -551,7 +553,7 @@ private fun EntityEditor(
                 actions = ActionChoices(listOf(searchable, registry)) { q ->
                     actionCandidates(searchable, registry.entities[item.entityId]?.areaId, registry, q)
                 },
-                savesNow = editor.placed,
+                savesNow = placed,
                 onSave = { edited, _ -> onSaveItem(opened, edited); editing = null },
             )
         }
