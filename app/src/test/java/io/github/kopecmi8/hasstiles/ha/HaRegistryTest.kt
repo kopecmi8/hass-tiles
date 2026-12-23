@@ -37,6 +37,14 @@ class HaRegistryTest {
     }
 
     @Test
+    fun `the same device's other entities, diagnostic and in another area too`() {
+        val registry = HaRegistry.parse(entities, devices, areas)
+        assertEquals(setOf("sensor.t", "sensor.rssi"), registry.sameDevice("light.lamp").toSet())
+        assertEquals(emptyList<String>(), registry.sameDevice("light.alone"))
+        assertEquals(emptyList<String>(), registry.sameDevice("light.unknown"))
+    }
+
+    @Test
     fun `categories and hidden entities are still marked`() {
         val registry = HaRegistry.parse(entities, devices, areas)
         assertEquals("diagnostic", registry.entities.getValue("sensor.rssi").category)

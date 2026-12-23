@@ -128,6 +128,7 @@ internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
  * Home Assistant area the group was filled in from, and [areaIcon] that area's icon as last read. A
  * group that shows its area's icon ([followsArea], marked by [iconFromArea]) has it in [icon] too,
  * kept up to date: a version that doesn't know areas, or drops them when it saves, still shows it.
+ * [visibility] is when the item shows on the widget ([isShown]); a member's is in its settings.
  *
  * Groups were called rooms up to 0.4.0, and what is saved keeps those names, so that saved widgets
  * read back, also after a downgrade: [groupTile] is saved as `roomTile`, a member's
@@ -150,6 +151,9 @@ data class WidgetItem(
     // Not saved while unset, so a widget without actions saves byte for byte as 0.4.0 did.
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val iconAction: ItemAction? = null,
+    // Left out while empty, so a widget without conditions is saved as before them.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val visibility: List<VisibilityCondition> = emptyList(),
 ) {
     /**
      * Whether this is one of the app's groups ([GROUP_PREFIX]). Not Home Assistant's `group.`
@@ -182,11 +186,24 @@ data class WidgetItem(
      * members, or the entity itself.
      */
     val entityIds: List<String>
-        get() = if (isGroup) {
-            (members + tile.entityIds + members.flatMap { member(it).actionTargets }).distinct()
-        } else {
-            (listOf(entityId) + actionTargets).distinct()
-        }
+        get() = (
+            (
+                if (isGroup) members + tile.entityIds + members.flatMap { member(it).actionTargets }
+                else listOf(entityId) + actionTargets
+            ) +
+                visibility.flatMap { it.entityIds } +
+                memberSettings.filterKeys { it in members }.values.flatMap { s -> s.visibility.flatMap { it.entityIds } }
+            ).distinct()
+
+    /**
+     * Whether this item shows now, with the entities' [states] as last known and [home] whether Home
+     * Assistant is reached at home (null while not known); see [VisibilityCondition].
+     */
+    fun isShown(states: Map<String, EntityState>, home: Boolean?): Boolean = visibility.allMet(states, home)
+
+    /** Whether any condition of this item, or of a member, looks at where the app connects from. */
+    val followsConnection: Boolean
+        get() = (visibility + memberSettings.values.flatMap { it.visibility }).any { it is ConnectionCondition }
 
     /**
      * The actions set for this item ([tapAction], [iconAction]); a group has none of its own: its
@@ -243,13 +260,14 @@ data class WidgetItem(
     fun withTap(mode: TapMode, hasQuickAction: Boolean): WidgetItem =
         copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
 
-    /** A member of this group as an item of its own, with its name, icon, tap, actions and confirmation. */
+    /** A member of this group as an item of its own, with its name, icon, tap, actions, confirmation and visibility. */
     fun member(entityId: String): WidgetItem {
         val settings = memberSettings[entityId]
         return WidgetItem(
             entityId, name = settings?.name, icon = settings?.icon, tap = settings?.tap,
             confirm = settings?.confirm ?: ConfirmMode.NONE,
             tapAction = settings?.tapAction, iconAction = settings?.iconAction,
+            visibility = settings?.visibility.orEmpty(),
         )
     }
 
@@ -455,6 +473,8 @@ enum class GroupIconAction { LIGHTS, SCENE, NONE }
  * whether triggering it asks first; null follows Home Assistant, the default tap, or
  * [WidgetItem.groupSwitchDefault]. [tapAction] and [iconAction] are what tapping its row in the
  * group's sheet, and its icon, do when set to something else than the default, as for an item.
+ * [visibility] is when it shows in the group's sheet. A member hidden by it still counts on the
+ * group's tile and for its switch: it is in the group, just not shown now.
  */
 @Serializable
 data class MemberSettings(
@@ -466,6 +486,9 @@ data class MemberSettings(
     // As an item's ([WidgetItem.tapAction]); not saved while unset.
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val iconAction: ItemAction? = null,
+    // Left out while empty, so a widget without conditions is saved as before them.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val visibility: List<VisibilityCondition> = emptyList(),
 ) {
     val isDefault: Boolean get() = this == MemberSettings()
 }
@@ -639,6 +662,12 @@ object WidgetConfigStore {
     }
 
     suspend fun allEntityIds(context: Context): Set<String> = allEntityIdsFlow(context).first()
+
+    /** Whether any widget on the home screen shows something only at home or only away. */
+    fun followsConnectionFlow(context: Context): Flow<Boolean> =
+        placedConfigsFlow(context)
+            .map { widgets -> widgets.any { (_, config) -> config.items.any(WidgetItem::followsConnection) } }
+            .distinctUntilChanged()
 
     /** The group with [groupId] and the widget it is on, among the widgets on the home screen. */
     suspend fun findGroup(context: Context, groupId: String): Pair<Int, WidgetItem>? =

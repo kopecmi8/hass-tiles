@@ -146,6 +146,12 @@ object HaEndpoint {
         Reachability.reached()
     }
 
+    /**
+     * Whether, on Wi-Fi, the home address may yet answer though the away one was taken: right after
+     * connecting mDNS may not have found it yet, or the network wasn't ready when it was tried.
+     */
+    fun mayFindHomeLater(server: ServerSettings): Boolean = access() == Access.LOCAL && server.tellsHomeFromAway
+
     /** Whether trying to connect is pointless until the phone changes network. */
     suspend fun noWayFromHere(server: ServerSettings): Boolean {
         val access = access()
@@ -171,6 +177,7 @@ object HaEndpoint {
             try {
                 probe(candidate.url, server.token)
                 _active.value = candidate
+                ConnectionPlace.record(candidate.kind.takeIf { server.tellsHomeFromAway })
                 activeFor = server
                 _redirected.value = null
                 return candidate.url

@@ -147,6 +147,9 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
     var tile by mutableStateOf(edited?.tile ?: GroupTile())
     var tap by mutableStateOf(edited?.tapMode ?: TapMode.CONTROLS)
 
+    /** When the group shows on the widget. */
+    var visibility by mutableStateOf(edited?.visibility.orEmpty())
+
     /** The Home Assistant area it was filled in from, and that area's icon as last read. */
     var areaId by mutableStateOf(edited?.areaId)
     var areaIcon by mutableStateOf(edited?.areaIcon)
@@ -162,6 +165,7 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
                 groupTile = tile.takeUnless { it.isDefault },
                 areaId = areaId,
                 areaIcon = areaIcon.takeIf { areaId != null },
+                visibility = visibility,
             )
             .withMembers(members.toList(), settings)
         return group.withTap(tap, hasQuickAction(group))
@@ -198,6 +202,7 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
             confirm = pick(MemberSettings::confirm, now),
             tapAction = pick(MemberSettings::tapAction, now),
             iconAction = pick(MemberSettings::iconAction, now),
+            visibility = pick(MemberSettings::visibility, now),
         )
         if (merged.isDefault) settings.remove(entityId) else settings[entityId] = merged
     }
@@ -223,5 +228,6 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         if (rebased.tapMode != edited.tapMode) tap = rebased.tapMode
         if (rebased.areaId != edited.areaId) areaId = rebased.areaId
         if (rebased.areaIcon != edited.areaIcon) areaIcon = rebased.areaIcon
+        if (rebased.visibility != edited.visibility) visibility = rebased.visibility
     }
 }

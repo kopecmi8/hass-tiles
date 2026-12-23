@@ -522,6 +522,8 @@ class ConfigureActivityTest {
 
         // Still open, with the search and the icon picked.
         await { exists(hasText("mdi:fridge")) }
+        // The search runs again, off the main thread: its results come a little later.
+        await { exists(hasText(string(R.string.icon_results))) }
         compose.onNodeWithContentDescription("fridge").assertIsSelected()
         compose.onNodeWithText(string(R.string.icon_select)).performClick()
         iconField("fridge").assertExists()

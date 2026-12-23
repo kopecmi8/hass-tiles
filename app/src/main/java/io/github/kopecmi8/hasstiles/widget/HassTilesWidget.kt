@@ -69,6 +69,7 @@ import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.ConnectionPlace
 import io.github.kopecmi8.hasstiles.ha.Reachability
 import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
@@ -98,11 +99,12 @@ class HassTilesWidget : GlanceAppWidget() {
             val config by configFlow.collectAsState(initialConfig)
             val server by serverFlow.collectAsState(initialServer)
             val states by StateRepository.states.collectAsState()
+            val home by ConnectionPlace.home.collectAsState()
             val offline by Reachability.offline.collectAsState()
 
             GlanceTheme {
                 CompositionLocalProvider(LocalOffline provides offline) {
-                    WidgetContent(appWidgetId, config, server, states)
+                    WidgetContent(appWidgetId, config, server, states, home)
                 }
             }
         }
@@ -125,8 +127,11 @@ private fun WidgetContent(
     config: WidgetConfig,
     server: ServerSettings,
     states: Map<String, EntityState>,
+    home: Boolean?,
 ) {
     val context = LocalContext.current
+    // Items whose visibility conditions don't hold now are left out, and the rest take their room.
+    val shown = config.items.filter { it.isShown(states, home) }
     val configure = actionStartActivity(
         Intent(context, ConfigureActivity::class.java)
             .setData("hasstiles://configure/$appWidgetId".toUri())
@@ -144,13 +149,13 @@ private fun WidgetContent(
             .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_radius, R.drawable.widget_shape_r24),
         contentAlignment = Alignment.BottomEnd,
     ) {
-        WidgetBody(config, server, states, configure)
+        WidgetBody(config, shown, server, states, configure)
         if (badge) OfflineBadge()
     }
 }
 
 @Composable
-private fun WidgetBody(config: WidgetConfig, server: ServerSettings, states: Map<String, EntityState>, configure: Action) {
+private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: ServerSettings, states: Map<String, EntityState>, configure: Action) {
     val context = LocalContext.current
     Column(modifier = GlanceModifier.fillMaxSize().padding(10.dp)) {
         when {
@@ -158,10 +163,11 @@ private fun WidgetBody(config: WidgetConfig, server: ServerSettings, states: Map
             server.tokenRejected -> TokenRejectedMessage()
             config.items.isEmpty() -> Message(context.getString(R.string.widget_empty), configure)
             else -> {
-                val chips = config.items.filter { it.style == ItemStyle.CHIP }
-                val tiles = config.items.filter { it.style == ItemStyle.TILE }
+                val chips = shown.filter { it.style == ItemStyle.CHIP }
+                val tiles = shown.filter { it.style == ItemStyle.TILE }
 
                 if (!config.title.isNullOrBlank()) Header(config.title, configure)
+                if (shown.isEmpty()) Message(context.getString(R.string.widget_all_hidden), configure)
                 val chipViews = chips.map { item ->
                     val p = shownItem(item, states)
                     ChipView(item, p, chipText(p, item))

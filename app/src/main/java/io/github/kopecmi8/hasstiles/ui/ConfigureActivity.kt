@@ -466,7 +466,11 @@ private fun EntityEditor(
                                 }
                             },
                             headlineContent = { Text(p.name, maxLines = 2) },
-                            supportingContent = if (p.stateText.isEmpty()) null else ({ Text(p.stateText, maxLines = 1) }),
+                            supportingContent = run {
+                                // An eye when it shows only sometimes; its dialog says when.
+                                val conditional = item.visibility.isNotEmpty()
+                                if (p.stateText.isEmpty() && !conditional) null else ({ StateAndVisibility(p.stateText, conditional) })
+                            },
                             trailingContent = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     FilterChip(
@@ -572,6 +576,8 @@ private fun EntityEditor(
             EditItemDialog(
                 item = opened,
                 defaultName = states[item.entityId]?.friendlyName ?: item.entityId,
+                entities = all ?: states.values,
+                sameDevice = registry.sameDevice(item.entityId),
                 onDismiss = { editing = null },
                 // What its tap can run instead: entities in its own area first.
                 actions = ActionChoices(listOf(searchable, registry)) { q ->
