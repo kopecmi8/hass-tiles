@@ -610,9 +610,10 @@ internal fun SectionHeader(text: String) {
 
 /**
  * The entities matching [query], best first: things to control before sensors before config,
- * diagnostic and hidden ones; then how well they match; then by name.
+ * diagnostic and hidden ones; then how well they match; then by name. All of them: the lists
+ * showing them are lazy, and a cut would hide entities without a word.
  */
-internal fun rankCandidates(searchable: List<SearchEntry>, query: String, registry: Registry, limit: Int = 150): List<EntityState> {
+internal fun rankCandidates(searchable: List<SearchEntry>, query: String, registry: Registry): List<EntityState> {
     val tokens = searchTokens(query)
     return searchable
         .mapNotNull { entry -> matchRank(entry, tokens)?.let { entry.entity to it } }
@@ -624,7 +625,6 @@ internal fun rankCandidates(searchable: List<SearchEntry>, query: String, regist
             )
         )
         .map { it.first }
-        .take(limit)
 }
 
 /** Domains you act on from a widget; offered first. */
