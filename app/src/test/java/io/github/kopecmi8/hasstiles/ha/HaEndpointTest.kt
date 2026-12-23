@@ -116,6 +116,15 @@ class HaEndpointTest {
     }
 
     @Test
+    fun `a port verified as typed is used on the instance's machine, wherever that is now`() {
+        val s = server("http://192.168.1.20:8080", homeUuid = "u").copy(homeAsTyped = true)
+        assertEquals(listOf(Active("http://192.168.1.20:8080", HOME)), candidates(s, access = LOCAL))
+        val moved = found.copy(url = "http://192.168.1.33:8123")
+        assertEquals(listOf(Active("http://192.168.1.33:8080", HOME)), candidates(s, access = LOCAL, instance = moved))
+        assertEquals(emptyList<Active>(), candidates(s, access = LOCAL, instance = null))
+    }
+
+    @Test
     fun `a verified instance not found here gets nothing, only the remote address is tried`() {
         val s = server("http://192.168.1.10:8123", remote = "https://ha.example.com", homeUuid = "u")
         assertEquals(listOf(Active("https://ha.example.com", REMOTE)), candidates(s, access = LOCAL, instance = null))
@@ -159,6 +168,9 @@ class HaEndpointTest {
             "https://homeassistant.local:8123",
             "http://homeassistant:8123",
             "http://[fd00::10]:8123",
+            // Tailscale, or a stranger's phone in the carrier's network.
+            "http://100.64.0.5:8123",
+            "http://100.127.255.254:8123",
             "http://[fe80::1]:8123",
         ).forEach {
             assertEquals(it, emptyList<Active>(), candidates(server(it), access = OUTSIDE))
@@ -188,7 +200,7 @@ class HaEndpointTest {
         listOf(
             "https://ha.example.com",
             "http://ha.example.com:8123",
-            "http://100.64.0.5:8123",
+            "http://100.128.0.5:8123",
             "http://[2001:db8::10]:8123",
             "http://127.0.0.1:8123",
             "http://localhost:8123",
