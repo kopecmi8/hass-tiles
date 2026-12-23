@@ -28,6 +28,7 @@ import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
@@ -133,6 +134,22 @@ class ConfigureActivityTest {
         launch(pencil(WidgetItem("${WidgetItem.GROUP_PREFIX}gone", name = "Gone", members = listOf("light.x"))))
 
         listShown()
+    }
+
+    // --- Entities Home Assistant doesn't have ---
+
+    @Test
+    fun `the list marks a missing entity, and a group with one`() {
+        val ids = listOf(LAMP.entityId, KITCHEN.members.first())
+        ids.forEach(StateRepository::remove)
+        try {
+            launch(fromLauncher())
+            listShown()
+            compose.onNodeWithText(string(R.string.state_missing), useUnmergedTree = true).assertExists()
+            compose.onNodeWithContentDescription(string(R.string.uses_missing), useUnmergedTree = true).assertExists()
+        } finally {
+            StateRepository.loadedAll(emptySet(), emptySet())
+        }
     }
 
     // --- Following what is saved elsewhere ---

@@ -99,11 +99,12 @@ class HassTilesWidget : GlanceAppWidget() {
             val config by configFlow.collectAsState(initialConfig)
             val server by serverFlow.collectAsState(initialServer)
             val states by StateRepository.states.collectAsState()
+            val missing by StateRepository.missing.collectAsState()
             val home by ConnectionPlace.home.collectAsState()
             val offline by Reachability.offline.collectAsState()
 
             GlanceTheme {
-                CompositionLocalProvider(LocalOffline provides offline) {
+                CompositionLocalProvider(LocalOffline provides offline, LocalMissing provides missing) {
                     WidgetContent(appWidgetId, config, server, states, home)
                 }
             }
@@ -114,10 +115,13 @@ class HassTilesWidget : GlanceAppWidget() {
 /** Home Assistant can't be reached: the states are the last known ones and shown without color. */
 private val LocalOffline = compositionLocalOf { false }
 
+/** Entities Home Assistant doesn't have ([StateRepository.missing]). */
+private val LocalMissing = compositionLocalOf { emptySet<String>() }
+
 /** [item] as the widget shows it: a color would claim that a light is on now, which nobody knows offline. */
 @Composable
 private fun shownItem(item: WidgetItem, states: Map<String, EntityState>): Presentation {
-    val p = presentItem(LocalContext.current, item, states)
+    val p = presentItem(LocalContext.current, item, states, item.entityId in LocalMissing.current)
     return if (LocalOffline.current) p.copy(color = EntityPresenter.GRAY, active = false, highlight = false) else p
 }
 
@@ -170,7 +174,9 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 if (shown.isEmpty()) Message(context.getString(R.string.widget_all_hidden), configure)
                 val chipViews = chips.map { item ->
                     val p = shownItem(item, states)
-                    ChipView(item, p, chipText(p, item))
+                    // Without a reading to show, a missing sensor's chip says which one it is.
+                    val named = item.entityId in LocalMissing.current
+                    ChipView(item, p, if (named) p.name else chipText(p, item))
                 }
                 val chipLines = wrapChips(chipViews, LocalSize.current.width - 20.dp)
                 // Widget height minus padding and title row.

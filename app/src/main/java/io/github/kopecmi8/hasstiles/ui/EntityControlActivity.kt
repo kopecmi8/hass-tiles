@@ -149,9 +149,11 @@ private fun ControlSheet(item: WidgetItem, openHa: Intent?, onDismiss: () -> Uni
 internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: () -> Unit, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     val states by StateRepository.states.collectAsState()
+    val missing by StateRepository.missing.collectAsState()
     val server by remember { Settings.serverFlow(context) }.collectAsState(initial = null)
     val state = states[item.entityId]
-    val p = EntityPresenter.present(context, item, state)
+    val gone = state == null && item.entityId in missing
+    val p = EntityPresenter.present(context, item, state, gone)
     // Every control here triggers through the sheet's confirmations, which ask first if set so.
     val confirmations = LocalConfirmations.current
     val call: (String, String, JsonObject) -> Unit = { domain, service, data ->
@@ -217,7 +219,10 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
             Controls(state, call)
         }
 
-        if (openHa != null) {
+        if (gone) Text(stringResource(R.string.control_missing_help), style = MaterialTheme.typography.bodyMedium)
+
+        // Home Assistant has nothing to open for one it doesn't have.
+        if (openHa != null && !gone) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = {

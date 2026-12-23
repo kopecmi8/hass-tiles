@@ -44,6 +44,19 @@ class EntityPresenterTest {
     private fun text(id: String, state: String, attributes: String = "{}") =
         EntityPresenter.stateText(entity(id, state, attributes), str)
 
+    @Test
+    fun `an entity without a state is loading, or missing from Home Assistant`() {
+        val item = WidgetItem("light.x", icon = "mdi:lamp")
+        val loading = EntityPresenter.present(item, null, str)
+        assertEquals("state_loading", loading.stateText)
+        assertEquals("lamp", loading.icon)
+
+        val missing = EntityPresenter.present(item, null, str, missing = true)
+        assertEquals("state_missing", missing.stateText)
+        assertEquals("alert-circle-outline", missing.icon)
+        assertEquals(TapAction.OpenApp, missing.tap)
+    }
+
     // ---- what a tap does ----
 
     private fun tap(id: String, state: String) = EntityPresenter.tapAction(entity(id, state))

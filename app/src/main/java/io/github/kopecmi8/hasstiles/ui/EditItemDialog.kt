@@ -69,6 +69,7 @@ import io.github.kopecmi8.hasstiles.widget.MdiIcons
  * the group's switch can turn on and off, [groupSwitch] is whether it does; [onSave] gives it back
  * as set (null when there is none to set); [inGroup] says it is a group's member, a row in its
  * sheet. Its tap and its icon can also run another entity, one of [actions], or the tap nothing.
+ * Other entities it uses that Home Assistant doesn't have ([isMissing]) are marked.
  */
 @Composable
 internal fun EditItemDialog(
@@ -81,6 +82,7 @@ internal fun EditItemDialog(
     actions: ActionChoices,
     inGroup: Boolean = false,
     savesNow: Boolean,
+    isMissing: (String) -> Boolean = { false },
     onSave: (WidgetItem, Boolean?) -> Unit,
 ) {
     // Saved, so what was set here stays when the screen is rotated.
@@ -155,6 +157,7 @@ internal fun EditItemDialog(
                 val tapFields = @Composable {
                     ActionField(
                         tapLabel, tapOptions, tapChoice, TapChoice.ENTITY, tapTarget?.let { entityName(it, states) },
+                        targetMissing = tapTarget?.let(isMissing) == true,
                         onSelect = { tapChoice = it },
                         onPickEntity = { picking = ActionSlot.TAP },
                     )
@@ -168,6 +171,7 @@ internal fun EditItemDialog(
                     )
                     ActionField(
                         stringResource(R.string.item_icon_tap), iconOptions, iconChoice, IconChoice.ENTITY, iconTarget?.let { entityName(it, states) },
+                        targetMissing = iconTarget?.let(isMissing) == true,
                         onSelect = { iconChoice = it },
                         onPickEntity = { picking = ActionSlot.ICON },
                     )
@@ -193,7 +197,7 @@ internal fun EditItemDialog(
                     }
                 }
                 Section(stringResource(R.string.item_section_visibility)) {
-                    VisibilitySection(visibility, { visibility = it }, entities, sameDevice)
+                    VisibilitySection(visibility, { visibility = it }, entities, sameDevice, isMissing = isMissing)
                 }
             }
         },
@@ -280,7 +284,8 @@ private fun entityName(target: String, states: Map<String, EntityState>): String
 /**
  * What a tap does, one of [options] picked from a drop-down; when it is [runs], running another
  * entity, that entity ([target], by name) shows in a field linked to it, which picks another
- * ([onPickEntity]). Picking [runs] with no entity yet picks one first: the choice holds once one is.
+ * ([onPickEntity]), and says so if Home Assistant doesn't have it ([targetMissing]).
+ * Picking [runs] with no entity yet picks one first: the choice holds once one is.
  */
 @Composable
 internal fun <T> ActionField(
@@ -291,11 +296,12 @@ internal fun <T> ActionField(
     target: String?,
     onSelect: (T) -> Unit,
     onPickEntity: () -> Unit,
+    targetMissing: Boolean = false,
 ) {
     Column {
         ChoiceField(label, options, selected) { choice -> if (choice == runs && target == null) onPickEntity() else onSelect(choice) }
         if (selected == runs) {
-            Linked { EntityField(stringResource(R.string.item_pick_entity), target.orEmpty(), onPickEntity) }
+            Linked { EntityField(stringResource(R.string.item_pick_entity), target.orEmpty(), targetMissing, onPickEntity) }
         }
     }
 }
@@ -335,7 +341,8 @@ internal fun <T> ChoiceField(label: String, options: List<Pair<T, String>>, sele
  * as the icon's field does.
  */
 @Composable
-private fun EntityField(label: String, value: String, onClick: () -> Unit) {
+private fun EntityField(label: String, value: String, missing: Boolean, onClick: () -> Unit) {
+    val missingText = stringResource(R.string.state_missing)
     Box {
         OutlinedTextField(
             value = value,
@@ -343,6 +350,8 @@ private fun EntityField(label: String, value: String, onClick: () -> Unit) {
             readOnly = true,
             singleLine = true,
             label = { Text(label) },
+            isError = missing,
+            supportingText = if (missing) ({ Text(stringResource(R.string.state_missing)) }) else null,
             trailingIcon = { MdiIcon("chevron-right", null) },
             // Only the overlay below is focused and announced, so a keyboard or TalkBack opens the picker too.
             modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }.clearAndSetSemantics {},
@@ -352,7 +361,7 @@ private fun EntityField(label: String, value: String, onClick: () -> Unit) {
                 .matchParentSize()
                 .clip(RoundedCornerShape(4.dp))
                 .clickable(role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = "$label: $value" },
+                .semantics { contentDescription = if (missing) "$label: $value, $missingText" else "$label: $value" },
         )
     }
 }

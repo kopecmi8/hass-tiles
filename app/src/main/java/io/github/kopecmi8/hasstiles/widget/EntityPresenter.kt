@@ -85,15 +85,20 @@ object EntityPresenter {
         "input_text", "input_datetime", "scene", "script", "button", "input_button", "lock", "event",
     )
 
-    fun present(context: Context, item: WidgetItem, s: EntityState?): Presentation = present(item, s, context::getString)
+    /** [missing]: without a state because Home Assistant doesn't have it, not because it is still loading. */
+    fun present(context: Context, item: WidgetItem, s: EntityState?, missing: Boolean = false): Presentation =
+        present(item, s, context::getString, missing)
 
     /** [present] with string resources looked up by [str], so it can be unit tested. */
-    internal fun present(item: WidgetItem, s: EntityState?, str: (Int) -> String): Presentation {
+    internal fun present(item: WidgetItem, s: EntityState?, str: (Int) -> String, missing: Boolean = false): Presentation {
         val name = item.name?.takeIf { it.isNotBlank() } ?: s?.friendlyName ?: item.entityId
         val customIcon = item.icon?.takeIf { it.isNotBlank() }?.removePrefix("mdi:")
         if (s == null) {
             return Presentation(
-                name, str(R.string.state_loading), customIcon ?: "help-circle-outline",
+                name,
+                str(if (missing) R.string.state_missing else R.string.state_loading),
+                // Not the item's own icon: a chip that shows just the name says it only by this one.
+                if (missing) "alert-circle-outline" else customIcon ?: "help-circle-outline",
                 GRAY, false, TapAction.OpenApp,
             )
         }

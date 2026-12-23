@@ -60,6 +60,7 @@ internal fun GroupTileSection(
     hasLights: Boolean,
     hasQuickAction: Boolean,
     states: Map<String, EntityState>,
+    isMissing: (String) -> Boolean,
     onPick: (TilePick) -> Unit,
 ) {
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -70,14 +71,14 @@ internal fun GroupTileSection(
             colors = transparent,
             leadingContent = { MdiIcon("thermometer", null) },
             headlineContent = { Text(stringResource(R.string.group_tile_temperature)) },
-            supportingContent = { Text(readingChoice(tile.temperature, states), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            supportingContent = { Text(readingChoice(tile.temperature, states, isMissing), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
         ListItem(
             modifier = Modifier.clickable { onPick(TilePick.HUMIDITY) },
             colors = transparent,
             leadingContent = { MdiIcon("water-percent", null) },
             headlineContent = { Text(stringResource(R.string.group_tile_humidity)) },
-            supportingContent = { Text(readingChoice(tile.humidity, states), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            supportingContent = { Text(readingChoice(tile.humidity, states, isMissing), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
         if (hasLights) {
             ListItem(
@@ -93,7 +94,7 @@ internal fun GroupTileSection(
             colors = transparent,
             leadingContent = { MdiIcon("gesture-tap", null) },
             headlineContent = { Text(stringResource(R.string.group_tile_icon)) },
-            supportingContent = { Text(iconChoice(tile, states), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            supportingContent = { Text(iconChoice(tile, states, isMissing), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
         if (hasQuickAction) {
             Column(Modifier.padding(horizontal = 16.dp).selectableGroup()) {
@@ -270,18 +271,21 @@ internal fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
 
 /** What the tile shows for a reading: the first sensor in the group, none, or the sensor picked, with its value. */
 @Composable
-private fun readingChoice(choice: String?, states: Map<String, EntityState>): String = when (choice) {
+private fun readingChoice(choice: String?, states: Map<String, EntityState>, isMissing: (String) -> Boolean): String = when (choice) {
     null -> stringResource(R.string.group_tile_auto_help)
     GroupTile.HIDDEN -> stringResource(R.string.group_tile_hidden)
-    else -> entityLabel(choice, states)
+    else -> if (isMissing(choice)) missingLabel(choice) else entityLabel(choice, states)
 }
 
 @Composable
-private fun iconChoice(tile: GroupTile, states: Map<String, EntityState>): String = when (tile.iconAction) {
+private fun iconChoice(tile: GroupTile, states: Map<String, EntityState>, isMissing: (String) -> Boolean): String = when (tile.iconAction) {
     GroupIconAction.LIGHTS -> stringResource(R.string.group_icon_lights)
-    GroupIconAction.SCENE -> tile.scene?.let { states[it]?.friendlyName ?: it } ?: stringResource(R.string.group_icon_scene)
+    GroupIconAction.SCENE -> tile.scene?.let { if (isMissing(it)) missingLabel(it) else states[it]?.friendlyName ?: it } ?: stringResource(R.string.group_icon_scene)
     GroupIconAction.NONE -> stringResource(R.string.group_icon_none)
 }
+
+@Composable
+private fun missingLabel(entityId: String): String = "$entityId · ${stringResource(R.string.state_missing)}"
 
 @Composable
 private fun entityLabel(entityId: String, states: Map<String, EntityState>): String {

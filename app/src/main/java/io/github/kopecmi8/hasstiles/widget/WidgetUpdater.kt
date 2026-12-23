@@ -13,6 +13,7 @@ import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -27,7 +28,8 @@ import kotlinx.coroutines.flow.withIndex
 object WidgetUpdater {
     @OptIn(FlowPreview::class)
     suspend fun redrawOnChanges(context: Context) {
-        StateRepository.states.drop(1).debounce(250).collect {
+        // An entity that never had a state changes only what is missing.
+        combine(StateRepository.states, StateRepository.missing, ::Pair).drop(1).debounce(250).collect {
             HassTilesWidget().updateAll(context)
         }
     }

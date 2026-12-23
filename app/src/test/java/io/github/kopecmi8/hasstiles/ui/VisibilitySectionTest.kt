@@ -55,7 +55,7 @@ class VisibilitySectionTest {
         conditions = initial
         controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().also {
             it.get().setContent {
-                HassTilesTheme { VisibilitySection(conditions, { conditions = it }, listOf(michal)) }
+                HassTilesTheme { VisibilitySection(conditions, { conditions = it }, listOf(michal), isMissing = { it == "person.gone" }) }
             }
         }
     }
@@ -75,6 +75,14 @@ class VisibilitySectionTest {
         compose.onAllNodesWithContentDescriptionFirst(app.getString(R.string.visibility_remove)).performClick()
         assertEquals(listOf(ConnectionCondition(home = false)), conditions)
         compose.onNodeWithText("Michal is Home or Work").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a condition on an entity Home Assistant doesn't have says so`() {
+        show(listOf(StateCondition("person.michal", state = listOf("home"))))
+        compose.onNodeWithText(app.getString(R.string.condition_missing)).assertDoesNotExist()
+        conditions = listOf(StateCondition("person.gone", state = listOf("home")))
+        compose.onNodeWithText(app.getString(R.string.condition_missing), useUnmergedTree = true).assertExists()
     }
 
     private fun ComposeTestRule.onAllNodesWithContentDescriptionFirst(label: String) = onAllNodes(hasContentDescription(label))[0]
