@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **All chips are in the widget.** Chips that didn't fit in three lines used to be left out silently. Now they all show: a tall widget keeps them above the tiles, and where they would leave no room for a row of tiles, the chips scroll together with the tiles.
+
 ## v0.5.1
 
 - **"Token rejected" only away from home, explained.** When a widget works at home but not elsewhere, the usual cause is the token's user having **Local access only** turned on in Home Assistant. The app now says so, and the server form and the README warn about it where they recommend a separate user.

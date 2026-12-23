@@ -35,6 +35,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.LazyListScope
 import androidx.glance.appwidget.lazy.itemsIndexed
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -75,7 +76,8 @@ import kotlin.math.roundToInt
 
 /**
  * One home-screen widget: an optional title, a row of chips and a grid of Mushroom-style tiles.
- * The grid scrolls when there are more tiles than fit.
+ * The grid scrolls when there are more tiles than fit, and the chips scroll with it when they would
+ * leave no room for it.
  */
 class HassTilesWidget : GlanceAppWidget() {
 
@@ -136,16 +138,19 @@ private fun WidgetContent(
                     ChipView(item, p, chipText(p, item))
                 }
                 val chipLines = wrapChips(chipViews, LocalSize.current.width - 20.dp)
-                if (chipLines.isNotEmpty()) {
-                    ChipLines(chipLines, states)
-                    Spacer(GlanceModifier.height(8.dp))
+                // Widget height minus padding and title row.
+                val height = LocalSize.current.height - 20.dp -
+                    (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp)
+                if (chipsStayInPlace(chipLines.size, tiles.size, height)) {
+                    if (chipLines.isNotEmpty()) {
+                        ChipLines(chipLines, states)
+                        Spacer(GlanceModifier.height(TILE_GAP))
+                    }
+                    val chipsHeight = if (chipLines.isEmpty()) 0.dp else chipLinesHeight(chipLines.size) + TILE_GAP
+                    if (tiles.isNotEmpty()) TileGrid(tiles, states, height - chipsHeight)
+                } else {
+                    ScrollingChipsAndTiles(chipLines, tiles, states)
                 }
-                // Widget height minus padding, title row and chip rows.
-                val chipsHeight = if (chipLines.isEmpty()) 0.dp else
-                    CHIP_HEIGHT * chipLines.size + CHIP_GAP * (chipLines.size - 1) + 8.dp
-                val gridHeight = LocalSize.current.height - 20.dp -
-                    (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp) - chipsHeight
-                if (tiles.isNotEmpty()) TileGrid(tiles, states, gridHeight)
             }
         }
     }
@@ -177,11 +182,6 @@ private val HEADER_HEIGHT = 30.dp
 
 private data class ChipView(val item: WidgetItem, val p: Presentation, val text: String)
 
-private val CHIP_GAP = 6.dp
-// R.dimen.widget_chip_radius is half of CHIP_HEIGHT: keep them in step.
-private val CHIP_HEIGHT = 34.dp
-private const val MAX_CHIP_LINES = 3
-
 /** Domains whose state ("On · 65 %") says little without a name; their chips show the name. */
 private val NAMED_CHIP_DOMAINS = setOf(
     "light", "switch", "fan", "input_boolean", "cover", "lock", "climate", "media_player", "scene",
@@ -207,7 +207,6 @@ private fun wrapChips(chips: List<ChipView>, width: Dp): List<List<ChipView>> {
         val w = minOf(chipWidth(chip.text), width)
         val line = lines.lastOrNull()
         if (line == null || line.size == 5 || used + CHIP_GAP + w > width) {
-            if (lines.size == MAX_CHIP_LINES) break
             lines += mutableListOf(chip)
             used = w
         } else {
@@ -220,35 +219,40 @@ private fun wrapChips(chips: List<ChipView>, width: Dp): List<List<ChipView>> {
 
 @Composable
 private fun ChipLines(lines: List<List<ChipView>>, states: Map<String, EntityState>) {
-    val context = LocalContext.current
     Column(modifier = GlanceModifier.fillMaxWidth()) {
-        lines.forEachIndexed { lineIndex, line ->
-            if (lineIndex > 0) Spacer(GlanceModifier.height(CHIP_GAP))
-            Row(modifier = GlanceModifier.fillMaxWidth()) {
-                line.forEachIndexed { index, (item, p, text) ->
-                    if (index > 0) Spacer(GlanceModifier.width(CHIP_GAP))
-                    val action = itemAction(context, item, p, states, item.effectiveTapAction)
-                    Row(
-                        modifier = GlanceModifier
-                            .height(CHIP_HEIGHT)
-                            .roundedBackground(p.background(), R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
-                            .padding(horizontal = 12.dp)
-                            .let { if (action != null) it.clickable(action, roundedRipple(R.drawable.widget_ripple_r17)) else it },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Image(
-                            provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, 18), null)),
-                            contentDescription = null,
-                            modifier = GlanceModifier.size(18.dp),
-                        )
-                        Spacer(GlanceModifier.width(5.dp))
-                        Text(
-                            text = text,
-                            maxLines = 1,
-                            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                        )
-                    }
-                }
+        lines.forEachIndexed { index, line ->
+            // The gap is padding: a spacer would count towards the 10 children a Column can have.
+            ChipLine(line, states, GlanceModifier.padding(top = if (index > 0) CHIP_GAP else 0.dp))
+        }
+    }
+}
+
+@Composable
+private fun ChipLine(line: List<ChipView>, states: Map<String, EntityState>, modifier: GlanceModifier) {
+    val context = LocalContext.current
+    Row(modifier = modifier.fillMaxWidth()) {
+        line.forEachIndexed { index, (item, p, text) ->
+            if (index > 0) Spacer(GlanceModifier.width(CHIP_GAP))
+            val action = itemAction(context, item, p, states, item.effectiveTapAction)
+            Row(
+                modifier = GlanceModifier
+                    .height(CHIP_HEIGHT)
+                    .roundedBackground(p.background(), R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
+                    .padding(horizontal = 12.dp)
+                    .let { if (action != null) it.clickable(action, roundedRipple(R.drawable.widget_ripple_r17)) else it },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, 18), null)),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(18.dp),
+                )
+                Spacer(GlanceModifier.width(5.dp))
+                Text(
+                    text = text,
+                    maxLines = 1,
+                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                )
             }
         }
     }
@@ -256,40 +260,59 @@ private fun ChipLines(lines: List<List<ChipView>>, states: Map<String, EntitySta
 
 @Composable
 private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, availableHeight: Dp) {
-    val width = LocalSize.current.width - 20.dp
-    val layout = gridLayout(tiles.size, width, availableHeight)
+    val layout = gridLayout(tiles.size, LocalSize.current.width - 20.dp, availableHeight)
     val rows = tiles.chunked(layout.columns)
-
-    @Composable
-    fun TileRow(row: List<WidgetItem>, modifier: GlanceModifier) {
-        Row(modifier = modifier) {
-            for (column in 0 until layout.columns) {
-                if (column > 0) Spacer(GlanceModifier.width(TILE_GAP))
-                Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
-                    row.getOrNull(column)?.let { Tile(it, states, layout) }
-                }
-            }
-        }
-    }
 
     if (layout.fits) {
         // Rows share the height by weight, so they fill the widget whatever size the launcher gives.
         Column(modifier = GlanceModifier.fillMaxSize()) {
             rows.forEachIndexed { index, row ->
                 TileRow(
-                    row,
+                    row, states, layout,
                     GlanceModifier.fillMaxWidth().defaultWeight().padding(top = if (index > 0) TILE_GAP else 0.dp),
                 )
             }
         }
     } else {
-        LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-            itemsIndexed(rows) { index, row ->
-                TileRow(
-                    row,
-                    GlanceModifier.fillMaxWidth().height(layout.tileHeight + if (index < rows.lastIndex) TILE_GAP else 0.dp)
-                        .padding(bottom = if (index < rows.lastIndex) TILE_GAP else 0.dp),
-                )
+        LazyColumn(modifier = GlanceModifier.fillMaxSize()) { tileRows(rows, states, layout) }
+    }
+}
+
+/** Chips that would leave no room for the tiles below them: everything under the title scrolls as one list. */
+@Composable
+private fun ScrollingChipsAndTiles(
+    chipLines: List<List<ChipView>>,
+    tiles: List<WidgetItem>,
+    states: Map<String, EntityState>,
+) {
+    // No height to share between the rows, so they get the height of scrolling tiles.
+    val layout = gridLayout(tiles.size, LocalSize.current.width - 20.dp, 0.dp)
+    LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+        itemsIndexed(chipLines) { index, line ->
+            val gap = if (index < chipLines.lastIndex) CHIP_GAP else if (tiles.isNotEmpty()) TILE_GAP else 0.dp
+            ChipLine(line, states, GlanceModifier.padding(bottom = gap))
+        }
+        tileRows(tiles.chunked(layout.columns), states, layout)
+    }
+}
+
+private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<String, EntityState>, layout: GridLayout) {
+    itemsIndexed(rows) { index, row ->
+        val gap = if (index < rows.lastIndex) TILE_GAP else 0.dp
+        TileRow(
+            row, states, layout,
+            GlanceModifier.fillMaxWidth().height(layout.tileHeight + gap).padding(bottom = gap),
+        )
+    }
+}
+
+@Composable
+private fun TileRow(row: List<WidgetItem>, states: Map<String, EntityState>, layout: GridLayout, modifier: GlanceModifier) {
+    Row(modifier = modifier) {
+        for (column in 0 until layout.columns) {
+            if (column > 0) Spacer(GlanceModifier.width(TILE_GAP))
+            Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
+                row.getOrNull(column)?.let { Tile(it, states, layout) }
             }
         }
     }
