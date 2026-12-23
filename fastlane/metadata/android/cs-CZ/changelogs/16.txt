@@ -1,0 +1,5 @@
+• Zobrazí se všechny čipy, ne jen tři řádky; když je potřeba, posouvají se s dlaždicemi.
+• Widget ukáže, že je offline: dlaždice zešednou a nechají si poslední stav.
+• Uložit u entity i skupiny ukládá hned. Odchod s neuloženými změnami se zeptá.
+• Jen s domácí adresou už se aplikace na mobilních datech nepřipojuje pořád dokola.
+• Domácí adresa, která nikdy neodpověděla, se nepoužije, dokud se neověří. Při uložení doma už není třeba znovu vkládat token.

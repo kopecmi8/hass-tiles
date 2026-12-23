@@ -1,0 +1,5 @@
+• All chips show, not just three lines; they scroll with the tiles when needed.
+• Offline is visible: tiles turn gray and keep their last states.
+• Save in an entity's or group's settings saves at once. Leaving with unsaved changes asks first.
+• No more endless connecting on mobile data with only a home address set.
+• Safer home address: one that never answered isn't used until it's verified. Saving at home no longer needs the token pasted again.
