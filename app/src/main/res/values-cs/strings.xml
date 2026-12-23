@@ -104,6 +104,7 @@
     <string name="status_away">mimo domov, připojí se v domácí síti</string>
 
     <string name="state_loading">Načítám…</string>
+    <string name="state_missing">Není v Home Assistantu</string>
     <string name="state_unavailable">Nedostupné</string>
     <string name="state_unknown">Neznámé</string>
     <string name="state_on">Zapnuto</string>
@@ -198,6 +199,7 @@
     <string name="state_preheating">Předehřívá</string>
     <string name="state_defrosting">Odmrazuje</string>
     <string name="control_open_ha">Otevřít v Home Assistantu</string>
+    <string name="control_missing_help">Home Assistant tuto entitu nemá, nejspíš byla smazaná nebo se změnilo její ID. V nastavení widgetu ji můžeš odebrat, nebo místo ní přidat novou.</string>
     <string name="control_target_temperature">Cílová teplota</string>
     <string name="control_lower">Snížit</string>
     <string name="control_raise">Zvýšit</string>
@@ -310,6 +312,8 @@
     <string name="visibility_add">Přidat podmínku</string>
     <string name="visibility_remove">Odebrat podmínku</string>
     <string name="visibility_conditional">Zobrazuje se jen někdy</string>
+    <string name="visibility_missing">Zobrazuje se jen někdy, podle entity, která v Home Assistantu není</string>
+    <string name="uses_missing">Používá entitu, která v Home Assistantu není</string>
     <string name="condition_title">Zobrazit jen když</string>
     <string name="condition_search">Hledat entitu</string>
     <string name="condition_same_device">Ze stejného zařízení</string>
@@ -334,4 +338,5 @@
     <string name="condition_summary_home">připojeno doma</string>
     <string name="condition_summary_away">připojeno mimo domov</string>
     <string name="condition_unknown">podmínka z novější verze</string>
+    <string name="condition_missing">Tato entita v Home Assistantu není, podmínka se proto nebere v úvahu.</string>
 </resources>

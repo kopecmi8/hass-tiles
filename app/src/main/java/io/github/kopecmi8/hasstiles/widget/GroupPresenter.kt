@@ -170,9 +170,10 @@ object GroupPresenter {
             ?.let { "${EntityPresenter.formatNumber(it)}°" }
 }
 
-/** What a widget item shows: a group's summary, or its entity. */
-fun presentItem(context: Context, item: WidgetItem, states: Map<String, EntityState>): Presentation =
-    if (item.isGroup) GroupPresenter.present(context, item, states) else EntityPresenter.present(context, item, states[item.entityId])
+/** What a widget item shows: a group's summary, or its entity, [missing] if Home Assistant doesn't have it. */
+fun presentItem(context: Context, item: WidgetItem, states: Map<String, EntityState>, missing: Boolean): Presentation =
+    if (item.isGroup) GroupPresenter.present(context, item, states)
+    else EntityPresenter.present(context, item, states[item.entityId], missing)
 
 /** Whether tapping the item's icon (or the item itself, if set so) does something besides open it. */
 fun hasQuickAction(item: WidgetItem): Boolean =

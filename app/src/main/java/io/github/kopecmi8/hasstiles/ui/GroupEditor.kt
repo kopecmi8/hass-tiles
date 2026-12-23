@@ -85,6 +85,8 @@ internal fun GroupEditor(
     savesNow: Boolean,
     /** Saves a member the group had at once, once its dialog's edits are in [draft]; null when the group itself is new. */
     onSaveMember: ((String) -> Unit)? = null,
+    /** Whether Home Assistant doesn't have an entity. */
+    isMissing: (String) -> Boolean = { false },
 ) {
     val context = LocalContext.current
     // The group's fields live in the editor's draft, which follows the group as saved elsewhere.
@@ -259,6 +261,7 @@ internal fun GroupEditor(
                     hasLights = members.any { it.startsWith("light.") },
                     hasQuickAction = hasQuickAction(draft.edited()),
                     states = states,
+                    isMissing = isMissing,
                     onPick = { tilePick = it },
                 )
             }
@@ -267,7 +270,7 @@ internal fun GroupEditor(
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
                     VisibilitySection(
                         draft.visibility, { draft.visibility = it }, all ?: states.values,
-                        editingState = editingCondition, withDialog = false,
+                        editingState = editingCondition, withDialog = false, isMissing = isMissing,
                     )
                 }
             }
@@ -282,8 +285,9 @@ internal fun GroupEditor(
             }
             if (!searching) itemsIndexed(members, key = { _, it -> "member_$it" }) { index, entityId ->
                 ReorderableItem(reorderState, key = "member_$entityId") { isDragging ->
+                    val missing = isMissing(entityId)
                     val state = states[entityId]
-                    val p = EntityPresenter.present(context, GroupPresenter.shownMember(name, memberItem(entityId), state), state)
+                    val p = EntityPresenter.present(context, GroupPresenter.shownMember(name, memberItem(entityId), state), state, missing)
                     val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
                     val moveUp = stringResource(R.string.move_up)
                     val moveDown = stringResource(R.string.move_down)
@@ -327,8 +331,14 @@ internal fun GroupEditor(
                                     switched -> stringResource(R.string.member_in_group_switch)
                                     else -> stringResource(R.string.member_not_in_group_switch)
                                 }
-                                val conditional = settings[entityId]?.visibility.orEmpty().isNotEmpty()
-                                StateAndVisibility(listOfNotNull(note, p.stateText.ifEmpty { null }).joinToString(" · "), conditional)
+                                val visibility = settings[entityId]?.visibility.orEmpty()
+                                StateAndVisibility(
+                                    listOfNotNull(note, p.stateText.ifEmpty { null }).joinToString(" · "),
+                                    conditional = visibility.isNotEmpty(),
+                                    conditionMissing = visibility.usesAny(isMissing),
+                                    missing = missing,
+                                    usesMissing = memberItem(entityId).entityIds.any { it != entityId && isMissing(it) },
+                                )
                             },
                             trailingContent = {
                                 IconButton(onClick = { members.remove(entityId) }) { MdiIcon("close", stringResource(R.string.remove)) }
@@ -422,6 +432,7 @@ internal fun GroupEditor(
                 ?: state?.friendlyName ?: entityId,
             entities = all ?: states.values,
             sameDevice = registry.sameDevice(entityId),
+            isMissing = isMissing,
             onDismiss = { editingMember = null },
             inGroup = true,
             groupSwitch = if (WidgetItem.groupSwitchable(entityId)) opened.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId) else null,

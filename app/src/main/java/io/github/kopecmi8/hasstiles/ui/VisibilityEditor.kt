@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +68,8 @@ import io.github.kopecmi8.hasstiles.widget.EntityPresenter
  * are Home Assistant's, to pick a condition's entity from and to name it by; those of [sameDevice],
  * the item's own device, are offered first. Its heading is the section's around it. Inside a lazy
  * list, which drops what scrolls away, its condition's dialog goes outside it: [editing] hoisted,
- * [withDialog] off, and [VisibilityDialog] next to the list.
+ * [withDialog] off, and [VisibilityDialog] next to the list. A condition on an entity Home Assistant
+ * doesn't have ([isMissing]) says so: it holds whatever it asks for.
  */
 @Composable
 internal fun VisibilitySection(
@@ -78,6 +80,7 @@ internal fun VisibilitySection(
     // -1 adds a new condition; saved, so the dialog stays open when the screen is rotated.
     editingState: MutableState<Int?> = rememberSaveable { mutableStateOf(null) },
     withDialog: Boolean = true,
+    isMissing: (String) -> Boolean = { false },
 ) {
     val context = LocalContext.current
     val byId = remember(entities) { entities.associateBy { it.entityId } }
@@ -99,6 +102,7 @@ internal fun VisibilitySection(
                 text = conditionText(context, condition, byId),
                 onClick = if (condition is UnknownCondition) null else ({ editing = index }),
                 onRemove = { onChange(conditions.filterIndexed { i, _ -> i != index }) },
+                missing = listOf(condition).usesAny(isMissing),
             )
         }
         OutlinedButton(onClick = { editing = -1 }) {
@@ -152,7 +156,7 @@ internal fun VisibilityDialog(
  * ([onClick], none for one this version doesn't know); its cross removes it ([onRemove]).
  */
 @Composable
-private fun ConditionField(label: String, text: String, onClick: (() -> Unit)?, onRemove: () -> Unit) {
+private fun ConditionField(label: String, text: String, onClick: (() -> Unit)?, onRemove: () -> Unit, missing: Boolean) {
     Box {
         OutlinedTextField(
             value = text,
@@ -160,6 +164,8 @@ private fun ConditionField(label: String, text: String, onClick: (() -> Unit)?, 
             readOnly = true,
             maxLines = 3,
             label = { Text(label) },
+            isError = missing,
+            supportingText = if (missing) ({ Text(stringResource(R.string.condition_missing)) }) else null,
             trailingIcon = {
                 IconButton(onClick = onRemove) { MdiIcon("close", stringResource(R.string.visibility_remove)) }
             },
@@ -486,17 +492,36 @@ internal val StringListSaver = Saver<SnapshotStateList<String>, ArrayList<String
     restore = { mutableStateListOf(*it.toTypedArray()) },
 )
 
+/** Whether any of these conditions looks at an entity Home Assistant doesn't have. */
+internal fun List<VisibilityCondition>.usesAny(isMissing: (String) -> Boolean): Boolean = any { it.entityIds.any(isMissing) }
+
 /**
  * An item's row in a list: its state, after a small eye when it shows only sometimes. Its dialog
- * says when; the row keeps to one line, as without conditions.
+ * says when; the row keeps to one line, as without conditions. An entity Home Assistant doesn't have
+ * ([missing]) has its state in the error color. The eye is in it when a condition looks at such an
+ * entity ([conditionMissing]); one used elsewhere ([usesMissing]: in an action, a group) has an alert.
  */
 @Composable
-internal fun StateAndVisibility(state: String, conditional: Boolean) {
+internal fun StateAndVisibility(state: String, conditional: Boolean, conditionMissing: Boolean = false, missing: Boolean = false, usesMissing: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (conditional) {
-            MdiIcon("eye-outline", stringResource(R.string.visibility_conditional), size = 16.dp, tint = MaterialTheme.colorScheme.primary)
+            MdiIcon(
+                "eye-outline",
+                stringResource(if (conditionMissing) R.string.visibility_missing else R.string.visibility_conditional),
+                size = 16.dp,
+                tint = if (conditionMissing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
             Spacer(Modifier.width(6.dp))
         }
-        if (state.isNotEmpty()) Text(state, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (usesMissing) {
+            MdiIcon("alert-circle-outline", stringResource(R.string.uses_missing), size = 16.dp, tint = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.width(6.dp))
+        }
+        if (state.isNotEmpty()) {
+            Text(
+                state, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (missing) MaterialTheme.colorScheme.error else Color.Unspecified,
+            )
+        }
     }
 }

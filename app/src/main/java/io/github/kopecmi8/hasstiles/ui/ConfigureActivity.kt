@@ -317,12 +317,16 @@ private fun EntityEditor(
     // Saved, so an item's dialog stays open when the screen is rotated.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val states by StateRepository.states.collectAsState()
+    // Not by the list loaded here alone: while Home Assistant starts, it lacks entities that come later.
+    val missing by StateRepository.missing.collectAsState()
+    val isMissing: (String) -> Boolean = { it in missing }
     val scope = rememberCoroutineScope()
 
     fun load() = scope.launch {
         loadError = null
         try {
             val list = HaRestClient(server).states().sortedBy { it.friendlyName.lowercase() }
+            StateRepository.loadedAll(WidgetConfigStore.allEntityIds(context), list.map { it.entityId }.toSet())
             StateRepository.upsertAll(list)
             all = list
             // Optional: without it, entities are just ordered by domain.
@@ -379,6 +383,7 @@ private fun EntityEditor(
                 onSaveMember = onSaveMember.takeIf { group.base?.let { editor.isSaved(it.entityId) } == true },
                 all = all,
                 registry = registry,
+                isMissing = isMissing,
                 onCancel = { if (editor.groupAlone) onCancelGroup() else editor.closeGroup(keep = false) },
                 onSave = {
                     if (editor.groupAlone) onSaveGroup() else onSaveGroupToList()
@@ -429,7 +434,7 @@ private fun EntityEditor(
             }
             if (!searching) itemsIndexed(items, key = { _, it -> "sel_" + it.entityId }) { index, item ->
                 ReorderableItem(reorderState, key = "sel_" + item.entityId) { isDragging ->
-                    val p = presentItem(context, item, states)
+                    val p = presentItem(context, item, states, isMissing(item.entityId))
                     val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
                     val moveUp = stringResource(R.string.move_up)
                     val moveDown = stringResource(R.string.move_down)
@@ -469,7 +474,14 @@ private fun EntityEditor(
                             supportingContent = run {
                                 // An eye when it shows only sometimes; its dialog says when.
                                 val conditional = item.visibility.isNotEmpty()
-                                if (p.stateText.isEmpty() && !conditional) null else ({ StateAndVisibility(p.stateText, conditional) })
+                                // An alert when something else it uses is missing: a member, what a tap runs.
+                                val usesMissing = item.copy(visibility = emptyList()).entityIds.any { it != item.entityId && isMissing(it) }
+                                if (p.stateText.isEmpty() && !conditional && !usesMissing) null
+                                else ({
+                                    StateAndVisibility(
+                                        p.stateText, conditional, item.visibility.usesAny(isMissing), isMissing(item.entityId), usesMissing,
+                                    )
+                                })
                             },
                             trailingContent = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -578,6 +590,7 @@ private fun EntityEditor(
                 defaultName = states[item.entityId]?.friendlyName ?: item.entityId,
                 entities = all ?: states.values,
                 sameDevice = registry.sameDevice(item.entityId),
+                isMissing = isMissing,
                 onDismiss = { editing = null },
                 // What its tap can run instead: entities in its own area first.
                 actions = ActionChoices(listOf(searchable, registry)) { q ->

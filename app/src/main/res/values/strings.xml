@@ -103,6 +103,7 @@
     <string name="status_away">away from home, connects on your home network</string>
 
     <string name="state_loading">Loading…</string>
+    <string name="state_missing">Not in Home Assistant</string>
     <string name="state_unavailable">Unavailable</string>
     <string name="state_unknown">Unknown</string>
     <string name="state_on">On</string>
@@ -197,6 +198,7 @@
     <string name="state_preheating">Preheating</string>
     <string name="state_defrosting">Defrosting</string>
     <string name="control_open_ha">Open in Home Assistant</string>
+    <string name="control_missing_help">Home Assistant doesn\'t have this entity: it was probably deleted or its ID was changed. You can remove it in the widget\'s settings, or add the new one instead.</string>
     <string name="control_target_temperature">Target temperature</string>
     <string name="control_lower">Lower</string>
     <string name="control_raise">Raise</string>
@@ -305,6 +307,8 @@
     <string name="visibility_add">Add condition</string>
     <string name="visibility_remove">Remove condition</string>
     <string name="visibility_conditional">Shows only sometimes</string>
+    <string name="visibility_missing">Shows only sometimes, by an entity that isn\'t in Home Assistant</string>
+    <string name="uses_missing">Uses an entity that isn\'t in Home Assistant</string>
     <string name="condition_title">Show only when</string>
     <string name="condition_search">Search for an entity</string>
     <string name="condition_same_device">From the same device</string>
@@ -329,4 +333,5 @@
     <string name="condition_summary_home">connected at home</string>
     <string name="condition_summary_away">connected away</string>
     <string name="condition_unknown">a condition from a newer version</string>
+    <string name="condition_missing">This entity isn\'t in Home Assistant, so the condition is ignored.</string>
 </resources>

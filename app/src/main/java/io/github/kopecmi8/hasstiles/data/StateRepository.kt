@@ -8,10 +8,12 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import java.io.File
 
 /**
@@ -22,7 +24,18 @@ object StateRepository {
     private val _states = MutableStateFlow<Map<String, EntityState>>(emptyMap())
     val states: StateFlow<Map<String, EntityState>> = _states.asStateFlow()
 
+    /**
+     * The widgets' entities Home Assistant doesn't have: deleted there, or given another ID. One
+     * without a state that isn't here either just hasn't been loaded yet.
+     */
+    private val _missing = MutableStateFlow<Set<String>>(emptySet())
+    val missing: StateFlow<Set<String>> = _missing.asStateFlow()
+
+    /** The widgets' entities the last full load didn't have, and since when (epoch ms), see [loadedAll]. */
+    private val absent = MutableStateFlow<Map<String, Long>>(emptyMap())
+
     private var cacheFile: File? = null
+    private var missingFile: File? = null
 
     @OptIn(FlowPreview::class)
     fun init(context: Context, scope: CoroutineScope) {
@@ -31,43 +44,94 @@ object StateRepository {
         runCatching {
             if (file.exists()) _states.value = HaJson.decodeFromString(file.readText())
         }.onFailure { Log.w(TAG, "Could not read state cache", it) }
+        val absences = File(context.filesDir, "missing.json")
+        missingFile = absences
+        runCatching {
+            if (absences.exists()) HaJson.decodeFromString<Absences>(absences.readText()).let {
+                // The states may be the older of the two files: while they keep changing they aren't written.
+                _states.value -= it.missing
+                _missing.value = it.missing
+                absent.value = it.absent
+            }
+        }.onFailure { Log.w(TAG, "Could not read missing entities", it) }
 
         scope.launch(Dispatchers.IO) {
-            _states.drop(1).debounce(2_000).collect { persist(it) }
+            _states.drop(1).debounce(2_000).collect { persist(cacheFile, HaJson.encodeToString(it)) }
+        }
+        // Kept too: without live updates the process often ends between two refreshes, and it takes
+        // both to tell that an entity is missing.
+        scope.launch(Dispatchers.IO) {
+            combine(_missing, absent, ::Absences).drop(1).debounce(500).collect { persist(missingFile, HaJson.encodeToString(it)) }
         }
     }
 
-    fun upsert(state: EntityState) = _states.update { it + (state.entityId to state) }
+    fun upsert(state: EntityState) = upsertAll(listOf(state))
 
+    // Changes to the states and to what is missing go together, so an entity is never in both.
+    @Synchronized
     fun upsertAll(states: Collection<EntityState>) {
         if (states.isEmpty()) return
-        _states.update { old -> old + states.associateBy { it.entityId } }
+        val byId = states.associateBy { it.entityId }
+        _states.update { it + byId }
+        _missing.update { it - byId.keys }
+        // A load without it, before this or still on its way, says nothing about it any more.
+        absent.update { it - byId.keys }
     }
 
     /** Applies [transform] to one entity atomically; returning null removes it. */
-    fun change(entityId: String, transform: (EntityState?) -> EntityState?) = _states.update { map ->
-        when (val next = transform(map[entityId])) {
-            null -> map - entityId
-            else -> map + (entityId to next)
+    @Synchronized
+    fun change(entityId: String, transform: (EntityState?) -> EntityState?) {
+        _states.update { map ->
+            when (val next = transform(map[entityId])) {
+                null -> map - entityId
+                else -> map + (entityId to next)
+            }
+        }
+        if (entityId in _states.value) {
+            _missing.update { it - entityId }
+            absent.update { it - entityId }
         }
     }
 
-    fun remove(entityId: String) = _states.update { it - entityId }
-
-    /** Forgets [entityIds]: Home Assistant no longer has them (renamed, deleted). */
-    fun removeAll(entityIds: Collection<String>) {
-        if (entityIds.isEmpty()) return
-        _states.update { it - entityIds.toSet() }
+    /** Home Assistant says it no longer has [entityId] (renamed, deleted). */
+    @Synchronized
+    fun remove(entityId: String) {
+        _states.update { it - entityId }
+        _missing.update { it + entityId }
     }
 
-    private fun persist(map: Map<String, EntityState>) {
-        val file = cacheFile ?: return
+    /**
+     * Takes in a full load of Home Assistant's states: it had the entities [loaded], and the widgets'
+     * are [wanted]. One Home Assistant no longer has would keep its last state for good, and with it
+     * whatever a condition on it decided; forgotten, it doesn't hide anything. Only when missing in
+     * every load for [ABSENT_MS]: while Home Assistant starts, the entities of an integration still
+     * loading are missing too. A load without any entity says only that it is starting.
+     */
+    @Synchronized
+    fun loadedAll(wanted: Set<String>, loaded: Set<String>, now: Long = System.currentTimeMillis()) {
+        if (loaded.isEmpty()) return
+        // Not from the future, if the phone's clock was set back.
+        val absentNow = (wanted - loaded).associateWith { minOf(absent.value[it] ?: now, now) }
+        val gone = absentNow.filter { (id, since) -> id in _missing.value || now - since >= ABSENT_MS }.keys
+        absent.value = absentNow
+        _states.update { it - gone }
+        _missing.value = gone
+    }
+
+    private fun persist(file: File?, text: String) {
+        if (file == null) return
         runCatching {
             val tmp = File(file.path + ".tmp")
-            tmp.writeText(HaJson.encodeToString(map))
+            tmp.writeText(text)
             tmp.renameTo(file)
-        }.onFailure { Log.w(TAG, "Could not write state cache", it) }
+        }.onFailure { Log.w(TAG, "Could not write ${file.name}", it) }
     }
 
+    @Serializable
+    private data class Absences(val missing: Set<String> = emptySet(), val absent: Map<String, Long> = emptyMap())
+
     private const val TAG = "StateRepository"
+
+    /** How long an entity has to be missing from full loads before it counts as gone. */
+    internal const val ABSENT_MS = 5 * 60_000L
 }

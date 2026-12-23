@@ -39,9 +39,6 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         private const val NOW = "refresh_now"
         private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-        /** The widgets' entities the last full refresh didn't get. */
-        @Volatile private var missingBefore: Set<String> = emptySet()
-
         /** Fetches all states once. Returns false when it failed. */
         suspend fun refresh(context: Context): Boolean {
             val server = Settings.server(context)
@@ -49,14 +46,9 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             val ids = WidgetConfigStore.allEntityIds(context)
             if (ids.isEmpty()) return true
             return try {
-                val fetched = HaRestClient(server).states().filter { it.entityId in ids }
-                // One Home Assistant no longer has would keep its last state for good, and with
-                // it whatever a condition on it decided; unknown, it doesn't hide anything. Only
-                // when missing twice in a row: while Home Assistant starts, the entities of an
-                // integration still loading are missing too.
-                val missing = ids - fetched.map { it.entityId }.toSet()
-                StateRepository.removeAll(missing intersect missingBefore)
-                missingBefore = missing
+                val all = HaRestClient(server).states()
+                val fetched = all.filter { it.entityId in ids }
+                StateRepository.loadedAll(ids, all.map { it.entityId }.toSet())
                 StateRepository.upsertAll(HaCommands.withoutCallsInFlight(fetched))
                 true
             } catch (e: CancellationException) {

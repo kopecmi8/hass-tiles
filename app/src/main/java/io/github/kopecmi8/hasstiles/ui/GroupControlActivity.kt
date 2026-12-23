@@ -167,6 +167,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
     val confirmations = LocalConfirmations.current
     // Members whose visibility conditions don't hold now are left out; the summary still counts them.
     val home by ConnectionPlace.home.collectAsState()
+    val missing by StateRepository.missing.collectAsState()
     val shown = group.members.filter { group.member(it).isShown(states, home) }
 
     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -218,7 +219,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
         }
         items(shown, key = { it }) { entityId ->
             val state = states[entityId]
-            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, onOpen = { onOpen(entityId) })
+            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, entityId in missing, onOpen = { onOpen(entityId) })
         }
     }
 }
@@ -230,10 +231,10 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
  * and the like have a switch at the end, buttons a press button.
  */
 @Composable
-private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<String, EntityState>, onOpen: () -> Unit) {
+private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<String, EntityState>, missing: Boolean, onOpen: () -> Unit) {
     val context = LocalContext.current
     val entityId = member.entityId
-    val p: Presentation = EntityPresenter.present(context, member, state)
+    val p: Presentation = EntityPresenter.present(context, member, state, missing)
     val quick = p.tap as? TapAction.Service
     // Every trigger in the row (its icon, the row, the press button) goes through the sheet's
     // confirmations, which ask first if set so; a cancelled one reports onDone(false).

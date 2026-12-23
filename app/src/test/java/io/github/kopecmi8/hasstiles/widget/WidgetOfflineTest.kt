@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
@@ -86,6 +87,26 @@ class WidgetOfflineTest {
     }
 
     @Test
+    fun `an entity Home Assistant no longer has says so instead of loading`() {
+        Reachability.reached()
+        StateRepository.change("sensor.power") { null }
+        assertTrue(app.getString(R.string.state_loading) in widget(title = null).texts())
+        StateRepository.remove("sensor.power")
+        val texts = widget(title = null).texts()
+        assertTrue(app.getString(R.string.state_missing) in texts)
+        assertFalse(app.getString(R.string.state_loading) in texts)
+    }
+
+    @Test
+    fun `a missing sensor's chip shows its name`() {
+        Reachability.reached()
+        StateRepository.remove("sensor.power")
+        val texts = widget(title = null, style = ItemStyle.CHIP).texts()
+        assertTrue("sensor.power" in texts)
+        assertFalse(app.getString(R.string.state_missing) in texts)
+    }
+
+    @Test
     fun `offline a light that was on loses its color`() {
         Reachability.reached()
         assertTrue(colorful(widget(title = null)))
@@ -105,8 +126,8 @@ class WidgetOfflineTest {
         }
     }
 
-    private fun widget(title: String?): View = runBlocking {
-        WidgetConfigStore.save(app, ID, WidgetConfig(title, listOf(WidgetItem("light.kitchen"), WidgetItem("sensor.power"))))
+    private fun widget(title: String?, style: ItemStyle = ItemStyle.TILE): View = runBlocking {
+        WidgetConfigStore.save(app, ID, WidgetConfig(title, listOf(WidgetItem("light.kitchen", style = style), WidgetItem("sensor.power", style = style))))
         val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(WIDTH.dp, HEIGHT.dp))
         val parent = FrameLayout(app)
         parent.addView(views.apply(app, parent))
