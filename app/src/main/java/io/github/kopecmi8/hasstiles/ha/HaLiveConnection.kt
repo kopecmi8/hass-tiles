@@ -53,6 +53,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
 
     private suspend fun runLoop(server: ServerSettings, entityIds: Set<String>) {
         var backoff = INITIAL_BACKOFF
+        var failures = 0
         while (scope.isActive) {
             LiveStatusHolder.status.value =
                 if (backoff == INITIAL_BACKOFF) LiveStatus.CONNECTING else LiveStatus.RECONNECTING
@@ -68,10 +69,15 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                     // Trying again changes nothing here; LiveUpdateService connects again when the
                     // phone changes network or the settings do.
                     LiveStatusHolder.status.value = LiveStatus.AWAY
+                    Reachability.lost()
                     return
                 }
-                Outcome.CLOSED_AFTER_CONNECT -> backoff = INITIAL_BACKOFF
-                Outcome.FAILED -> Unit
+                Outcome.CLOSED_AFTER_CONNECT -> {
+                    backoff = INITIAL_BACKOFF
+                    failures = 0
+                }
+                // One failure is common while the phone switches networks: no reason to grey out the widgets.
+                Outcome.FAILED -> if (++failures >= FAILURES_UNTIL_OFFLINE) Reachability.lost()
             }
             // The address may no longer be the right one (left home, VPN off): choose again.
             HaEndpoint.invalidate()
@@ -119,6 +125,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
                     "auth_ok" -> {
                         connected = true
                         LiveStatusHolder.status.value = LiveStatus.CONNECTED
+                        Reachability.reached()
                         webSocket.send(buildJsonObject {
                             put("id", SUBSCRIPTION_ID)
                             put("type", "subscribe_entities")
@@ -218,6 +225,7 @@ class HaLiveConnection(private val scope: CoroutineScope) {
     private companion object {
         const val TAG = "HaLiveConnection"
         const val SUBSCRIPTION_ID = 1
+        const val FAILURES_UNTIL_OFFLINE = 2
         const val INITIAL_BACKOFF = 2_000L
         const val MAX_BACKOFF = 60_000L
     }

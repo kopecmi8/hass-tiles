@@ -27,6 +27,8 @@ class HassTilesApp : Application() {
         StateRepository.init(this, appScope)
         appScope.launch { WidgetUpdater.redrawOnChanges(this@HassTilesApp) }
         appScope.launch { WidgetUpdater.redrawOnTokenRejection(this@HassTilesApp) }
+        appScope.launch { WidgetUpdater.redrawOnReachability(this@HassTilesApp) }
+        appScope.launch { WidgetUpdater.refreshOnNetworkChange(this@HassTilesApp) }
         redrawOnNightModeChange(resources.configuration)
     }
 

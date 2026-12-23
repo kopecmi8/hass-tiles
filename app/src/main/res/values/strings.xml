@@ -238,6 +238,9 @@
     <!-- Home Assistant rejected the token (deleted or revoked) -->
     <string name="widget_token_rejected">Token invalid or revoked</string>
     <string name="widget_token_rejected_action">Tap to enter a new one</string>
+    <string name="widget_offline">Offline</string>
+    <string name="widget_offline_retry">Offline, try again</string>
+    <string name="toast_unreachable">Home Assistant didn\'t answer.</string>
     <string name="toast_token_rejected">Home Assistant rejected the token. Open Hass Tiles and enter a new one.</string>
     <string name="toast_redirected">Your Home Assistant address redirects elsewhere. Open Hass Tiles to see where.</string>
     <string name="token_rejected_title">Home Assistant rejected the token</string>

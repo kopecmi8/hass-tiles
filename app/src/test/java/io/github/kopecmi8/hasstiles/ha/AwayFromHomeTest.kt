@@ -46,6 +46,7 @@ class AwayFromHomeTest {
     fun backOnWifi() {
         on(network, NetworkCapabilities.TRANSPORT_WIFI)
         LiveStatusHolder.status.value = LiveStatus.OFF
+        Reachability.reached()
     }
 
     private fun on(network: Network, vararg transports: Int) {
@@ -72,6 +73,7 @@ class AwayFromHomeTest {
                 scope.coroutineContext.job.children.forEach { it.join() }
             }
             assertEquals(LiveStatus.AWAY, LiveStatusHolder.status.value)
+            assertEquals(true, Reachability.offline.value)
         } finally {
             scope.cancel()
         }
