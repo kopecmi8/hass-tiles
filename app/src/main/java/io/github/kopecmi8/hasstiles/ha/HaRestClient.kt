@@ -96,9 +96,14 @@ sealed class HaException(message: String) : IOException(message) {
  * Home Assistant REST API: https://developers.home-assistant.io/docs/api/rest
  *
  * Talks to whichever address [HaEndpoint] picks, or always to [fixedBaseUrl] when it is given
- * (used to test each address on its own).
+ * (used to test each address on its own). [recordsRejection]: a 401 marks the token as rejected; not
+ * for an address that may not be Home Assistant at all.
  */
-class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl: String? = null) {
+class HaRestClient(
+    private val server: ServerSettings,
+    private val fixedBaseUrl: String? = null,
+    private val recordsRejection: Boolean = true,
+) {
 
     private suspend fun <T> execute(
         path: String,
@@ -121,7 +126,7 @@ class HaRestClient(private val server: ServerSettings, private val fixedBaseUrl:
                 when (TokenRules.ofHttp(response.code)) {
                     null -> parse(response.body.string())
                     HaFailure.TOKEN_REJECTED -> {
-                        TokenRejection.record(server)
+                        if (recordsRejection) TokenRejection.record(server)
                         throw HaException.Unauthorized()
                     }
                     else -> throw HaException.Http(response.code)

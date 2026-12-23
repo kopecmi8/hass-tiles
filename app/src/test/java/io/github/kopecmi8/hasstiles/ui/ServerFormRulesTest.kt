@@ -99,6 +99,33 @@ class ServerFormRulesTest {
         assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.250:8123", home, ""))
         assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.10:8124", home, ""))
         assertTrue(ServerFormRules.typedElsewhere("http://[fd00::1]:8123", home, ""))
+        assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.250", home, ""))
+        // Not an address: the port is a typo.
+        assertTrue(ServerFormRules.typedElsewhere("http://192.168.1.10:81234", home, ""))
+    }
+
+    @Test
+    fun `an IP address typed without its port means the instance there`() {
+        assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.10", home, ""))
+        assertEquals(Home.Test(home.url), ServerFormRules.home("http://192.168.1.10", home, "", usesKeptToken = false))
+    }
+
+    @Test
+    fun `a refusal by an unknown home address doesn't outweigh the away one`() {
+        fun refused(home: Boolean, remote: Boolean, remoteWorks: Boolean, known: Boolean) =
+            ServerFormRules.tokenRefused(home, remote, remoteWorks, known)
+        assertFalse(refused(home = true, remote = false, remoteWorks = true, known = false))
+        assertTrue(refused(home = true, remote = false, remoteWorks = true, known = true))
+        assertTrue(refused(home = true, remote = false, remoteWorks = false, known = false))
+        assertTrue(refused(home = false, remote = true, remoteWorks = false, known = false))
+        assertFalse(refused(home = false, remote = false, remoteWorks = true, known = true))
+    }
+
+    @Test
+    fun `only a verified or https home address is known to be Home Assistant`() {
+        assertTrue(ServerFormRules.homeKnown("", "home-uuid"))
+        assertTrue(ServerFormRules.homeKnown("https://ha.example.com", ""))
+        assertFalse(ServerFormRules.homeKnown("http://192.168.1.1", ""))
     }
 
     @Test

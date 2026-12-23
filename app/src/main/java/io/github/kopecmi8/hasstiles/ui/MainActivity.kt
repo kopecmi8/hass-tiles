@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
@@ -99,7 +100,9 @@ private fun SettingsScreen(editServer: Boolean) {
     val states by StateRepository.states.collectAsState()
     // Saveable: the widget's intent asks for the form once, not again after each rotation.
     var editingServer by rememberSaveable { mutableStateOf(editServer) }
-    var serverNote by remember { mutableStateOf<String?>(null) }
+    // Only for the settings it was about: they can be saved again from a widget's settings.
+    var savedNote by remember { mutableStateOf<Pair<ServerSettings, String?>?>(null) }
+    val serverNote = savedNote?.takeIf { it.first == server }?.second
     val endpoint by HaEndpoint.active.collectAsState()
     val redirected by HaEndpoint.redirected.collectAsState()
 
@@ -119,9 +122,9 @@ private fun SettingsScreen(editServer: Boolean) {
                     if (current == null) {
                         // Still loading settings.
                     } else if (!current.isConfigured || editingServer) {
-                        ServerForm(existing = current, onSaved = { _, note ->
+                        ServerForm(existing = current, onSaved = { saved, note ->
                             editingServer = false
-                            serverNote = note
+                            savedNote = saved to note
                             LiveUpdateService.start(context)
                         })
                     } else {

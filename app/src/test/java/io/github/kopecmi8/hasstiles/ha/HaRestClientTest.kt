@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -93,6 +94,19 @@ class HaRestClientTest {
         val server = Server(breakOnPost = false, status = 401).also { servers += it }
         val result = runBlocking { runCatching { client(server).states() } }
         assertTrue("$result", result.exceptionOrNull() is HaException.Unauthorized)
+    }
+
+    @Test
+    fun `a 401 from an address that may not be Home Assistant doesn't mark the token`() {
+        val server = Server(breakOnPost = false, status = 401).also { servers += it }
+        val settings = ServerSettings(homeUrl = server.url, token = "t")
+        fun check(records: Boolean) = runBlocking {
+            runCatching { HaRestClient(settings, fixedBaseUrl = server.url, recordsRejection = records).check() }.exceptionOrNull()
+        }
+        assertTrue(check(records = false) is HaException.Unauthorized)
+        assertFalse(TokenRejection.isKnownRejected("t"))
+        assertTrue(check(records = true) is HaException.Unauthorized)
+        assertTrue(TokenRejection.isKnownRejected("t"))
     }
 
     @Test

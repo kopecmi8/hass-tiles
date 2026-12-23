@@ -113,8 +113,8 @@ fun TileIcon(p: Presentation, size: Dp = 40.dp) {
  * before saving; one that doesn't answer is fine (you may be away from home) as long as one does.
  * [onSaved] gets a note to show when an address didn't answer or the home one couldn't be verified.
  *
- * The saved token is kept only while the addresses stay the same, so somebody holding the unlocked
- * phone can't point it at their own server. A token typed or pasted here lives only in memory
+ * The saved token is kept only while the addresses stay the same, and goes to a home not verified
+ * yet only after the user says they are at home ([HomeConsentDialog]). A token typed or pasted here lives only in memory
  * (not in the saved instance state), and the window is kept out of screenshots and recents.
  */
 @Composable
@@ -191,21 +191,27 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                     }
 
                     val unchecked = ServerSettings(homeUrl = home, remoteUrl = remote, token = finalToken)
-                    val results = targets.mapValues { (_, url) ->
-                        runCatching { HaRestClient(unchecked, fixedBaseUrl = url).check() }
+                    val homeKnown = ServerFormRules.homeKnown(home, verifiedUuid)
+                    val results = targets.mapValues { (kind, url) ->
+                        val known = kind == HaEndpoint.Kind.REMOTE || homeKnown
+                        runCatching { HaRestClient(unchecked, fixedBaseUrl = url, recordsRejection = known).check() }
                     }
                     val failures = results.values.mapNotNull { it.exceptionOrNull() }
                     if (failures.size == results.size) throw failures.firstOrNull { it is HaException } ?: failures.first()
-                    if (failures.any { it is HaException.Unauthorized }) throw HaException.Unauthorized()
+                    fun refused(kind: HaEndpoint.Kind) = results[kind]?.exceptionOrNull() is HaException.Unauthorized
+                    val tokenRefused = ServerFormRules.tokenRefused(
+                        homeRefused = refused(HaEndpoint.Kind.HOME),
+                        remoteRefused = refused(HaEndpoint.Kind.REMOTE),
+                        remoteWorks = results[HaEndpoint.Kind.REMOTE]?.isSuccess == true,
+                        homeKnown = homeKnown,
+                    )
+                    if (tokenRefused) throw HaException.Unauthorized()
 
                     val homeWorks = results[HaEndpoint.Kind.HOME]?.isSuccess == true
                     // The verified instance isn't here (keepVerifiedHome) counts as not working: it stays verified.
-                    // The typed address works, but the instance found announces another one: it is
-                    // the same Home Assistant only if it takes the token too.
-                    val homeInstance = instance?.takeIf {
-                        !typedElsewhere ||
-                            (homeWorks && runCatching { HaRestClient(unchecked, fixedBaseUrl = it.url).check() }.isSuccess)
-                    }
+                    // The instance found announces another address than the one tested, so it isn't
+                    // known to be the same one. Asking it would take sending it the token.
+                    val homeInstance = instance?.takeUnless { typedElsewhere }
                     val trust = ServerFormRules.homeTrust(existing, home, homeInstance, works = homeWorks)
                     val server = unchecked.copy(homeUuid = trust.uuid, homeUnconfirmed = trust.unconfirmed)
                     Settings.saveServer(context, server)
