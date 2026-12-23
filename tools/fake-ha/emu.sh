@@ -13,6 +13,7 @@
 #   FAKE_HA_EMU_PORT  emulator console port; the serial is emulator-<port> (default 5600)
 #   FAKE_HA_PORT      port the fake listens on, on this computer (default 8765)
 #   FAKE_HA_HEADLESS  1 to start the emulator without a window
+#   FAKE_HA_PKG       app to connect, when it isn't the debug build (release-check.py sets it)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -29,7 +30,7 @@ SERIAL="emulator-$EMU_PORT"
 DEVICE_PORT=8765
 APP_URL="http://localhost:$DEVICE_PORT"
 DUMMY_TOKEN="fake-token"
-PKG="io.github.kopecmi8.hasstiles.debug"
+PKG="${FAKE_HA_PKG:-io.github.kopecmi8.hasstiles.debug}"
 UI="io.github.kopecmi8.hasstiles.ui"
 # FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK, as the widget's own taps open the sheets.
 SHEET_FLAGS=0x10008000
@@ -282,7 +283,7 @@ cmd_stop() {
 }
 
 usage() {
-  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
   cat <<EOF
 
 Commands: serve [options] | up [--build] | start | reverse | install [--build] | connect | group <area_id> |

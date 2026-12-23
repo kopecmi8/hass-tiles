@@ -1,12 +1,12 @@
 # Releasing
 
-Pushing a tag like `v0.1.1` runs the release job of [build.yml](../.github/workflows/build.yml):
+Pushing a tag like `v0.1.1` builds and signs the release in [build.yml](../.github/workflows/build.yml), checks it on an emulator (below), and only then publishes it:
 
 1. A signed APK, published as a GitHub release with that version's section of [CHANGELOG.md](../CHANGELOG.md) as the notes. It carries a build provenance attestation: `gh attestation verify hass-tiles-v0.1.1.apk -R kopecmi8/hass-tiles`.
 2. An App Bundle signed with the upload key, kept as a workflow artifact. Google Play re-signs it with the release key, so Play and GitHub builds share one signature.
 3. The bundle uploaded to a Google Play testing track as a draft, with this version's changelogs from `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` as the release notes (at most 500 characters each).
 
-Only the release job, in the `release` environment, sees these. Each step is skipped while its settings are missing.
+Only the jobs in the `release` environment (sign, Play bundle, upload to Play) see these; the emulator check doesn't. Each step is skipped while its settings are missing.
 
 | Setting | Kind | Used for |
 | --- | --- | --- |
@@ -17,3 +17,19 @@ Only the release job, in the `release` environment, sees these. Each step is ski
 | `PLAY_TRACK`, `PLAY_RELEASE_STATUS` | variables | optional: track (`alpha`, closed testing) and status (`draft`) |
 
 The Google service account may only release Hass Tiles to testing tracks, so this workflow can't publish to production; that stays a manual step in Play Console.
+
+## The release check
+
+[release-check.py](../tools/fake-ha/release-check.py) tries the release build the way a user gets it. On an emulator it installs the last GitHub release, connects it to the [fake Home Assistant](../tools/fake-ha/README.md) and puts a widget on the home screen. Then it updates the app and checks that:
+
+- the update installs over the last release, so it has the same signature and a version code that isn't lower,
+- the widget keeps its entities, and live updates start without opening the app,
+- a change in Home Assistant shows on the widget, and a tap on an icon sends exactly one service call,
+- an entity's controls and the widget's settings open,
+- nothing crashed or stopped responding.
+
+If it fails, nothing is published, on GitHub or on Google Play. The logs and the last screen are in the run's `release-check-logs` artifact. When the emulator is to blame, **Re-run failed jobs** tries the same APK again. When the app is, fix it and release under a new version: a pushed tag can't be moved.
+
+The release's pull request, titled `Release v…`, runs the same check with a throwaway signature: look at it there, before the tag. It isn't required for merging. Other pull requests skip it; to try one, run the **Build** workflow by hand on its branch.
+
+It doesn't cover switching between Wi-Fi and mobile data, finding Home Assistant over mDNS, a real Home Assistant, or phones' own launchers. Try those by hand when a release touches them.
