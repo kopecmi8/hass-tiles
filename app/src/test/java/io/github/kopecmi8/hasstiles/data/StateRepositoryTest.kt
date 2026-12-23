@@ -16,37 +16,70 @@ class StateRepositoryTest {
     private val missing get() = StateRepository.missing.value
     private fun known(id: String) = id in StateRepository.states.value
 
+    /** A full load with [loaded] of the widgets' entities (and another), [minutes] after the first. */
+    private fun load(minutes: Int, vararg loaded: String) =
+        StateRepository.loadedAll(wanted, loaded.toSet() + "sun.sun", now = 1_000_000L + minutes * 60_000L)
+
     @Before
     @After
     fun clear() {
-        StateRepository.loadedAll(emptySet(), emptySet())
-        wanted.forEach { StateRepository.upsert(EntityState(it, "on")) }
+        StateRepository.upsertAll(wanted.map { EntityState(it, "on") })
+        StateRepository.loadedAll(emptySet(), setOf("sun.sun"))
         wanted.forEach { id -> StateRepository.change(id) { null } }
     }
 
     @Test
-    fun `an entity is missing after two full loads without it, not after one`() {
+    fun `an entity is missing once full loads lack it for a while, not after one`() {
         StateRepository.upsert(lamp)
-        StateRepository.loadedAll(wanted, setOf("light.other"))
+        load(0, "light.other")
         assertTrue(known("light.lamp"))
         assertEquals(emptySet<String>(), missing)
 
-        StateRepository.loadedAll(wanted, setOf("light.other"))
+        load(15, "light.other")
         assertFalse(known("light.lamp"))
         assertEquals(setOf("light.lamp"), missing)
     }
 
     @Test
+    fun `loads close together, while Home Assistant starts, don't make it missing`() {
+        StateRepository.upsert(lamp)
+        load(0)
+        load(1)
+        load(2)
+        assertTrue(known("light.lamp"))
+        assertEquals(emptySet<String>(), missing)
+        load(5)
+        assertEquals(wanted, missing)
+    }
+
+    @Test
+    fun `a load without any entity doesn't count`() {
+        load(0)
+        StateRepository.loadedAll(wanted, emptySet(), now = 1_000_000L + 60 * 60_000L)
+        assertEquals(emptySet<String>(), missing)
+    }
+
+    @Test
     fun `an entity that never had a state can be missing too`() {
-        repeat(2) { StateRepository.loadedAll(wanted, setOf("light.other")) }
+        load(0, "light.other")
+        load(15, "light.other")
         assertEquals(setOf("light.lamp"), missing)
     }
 
     @Test
     fun `a load with it in between starts over`() {
-        StateRepository.loadedAll(wanted, emptySet())
-        StateRepository.loadedAll(wanted, wanted)
-        StateRepository.loadedAll(wanted, emptySet())
+        load(0)
+        load(15, *wanted.toTypedArray())
+        load(30)
+        assertEquals(emptySet<String>(), missing)
+    }
+
+    @Test
+    fun `one the live connection brought back isn't missing by a load from before`() {
+        load(0, "light.other")
+        StateRepository.upsertAll(listOf(lamp))
+        load(15, "light.other")
+        assertTrue(known("light.lamp"))
         assertEquals(emptySet<String>(), missing)
     }
 
@@ -57,7 +90,7 @@ class StateRepositoryTest {
         assertFalse(known("light.lamp"))
         assertEquals(setOf("light.lamp"), missing)
 
-        StateRepository.loadedAll(wanted, setOf("light.other"))
+        load(0, "light.other")
         assertEquals(setOf("light.lamp"), missing)
     }
 
@@ -68,7 +101,7 @@ class StateRepositoryTest {
         assertEquals(emptySet<String>(), missing)
 
         StateRepository.remove("light.lamp")
-        StateRepository.loadedAll(wanted, wanted)
+        load(0, *wanted.toTypedArray())
         assertEquals(emptySet<String>(), missing)
     }
 

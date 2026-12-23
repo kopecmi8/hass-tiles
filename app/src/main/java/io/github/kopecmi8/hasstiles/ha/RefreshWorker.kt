@@ -46,8 +46,9 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             val ids = WidgetConfigStore.allEntityIds(context)
             if (ids.isEmpty()) return true
             return try {
-                val fetched = HaRestClient(server).states().filter { it.entityId in ids }
-                StateRepository.loadedAll(ids, fetched.map { it.entityId }.toSet())
+                val all = HaRestClient(server).states()
+                val fetched = all.filter { it.entityId in ids }
+                StateRepository.loadedAll(ids, all.map { it.entityId }.toSet())
                 StateRepository.upsertAll(HaCommands.withoutCallsInFlight(fetched))
                 true
             } catch (e: CancellationException) {

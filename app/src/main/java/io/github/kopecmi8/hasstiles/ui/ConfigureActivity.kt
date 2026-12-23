@@ -317,13 +317,16 @@ private fun EntityEditor(
     // Saved, so an item's dialog stays open when the screen is rotated.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val states by StateRepository.states.collectAsState()
-    val isMissing = missingIn(all)
+    // Not by the list loaded here alone: while Home Assistant starts, it lacks entities that come later.
+    val missing by StateRepository.missing.collectAsState()
+    val isMissing: (String) -> Boolean = { it in missing }
     val scope = rememberCoroutineScope()
 
     fun load() = scope.launch {
         loadError = null
         try {
             val list = HaRestClient(server).states().sortedBy { it.friendlyName.lowercase() }
+            StateRepository.loadedAll(WidgetConfigStore.allEntityIds(context), list.map { it.entityId }.toSet())
             StateRepository.upsertAll(list)
             all = list
             // Optional: without it, entities are just ordered by domain.
@@ -431,8 +434,7 @@ private fun EntityEditor(
             }
             if (!searching) itemsIndexed(items, key = { _, it -> "sel_" + it.entityId }) { index, item ->
                 ReorderableItem(reorderState, key = "sel_" + item.entityId) { isDragging ->
-                    val missing = isMissing(item.entityId)
-                    val p = presentItem(context, item, if (missing) states - item.entityId else states, missing)
+                    val p = presentItem(context, item, states, isMissing(item.entityId))
                     val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
                     val moveUp = stringResource(R.string.move_up)
                     val moveDown = stringResource(R.string.move_down)
@@ -472,10 +474,14 @@ private fun EntityEditor(
                             supportingContent = run {
                                 // An eye when it shows only sometimes; its dialog says when.
                                 val conditional = item.visibility.isNotEmpty()
-                                // An alert when something it uses is missing: a condition's entity, a member.
-                                val usesMissing = item.entityIds.any { it != item.entityId && isMissing(it) }
+                                // An alert when something else it uses is missing: a member, what a tap runs.
+                                val usesMissing = item.copy(visibility = emptyList()).entityIds.any { it != item.entityId && isMissing(it) }
                                 if (p.stateText.isEmpty() && !conditional && !usesMissing) null
-                                else ({ StateAndVisibility(p.stateText, conditional, missing, usesMissing) })
+                                else ({
+                                    StateAndVisibility(
+                                        p.stateText, conditional, item.visibility.usesAny(isMissing), isMissing(item.entityId), usesMissing,
+                                    )
+                                })
                             },
                             trailingContent = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -594,19 +600,6 @@ private fun EntityEditor(
                 onSave = { edited, _ -> onSaveItem(opened, edited); editing = null },
             )
         }
-    }
-}
-
-/**
- * Whether Home Assistant doesn't have an entity: by its list just loaded, [all], and until then as
- * last known. An empty list says nothing: Home Assistant is only starting.
- */
-@Composable
-internal fun missingIn(all: List<EntityState>?): (String) -> Boolean {
-    val known by StateRepository.missing.collectAsState()
-    return remember(all, known) {
-        val ids = all?.map { it.entityId }?.toSet().orEmpty()
-        if (ids.isEmpty()) ({ it in known }) else ({ !it.startsWith(WidgetItem.GROUP_PREFIX) && it !in ids })
     }
 }
 

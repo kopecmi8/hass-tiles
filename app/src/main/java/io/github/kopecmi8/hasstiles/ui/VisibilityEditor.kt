@@ -102,7 +102,7 @@ internal fun VisibilitySection(
                 text = conditionText(context, condition, byId),
                 onClick = if (condition is UnknownCondition) null else ({ editing = index }),
                 onRemove = { onChange(conditions.filterIndexed { i, _ -> i != index }) },
-                missing = condition.entityIds.any(isMissing),
+                missing = listOf(condition).usesAny(isMissing),
             )
         }
         OutlinedButton(onClick = { editing = -1 }) {
@@ -492,17 +492,25 @@ internal val StringListSaver = Saver<SnapshotStateList<String>, ArrayList<String
     restore = { mutableStateListOf(*it.toTypedArray()) },
 )
 
+/** Whether any of these conditions looks at an entity Home Assistant doesn't have. */
+internal fun List<VisibilityCondition>.usesAny(isMissing: (String) -> Boolean): Boolean = any { it.entityIds.any(isMissing) }
+
 /**
  * An item's row in a list: its state, after a small eye when it shows only sometimes. Its dialog
  * says when; the row keeps to one line, as without conditions. An entity Home Assistant doesn't have
- * ([missing]) has its state in the error color, and one that only uses such an entity ([usesMissing]:
- * in a condition, an action, a group) has an alert in front.
+ * ([missing]) has its state in the error color. The eye is in it when a condition looks at such an
+ * entity ([conditionMissing]); one used elsewhere ([usesMissing]: in an action, a group) has an alert.
  */
 @Composable
-internal fun StateAndVisibility(state: String, conditional: Boolean, missing: Boolean = false, usesMissing: Boolean = false) {
+internal fun StateAndVisibility(state: String, conditional: Boolean, conditionMissing: Boolean = false, missing: Boolean = false, usesMissing: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (conditional) {
-            MdiIcon("eye-outline", stringResource(R.string.visibility_conditional), size = 16.dp, tint = MaterialTheme.colorScheme.primary)
+            MdiIcon(
+                "eye-outline",
+                stringResource(if (conditionMissing) R.string.visibility_missing else R.string.visibility_conditional),
+                size = 16.dp,
+                tint = if (conditionMissing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
             Spacer(Modifier.width(6.dp))
         }
         if (usesMissing) {

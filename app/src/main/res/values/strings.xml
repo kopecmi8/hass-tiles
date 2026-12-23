@@ -307,6 +307,7 @@
     <string name="visibility_add">Add condition</string>
     <string name="visibility_remove">Remove condition</string>
     <string name="visibility_conditional">Shows only sometimes</string>
+    <string name="visibility_missing">Shows only sometimes, by an entity that isn\'t in Home Assistant</string>
     <string name="uses_missing">Uses an entity that isn\'t in Home Assistant</string>
     <string name="condition_title">Show only when</string>
     <string name="condition_search">Search for an entity</string>

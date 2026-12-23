@@ -10,6 +10,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -28,6 +29,7 @@ import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.data.StateCondition
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
@@ -148,7 +150,24 @@ class ConfigureActivityTest {
             compose.onNodeWithText(string(R.string.state_missing), useUnmergedTree = true).assertExists()
             compose.onNodeWithContentDescription(string(R.string.uses_missing), useUnmergedTree = true).assertExists()
         } finally {
-            StateRepository.loadedAll(emptySet(), emptySet())
+            StateRepository.loadedAll(emptySet(), setOf("sun.sun"))
+        }
+    }
+
+    @Test
+    fun `a condition on a missing entity has its own mark, also when it goes missing with the list open`() {
+        runBlocking {
+            WidgetConfigStore.save(app, W1, WidgetConfig(items = listOf(LAMP.copy(visibility = listOf(StateCondition("person.x", state = listOf("home")))))))
+        }
+        launch(fromLauncher())
+        listShown()
+        compose.onNodeWithContentDescription(string(R.string.visibility_conditional), useUnmergedTree = true).assertExists()
+        StateRepository.remove("person.x")
+        try {
+            await { compose.onAllNodes(hasContentDescription(string(R.string.visibility_missing)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription(string(R.string.uses_missing), useUnmergedTree = true).assertDoesNotExist()
+        } finally {
+            StateRepository.loadedAll(emptySet(), setOf("sun.sun"))
         }
     }
 

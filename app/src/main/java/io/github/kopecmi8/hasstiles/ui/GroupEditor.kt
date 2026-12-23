@@ -286,7 +286,7 @@ internal fun GroupEditor(
             if (!searching) itemsIndexed(members, key = { _, it -> "member_$it" }) { index, entityId ->
                 ReorderableItem(reorderState, key = "member_$entityId") { isDragging ->
                     val missing = isMissing(entityId)
-                    val state = states[entityId].takeUnless { missing }
+                    val state = states[entityId]
                     val p = EntityPresenter.present(context, GroupPresenter.shownMember(name, memberItem(entityId), state), state, missing)
                     val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
                     val moveUp = stringResource(R.string.move_up)
@@ -331,14 +331,13 @@ internal fun GroupEditor(
                                     switched -> stringResource(R.string.member_in_group_switch)
                                     else -> stringResource(R.string.member_not_in_group_switch)
                                 }
-                                val own = settings[entityId]
-                                val usesMissing = own != null &&
-                                    memberItem(entityId).copy(visibility = own.visibility).entityIds.any { it != entityId && isMissing(it) }
+                                val visibility = settings[entityId]?.visibility.orEmpty()
                                 StateAndVisibility(
                                     listOfNotNull(note, p.stateText.ifEmpty { null }).joinToString(" · "),
-                                    conditional = own?.visibility.orEmpty().isNotEmpty(),
+                                    conditional = visibility.isNotEmpty(),
+                                    conditionMissing = visibility.usesAny(isMissing),
                                     missing = missing,
-                                    usesMissing = usesMissing,
+                                    usesMissing = memberItem(entityId).entityIds.any { it != entityId && isMissing(it) },
                                 )
                             },
                             trailingContent = {

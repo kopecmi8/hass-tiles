@@ -312,6 +312,7 @@
     <string name="visibility_add">Přidat podmínku</string>
     <string name="visibility_remove">Odebrat podmínku</string>
     <string name="visibility_conditional">Zobrazuje se jen někdy</string>
+    <string name="visibility_missing">Zobrazuje se jen někdy, podle entity, která v Home Assistantu není</string>
     <string name="uses_missing">Používá entitu, která v Home Assistantu není</string>
     <string name="condition_title">Zobrazit jen když</string>
     <string name="condition_search">Hledat entitu</string>
