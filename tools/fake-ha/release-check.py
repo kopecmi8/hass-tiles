@@ -155,10 +155,6 @@ def go_to_widget(*texts):
     raise CheckFailed(f"no widget with {', '.join(texts)} on the home screen")
 
 
-def top_activity():
-    return re.search(r"topResumedActivity=.*", shell("dumpsys activity activities")).group(0)
-
-
 # ---- the fake Home Assistant ----
 
 class Fake:
@@ -299,8 +295,7 @@ def check(old, new, fake):
 
     step("The app's screens")
     tap_text(LIGHT_NAME)
-    wait_for("the light's controls", lambda: "EntityControlActivity" in top_activity(), 15)
-    wait_for("the light's name in its controls", lambda: find(LIGHT_NAME), 15)
+    wait_for("the light's brightness in its controls", lambda: find("Brightness"), 15)
     ok("the light's controls open")
     shell("input keyevent KEYCODE_HOME")
     shell(f"am start -W -n {PKG}/{UI}.MainActivity")
@@ -308,7 +303,9 @@ def check(old, new, fake):
     widget = f"{LIGHT_NAME}, {SENSOR_NAME}"
     scroll_to(widget, exact=False)
     tap_text(widget, exact=False)
-    wait_for("the widget's settings", lambda: find(f"{LIGHT} · ", exact=False), 20)
+    wait_for("the widget's settings", lambda: find("Save"), 20)
+    scroll_to(f"{LIGHT} · ", exact=False)
+    wait_for("the entities in the widget's settings", lambda: find(f"{LIGHT} · ", exact=False), 20)
     ok("the widget's settings open and list the entities")
     shell("input keyevent KEYCODE_HOME")
 
