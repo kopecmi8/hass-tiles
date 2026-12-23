@@ -322,7 +322,7 @@
     <string name="condition_connection_pick_help">Doma nebo venku, podle adresy, kterou aplikace používá</string>
     <string name="condition_home">Doma (domácí adresa)</string>
     <string name="condition_away">Mimo domov (vzdálená adresa)</string>
-    <string name="condition_connection_note">Řídí se adresou, která odpovídá: domácí adresa dostupná přes VPN se počítá jako doma.</string>
+    <string name="condition_connection_note">Řídí se adresou, kterou aplikace právě používá. Na mobilních datech to bývá vzdálená, i s VPN domů.</string>
     <string name="condition_change">Změnit</string>
     <string name="condition_state">Stav</string>
     <string name="condition_attribute">Atribut %1$s</string>

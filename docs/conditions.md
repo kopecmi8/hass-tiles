@@ -45,7 +45,7 @@ There are two ways to tell, and they answer different questions:
 | **A person's state** (`person.anna` is `home`) | where Home Assistant says that person is | who is home; the same on every phone |
 | **Connection to Home Assistant** | whether this phone reaches Home Assistant at its home or its away address | what you need on this phone at home, or out |
 
-The connection is offered once the app has both a home and an away address, and they differ. A home address reached over a VPN counts as home. After the phone changes network, the widget stays as it was until one of the addresses answers.
+The connection is offered once the app has both a home and an away address, and they differ. On mobile data the app tries the away address first, so you usually count as away there, even with a VPN to your home. After the phone changes network, the widget stays as it was until one of the addresses answers.
 
 ## Examples
 
