@@ -64,24 +64,39 @@ internal object ServerFormRules {
         /** Leave the home address out: the verified instance isn't here; keep it verified. */
         data object KeepVerified : Home
 
-        /** A first-time instance and only the saved token: the user has to enter the token. */
-        data object NeedsNewToken : Home
+        /** Only the saved token, for a home not seen working before: the user has to say it's theirs. */
+        data class NeedsConsent(val consent: Consent) : Home
 
         /** No home address to test (nothing found and none typed). */
         data object None : Home
     }
 
+    /** The user's word that the saved token may go to [url], and to the instance [uuid] found there. */
+    data class Consent(val url: String, val uuid: String)
+
     /**
      * Where the token may go to reach the home instance. Over https the certificate proves who
      * answers. Over plain http only the verified instance gets it; without one, the instance found
-     * now (or the address typed in by hand) does, but never with the saved token: verifying a new
-     * instance takes a token the user enters now.
+     * now (or the address typed in by hand) does. The saved token goes to a first-time instance,
+     * or to an address that never worked ([unconfirmed]), only once the user [agreed] to exactly
+     * that: the network may be a stranger's.
      */
-    fun home(home: String, instance: HaDiscovery.Instance?, verifiedUuid: String, usesKeptToken: Boolean): Home = when {
-        usesKeptToken && verifiedUuid.isBlank() && instance != null -> Home.NeedsNewToken
-        verifiedUuid.isNotBlank() && !home.startsWith("https://", ignoreCase = true) && instance?.uuid != verifiedUuid ->
-            Home.KeepVerified
-        else -> (instance?.url ?: home.ifBlank { null })?.let { Home.Test(it) } ?: Home.None
+    fun home(
+        home: String,
+        instance: HaDiscovery.Instance?,
+        verifiedUuid: String,
+        usesKeptToken: Boolean,
+        unconfirmed: Boolean = false,
+        agreed: Consent? = null,
+    ): Home {
+        if (verifiedUuid.isNotBlank() && !home.startsWith("https://", ignoreCase = true) && instance?.uuid != verifiedUuid) {
+            return Home.KeepVerified
+        }
+        val found = instance?.url?.takeUnless { typedElsewhere(home, instance, verifiedUuid) }
+        val url = found ?: home.ifBlank { null } ?: return Home.None
+        val consent = Consent(url, instance?.uuid.orEmpty())
+        val firstTime = verifiedUuid.isBlank() && (instance != null || unconfirmed)
+        return if (usesKeptToken && firstTime && agreed != consent) Home.NeedsConsent(consent) else Home.Test(url)
     }
 
     /** What is saved about who answers at the home address, see [ServerSettings]. */

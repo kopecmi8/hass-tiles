@@ -6,6 +6,7 @@
 - Leaving the widget's or a group's settings with unsaved changes asks before discarding them instead of losing them silently. The widget's settings have a back arrow.
 - **All chips are in the widget.** Chips that didn't fit in three lines used to be left out silently. Now they all show: a tall widget keeps them above the tiles, and where they would leave no room for a row of tiles, the chips scroll together with the tiles.
 - **A wrong home address is no longer shown as verified.** An `http://` home address that doesn't answer when you save it isn't used until you save the settings again where it works, so the token can't go to another device with that address on a stranger's Wi-Fi. A mistyped IP address is reported instead of being replaced silently by the Home Assistant found on the network.
+- **No pasting the token again at home.** When the app was set up away from home, saving the settings at home now asks whether you are at home and uses the saved token, instead of wanting it pasted again.
 
 ## v0.5.1
 

@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.ui
 
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.ha.HaDiscovery
+import io.github.kopecmi8.hasstiles.ui.ServerFormRules.Consent
 import io.github.kopecmi8.hasstiles.ui.ServerFormRules.Home
 import io.github.kopecmi8.hasstiles.ui.ServerFormRules.HomeTrust
 import org.junit.Assert.assertEquals
@@ -140,10 +141,46 @@ class ServerFormRulesTest {
     }
 
     @Test
-    fun `the saved token never verifies a first-time instance`() {
-        assertEquals(Home.NeedsNewToken, ServerFormRules.home("", stranger, "", usesKeptToken = true))
-        // Not even one that answers at the typed address.
-        assertEquals(Home.NeedsNewToken, ServerFormRules.home(stranger.url, stranger, "", usesKeptToken = true))
+    fun `the saved token goes to a first-time instance only with consent`() {
+        val consent = Consent(stranger.url, stranger.uuid)
+        assertEquals(Home.NeedsConsent(consent), ServerFormRules.home("", stranger, "", usesKeptToken = true))
+        // Not even to one that answers at the typed address.
+        assertEquals(Home.NeedsConsent(consent), ServerFormRules.home(stranger.url, stranger, "", usesKeptToken = true))
+        assertEquals(Home.Test(stranger.url), ServerFormRules.home("", stranger, "", usesKeptToken = true, agreed = consent))
+    }
+
+    @Test
+    fun `consent covers only the instance and address it was given for`() {
+        val consent = Consent(home.url, home.uuid)
+        assertEquals(
+            Home.NeedsConsent(Consent(stranger.url, stranger.uuid)),
+            ServerFormRules.home("", stranger, "", usesKeptToken = true, agreed = consent),
+        )
+        assertEquals(
+            Home.NeedsConsent(Consent(test.url, test.uuid)),
+            ServerFormRules.home("", test, "", usesKeptToken = true, agreed = consent),
+        )
+        // Nor does it reach past an instance verified before.
+        assertEquals(Home.KeepVerified, ServerFormRules.home("", stranger, "home-uuid", usesKeptToken = true, agreed = Consent(stranger.url, stranger.uuid)))
+    }
+
+    @Test
+    fun `the saved token goes to an address that never worked only with consent`() {
+        val typed = "http://192.168.1.250:8123"
+        val alone = Consent(typed, "")
+        assertEquals(Home.NeedsConsent(alone), ServerFormRules.home(typed, null, "", usesKeptToken = true, unconfirmed = true))
+        assertEquals(Home.Test(typed), ServerFormRules.home(typed, null, "", usesKeptToken = true, unconfirmed = true, agreed = alone))
+        // The question names the typed address, which is tested, not the one of the instance found.
+        assertEquals(
+            Home.NeedsConsent(Consent(typed, home.uuid)),
+            ServerFormRules.home(typed, home, "", usesKeptToken = true, unconfirmed = true),
+        )
+    }
+
+    @Test
+    fun `a typed address the instance doesn't announce is the one tested`() {
+        val typed = "http://192.168.1.250:8123"
+        assertEquals(Home.Test(typed), ServerFormRules.home(typed, home, "", usesKeptToken = false))
     }
 
     @Test
