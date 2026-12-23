@@ -261,10 +261,13 @@ private fun ConfigureScreen(
                 server == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 !server.isConfigured || editingServer -> ServerForm(
                     existing = server,
-                    onSaved = { _, note ->
+                    onSaved = { saved, note ->
                         editingServer = false
+                        // A warning about the home address stays until dismissed.
+                        val warns = saved.homeUnconfirmed || saved.homeIsUnverifiedHttp
+                        val duration = if (warns) SnackbarDuration.Indefinite else SnackbarDuration.Long
                         // Notes like "home address not verified" matter here too, not only in the app.
-                        note?.let { scope.launch { snackbar.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) } }
+                        note?.let { scope.launch { snackbar.showSnackbar(it, withDismissAction = true, duration = duration) } }
                     },
                     modifier = Modifier.padding(16.dp),
                 )

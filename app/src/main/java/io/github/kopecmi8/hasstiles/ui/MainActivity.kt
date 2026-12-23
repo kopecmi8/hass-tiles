@@ -151,24 +151,12 @@ private fun SettingsScreen(editServer: Boolean) {
                             else -> stringResource(R.string.server_home_missing)
                         }
                         Text(homeLine, style = MaterialTheme.typography.bodyMedium)
-                        if (current.homeUnconfirmed) {
-                            Text(
-                                stringResource(R.string.server_home_unconfirmed_label),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (current.homeIsUnverifiedHttp) {
-                            Text(
-                                stringResource(R.string.server_home_unverified_label),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                        val homeWarning = homeWarning(current, serverNote)
+                        homeWarning?.let { WarningNotice(it) }
                         if (current.remoteUrl.isNotBlank()) {
                             Text(stringResource(R.string.server_remote_label, current.remoteUrl), style = MaterialTheme.typography.bodyMedium)
                         }
-                        serverNote?.let {
+                        serverNote?.takeIf { homeWarning == null }?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         OutlinedButton(onClick = { editingServer = true }) { Text(stringResource(R.string.change_server)) }

@@ -10,10 +10,14 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -61,6 +65,34 @@ fun MdiIcon(
     val px = with(LocalDensity.current) { size.roundToPx() }
     val bitmap = remember(name, px) { MdiIcons.render(context, name, Color.WHITE, px, null).asImageBitmap() }
     Icon(bitmap = bitmap, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(size))
+}
+
+/** A warning that is hard to overlook: an icon and [text] on the theme's error color. */
+@Composable
+fun WarningNotice(text: String, modifier: Modifier = Modifier) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MdiIcon("alert", contentDescription = null)
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/**
+ * What to warn about at the home address in the settings, if anything: the [note] from saving just
+ * now, which says it in full, or its short version later on.
+ */
+@Composable
+internal fun homeWarning(server: ServerSettings, note: String?): String? = when {
+    server.homeUnconfirmed -> note ?: stringResource(R.string.server_home_unconfirmed_label)
+    server.homeIsUnverifiedHttp -> note ?: stringResource(R.string.server_home_unverified_label)
+    else -> null
 }
 
 /** The same round, colored icon the widget tile shows. */
