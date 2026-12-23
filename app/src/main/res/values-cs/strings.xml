@@ -241,7 +241,7 @@
     <string name="widget_token_rejected_action">Klepni a zadej nový</string>
     <string name="widget_offline">Offline</string>
     <string name="widget_offline_retry">Offline, zkusit znovu</string>
-    <string name="toast_unreachable">Home Assistant neodpověděl.</string>
+    <string name="toast_unreachable">Home Assistant je momentálně nedostupný.</string>
     <string name="toast_token_rejected">Home Assistant odmítl token. Otevři Hass Tiles a zadej nový.</string>
     <string name="toast_redirected">Adresa Home Assistantu přesměrovává jinam. Otevři Hass Tiles, uvidíš kam.</string>
     <string name="token_rejected_title">Home Assistant odmítl token</string>
