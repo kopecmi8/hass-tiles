@@ -264,6 +264,33 @@ class ServerFormRulesTest {
         assertFalse(ServerFormRules.clipboardHoldsPastedToken(newToken, header.take(10)))
     }
 
+    // Asking about a home address that didn't answer
+
+    @Test
+    fun `a new home address that doesn't answer is asked about before saving`() {
+        fun asks(existing: ServerSettings?, home: String, tested: Boolean = true, works: Boolean = false, unconfirmed: Boolean = false) =
+            ServerFormRules.asksAboutHome(existing, home, tested, works, unconfirmed)
+        assertTrue(asks(null, "http://192.168.1.99:8123", unconfirmed = true))
+        assertTrue(asks(saved("http://192.168.1.10:8123"), "https://typo.example.com"))
+        // Saved before without ever working: still in doubt.
+        assertTrue(asks(saved("http://192.168.1.99:8123"), "http://192.168.1.99:8123", unconfirmed = true))
+        // Worked before: just away, or a VPN that is off.
+        assertFalse(asks(saved("http://10.8.0.1:8123"), "http://10.8.0.1:8123"))
+        assertFalse(asks(null, "http://192.168.1.10:8123", works = true))
+        assertFalse(asks(saved(homeUuid = "home-uuid"), "", tested = false))
+        assertFalse(asks(null, ""))
+    }
+
+    @Test
+    fun `a new away address that doesn't answer is asked about, one saved before isn't`() {
+        val existing = saved(remoteUrl = "https://ha.example.com")
+        assertTrue(ServerFormRules.asksAboutRemote(null, "https://typo.example.com", works = false))
+        assertTrue(ServerFormRules.asksAboutRemote(existing, "https://typo.example.com", works = false))
+        assertFalse(ServerFormRules.asksAboutRemote(existing, "https://ha.example.com", works = false))
+        assertFalse(ServerFormRules.asksAboutRemote(null, "https://ha.example.com", works = true))
+        assertFalse(ServerFormRules.asksAboutRemote(existing, "", works = false))
+    }
+
     // What is remembered about the home address after the test
 
     private val typed = "http://192.168.1.10:8123"

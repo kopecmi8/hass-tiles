@@ -141,6 +141,21 @@ internal object ServerFormRules {
     }
 
     /**
+     * Whether to ask before saving a home address that didn't answer when it was tested ([works]):
+     * the user may be away, or it may be mistyped, and the app can't tell which. Not again for one
+     * that worked before.
+     */
+    fun asksAboutHome(existing: ServerSettings?, home: String, tested: Boolean, works: Boolean, unconfirmed: Boolean): Boolean =
+        home.isNotBlank() && tested && !works && (unconfirmed || homeChanged(existing, home))
+
+    /**
+     * The same for the away address, which the home one worked without. Asked only for a new one: it
+     * may be down for now, or the router doesn't let its own public address be reached from inside.
+     */
+    fun asksAboutRemote(existing: ServerSettings?, remote: String, works: Boolean): Boolean =
+        remote.isNotBlank() && !works && remote != existing?.remoteUrl
+
+    /**
      * What a change put into the field: [new] without the start and end it shares with [old]. A new
      * token pasted over an old one shares its JWT header with it, so this can be shorter than the paste.
      */

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -138,6 +139,7 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var consent by remember { mutableStateOf<ServerFormRules.Consent?>(null) }
+    var doubtful by remember { mutableStateOf<DoubtfulAddress?>(null) }
     LaunchedEffect(homeUrl) { error = null }
     val home = Settings.normalizeUrl(homeUrl)
     val remote = Settings.normalizeUrl(remoteUrl, defaultScheme = "https")
@@ -150,6 +152,12 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         val window = activity?.window
         window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+
+    suspend fun save(server: ServerSettings, note: String?) {
+        Settings.saveServer(context, server)
+        HaEndpoint.settingsSaved()
+        onSaved(server, note)
     }
 
     // [agreed]: the user's answer to the question below, null on the first try.
@@ -220,8 +228,6 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                     val homeInstance = instance?.takeUnless { typedElsewhere }
                     val trust = ServerFormRules.homeTrust(existing, home, homeInstance, works = homeWorks)
                     val server = unchecked.copy(homeUuid = trust.uuid, homeUnconfirmed = trust.unconfirmed)
-                    Settings.saveServer(context, server)
-                    HaEndpoint.settingsSaved()
                     fun redirectNote(kind: HaEndpoint.Kind) =
                         (results[kind]?.exceptionOrNull() as? HaException.Redirected)
                             ?.let { resources.getString(R.string.server_saved_redirected, it.from, it.to) }
@@ -247,7 +253,14 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                     } else {
                         null
                     }
-                    onSaved(server, listOfNotNull(homeNote, httpNote, remoteNote).joinToString(" ").ifEmpty { null })
+                    val note = listOfNotNull(homeNote, httpNote, remoteNote).joinToString(" ").ifEmpty { null }
+                    if (ServerFormRules.asksAboutHome(existing, home, homeTarget != null, homeWorks, trust.unconfirmed)) {
+                        doubtful = DoubtfulAddress(server, note, home = true, foundUrl = instance?.url?.takeIf { typedElsewhere })
+                    } else if (ServerFormRules.asksAboutRemote(existing, remote, works = results[HaEndpoint.Kind.REMOTE]?.isSuccess == true)) {
+                        doubtful = DoubtfulAddress(server, note, home = false)
+                    } else {
+                        save(server, note)
+                    }
                 } catch (e: HaException.Unauthorized) {
                     error = resources.getString(R.string.error_unauthorized)
                 } catch (e: HaException.Redirected) {
@@ -268,6 +281,28 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             url = it.url,
             onConfirm = { consent = null; connect(it) },
             onDismiss = { consent = null },
+        )
+    }
+
+    doubtful?.let { asked ->
+        DoubtfulAddressDialog(
+            url = if (asked.home) asked.server.homeUrl else asked.server.remoteUrl,
+            home = asked.home,
+            foundUrl = asked.foundUrl,
+            // Only fills the field: the token goes there when the user connects again.
+            onUseFound = { doubtful = null; homeField.setTextAndPlaceCursorAtEnd(it) },
+            onSaveAnyway = {
+                doubtful = null
+                scope.launch {
+                    busy = true
+                    try {
+                        save(asked.server, asked.note)
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            onDismiss = { doubtful = null },
         )
     }
 
@@ -351,6 +386,48 @@ internal fun HomeConsentDialog(url: String, onConfirm: () -> Unit, onDismiss: ()
         text = { Text(stringResource(R.string.home_consent_text, url)) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.home_consent_ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/**
+ * Settings ready to be saved with an address that didn't answer: the [home] one or the away one.
+ * [foundUrl]: a Home Assistant found on this network instead of the home one.
+ */
+private class DoubtfulAddress(val server: ServerSettings, val note: String?, val home: Boolean, val foundUrl: String? = null)
+
+/**
+ * One address works, the other one ([url]) doesn't: it is mistyped, or can't be reached from here.
+ * Asked before saving, so a wrong address isn't quietly kept.
+ */
+@Composable
+internal fun DoubtfulAddressDialog(
+    url: String,
+    home: Boolean,
+    foundUrl: String?,
+    onUseFound: (String) -> Unit,
+    onSaveAnyway: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { MdiIcon("alert", null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text(stringResource(if (home) R.string.home_doubtful_title else R.string.remote_doubtful_title)) },
+        text = {
+            Text(
+                when {
+                    !home -> stringResource(R.string.remote_doubtful_text, url)
+                    foundUrl != null -> stringResource(R.string.home_doubtful_found, url, foundUrl)
+                    else -> stringResource(R.string.home_doubtful_text, url)
+                },
+            )
+        },
+        confirmButton = {
+            if (foundUrl != null) {
+                TextButton(onClick = { onUseFound(foundUrl) }) { Text(stringResource(R.string.home_doubtful_use_found)) }
+            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.address_doubtful_fix)) }
+        },
+        dismissButton = { TextButton(onClick = onSaveAnyway) { Text(stringResource(R.string.address_doubtful_save)) } },
     )
 }
 
