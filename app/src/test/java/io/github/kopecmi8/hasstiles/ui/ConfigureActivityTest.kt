@@ -24,8 +24,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -220,6 +222,38 @@ class ConfigureActivityTest {
         assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
         clickSave()
         await { stored().items.lastOrNull()?.name == "New 2" }
+    }
+
+    @Test
+    fun `an entity made a tile in the list is saved as one with its dialog, so its tap stays as set there`() {
+        val chip = LAMP.copy(style = ItemStyle.CHIP, tap = TapMode.CONTROLS)
+        saveElsewhere(WidgetConfig(items = listOf(KITCHEN, chip)))
+        launch(fromLauncher())
+        listShown()
+        val tile = chip.copy(style = ItemStyle.TILE)
+        compose.runOnIdle { draft().items[1] = tile }
+
+        // Opening the controls is a tile's default, saved as none; a chip's would be the quick action.
+        val renamed = tile.copy(name = "Lamp 2").withTap(TapMode.CONTROLS, hasQuickAction = true)
+        saveItem(tile, renamed)
+
+        await { stored().items.last().name == "Lamp 2" }
+        assertEquals(renamed, stored().items.last())
+        assertEquals(TapMode.CONTROLS, stored().items.last().tapMode)
+    }
+
+    @Test
+    fun `an entity's Save goes through when the screen is closed right after it`() {
+        launch(fromLauncher())
+        listShown()
+
+        compose.runOnUiThread {
+            activity().saveItemToList(LAMP, LAMP.copy(name = "Lamp 2"))
+            controller!!.pause().stop().destroy()
+            controller = null
+        }
+
+        await { stored().items.last().name == "Lamp 2" }
     }
 
     // --- Leaving with unsaved edits ---

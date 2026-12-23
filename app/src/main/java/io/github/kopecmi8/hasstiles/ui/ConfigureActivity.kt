@@ -95,7 +95,9 @@ import io.github.kopecmi8.hasstiles.ha.TokenRules
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
 import io.github.kopecmi8.hasstiles.widget.presentItem
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -159,16 +161,17 @@ class ConfigureActivity : ComponentActivity() {
 
     /** Saves just the edits to a group opened from the widget's list, and goes back to the list. */
     private fun saveGroupToList() {
-        lifecycleScope.launch {
-            if (model.saveGroupToList()) saved()
-        }
+        saveThrough { if (model.saveGroupToList()) saved() }
     }
 
     /** Saves just the edits from an entity's dialog, if the entity is on the widget already. */
     internal fun saveItemToList(before: WidgetItem, after: WidgetItem) {
-        lifecycleScope.launch {
-            if (model.saveItemToList(before, after)) saved()
-        }
+        saveThrough { if (model.saveItemToList(before, after)) saved() }
+    }
+
+    /** Runs [save] to its end, also when the user leaves or rotates the screen, which stays open, meanwhile. */
+    private fun saveThrough(save: suspend () -> Unit) {
+        lifecycleScope.launch { withContext(NonCancellable) { save() } }
     }
 
     private suspend fun saved() {

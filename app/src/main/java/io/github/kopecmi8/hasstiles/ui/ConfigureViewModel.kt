@@ -100,14 +100,17 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
     /**
      * Takes the edits from the dialog of the item [before] (as the dialog got it) to [after] into the
      * list and, when the item is on the widget already, saves just them at once. As with
-     * [saveGroupToList], the rest of the list's edits stay unsaved. Returns whether it was saved.
+     * [saveGroupToList], the rest of the list's edits stay unsaved, but for the item's own style: the
+     * dialog set what tapping it does for that style (its default is saved as none), so they go
+     * together. Returns whether it was saved.
      */
     internal suspend fun saveItemToList(before: WidgetItem, after: WidgetItem): Boolean {
         val open = editor ?: return false
-        val onWidget = open.isSaved(before.entityId)
+        val saved = open.base.items.firstOrNull { it.entityId == before.entityId }
         open.editItem(before, after)
-        if (onWidget) WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, before, after)
-        return onWidget
+        if (saved == null) return false
+        WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, before.copy(style = saved.style), after)
+        return true
     }
 
     private companion object {
