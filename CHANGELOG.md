@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Live updates are back sooner after Home Assistant restarts.** The app could take up to a minute to notice that Home Assistant had ended the connection, and until then said it was connected while the widgets kept old states. Now it reconnects within seconds.
+
 ## v0.6.0
 
 - **Show only when.** A tile, chip, group or an entity in a group's panel can show only while conditions hold, and the rest of the widget takes its room. A condition looks at an entity's state or attribute (someone is home, the alarm is not disarmed, the sun is down), or at whether the app reaches Home Assistant at its home or away address. For a time of day or "any of", show by a helper made in Home Assistant. An eye marks such items in the widget's settings. See the [guide with examples](https://github.com/kopecmi8/hass-tiles/blob/main/docs/conditions.md).

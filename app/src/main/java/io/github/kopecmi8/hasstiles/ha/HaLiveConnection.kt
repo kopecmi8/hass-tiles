@@ -158,6 +158,14 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
                 }
             }
 
+            // Home Assistant ends the connection, as when it restarts. OkHttp reads nothing after this, and
+            // reports onClosed only once this side has closed too: until a ping failed, up to a minute
+            // later, the widgets would keep old states and the app would say it's connected.
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(1000, null)
+                finish()
+            }
+
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = finish()
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Log.i(TAG, "WebSocket failure: ${t.message}")
