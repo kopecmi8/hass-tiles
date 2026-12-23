@@ -82,6 +82,7 @@ import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
+import io.github.kopecmi8.hasstiles.ha.ConnectionPlace
 import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.ha.HaException
 import io.github.kopecmi8.hasstiles.ha.HaFailure
@@ -317,6 +318,8 @@ private fun EntityEditor(
     // Saved, so an item's dialog stays open when the screen is rotated.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val states by StateRepository.states.collectAsState()
+    // Home or away as the widget has it, for the conditions that ask.
+    val home by ConnectionPlace.home.collectAsState()
     // Not by the list loaded here alone: while Home Assistant starts, it lacks entities that come later.
     val missing by StateRepository.missing.collectAsState()
     val isMissing: (String) -> Boolean = { it in missing }
@@ -472,14 +475,14 @@ private fun EntityEditor(
                             },
                             headlineContent = { Text(p.name, maxLines = 2) },
                             supportingContent = run {
-                                // An eye when it shows only sometimes; its dialog says when.
-                                val conditional = item.visibility.isNotEmpty()
+                                // An eye when it shows only sometimes, crossed out while hidden; its dialog says when.
+                                val visibility = item.visibility.mark(states, home, isMissing)
                                 // An alert when something else it uses is missing: a member, what a tap runs.
                                 val usesMissing = item.copy(visibility = emptyList()).entityIds.any { it != item.entityId && isMissing(it) }
-                                if (p.stateText.isEmpty() && !conditional && !usesMissing) null
+                                if (p.stateText.isEmpty() && visibility == null && !usesMissing) null
                                 else ({
                                     StateAndVisibility(
-                                        p.stateText, conditional, item.visibility.usesAny(isMissing), isMissing(item.entityId), usesMissing,
+                                        p.stateText, visibility, isMissing(item.entityId), usesMissing,
                                     )
                                 })
                             },

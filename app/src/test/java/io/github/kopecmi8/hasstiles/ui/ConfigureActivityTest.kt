@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -19,12 +20,15 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ConnectionCondition
+import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.ServerSettings
@@ -36,6 +40,8 @@ import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
+import io.github.kopecmi8.hasstiles.ha.ConnectionPlace
+import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -161,15 +167,63 @@ class ConfigureActivityTest {
         }
         launch(fromLauncher())
         listShown()
-        compose.onNodeWithContentDescription(string(R.string.visibility_conditional), useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription(string(R.string.visibility_shown_now), useUnmergedTree = true).assertExists()
         StateRepository.remove("person.x")
         try {
-            await { compose.onAllNodes(hasContentDescription(string(R.string.visibility_missing)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            await { compose.onAllNodes(hasContentDescription(string(R.string.visibility_missing_shown)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithContentDescription(string(R.string.uses_missing), useUnmergedTree = true).assertDoesNotExist()
         } finally {
             StateRepository.loadedAll(emptySet(), setOf("sun.sun"))
         }
     }
+
+    // --- Conditions, as they hold now ---
+
+    @Test
+    fun `the eye of an item and of a group follows whether it shows now`() {
+        val someoneHome = listOf(StateCondition("person.x", state = listOf("home")))
+        runBlocking {
+            WidgetConfigStore.save(app, W1, WidgetConfig(items = listOf(KITCHEN.copy(visibility = someoneHome), LAMP.copy(visibility = someoneHome))))
+        }
+        try {
+            StateRepository.upsert(EntityState("person.x", "not_home"))
+            launch(fromLauncher())
+            listShown()
+            await { eyes(R.string.visibility_hidden_now) == 2 }
+            assertEquals(0, eyes(R.string.visibility_shown_now))
+
+            StateRepository.upsert(EntityState("person.x", "home"))
+
+            await { eyes(R.string.visibility_shown_now) == 2 }
+            assertEquals(0, eyes(R.string.visibility_hidden_now))
+        } finally {
+            StateRepository.change("person.x") { null }
+        }
+    }
+
+    @Test
+    fun `the eye of a group's member follows whether the app is at home`() {
+        val member = KITCHEN.members.first()
+        val group = KITCHEN.copy(memberSettings = mapOf(member to MemberSettings(visibility = listOf(ConnectionCondition(home = true)))))
+        runBlocking { WidgetConfigStore.save(app, W1, WidgetConfig(items = listOf(group, LAMP))) }
+        try {
+            ConnectionPlace.record(HaEndpoint.Kind.REMOTE)
+            launch(pencil(group))
+            groupEditorShown("Kitchen")
+            // The members are below the fold.
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription(string(R.string.remove)))
+            await { eyes(R.string.visibility_hidden_now) == 1 }
+
+            ConnectionPlace.record(HaEndpoint.Kind.HOME)
+
+            await { eyes(R.string.visibility_shown_now) == 1 }
+        } finally {
+            ConnectionPlace.record(null)
+        }
+    }
+
+    private fun eyes(description: Int): Int =
+        compose.onAllNodes(hasContentDescription(string(description)), useUnmergedTree = true).fetchSemanticsNodes().size
 
     // --- Following what is saved elsewhere ---
 
