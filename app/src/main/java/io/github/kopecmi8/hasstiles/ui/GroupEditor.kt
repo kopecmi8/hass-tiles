@@ -85,7 +85,7 @@ internal fun GroupEditor(
     onCancel: () -> Unit,
     onSave: () -> Unit,
     savesNow: Boolean,
-    /** Saves a member at once, once its dialog's edits are in [draft]; null when it is saved with the group. */
+    /** Saves a member the group had at once, once its dialog's edits are in [draft]; null when the group itself is new. */
     onSaveMember: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -410,7 +410,7 @@ internal fun GroupEditor(
             actions = ActionChoices(listOf(searchable, registry, members.toList(), draft.areaId)) { q ->
                 actionCandidates(searchable, groupArea(members, registry, draft.areaId), registry, q)
             },
-            savesNow = onSaveMember != null,
+            savesNow = onSaveMember != null && draft.hadMember(entityId),
             onSave = { edited, groupSwitch ->
                 // Stored only when it differs from the default, so the default can still change.
                 val s = MemberSettings(

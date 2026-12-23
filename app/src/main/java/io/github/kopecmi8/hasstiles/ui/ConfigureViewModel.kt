@@ -36,13 +36,6 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
     internal var editor by mutableStateOf<EditorDraft?>(null)
         private set
 
-    /**
-     * Whether the widget was saved before, if only empty, so any Save in the editor saves at once. One
-     * being added has nothing saved: it is saved as a whole, by the list's Save, which is what adds it.
-     */
-    internal var placed by mutableStateOf(false)
-        private set
-
     init {
         val restored = handle.get<Bundle>(KEY_DRAFT)?.getString(KEY_DRAFT)
             ?.let { runCatching { HaJson.decodeFromString<EditorDraft.Snapshot>(it) }.getOrNull() }
@@ -52,7 +45,6 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) viewModelScope.launch {
             MdiIcons.ensureLoaded(app)
             WidgetConfigStore.flow(app, appWidgetId).collect { saved ->
-                placed = WidgetConfigStore.isSaved(app, appWidgetId)
                 val open = editor
                 when {
                     open != null -> open.rebase(saved)
@@ -92,45 +84,40 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
     }
 
     /**
-     * Saves the group open now, as [saveGroup], and goes back to the widget's list with it; a group new
-     * to the widget is added to it. The rest of the list's edits stay unsaved. While the widget is being
-     * added, the group just joins the list. Returns whether the group was saved.
+     * Saves the group open now, as [saveGroup], and goes back to the widget's list with it. The rest of
+     * the list's edits stay unsaved, and so does a group new to the list: the list's Save adds it.
+     * Returns whether the group was saved.
      */
     internal suspend fun saveGroupToList(): Boolean {
         val open = editor ?: return false
-        val group = open.group ?: return false
-        val id = group.edited().entityId
-        if (open.isSaved(id)) {
-            saveGroup()
-            open.closeGroup(keep = true)
-            return true
-        }
+        val onWidget = open.group?.base?.let { open.isSaved(it.entityId) } == true
+        if (onWidget) saveGroup()
         open.closeGroup(keep = true)
-        return addToWidget(open, id)
+        return onWidget
     }
 
     /**
      * Takes the edits from the dialog of the item [before] (as the dialog got it) to [after] into the
-     * list and saves just that item at once; one new to the widget is added to it. The rest of the
-     * list's edits stay unsaved, as with [saveGroupToList]. The item is saved as the list has it, so
-     * its chip switch goes too (what a tap does by default depends on it), and one taken off the list
-     * and added again doesn't keep its old settings. While the widget is being added, nothing is
-     * saved. Returns whether it was saved.
+     * list and, if the item is on the widget, saves just that item at once. The rest of the list's
+     * edits stay unsaved, and so does an item new to the list, as with [saveGroupToList]. The item is
+     * saved as the list has it, so its chip switch goes too (what a tap does by default depends on
+     * it), and one taken off the list and added again doesn't keep its old settings. Returns whether
+     * it was saved.
      */
     internal suspend fun saveItemToList(before: WidgetItem, after: WidgetItem): Boolean {
         val open = editor ?: return false
         val id = before.entityId
         open.editItem(before, after)
-        val saved = open.base.items.firstOrNull { it.entityId == id } ?: return addToWidget(open, id)
+        val saved = open.base.items.firstOrNull { it.entityId == id } ?: return false
         val edited = open.items.firstOrNull { it.entityId == id } ?: return false
         WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, saved, edited)
         return true
     }
 
     /**
-     * Saves just the member [entityId] of the group open now, with its settings as the group's editor
-     * has them; one new to the group is added to it. The rest of the group's edits stay unsaved.
-     * Returns whether it was saved: a group not on the widget yet is saved as a whole.
+     * Saves just the settings of the member [entityId] of the group open now, as the group's editor has
+     * them. The rest of the group's edits stay unsaved, and so does a member just added: the group's
+     * Save adds it. Returns whether it was saved.
      */
     internal suspend fun saveMember(entityId: String): Boolean {
         val open = editor ?: return false
@@ -138,15 +125,6 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
         val base = group.base?.takeIf { open.isSaved(it.entityId) } ?: return false
         val edited = group.savedWith(entityId) ?: return false
         WidgetConfigStore.saveItemEdits(getApplication(), appWidgetId, base, edited)
-        return true
-    }
-
-    /** Adds just the list's item [id] to the widget as saved, unless the widget itself is being added. */
-    private suspend fun addToWidget(open: EditorDraft, id: String): Boolean {
-        if (!placed) return false
-        val base = open.base
-        val edited = open.savedWith(id) ?: return false
-        WidgetConfigStore.saveEdits(getApplication(), appWidgetId, base, edited)
         return true
     }
 

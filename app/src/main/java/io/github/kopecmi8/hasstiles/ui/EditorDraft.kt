@@ -46,16 +46,11 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     /** Whether saving would change anything, or a group's editor is open. */
     val hasEdits: Boolean get() = edited() != base || group?.hasEdits == true
 
-    /** Whether the item [id] is on the widget as saved. */
+    /**
+     * Whether the item [id] is on the widget as saved, so its own Save saves it at once. One just added
+     * to the list, as all are when a widget is being added, is only added by the list's Save.
+     */
     fun isSaved(id: String): Boolean = base.items.any { it.entityId == id }
-
-    /** The widget as saved, with the list's item [id], new to it, where the list has it; null if the list has none. */
-    fun savedWith(id: String): WidgetConfig? {
-        val item = items.firstOrNull { it.entityId == id } ?: return null
-        val byId = (base.items + item).associateBy { it.entityId }
-        val order = base.items.map { it.entityId }.withAdded(id, items.map { it.entityId })
-        return base.copy(items = order.map(byId::getValue))
-    }
 
     /** Opens the editor of the group [id], or of a new group when null. */
     fun openGroup(id: String?) {
@@ -172,10 +167,12 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         return group.withTap(tap, hasQuickAction(group))
     }
 
-    /** The group as it was taken, with just the member [entityId] and its settings as they are here; null for a new group, or no such member. */
-    fun savedWith(entityId: String): WidgetItem? = base?.takeIf { entityId in members }?.let { was ->
-        val ids = if (entityId in was.members) was.members else was.members.withAdded(entityId, members)
-        was.withMembers(ids, was.memberSettings + (entityId to (settings[entityId] ?: MemberSettings())))
+    /** Whether [entityId] is a member of the group as it was taken; one just added isn't. */
+    fun hadMember(entityId: String): Boolean = base?.let { entityId in it.members } == true
+
+    /** The group as it was taken, with just its member [entityId]'s settings as they are here; null if it had no such member. */
+    fun savedWith(entityId: String): WidgetItem? = base?.takeIf { hadMember(entityId) && entityId in members }?.let { was ->
+        was.withMembers(was.members, was.memberSettings + (entityId to (settings[entityId] ?: MemberSettings())))
     }
 
     val hasEdits: Boolean get() = base?.let { edited() != it.withAreaIconSaved() } ?: true
@@ -222,10 +219,4 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         if (rebased.areaId != edited.areaId) areaId = rebased.areaId
         if (rebased.areaIcon != edited.areaIcon) areaIcon = rebased.areaIcon
     }
-}
-
-/** This list with [id] added after the one that comes before it in [order], or first. */
-private fun List<String>.withAdded(id: String, order: List<String>): List<String> {
-    val at = order.takeWhile { it != id }.lastOrNull { it in this }?.let { indexOf(it) + 1 } ?: 0
-    return take(at) + id + drop(at)
 }

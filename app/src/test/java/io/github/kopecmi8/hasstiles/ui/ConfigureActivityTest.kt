@@ -210,19 +210,19 @@ class ConfigureActivityTest {
     }
 
     @Test
-    fun `an entity new to the widget is added by its Save, and the list's other edits stay unsaved`() {
+    fun `an entity just added isn't saved from its dialog, but by the list's Save`() {
         launch(fromLauncher())
         listShown()
         val new = WidgetItem("light.new", name = "New")
-        val other = WidgetItem("light.other", name = "Other")
-        compose.runOnIdle { draft().items.addAll(1, listOf(other, new)) }
+        compose.runOnIdle { draft().items.add(new) }
+        assertFalse(draft().isSaved(new.entityId))
 
         saveItem(new, new.copy(name = "New 2"))
 
-        await { stored().items.size == 3 }
-        assertEquals(WidgetConfig(items = listOf(KITCHEN, new.copy(name = "New 2"), LAMP)), stored())
-        await { draft().base == stored() }
-        assertEquals(listOf(KITCHEN, other, new.copy(name = "New 2"), LAMP), draft().items.toList())
+        await { exists(hasText("New 2")) }
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+        clickSave()
+        await { stored() == WidgetConfig(items = listOf(KITCHEN, LAMP, new.copy(name = "New 2"))) }
     }
 
     @Test
@@ -238,18 +238,6 @@ class ConfigureActivityTest {
         await { stored().items.last().icon == "mdi:fridge" }
         assertEquals(again.copy(icon = "mdi:fridge"), stored().items.last())
         await { !draft().hasEdits }
-    }
-
-    @Test
-    fun `an entity's Save saves at once on a placed widget saved empty`() {
-        saveElsewhere(WidgetConfig())
-        launch(fromLauncher())
-        listShown()
-        compose.runOnIdle { draft().items.add(LAMP) }
-
-        saveItem(LAMP, LAMP.copy(name = "Lamp 2"))
-
-        await { stored() == WidgetConfig(items = listOf(LAMP.copy(name = "Lamp 2"))) }
     }
 
     @Test
@@ -285,10 +273,9 @@ class ConfigureActivityTest {
     }
 
     @Test
-    fun `a new group is added by its Save, and the list's other edits stay unsaved`() {
+    fun `a new group is Done in its editor, and added by the list's Save`() {
         launch(fromLauncher())
         listShown()
-        titleField().performTextReplacement("Not saved")
         compose.runOnIdle {
             draft().openGroup(null)
             draft().group!!.name = "Hall"
@@ -296,13 +283,12 @@ class ConfigureActivityTest {
         }
         groupEditorShown("Hall")
 
-        clickSave()
+        compose.onNodeWithText(string(R.string.done)).performClick()
 
-        await { stored().items.size == 3 }
-        assertEquals("Hall", stored().items.last().name)
-        assertEquals(null, stored().title)
         listShown()
-        titleField().assert(hasText("Not saved"))
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
+        clickSave()
+        await { stored().items.lastOrNull()?.name == "Hall" }
     }
 
     @Test
@@ -312,18 +298,36 @@ class ConfigureActivityTest {
         nameField("Kitchen").performTextReplacement("Not saved")
         compose.runOnIdle {
             val group = draft().group!!
-            group.members.addAll(listOf("light.other", "light.new"))
+            group.members.add("light.new")
+            group.editMember("light.kitchen", MemberSettings(), MemberSettings(name = "Ceiling"))
+            activity().saveMember("light.kitchen")
+        }
+
+        val named = KITCHEN.copy(memberSettings = mapOf("light.kitchen" to MemberSettings(name = "Ceiling")))
+        await { stored() == WidgetConfig(items = listOf(named, LAMP)) }
+        await { draft().group!!.base == named }
+        assertEquals(listOf("light.kitchen", "light.new"), draft().group!!.members.toList())
+        groupEditorShown("Not saved")
+        assertFalse(activity().isFinishing)
+    }
+
+    @Test
+    fun `a member just added isn't saved from its dialog, but by the group's Save`() {
+        launch(pencil(KITCHEN))
+        groupEditorShown("Kitchen")
+        compose.runOnIdle {
+            val group = draft().group!!
+            group.members.add("light.new")
             group.editMember("light.new", MemberSettings(), MemberSettings(name = "New"))
             activity().saveMember("light.new")
         }
+        compose.waitForIdle()
+        assertEquals(WidgetConfig(items = listOf(KITCHEN, LAMP)), stored())
 
-        await { stored().items.first().members.size == 2 }
+        clickSave()
+
         val withNew = KITCHEN.copy(members = listOf("light.kitchen", "light.new"), memberSettings = mapOf("light.new" to MemberSettings(name = "New")))
-        assertEquals(WidgetConfig(items = listOf(withNew, LAMP)), stored())
-        await { draft().group!!.base == withNew }
-        assertEquals(listOf("light.kitchen", "light.other", "light.new"), draft().group!!.members.toList())
-        groupEditorShown("Not saved")
-        assertFalse(activity().isFinishing)
+        await { stored() == WidgetConfig(items = listOf(withNew, LAMP)) }
     }
 
     @Test

@@ -129,7 +129,7 @@ class ConfigureActivity : ComponentActivity() {
                 val server by serverFlow.collectAsState(initial = null)
                 model.editor?.let { editor ->
                     ConfigureScreen(
-                        server, editor, model.placed,
+                        server, editor,
                         onSave = ::save, onSaveGroup = ::saveGroup, onSaveGroupToList = ::saveGroupToList, onCancelGroup = ::backToGroup,
                         onSaveItem = ::saveItemToList, onSaveMember = ::saveMember, onDiscard = ::finish,
                         onAreasLoaded = model::updateAreas,
@@ -164,12 +164,12 @@ class ConfigureActivity : ComponentActivity() {
         saveThrough { if (model.saveGroupToList()) saved() }
     }
 
-    /** Saves just the edits from an entity's dialog, unless the widget is being added. */
+    /** Saves just the edits from an entity's dialog, if the entity is on the widget already. */
     internal fun saveItemToList(before: WidgetItem, after: WidgetItem) {
         saveThrough { if (model.saveItemToList(before, after)) saved() }
     }
 
-    /** Saves just the edits to a member of the group open now, if the group is on the widget. */
+    /** Saves just the edits to a member of the group open now, if it is in the group on the widget already. */
     internal fun saveMember(entityId: String) {
         saveThrough { if (model.saveMember(entityId)) saved() }
     }
@@ -215,7 +215,6 @@ class ConfigureActivity : ComponentActivity() {
 private fun ConfigureScreen(
     server: ServerSettings?,
     editor: EditorDraft,
-    placed: Boolean,
     onSave: () -> Unit,
     onSaveGroup: () -> Unit,
     onSaveGroupToList: () -> Unit,
@@ -257,7 +256,7 @@ private fun ConfigureScreen(
                     modifier = Modifier.padding(16.dp),
                 )
                 else -> EntityEditor(
-                    server, editor, placed, onSave, onSaveGroup, onSaveGroupToList, onCancelGroup, onSaveItem, onSaveMember, onAreasLoaded,
+                    server, editor, onSave, onSaveGroup, onSaveGroupToList, onCancelGroup, onSaveItem, onSaveMember, onAreasLoaded,
                     onChangeServer = { editingServer = true },
                 )
             }
@@ -270,7 +269,6 @@ private fun ConfigureScreen(
 private fun EntityEditor(
     server: ServerSettings,
     editor: EditorDraft,
-    placed: Boolean,
     onSave: () -> Unit,
     onSaveGroup: () -> Unit,
     onSaveGroupToList: () -> Unit,
@@ -345,12 +343,12 @@ private fun EntityEditor(
 
     editor.group?.let { group ->
         // A group's Save saves just that group, at once: opened from its sheet, it goes back to the
-        // sheet; from the list, back to the list. While the widget is being added, the group joins
-        // the list, saved with it.
+        // sheet; from the list, back to the list. A new group joins the list,
+        // which adds it to the widget when saved.
         key(group) {
             GroupEditor(
                 draft = group,
-                savesNow = editor.groupAlone || placed,
+                savesNow = editor.groupAlone || group.base?.let { editor.isSaved(it.entityId) } == true,
                 // A new group's members are saved with it.
                 onSaveMember = onSaveMember.takeIf { group.base?.let { editor.isSaved(it.entityId) } == true },
                 all = all,
@@ -553,7 +551,7 @@ private fun EntityEditor(
                 actions = ActionChoices(listOf(searchable, registry)) { q ->
                     actionCandidates(searchable, registry.entities[item.entityId]?.areaId, registry, q)
                 },
-                savesNow = placed,
+                savesNow = editor.isSaved(item.entityId),
                 onSave = { edited, _ -> onSaveItem(opened, edited); editing = null },
             )
         }
