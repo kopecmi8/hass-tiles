@@ -8,6 +8,8 @@ import android.util.Log
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -27,6 +29,8 @@ object HaDiscovery {
         val url: String,
         val internalUrl: String?,
         val externalUrl: String?,
+        /** Every address it announced, as [HttpUrl.host] writes them; [url] uses one of them. */
+        val hosts: Set<String> = emptySet(),
     )
 
     private const val TAG = "HaDiscovery"
@@ -94,19 +98,27 @@ object HaDiscovery {
         fun txt(key: String) = attributes[key]?.toString(Charsets.UTF_8)?.takeIf { it.isNotBlank() }
         val uuid = txt("uuid") ?: return null
         val address = address() ?: return null
-        val host = if (address is Inet6Address) "[${address.hostAddress?.substringBefore('%')}]" else address.hostAddress
         return Instance(
             uuid = uuid,
             name = txt("location_name") ?: serviceName,
-            url = "http://$host:$port",
+            url = hostUrl(address, port),
             internalUrl = txt("internal_url"),
             externalUrl = txt("external_url"),
+            hosts = addresses().mapNotNull { hostUrl(it, port).toHttpUrlOrNull()?.host }.toSet(),
         )
     }
 
+    private fun hostUrl(address: InetAddress, port: Int): String {
+        val host = if (address is Inet6Address) "[${address.hostAddress?.substringBefore('%')}]" else address.hostAddress
+        return "http://$host:$port"
+    }
+
     @Suppress("DEPRECATION")
+    private fun NsdServiceInfo.addresses(): List<InetAddress> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) hostAddresses else listOfNotNull(host)
+
     private fun NsdServiceInfo.address(): InetAddress? {
-        val all = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) hostAddresses else listOfNotNull(host)
+        val all = addresses()
         return all.firstOrNull { it is Inet4Address } ?: all.firstOrNull { it is Inet6Address && !it.isLinkLocalAddress }
     }
 }

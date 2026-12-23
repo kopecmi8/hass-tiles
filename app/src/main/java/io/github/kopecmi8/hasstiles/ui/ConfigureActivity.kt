@@ -228,6 +228,8 @@ private fun ConfigureScreen(
     var editingServer by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    // A warning about the home address, which a snackbar would let slip by.
+    var serverWarning by rememberSaveable { mutableStateOf<String?>(null) }
     // Saved, so the question stays when the screen is rotated.
     var leaving by rememberSaveable { mutableStateOf(false) }
     // Leaving the list with edits not saved asks first; a group's editor has its own way back.
@@ -238,6 +240,14 @@ private fun ConfigureScreen(
         LeaveDialog(
             onDiscard = { leaving = false; onDiscard() },
             onStay = { leaving = false },
+        )
+    }
+    serverWarning?.let { warning ->
+        AlertDialog(
+            onDismissRequest = { serverWarning = null },
+            icon = { MdiIcon("alert", null, tint = MaterialTheme.colorScheme.error) },
+            text = { Text(warning) },
+            confirmButton = { TextButton(onClick = { serverWarning = null }) { Text(stringResource(android.R.string.ok)) } },
         )
     }
     val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
@@ -261,10 +271,14 @@ private fun ConfigureScreen(
                 server == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 !server.isConfigured || editingServer -> ServerForm(
                     existing = server,
-                    onSaved = { _, note ->
+                    onSaved = { saved, note ->
                         editingServer = false
                         // Notes like "home address not verified" matter here too, not only in the app.
-                        note?.let { scope.launch { snackbar.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) } }
+                        if (saved.homeUnconfirmed || saved.homeIsUnverifiedHttp) {
+                            serverWarning = note
+                        } else {
+                            note?.let { scope.launch { snackbar.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) } }
+                        }
                     },
                     modifier = Modifier.padding(16.dp),
                 )

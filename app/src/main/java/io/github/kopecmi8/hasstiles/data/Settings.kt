@@ -29,6 +29,14 @@ data class ServerSettings(
     val token: String,
     val homeUuid: String = "",
     /**
+     * [homeUrl] is plain http and didn't work when it was saved, so nothing says that Home Assistant
+     * is there. On a stranger's Wi-Fi another device may have that address, so the token doesn't
+     * go to it until the settings are saved where it works.
+     */
+    val homeUnconfirmed: Boolean = false,
+    /** False for settings of a version that didn't note whether [homeUrl] worked ([homeUnconfirmed]). */
+    val homeChecked: Boolean = true,
+    /**
      * Home Assistant rejected [token] (deleted, revoked): nothing is sent with it until the user
      * saves a new one or asks to try again. See [io.github.kopecmi8.hasstiles.ha.TokenRules].
      */
@@ -44,7 +52,7 @@ data class ServerSettings(
      * mDNS: the token goes there unencrypted on whatever network the phone is on.
      */
     val homeIsUnverifiedHttp: Boolean
-        get() = homeUrl.startsWith("http://", ignoreCase = true) && homeUuid.isBlank()
+        get() = homeUrl.startsWith("http://", ignoreCase = true) && homeUuid.isBlank() && !homeUnconfirmed
 
     companion object {
         /** Where a standard Home Assistant install answers on the home network (mDNS). */
@@ -61,6 +69,7 @@ object Settings {
     internal val KEY_URL = stringPreferencesKey("base_url")
     internal val KEY_REMOTE_URL = stringPreferencesKey("remote_url")
     internal val KEY_HOME_UUID = stringPreferencesKey("home_uuid")
+    internal val KEY_HOME_UNCONFIRMED = booleanPreferencesKey("home_unconfirmed")
     internal val KEY_TOKEN = stringPreferencesKey("token_encrypted")
     internal val KEY_LIVE = booleanPreferencesKey("live_updates")
 
@@ -75,6 +84,8 @@ object Settings {
                     remoteUrl = prefs[KEY_REMOTE_URL].orEmpty(),
                     token = prefs[KEY_TOKEN]?.let(TokenCipher::decrypt).orEmpty(),
                     homeUuid = prefs[KEY_HOME_UUID].orEmpty(),
+                    homeUnconfirmed = prefs[KEY_HOME_UNCONFIRMED] ?: false,
+                    homeChecked = prefs[KEY_HOME_UNCONFIRMED] != null,
                     tokenRejected = TokenRules.isRejected(prefs[KEY_TOKEN], prefs[KEY_TOKEN_REJECTED]),
                 )
             }
@@ -89,6 +100,7 @@ object Settings {
             it[KEY_URL] = server.homeUrl
             it[KEY_REMOTE_URL] = server.remoteUrl
             it[KEY_HOME_UUID] = server.homeUuid
+            it[KEY_HOME_UNCONFIRMED] = server.homeUnconfirmed
             it[KEY_TOKEN] = encrypted
             // Saving checked the token with Home Assistant first.
             it.remove(KEY_TOKEN_REJECTED)
