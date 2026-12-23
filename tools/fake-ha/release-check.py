@@ -127,6 +127,14 @@ def tap_text(text, **kwargs):
     tap(wait_for(f"'{text}' on the screen", lambda: find(text, **kwargs)))
 
 
+def scroll_to(text, **kwargs):
+    for _ in range(4):
+        if find(text, **kwargs):
+            return
+        shell("input swipe 500 1500 500 700 300")
+        time.sleep(1)
+
+
 def widget_shows(*texts):
     shown = {node.text for node in screen() if node.package == PKG}
     return all(text in shown for text in texts)
@@ -218,12 +226,7 @@ def install(apk, *options):
 def add_widget():
     shell(f"am start -W -n {PKG}/{UI}.MainActivity")
     wait_for("the app's settings", lambda: find("Hass Tiles"))
-    for _ in range(4):
-        button = find("Add to home screen")
-        if button:
-            break
-        shell("input swipe 500 1500 500 700 300")
-        time.sleep(1)
+    scroll_to("Add to home screen")
     tap_text("Add to home screen")
     # The launcher asks with a button of the same name; the app's own is still behind it.
     launcher = wait_for("the launcher's question", lambda: next(
@@ -287,7 +290,7 @@ def check(old, new, fake):
     count = len(fake.calls())
     tap(wait_for("the light's icon", light_icon))
     wait_for("a service call", lambda: len(fake.calls()) > count, 15)
-    wait_for("the widget showing On", lambda: widget_shows("On"), 15)
+    wait_for("the widget showing On", lambda: any(n.package == PKG and re.match(r"On\b", n.text) for n in screen()), 15)
     time.sleep(5)  # A second call would come late: after a timeout, or from another tap handler.
     calls = fake.calls()[count:]
     if len(calls) != 1 or calls[0]["domain"] != "light" or calls[0]["entity_ids"] != [LIGHT]:
@@ -303,6 +306,7 @@ def check(old, new, fake):
     shell(f"am start -W -n {PKG}/{UI}.MainActivity")
     wait_for("the connected status", lambda: find("connected", exact=False), 20)
     widget = f"{LIGHT_NAME}, {SENSOR_NAME}"
+    scroll_to(widget, exact=False)
     tap_text(widget, exact=False)
     wait_for("the widget's settings", lambda: find(f"{LIGHT} · ", exact=False), 20)
     ok("the widget's settings open and list the entities")
