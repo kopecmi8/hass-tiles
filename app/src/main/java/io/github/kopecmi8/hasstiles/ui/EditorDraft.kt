@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.GroupTile
@@ -174,6 +175,41 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
             )
             .withMembers(members.toList(), settings)
         return group.withTap(tap, hasQuickAction(group))
+    }
+
+    fun addMember(entityId: String) = keepingIconConfirm { members.add(entityId) }
+
+    fun removeMember(entityId: String) = keepingIconConfirm { members.remove(entityId) }
+
+    /**
+     * Makes [ids] the group's members instead of those it has, with default settings but for [chips].
+     * A main entity that isn't among them goes too: it was the previous members'.
+     */
+    fun replaceMembers(ids: List<String>, chips: Set<String>) = keepingIconConfirm {
+        members.clear()
+        members.addAll(ids)
+        settings.clear()
+        chips.forEach { setChip(it, true) }
+        if (tile.main !in ids) tile = tile.withMain(null)
+    }
+
+    /**
+     * Runs [edit], which changes the members, so that the entity the tile's icon runs asks first as
+     * before: that is a member's own setting, and the tile's for an entity that isn't one.
+     */
+    private fun keepingIconConfirm(edit: () -> Unit) {
+        fun setting(id: String) = settings[id] ?: MemberSettings()
+        val id = tile.iconEntity
+        val confirm = if (id != null && id in members) setting(id).confirm else tile.iconConfirm
+        edit()
+        if (id == null || id != tile.iconEntity) return
+        if (id in members) {
+            val edited = setting(id).copy(confirm = confirm)
+            if (edited.isDefault) settings.remove(id) else settings[id] = edited
+            tile = tile.copy(iconConfirm = ConfirmMode.NONE)
+        } else {
+            tile = tile.copy(iconConfirm = confirm)
+        }
     }
 
     /** Makes the member [entityId] a chip at the top of the group's sheet, or a row again. */

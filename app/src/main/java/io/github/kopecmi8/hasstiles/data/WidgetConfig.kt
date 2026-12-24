@@ -291,13 +291,23 @@ data class WidgetItem(
     fun withTap(mode: TapMode, hasQuickAction: Boolean): WidgetItem =
         copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
 
-    /** A member of this group as an item of its own, with its style, name, icon, tap, actions, confirmation and visibility. */
+    /**
+     * Whether this group asks before it triggers [entityId]: a member as it is set itself, the
+     * entity its tile's icon runs without being a member as the icon is ([GroupTile.iconConfirm]).
+     */
+    private fun groupConfirm(entityId: String): ConfirmMode = when {
+        entityId in members -> memberSettings[entityId]?.confirm ?: ConfirmMode.NONE
+        entityId == tile.iconEntity -> tile.iconConfirm
+        else -> ConfirmMode.NONE
+    }
+
+    /** A member of this group, or another entity its sheet opens, as an item of its own, with its style, name, icon, tap, actions, confirmation and visibility. */
     fun member(entityId: String): WidgetItem {
         val settings = memberSettings[entityId]
         return WidgetItem(
             entityId, style = settings?.style ?: ItemStyle.TILE,
             name = settings?.name, icon = settings?.icon, tap = settings?.tap,
-            confirm = settings?.confirm ?: ConfirmMode.NONE,
+            confirm = groupConfirm(entityId),
             tapAction = settings?.tapAction, iconAction = settings?.iconAction,
             visibility = settings?.visibility.orEmpty(),
         )
@@ -332,10 +342,7 @@ data class WidgetItem(
         if (service in NEVER_CONFIRMED) return ConfirmMode.NONE
         return entityIds.filter(::confirmable).maxOfOrNull { id ->
             when {
-                isGroup -> maxOf(
-                    memberSettings[id]?.confirm ?: ConfirmMode.NONE,
-                    if (id == tile.iconEntity) tile.iconConfirm else ConfirmMode.NONE,
-                )
+                isGroup -> groupConfirm(id)
                 else -> maxOf(
                     if (id == entityId) confirm else ConfirmMode.NONE,
                     customActions.filter { it.target == id }.maxOfOrNull { it.confirm } ?: ConfirmMode.NONE,
@@ -475,7 +482,7 @@ data class WidgetItem(
  * ([WidgetItem.withPickedReadingsAsChips]), but groups saved then still have it. With [iconAction]
  * [GroupIconAction.SCENE] the icon runs [scene], a scene or script, and with [GroupIconAction.ENTITY]
  * it does the quick action of any other entity in [scene]; [iconConfirm] is whether what it runs asks
- * first, on top of a member's own setting.
+ * first when it isn't a member; a member asks as it is set itself.
  *
  * [main] is the entity the tile stands for, in the group or not: the tile has its state, color and,
  * without an icon of the group's own, its icon. Null sums the group up instead.
@@ -509,25 +516,32 @@ data class GroupTile(
         }
 
     /**
-     * This tile standing for [entityId], or summing the group up when null. The icon goes with it
-     * unless it was set to something else than switching the group: a tap on a lock's icon that
-     * turned the lights off would surprise.
+     * This tile standing for [entityId], or summing the group up when null. The icon goes with the
+     * first one unless it was set to something else than switching the group: a tap on a lock's icon
+     * that turned the lights off would surprise. With a main entity already there, an icon that
+     * switches the group was set so, and stays.
      */
     fun withMain(entityId: String?): GroupTile = copy(
         main = entityId,
         iconAction = when (iconAction) {
-            GroupIconAction.LIGHTS, GroupIconAction.MAIN -> if (entityId != null) GroupIconAction.MAIN else GroupIconAction.LIGHTS
+            GroupIconAction.LIGHTS -> if (main == null && entityId != null) GroupIconAction.MAIN else GroupIconAction.LIGHTS
+            GroupIconAction.MAIN -> if (entityId != null) GroupIconAction.MAIN else GroupIconAction.LIGHTS
             else -> iconAction
         },
-        iconConfirm = if (iconAction == GroupIconAction.LIGHTS || iconAction == GroupIconAction.MAIN) ConfirmMode.NONE else iconConfirm,
-    )
+    ).keepingConfirmOf(this)
+
+    /** This tile with its icon doing the main entity's quick action. */
+    fun withIconMain(): GroupTile = copy(iconAction = GroupIconAction.MAIN).keepingConfirmOf(this)
 
     /** This tile with its icon running [entityId]. Scenes and scripts are saved as before other entities could be run, for older versions. */
     fun withIconEntity(entityId: String): GroupTile = copy(
         iconAction = if (entityId.substringBefore('.') in setOf("scene", "script")) GroupIconAction.SCENE else GroupIconAction.ENTITY,
         scene = entityId,
-        iconConfirm = ConfirmMode.NONE,
-    )
+    ).keepingConfirmOf(this)
+
+    /** Asking first was set for the entity the icon ran [before]: another one starts without it, the same one picked again keeps it. */
+    private fun keepingConfirmOf(before: GroupTile): GroupTile =
+        if (before.iconEntity == null || before.iconEntity == iconEntity) this else copy(iconConfirm = ConfirmMode.NONE)
 
     val isDefault: Boolean get() = this == GroupTile()
 

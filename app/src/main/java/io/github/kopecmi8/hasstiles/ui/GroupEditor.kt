@@ -167,10 +167,7 @@ internal fun GroupEditor(
             .filter { entityTier(it, registry.entities[it.entityId]) < 2 }
             .sortedWith(compareBy({ entityTier(it, registry.entities[it.entityId]) }, { it.friendlyName.lowercase() }))
         val tileSensors = setOfNotNull(area.temperatureSensor, area.humiditySensor)
-        members.clear()
-        members.addAll(tileSensors + entities.map { it.entityId }.filter { it !in tileSensors })
-        settings.clear()
-        tileSensors.forEach { draft.setChip(it, true) }
+        draft.replaceMembers((tileSensors + entities.map { it.entityId }).distinct(), chips = tileSensors)
         tile = tile.copy(temperature = null, humidity = null)
     }
 
@@ -353,7 +350,7 @@ internal fun GroupEditor(
                                         onClick = { draft.setChip(entityId, !chip) },
                                         label = { Text(stringResource(R.string.configure_chip)) },
                                     )
-                                    IconButton(onClick = { members.remove(entityId) }) { MdiIcon("close", stringResource(R.string.remove)) }
+                                    IconButton(onClick = { draft.removeMember(entityId) }) { MdiIcon("close", stringResource(R.string.remove)) }
                                 }
                             },
                         )
@@ -378,7 +375,7 @@ internal fun GroupEditor(
                     val added = entity.entityId in members
                     ListItem(
                         modifier = Modifier.clickable {
-                            if (added) members.remove(entity.entityId) else members.add(entity.entityId)
+                            if (added) draft.removeMember(entity.entityId) else draft.addMember(entity.entityId)
                             if (searching) {
                                 query = ""
                                 focusManager.clearFocus()

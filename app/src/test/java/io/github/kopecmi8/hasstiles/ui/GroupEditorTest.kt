@@ -6,12 +6,15 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.StateRepository
@@ -113,6 +116,51 @@ class GroupEditorTest {
         assertEquals(listOf("sensor.t", "sensor.h", "light.a"), draft.members.toList())
         assertEquals(listOf("sensor.t", "sensor.h"), draft.edited().chipMembers)
         assertTrue(draft.edited().tile.showReadings)
+    }
+
+    @Test
+    fun `removing the entity the icon runs keeps it asking first, and adding it back takes that along`() {
+        val asks = mapOf("light.a" to MemberSettings(confirm = ConfirmMode.DIALOG))
+        val draft = GroupDraft(
+            WidgetItem.group("Hall", null, emptyList()).withMembers(listOf("light.a"), asks).copy(groupTile = GroupTile().withMain("light.a")),
+        )
+        val before = draft.edited()
+        show(draft)
+
+        compose.onNodeWithContentDescription(app.getString(R.string.remove)).performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), draft.edited().members)
+        assertEquals(ConfirmMode.DIALOG, draft.edited().tile.iconConfirm)
+
+        draft.addMember("light.a")
+        assertEquals(before, draft.edited())
+
+        // Turned off while it wasn't a member, it stays off.
+        draft.removeMember("light.a")
+        draft.tile = draft.tile.copy(iconConfirm = ConfirmMode.NONE)
+        draft.addMember("light.a")
+        assertEquals(emptyMap<String, MemberSettings>(), draft.edited().memberSettings)
+    }
+
+    @Test
+    fun `filling in from an area drops a main entity from elsewhere and keeps one of its own`() {
+        val registry = Registry(
+            states.associate { it.entityId to RegistryInfo(category = null, hidden = false, areaId = "hall") },
+            listOf(Area("hall", "Hall")),
+        )
+        val garage = GroupTile().withMain("cover.garage").copy(iconConfirm = ConfirmMode.DIALOG)
+        val draft = GroupDraft(WidgetItem.group("Garage", null, listOf("cover.garage")).copy(groupTile = garage))
+        show(draft, registry)
+        compose.onNodeWithText("Hall").performClick()
+        compose.waitForIdle()
+        assertEquals(null, draft.edited().groupTile)
+
+        val own = GroupDraft(null)
+        own.tile = GroupTile().withMain("light.a").copy(iconConfirm = ConfirmMode.DIALOG)
+        own.replaceMembers(listOf("light.a", "sensor.t"), chips = setOf("sensor.t"))
+        assertEquals(GroupTile().withMain("light.a"), own.edited().tile)
+        assertEquals(ConfirmMode.DIALOG, own.edited().memberSettings["light.a"]?.confirm)
+        assertEquals(listOf("sensor.t"), own.edited().chipMembers)
     }
 
     private fun show(draft: GroupDraft, registry: Registry = Registry(emptyMap())) {

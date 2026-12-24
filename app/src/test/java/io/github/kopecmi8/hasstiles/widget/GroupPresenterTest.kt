@@ -1,5 +1,6 @@
 package io.github.kopecmi8.hasstiles.widget
 
+import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ConnectionCondition
@@ -439,6 +440,38 @@ class GroupPresenterTest {
         val scene = GroupTile().withIconEntity("scene.film")
         assertEquals(GroupIconAction.SCENE, scene.withMain("lock.door").iconAction)
         assertEquals(GroupIconAction.ENTITY, GroupTile().withIconEntity("cover.garage").iconAction)
+        // Once there is a main entity, switching the group is the user's own choice.
+        val lights = GroupTile().withMain("binary_sensor.window").copy(iconAction = GroupIconAction.LIGHTS)
+        assertEquals(GroupIconAction.LIGHTS, lights.withMain("binary_sensor.any_window").iconAction)
+        assertEquals(lights, lights.withMain("binary_sensor.window"))
+    }
+
+    @Test
+    fun `the icon goes on asking first until it runs another entity`() {
+        val main = GroupTile().withMain("cover.garage").copy(iconConfirm = ConfirmMode.DIALOG)
+        assertEquals(main, main.withMain("cover.garage"))
+        assertEquals(main, main.withIconMain())
+        assertEquals(main, main.copy(iconAction = GroupIconAction.NONE).withIconMain())
+        assertEquals(ConfirmMode.NONE, main.withMain("cover.gate").iconConfirm)
+        assertEquals(GroupTile(), main.withMain(null))
+        val entity = GroupTile().withIconEntity("switch.gate").copy(iconConfirm = ConfirmMode.DIALOG)
+        assertEquals(entity, entity.withIconEntity("switch.gate"))
+        assertEquals(ConfirmMode.NONE, entity.withIconEntity("switch.pump").iconConfirm)
+        assertEquals(ConfirmMode.DIALOG, entity.withMain("cover.garage").iconConfirm)
+        assertEquals(ConfirmMode.NONE, entity.withMain("cover.garage").withIconMain().iconConfirm)
+    }
+
+    @Test
+    fun `an entity the icon runs asks first in the group's sheet too, a member as it is set itself`() {
+        val group = group("light.a").copy(groupTile = GroupTile().withMain("cover.garage").copy(iconConfirm = ConfirmMode.DIALOG))
+        fun asks(group: WidgetItem) = listOf(
+            group.confirmFor(listOf("cover.garage"), "toggle"),
+            group.member("cover.garage").confirmFor(listOf("cover.garage"), "open_cover"),
+        ).distinct().single()
+        assertEquals(ConfirmMode.DIALOG, asks(group))
+        assertEquals(ConfirmMode.NONE, group.member("light.a").confirm)
+        assertEquals(ConfirmMode.NONE, asks(group.withMembers(listOf("cover.garage"), emptyMap())))
+        assertEquals(ConfirmMode.DIALOG, asks(group.withMembers(listOf("cover.garage"), mapOf("cover.garage" to MemberSettings(confirm = ConfirmMode.DIALOG)))))
     }
 
     @Test

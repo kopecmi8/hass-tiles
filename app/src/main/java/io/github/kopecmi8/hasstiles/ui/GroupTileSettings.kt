@@ -164,7 +164,7 @@ internal fun GroupTileDialogs(
             text = {
                 Column(Modifier.selectableGroup()) {
                     if (mainRuns) RadioRow(stringResource(R.string.group_icon_main), tile.iconAction == GroupIconAction.MAIN) {
-                        onTile(tile.copy(iconAction = GroupIconAction.MAIN, iconConfirm = ConfirmMode.NONE))
+                        onTile(tile.withIconMain())
                         onPick(null)
                     }
                     RadioRow(stringResource(R.string.group_icon_lights), tile.iconAction == GroupIconAction.LIGHTS) {
