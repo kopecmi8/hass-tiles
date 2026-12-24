@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.TapMode
@@ -126,33 +127,37 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
 
 /**
  * A group's editor's copy of the group: [base] is the group it opened on (null for a new one), and the
- * fields its edits. [rebase] puts them on top of the group as it is now.
+ * fields its edits. [rebase] puts them on top of the group as it is now. A sensor picked for the
+ * group's tile by an older version is a chip here ([WidgetItem.withPickedReadingsAsChips]).
  */
 internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
+
+    /** What the fields start from. */
+    private val start: WidgetItem? = edited?.withPickedReadingsAsChips()
 
     var base: WidgetItem? = base
         private set
 
     /** Its id: a new group gets one now, so it keeps it through every edit. */
-    private val id: String = edited?.entityId ?: WidgetItem.group("", null, emptyList()).entityId
+    private val id: String = start?.entityId ?: WidgetItem.group("", null, emptyList()).entityId
 
     /**
      * The name and the group's own icon as typed; saved trimmed. A blank icon is the default: the
      * area's icon for a group from an area, saved as its icon too ([WidgetItem.followsArea]).
      */
-    var name by mutableStateOf(edited?.name.orEmpty())
-    var icon by mutableStateOf(edited?.ownIcon.orEmpty())
-    val members = mutableStateListOf(*edited?.members.orEmpty().toTypedArray())
-    val settings = mutableStateMapOf<String, MemberSettings>().apply { putAll(edited?.memberSettings.orEmpty()) }
-    var tile by mutableStateOf(edited?.tile ?: GroupTile())
-    var tap by mutableStateOf(edited?.tapMode ?: TapMode.CONTROLS)
+    var name by mutableStateOf(start?.name.orEmpty())
+    var icon by mutableStateOf(start?.ownIcon.orEmpty())
+    val members = mutableStateListOf(*start?.members.orEmpty().toTypedArray())
+    val settings = mutableStateMapOf<String, MemberSettings>().apply { putAll(start?.memberSettings.orEmpty()) }
+    var tile by mutableStateOf(start?.tile ?: GroupTile())
+    var tap by mutableStateOf(start?.tapMode ?: TapMode.CONTROLS)
 
     /** When the group shows on the widget. */
-    var visibility by mutableStateOf(edited?.visibility.orEmpty())
+    var visibility by mutableStateOf(start?.visibility.orEmpty())
 
     /** The Home Assistant area it was filled in from, and that area's icon as last read. */
-    var areaId by mutableStateOf(edited?.areaId)
-    var areaIcon by mutableStateOf(edited?.areaIcon)
+    var areaId by mutableStateOf(start?.areaId)
+    var areaIcon by mutableStateOf(start?.areaIcon)
 
     /** The group as it would be saved now, but for its name being required. */
     fun edited(): WidgetItem {
@@ -169,6 +174,12 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
             )
             .withMembers(members.toList(), settings)
         return group.withTap(tap, hasQuickAction(group))
+    }
+
+    /** Makes the member [entityId] a chip at the top of the group's sheet, or a row again. */
+    fun setChip(entityId: String, chip: Boolean) {
+        val edited = (settings[entityId] ?: MemberSettings()).copy(style = if (chip) ItemStyle.CHIP else ItemStyle.TILE)
+        if (edited.isDefault) settings.remove(entityId) else settings[entityId] = edited
     }
 
     /** Whether [entityId] is a member of the group as it was taken; one just added isn't. */
@@ -203,6 +214,7 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
             tapAction = pick(MemberSettings::tapAction, now),
             iconAction = pick(MemberSettings::iconAction, now),
             visibility = pick(MemberSettings::visibility, now),
+            style = pick(MemberSettings::style, now),
         )
         if (merged.isDefault) settings.remove(entityId) else settings[entityId] = merged
     }
@@ -212,7 +224,8 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         val was = base ?: return
         if (now == was) return
         val edited = edited()
-        val rebased = now.withEdits(was, edited)
+        // In this editor's form on both sides, so picked sensors turned chips don't count as edits.
+        val rebased = now.withPickedReadingsAsChips().withEdits(was.withPickedReadingsAsChips(), edited)
         base = now
         if (rebased.name.orEmpty() != edited.name.orEmpty()) name = rebased.name.orEmpty()
         if (rebased.ownIcon != edited.ownIcon) icon = rebased.ownIcon.orEmpty()

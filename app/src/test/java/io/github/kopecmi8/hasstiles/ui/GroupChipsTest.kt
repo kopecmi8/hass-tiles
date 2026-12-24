@@ -1,0 +1,143 @@
+package io.github.kopecmi8.hasstiles.ui
+
+import android.app.Application
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.GroupTile
+import io.github.kopecmi8.hasstiles.data.ItemStyle
+import io.github.kopecmi8.hasstiles.data.MemberSettings
+import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.WidgetConfig
+import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
+import io.github.kopecmi8.hasstiles.widget.HassTilesWidgetReceiver
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * The chips at the top of a group's sheet: what they show, and what tapping one does. The group is
+ * saved on a placed widget; triggers are caught before they would reach Home Assistant.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w411dp-h914dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class GroupChipsTest {
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private var controller: ActivityController<GroupControlActivity>? = null
+    private val sent = CopyOnWriteArrayList<Trigger>()
+    private val realSend = Triggers.send
+    private val states = listOf(
+        state("light.lamp", "on", "Lamp"),
+        state("sensor.t", "21.4", "Living temperature", "device_class" to "temperature", "unit_of_measurement" to "°C"),
+        state("sensor.co2", "640", "Air quality", "device_class" to "carbon_dioxide", "unit_of_measurement" to "ppm"),
+        state("scene.film", "2026-12-20T10:00:00+00:00", "Film night"),
+        state("sensor.outside", "-3", "Outside", "device_class" to "temperature", "unit_of_measurement" to "°C"),
+    )
+
+    @Before
+    fun setUp() {
+        FakeAndroidKeyStore.install()
+        Triggers.send = { _, trigger, _, onDone -> sent += trigger; runBlocking { onDone(true) } }
+        StateRepository.upsertAll(states)
+    }
+
+    @After
+    fun tearDown() {
+        controller?.pause()?.stop()?.destroy()
+        Triggers.send = realSend
+        states.forEach { StateRepository.remove(it.entityId) }
+    }
+
+    @Test
+    fun `chips show readings and names, and have no row`() {
+        open(chips("sensor.co2", "scene.film"))
+
+        compose.onNodeWithContentDescription("Air quality: 640 ppm").assertExists()
+        compose.onNodeWithContentDescription("Film night", substring = true).assertExists()
+        // The temperature the group shows by itself is a chip too, and still a row.
+        compose.onNodeWithContentDescription("Living temperature: 21.4 °C").assertExists()
+        compose.onNodeWithText("Living temperature").assertExists()
+        compose.onAllNodesWithText("Air quality").assertCountEquals(0)
+        compose.onAllNodesWithText("Film night").assertCountEquals(0)
+    }
+
+    @Test
+    fun `tapping a sensor's chip opens its details, a scene's runs it`() {
+        open(chips("sensor.co2", "scene.film"))
+
+        compose.onNodeWithContentDescription("Film night", substring = true).performClick()
+        await { sent.size == 1 }
+        assertEquals(listOf("scene.film"), sent.single().entityIds)
+
+        compose.onNodeWithContentDescription("Air quality: 640 ppm").performClick()
+        await { exists(hasContentDescription(app.getString(R.string.back))) }
+        assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun `the temperature of a sensor picked by an older version opens it, though it isn't in the group`() {
+        open(emptyMap(), GroupTile(temperature = "sensor.outside"))
+
+        compose.onNodeWithContentDescription("Outside: -3 °C").performClick()
+
+        await { exists(hasContentDescription(app.getString(R.string.back))) }
+        compose.onNodeWithText("Outside").assertExists()
+    }
+
+    private fun chips(vararg ids: String) = ids.associateWith { MemberSettings(style = ItemStyle.CHIP) }
+
+    private fun open(settings: Map<String, MemberSettings>, tile: GroupTile? = null) {
+        val group = WidgetItem.group("Living room", null, emptyList())
+            .withMembers(listOf("light.lamp", "sensor.t", "sensor.co2", "scene.film"), settings).copy(groupTile = tile)
+        val manager = AppWidgetManager.getInstance(app)
+        shadowOf(manager).setAllowedToBindAppWidgets(true)
+        manager.bindAppWidgetIdIfAllowed(W1, ComponentName(app, HassTilesWidgetReceiver::class.java))
+        runBlocking { WidgetConfigStore.save(app, W1, WidgetConfig(items = listOf(group))) }
+        controller = Robolectric.buildActivity(GroupControlActivity::class.java, GroupControlActivity.intent(app, group)).setup()
+        await { compose.onAllNodesWithText("Lamp").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun state(entityId: String, state: String, name: String, vararg attributes: Pair<String, String>) =
+        EntityState(entityId, state, buildJsonObject { (attributes.toList() + ("friendly_name" to name)).forEach { (k, v) -> put(k, JsonPrimitive(v)) } })
+
+    private fun await(condition: () -> Boolean) = compose.waitUntil(timeoutMillis = 5_000) {
+        compose.waitForIdle()
+        condition()
+    }
+
+    private fun exists(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+
+    private companion object {
+        const val W1 = 302
+    }
+}

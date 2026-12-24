@@ -2,6 +2,8 @@ package io.github.kopecmi8.hasstiles.widget
 
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.ConnectionCondition
+import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.GroupIconAction
@@ -41,7 +43,7 @@ class GroupPresenterTest {
         WidgetItem.group(name ?: "", icon, members.toList()).let { if (name == null) it.copy(name = null) else it }
 
     private fun present(group: WidgetItem, vararg states: EntityState) =
-        GroupPresenter.present(group, states.associateBy { it.entityId }, str, plural)
+        GroupPresenter.present(group, states.associateBy { it.entityId }, home = null, str, plural)
 
     @Test
     fun `a group without its own icon shows its area's, and the sofa without either`() {
@@ -272,5 +274,71 @@ class GroupPresenterTest {
         assertFalse(GroupPresenter.hasQuickAction(group))
         assertEquals(TapAction.OpenApp, present(group, entity("light.lamp", "on")).tap)
         assertEquals(emptyList<String>(), GroupPresenter.groupSwitched(group, emptyMap()))
+    }
+
+    private fun WidgetItem.chips(vararg ids: String) = withMembers(members, memberSettings + ids.associateWith { MemberSettings(style = ItemStyle.CHIP) })
+
+    @Test
+    fun `chips put what they read on the tile, in the group's order, but not what they switch or run`() {
+        val group = group("light.a", "sensor.co2", "scene.film", "binary_sensor.w", "climate.t").chips("sensor.co2", "scene.film", "binary_sensor.w", "climate.t")
+        val states = arrayOf(
+            entity("light.a", "on"),
+            entity("sensor.co2", "640", """{"device_class":"carbon_dioxide","unit_of_measurement":"ppm"}"""),
+            entity("scene.film", "2026-12-24T09:00:00+00:00"),
+            entity("binary_sensor.w", "on", """{"device_class":"window"}"""),
+            entity("climate.t", "heat", """{"current_temperature":19.5}"""),
+        )
+        assertEquals("group_lights_on(1) · 640 ppm · state_open · 19.5°", present(group, *states).stateText)
+        // Nothing to read: left out, instead of saying so on the tile.
+        assertEquals("group_lights_on(1)", present(group.chips("sensor.co2"), states[0], entity("sensor.co2", "unavailable")).stateText)
+    }
+
+    @Test
+    fun `the temperature and humidity shown by themselves stay next to chips, until a chip measures them`() {
+        val group = group("sensor.t", "sensor.h", "sensor.t2", "sensor.co2")
+        val states = arrayOf(
+            entity("sensor.t", "21", temperature), entity("sensor.h", "45", humidity), entity("sensor.t2", "4", temperature), entity("sensor.co2", "640"),
+        )
+        assertEquals("21 °C · 45 % · 640", present(group.chips("sensor.co2"), *states).stateText)
+        assertEquals("45 % · 4 °C", present(group.chips("sensor.t2"), *states).stateText)
+        assertEquals("21 °C · 45 %", present(group.chips("sensor.t", "sensor.h"), *states).stateText)
+    }
+
+    @Test
+    fun `a chip hidden by its conditions is not on the tile either`() {
+        val group = group("sensor.x").withMembers(
+            listOf("sensor.x"),
+            mapOf("sensor.x" to MemberSettings(style = ItemStyle.CHIP, visibility = listOf(ConnectionCondition(home = true)))),
+        )
+        fun text(home: Boolean?) = GroupPresenter.present(group, mapOf("sensor.x" to entity("sensor.x", "7")), home, str, plural).stateText
+        assertEquals("7", text(true))
+        assertFalse("7" in text(false))
+    }
+
+    @Test
+    fun `the sheet's line leaves the readings to the chips`() {
+        fun line(group: WidgetItem, vararg states: EntityState) =
+            GroupPresenter.sheetStateText(group, states.associateBy { it.entityId }, null, str, plural)
+        assertEquals("group_lights_off", line(group("light.a", "sensor.t"), entity("light.a", "off"), entity("sensor.t", "21", temperature)))
+        assertEquals("", line(group("sensor.t"), entity("sensor.t", "21", temperature)))
+        assertEquals("", line(group("scene.film").chips("scene.film")))
+        assertEquals("settings_widget_entities(1)", line(group("cover.c")))
+    }
+
+    @Test
+    fun `sensors picked for the tile by an older version read the same as chips`() {
+        val old = group("light.a", "sensor.h1").copy(groupTile = GroupTile(temperature = "climate.hall", humidity = "sensor.h2"))
+        val states = arrayOf(
+            entity("light.a", "off"), entity("sensor.h1", "40", humidity),
+            entity("climate.hall", "heat", """{"current_temperature":20.5}"""), entity("sensor.h2", "55", humidity),
+        )
+        val chips = old.withPickedReadingsAsChips()
+        assertEquals(null, chips.groupTile)
+        assertEquals(listOf("climate.hall", "sensor.h2", "light.a", "sensor.h1"), chips.members)
+        assertEquals(listOf("climate.hall", "sensor.h2"), chips.chipMembers)
+        assertEquals("group_lights_off · 20.5° · 55 %", present(old, *states).stateText)
+        assertEquals(present(old, *states), present(chips, *states))
+        val hidden = group("sensor.t").copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN))
+        assertEquals(hidden, hidden.withPickedReadingsAsChips())
     }
 }

@@ -44,11 +44,11 @@ import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 
 /** Which of the tile's settings has its dialog open. */
-internal enum class TilePick { TEMPERATURE, HUMIDITY, ICON, SCENE }
+internal enum class TilePick { ICON, SCENE }
 
 /**
- * The group tile's settings in the group editor: the sensors it shows (any in Home Assistant, not
- * only the group's), whether it counts the lights on, what its icon does and what tapping it does.
+ * The group tile's settings in the group editor: whether it shows the group's temperature and
+ * humidity by itself, whether it counts the lights on, what its icon does and what tapping it does.
  * The dialogs [onPick] opens are [GroupTileDialogs].
  */
 @Composable
@@ -66,19 +66,16 @@ internal fun GroupTileSection(
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     Column {
         SectionHeader(stringResource(R.string.group_tile))
+        // One switch for both; a sensor of the user's choice is a chip in the group instead.
+        val automatic = tile.temperature != GroupTile.HIDDEN || tile.humidity != GroupTile.HIDDEN
+        fun onAutomatic(on: Boolean) = (if (on) null else GroupTile.HIDDEN).let { onTile(tile.copy(temperature = it, humidity = it)) }
         ListItem(
-            modifier = Modifier.clickable { onPick(TilePick.TEMPERATURE) },
+            modifier = Modifier.clickable { onAutomatic(!automatic) },
             colors = transparent,
             leadingContent = { MdiIcon("thermometer", null) },
-            headlineContent = { Text(stringResource(R.string.group_tile_temperature)) },
-            supportingContent = { Text(readingChoice(tile.temperature, states, isMissing), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        )
-        ListItem(
-            modifier = Modifier.clickable { onPick(TilePick.HUMIDITY) },
-            colors = transparent,
-            leadingContent = { MdiIcon("water-percent", null) },
-            headlineContent = { Text(stringResource(R.string.group_tile_humidity)) },
-            supportingContent = { Text(readingChoice(tile.humidity, states, isMissing), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            headlineContent = { Text(stringResource(R.string.group_tile_readings)) },
+            supportingContent = { Text(stringResource(R.string.group_tile_readings_help)) },
+            trailingContent = { Switch(checked = automatic, onCheckedChange = ::onAutomatic) },
         )
         if (hasLights) {
             ListItem(
@@ -110,7 +107,7 @@ internal fun GroupTileSection(
     }
 }
 
-/** The dialog for [pick]: a sensor, what the icon does, or a scene to run. */
+/** The dialog for [pick]: what the icon does, or a scene to run. */
 @Composable
 internal fun GroupTileDialogs(
     pick: TilePick,
@@ -118,31 +115,10 @@ internal fun GroupTileDialogs(
     onTile: (GroupTile) -> Unit,
     onPick: (TilePick?) -> Unit,
     all: List<SearchEntry>,
-    members: List<String>,
     area: String?,
     registry: Registry,
 ) {
     when (pick) {
-        TilePick.TEMPERATURE, TilePick.HUMIDITY -> {
-            val reading = if (pick == TilePick.TEMPERATURE) GroupReading.TEMPERATURE else GroupReading.HUMIDITY
-            val current = if (reading == GroupReading.TEMPERATURE) tile.temperature else tile.humidity
-            EntityPickerDialog(
-                title = stringResource(if (reading == GroupReading.TEMPERATURE) R.string.group_tile_temperature else R.string.group_tile_humidity),
-                fixed = listOf(
-                    null to stringResource(R.string.group_tile_auto),
-                    GroupTile.HIDDEN to stringResource(R.string.group_tile_hidden),
-                ),
-                selected = current,
-                inputs = listOf(all, members.toList(), area, registry),
-                candidates = { query -> readingCandidates(all, reading, members, area, registry, query) },
-                none = stringResource(R.string.group_tile_no_sensors),
-                onDismiss = { onPick(null) },
-                onPicked = { id ->
-                    onTile(if (reading == GroupReading.TEMPERATURE) tile.copy(temperature = id) else tile.copy(humidity = id))
-                    onPick(null)
-                },
-            )
-        }
         TilePick.ICON -> AlertDialog(
             onDismissRequest = { onPick(null) },
             title = { Text(stringResource(R.string.group_tile_icon)) },
@@ -269,14 +245,6 @@ internal fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** What the tile shows for a reading: the first sensor in the group, none, or the sensor picked, with its value. */
-@Composable
-private fun readingChoice(choice: String?, states: Map<String, EntityState>, isMissing: (String) -> Boolean): String = when (choice) {
-    null -> stringResource(R.string.group_tile_auto_help)
-    GroupTile.HIDDEN -> stringResource(R.string.group_tile_hidden)
-    else -> if (isMissing(choice)) missingLabel(choice) else entityLabel(choice, states)
-}
-
 @Composable
 private fun iconChoice(tile: GroupTile, states: Map<String, EntityState>, isMissing: (String) -> Boolean): String = when (tile.iconAction) {
     GroupIconAction.LIGHTS -> stringResource(R.string.group_icon_lights)
@@ -286,10 +254,3 @@ private fun iconChoice(tile: GroupTile, states: Map<String, EntityState>, isMiss
 
 @Composable
 private fun missingLabel(entityId: String): String = "$entityId · ${stringResource(R.string.state_missing)}"
-
-@Composable
-private fun entityLabel(entityId: String, states: Map<String, EntityState>): String {
-    val state = states[entityId] ?: return entityId
-    val p = EntityPresenter.present(LocalContext.current, WidgetItem(entityId), state)
-    return "${p.name} · ${p.stateText}"
-}

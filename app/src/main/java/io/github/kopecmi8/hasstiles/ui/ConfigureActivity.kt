@@ -437,7 +437,7 @@ private fun EntityEditor(
             }
             if (!searching) itemsIndexed(items, key = { _, it -> "sel_" + it.entityId }) { index, item ->
                 ReorderableItem(reorderState, key = "sel_" + item.entityId) { isDragging ->
-                    val p = presentItem(context, item, states, isMissing(item.entityId))
+                    val p = presentItem(context, item, states, home, isMissing(item.entityId))
                     val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
                     val moveUp = stringResource(R.string.move_up)
                     val moveDown = stringResource(R.string.move_down)

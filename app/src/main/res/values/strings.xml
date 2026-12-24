@@ -282,11 +282,8 @@
     <string name="group_name_required">Give the group a name</string>
     <string name="group_edit">Edit group</string>
     <string name="group_tile">Tile settings</string>
-    <string name="group_tile_temperature">Temperature</string>
-    <string name="group_tile_humidity">Humidity</string>
-    <string name="group_tile_auto">Automatic</string>
-    <string name="group_tile_auto_help">The first sensor in the group</string>
-    <string name="group_tile_hidden">Don\'t show</string>
+    <string name="group_tile_readings">Show the temperature and humidity</string>
+    <string name="group_tile_readings_help">From the first such sensors in the group. For any other reading, add its sensor to the group and turn on Chip.</string>
     <string name="group_tile_search">Search</string>
     <string name="group_tile_lights">Show how many lights are on</string>
     <string name="group_tile_icon">The icon</string>
@@ -296,7 +293,6 @@
     <string name="group_tile_tap">When the tile is tapped</string>
     <string name="group_tap_open">Opens the group</string>
     <string name="group_tap_quick">Does what the icon does</string>
-    <string name="group_tile_no_sensors">No such sensor in Home Assistant</string>
     <string name="group_tile_no_scenes">No scenes or scripts in Home Assistant yet</string>
     <string name="back">Back</string>
     <string name="widget_all_hidden">Nothing to show right now</string>
