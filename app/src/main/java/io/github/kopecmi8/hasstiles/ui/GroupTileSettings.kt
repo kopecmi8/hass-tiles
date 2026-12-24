@@ -74,7 +74,6 @@ internal fun GroupTileSection(
             colors = transparent,
             leadingContent = { MdiIcon("thermometer", null) },
             headlineContent = { Text(stringResource(R.string.group_tile_readings)) },
-            supportingContent = { Text(stringResource(R.string.group_tile_readings_help)) },
             trailingContent = { Switch(checked = readings, onCheckedChange = ::onReadings) },
         )
         if (hasLights) {
