@@ -1,6 +1,9 @@
 package io.github.kopecmi8.hasstiles.ha
 
+import android.app.Application
+import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.data.StateRepository
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
@@ -8,6 +11,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.IOException
 import java.io.InputStream
 import java.net.InetAddress
@@ -18,6 +24,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** HaRestClient against a minimal HTTP/1.1 server on localhost, no new dependencies. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class HaRestClientTest {
 
     /**
@@ -70,6 +78,7 @@ class HaRestClientTest {
                 val body = when {
                     status != 200 -> "$status: Error"
                     requestLine.startsWith("POST") -> "[]"
+                    "/api/config" in requestLine -> """{"unit_system":{"temperature":"K"}}"""
                     else -> """{"entity_id":"light.x","state":"on"}"""
                 }
                 s.getOutputStream().write("HTTP/1.1 $status X\r\nContent-Length: ${body.length}\r\n\r\n$body".toByteArray())
@@ -109,6 +118,19 @@ class HaRestClientTest {
         assertFalse(TokenRejection.isKnownRejected("t"))
         assertTrue(check(records = true) is HaException.Unauthorized)
         assertTrue(TokenRejection.isKnownRejected("t"))
+    }
+
+    @Test
+    fun `thermostats get the unit of temperature from Home Assistant's settings, and keep it when that fails`() {
+        StateRepository.upsert(EntityState("climate.x", "heat"))
+        fun load(status: Int): String? {
+            val server = Server(breakOnPost = false, status = status).also { servers += it }
+            runBlocking { client(server).loadTemperatureUnit() }
+            return StateRepository.states.value.getValue("climate.x").temperatureUnit
+        }
+        assertEquals("K", load(200))
+        assertEquals("K", load(500))
+        StateRepository.change("climate.x") { null }
     }
 
     @Test

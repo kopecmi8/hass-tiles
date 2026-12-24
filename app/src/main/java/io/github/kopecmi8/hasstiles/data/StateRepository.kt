@@ -34,6 +34,9 @@ object StateRepository {
     /** The widgets' entities the last full load didn't have, and since when (epoch ms), see [loadedAll]. */
     private val absent = MutableStateFlow<Map<String, Long>>(emptyMap())
 
+    /** Home Assistant's unit of temperature, once known, see [setTemperatureUnit]. */
+    private var temperatureUnit: String? = null
+
     private var cacheFile: File? = null
     private var missingFile: File? = null
 
@@ -43,6 +46,8 @@ object StateRepository {
         cacheFile = file
         runCatching {
             if (file.exists()) _states.value = HaJson.decodeFromString(file.readText())
+            // The thermostats' last known unit, until Home Assistant is asked again.
+            temperatureUnit = _states.value.values.firstNotNullOfOrNull { it.temperatureUnit }
         }.onFailure { Log.w(TAG, "Could not read state cache", it) }
         val absences = File(context.filesDir, "missing.json")
         missingFile = absences
@@ -71,12 +76,22 @@ object StateRepository {
     @Synchronized
     fun upsertAll(states: Collection<EntityState>) {
         if (states.isEmpty()) return
-        val byId = states.associateBy { it.entityId }
+        val byId = states.associate { it.entityId to withTemperatureUnit(it) }
         _states.update { it + byId }
         _missing.update { it - byId.keys }
         // A load without it, before this or still on its way, says nothing about it any more.
         absent.update { it - byId.keys }
     }
+
+    /** Home Assistant's settings say temperatures are in [unit]: so are those of its thermostats. */
+    @Synchronized
+    fun setTemperatureUnit(unit: String) {
+        temperatureUnit = unit
+        _states.update { map -> map.mapValues { (_, state) -> withTemperatureUnit(state) } }
+    }
+
+    private fun withTemperatureUnit(state: EntityState): EntityState =
+        if (state.domain == "climate") state.copy(temperatureUnit = temperatureUnit) else state
 
     /** Applies [transform] to one entity atomically; returning null removes it. */
     @Synchronized

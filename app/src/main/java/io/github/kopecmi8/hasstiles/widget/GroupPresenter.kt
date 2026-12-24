@@ -159,15 +159,16 @@ object GroupPresenter {
      */
     private fun chosenReading(state: EntityState?, str: (Int) -> String): String? = when {
         state == null -> null
-        state.domain == "climate" -> state.attributes.double("current_temperature")?.let { "${EntityPresenter.formatNumber(it)}°" }
+        state.domain == "climate" -> state.attributes.double("current_temperature")?.let { EntityPresenter.temperature(it, state) }
         state.state.toDoubleOrNull() == null -> null
         else -> EntityPresenter.stateText(state, str)
     }
 
     /** Without a temperature sensor, the one a thermostat in the group measures. */
     private fun climateTemperature(members: List<Pair<String, EntityState?>>): String? =
-        members.firstNotNullOfOrNull { (_, s) -> s?.takeIf { it.domain == "climate" }?.attributes?.double("current_temperature") }
-            ?.let { "${EntityPresenter.formatNumber(it)}°" }
+        members.firstNotNullOfOrNull { (_, s) ->
+            s?.takeIf { it.domain == "climate" }?.attributes?.double("current_temperature")?.let { EntityPresenter.temperature(it, s) }
+        }
 }
 
 /** What a widget item shows: a group's summary, or its entity, [missing] if Home Assistant doesn't have it. */

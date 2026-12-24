@@ -50,6 +50,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 val fetched = all.filter { it.entityId in ids }
                 StateRepository.loadedAll(ids, all.map { it.entityId }.toSet())
                 StateRepository.upsertAll(HaCommands.withoutCallsInFlight(fetched))
+                if (fetched.any { it.domain == "climate" }) HaRestClient(server).loadTemperatureUnit()
                 true
             } catch (e: CancellationException) {
                 throw e

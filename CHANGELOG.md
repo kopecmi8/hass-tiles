@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Thermostats show °C or °F.** The temperature of a thermostat, on its tile, on a group's and in its controls, had only a ° sign. Now it has the unit set in Home Assistant, like sensors do.
+
 ## v0.6.1
 
 - **Live updates are back sooner after Home Assistant restarts.** The app could take up to a minute to notice that Home Assistant had ended the connection, and until then said it was connected while the widgets kept old states. Now it notices at once, and reconnects within about ten seconds of Home Assistant being back.
