@@ -287,8 +287,8 @@
     <string name="group_name_required">Pojmenuj skupinu</string>
     <string name="group_edit">Upravit skupinu</string>
     <string name="group_tile">Nastavení dlaždice</string>
-    <string name="group_tile_readings">Ukazovat teplotu a vlhkost</string>
-    <string name="group_tile_readings_help">Z prvních takových senzorů ve skupině, nebo z těch se zapnutým Chip. Jiný údaj ukážeš tak, že jeho senzor přidáš do skupiny a zapneš u něj Chip.</string>
+    <string name="group_tile_readings">Ukazovat teplotu a vlhkost na widgetu</string>
+    <string name="group_tile_readings_help">Z prvních takových senzorů ve skupině, nebo z těch se zapnutým Chip. Chipy v panelu skupiny zůstanou tak jako tak. Jiný údaj ukážeš tak, že jeho senzor přidáš do skupiny a zapneš u něj Chip.</string>
     <string name="group_tile_search">Hledat</string>
     <string name="group_tile_lights">Ukazovat, kolik světel svítí</string>
     <string name="group_tile_icon">Ikona</string>

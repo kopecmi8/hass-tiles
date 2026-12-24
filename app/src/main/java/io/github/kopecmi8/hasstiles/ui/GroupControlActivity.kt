@@ -181,8 +181,6 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
     val missing by StateRepository.missing.collectAsState()
     val shown = group.members.filter { group.member(it).isShown(states, home) }
     val (chips, rows) = shown.partition { group.member(it).style == ItemStyle.CHIP }
-    // The temperature and humidity it shows by itself come before the chips set in it.
-    val readings = GroupPresenter.readings(context, group, states)
     val p = GroupPresenter.present(context, group, states, home)
     val stateText = GroupPresenter.sheetStateText(context, group, states, home)
 
@@ -231,17 +229,11 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                     )
                 }
             }
-            if (chips.isNotEmpty() || readings.isNotEmpty()) {
+            if (chips.isNotEmpty()) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    readings.forEach { (entityId, text) ->
-                        val state = states[entityId]
-                        // Not a chip of the user's: it only opens what it reads, whatever a tap on that one's row does.
-                        val reading = GroupPresenter.shownMember(group.name, group.member(entityId), state)
-                        GroupChip(EntityPresenter.present(context, reading, state), text) { onOpen(entityId) }
-                    }
                     chips.forEach { entityId ->
                         val state = states[entityId]
                         MemberChip(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, entityId in missing, onOpen = { onOpen(entityId) })

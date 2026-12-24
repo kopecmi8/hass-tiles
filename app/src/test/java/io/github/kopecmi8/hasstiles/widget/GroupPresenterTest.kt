@@ -305,6 +305,19 @@ class GroupPresenterTest {
     }
 
     @Test
+    fun `with the temperature and humidity turned off, the tile leaves out the chips that read them, too`() {
+        val group = group("sensor.t", "sensor.h", "climate.c", "sensor.co2").chips("sensor.t", "sensor.h", "climate.c", "sensor.co2")
+        val states = arrayOf(
+            entity("sensor.t", "21", temperature), entity("sensor.h", "45", humidity),
+            entity("climate.c", "heat", """{"current_temperature":19.5}"""), entity("sensor.co2", "640"),
+        )
+        fun text(tile: GroupTile) = present(group.copy(groupTile = tile), *states).stateText
+        assertEquals("21 °C · 45 % · 19.5° · 640", text(GroupTile()))
+        assertEquals("640", text(GroupTile(temperature = GroupTile.HIDDEN, humidity = GroupTile.HIDDEN)))
+        assertEquals("45 % · 640", text(GroupTile(temperature = GroupTile.HIDDEN)))
+    }
+
+    @Test
     fun `a chip hidden by its conditions is not on the tile either`() {
         val group = group("sensor.x").withMembers(
             listOf("sensor.x"),
@@ -316,11 +329,13 @@ class GroupPresenterTest {
     }
 
     @Test
-    fun `the sheet's line leaves the readings to the chips`() {
+    fun `the sheet's line says what the tile does, but for the chips below it`() {
         fun line(group: WidgetItem, vararg states: EntityState) =
             GroupPresenter.sheetStateText(group, states.associateBy { it.entityId }, null, str, plural)
-        assertEquals("group_lights_off", line(group("light.a", "sensor.t"), entity("light.a", "off"), entity("sensor.t", "21", temperature)))
-        assertEquals("", line(group("sensor.t"), entity("sensor.t", "21", temperature)))
+        val states = arrayOf(entity("light.a", "off"), entity("sensor.t", "21", temperature))
+        assertEquals("group_lights_off · 21 °C", line(group("light.a", "sensor.t"), *states))
+        assertEquals("group_lights_off", line(group("light.a", "sensor.t").chips("sensor.t"), *states))
+        assertEquals("", line(group("sensor.t").chips("sensor.t"), *states))
         assertEquals("", line(group("scene.film").chips("scene.film")))
         assertEquals("settings_widget_entities(1)", line(group("cover.c")))
     }

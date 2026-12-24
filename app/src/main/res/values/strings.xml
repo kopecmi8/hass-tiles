@@ -282,8 +282,8 @@
     <string name="group_name_required">Give the group a name</string>
     <string name="group_edit">Edit group</string>
     <string name="group_tile">Tile settings</string>
-    <string name="group_tile_readings">Show the temperature and humidity</string>
-    <string name="group_tile_readings_help">From the first such sensors in the group, or those with Chip on. For any other reading, add its sensor to the group and turn on Chip.</string>
+    <string name="group_tile_readings">Show the temperature and humidity on the widget</string>
+    <string name="group_tile_readings_help">From the first such sensors in the group, or those with Chip on. The chips in the group\'s panel stay either way. For any other reading, add its sensor to the group and turn on Chip.</string>
     <string name="group_tile_search">Search</string>
     <string name="group_tile_lights">Show how many lights are on</string>
     <string name="group_tile_icon">The icon</string>

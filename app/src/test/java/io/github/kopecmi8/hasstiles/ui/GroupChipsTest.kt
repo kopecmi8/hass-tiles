@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -61,7 +62,6 @@ class GroupChipsTest {
         state("sensor.t", "21.4", "Living temperature", "device_class" to "temperature", "unit_of_measurement" to "°C"),
         state("sensor.co2", "640", "Air quality", "device_class" to "carbon_dioxide", "unit_of_measurement" to "ppm"),
         state("scene.film", "2026-12-20T10:00:00+00:00", "Film night"),
-        state("sensor.outside", "-3", "Outside", "device_class" to "temperature", "unit_of_measurement" to "°C"),
     )
 
     @Before
@@ -84,8 +84,8 @@ class GroupChipsTest {
 
         compose.onNodeWithContentDescription("Air quality: 640 ppm").assertExists()
         compose.onNodeWithContentDescription("Film night", substring = true).assertExists()
-        // The temperature the group shows by itself is a chip too, and still a row.
-        compose.onNodeWithContentDescription("Living temperature: 21.4 °C").assertExists()
+        // The temperature the tile shows by itself is no chip, just a row.
+        compose.onAllNodesWithContentDescription("Living temperature: 21.4 °C").assertCountEquals(0)
         compose.onNodeWithText("Living temperature").assertExists()
         compose.onAllNodesWithText("Air quality").assertCountEquals(0)
         compose.onAllNodesWithText("Film night").assertCountEquals(0)
@@ -105,13 +105,11 @@ class GroupChipsTest {
     }
 
     @Test
-    fun `the temperature of a sensor picked by an older version opens it, though it isn't in the group`() {
-        open(emptyMap(), GroupTile(temperature = "sensor.outside"))
+    fun `a temperature chip stays in the sheet with the temperature turned off for the tile`() {
+        open(chips("sensor.t"), GroupTile(temperature = GroupTile.HIDDEN, humidity = GroupTile.HIDDEN))
 
-        compose.onNodeWithContentDescription("Outside: -3 °C").performClick()
-
-        await { exists(hasContentDescription(app.getString(R.string.back))) }
-        compose.onNodeWithText("Outside").assertExists()
+        compose.onNodeWithContentDescription("Living temperature: 21.4 °C").assertExists()
+        compose.onAllNodesWithText("Living temperature").assertCountEquals(0)
     }
 
     private fun chips(vararg ids: String) = ids.associateWith { MemberSettings(style = ItemStyle.CHIP) }

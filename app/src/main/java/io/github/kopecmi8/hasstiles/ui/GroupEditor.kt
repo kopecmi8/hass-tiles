@@ -261,8 +261,6 @@ internal fun GroupEditor(
                 GroupTileSection(
                     tile = tile,
                     onTile = { tile = it },
-                    readings = draft.showsReadings(states),
-                    onReadings = { draft.showReadings(it, states) },
                     tap = tap,
                     onTap = { tap = it },
                     hasLights = members.any { it.startsWith("light.") },
