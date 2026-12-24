@@ -618,4 +618,22 @@ class WidgetConfigTest {
         assertEquals(ItemStyle.CHIP, chip.member("sensor.co2").style)
         assertEquals(TapMode.QUICK, chip.member("sensor.co2").tapMode)
     }
+
+    @Test
+    fun `a main entity is saved only when set, and asks first as the icon or the member is set`() {
+        val group = WidgetItem.group("Garage", null, listOf("light.a")).copy(groupTile = GroupTile(showLights = false))
+        val plain = WidgetConfigStore.encode(WidgetConfig(items = listOf(group)))
+        assertFalse("main" in plain || "iconConfirm" in plain)
+        val main = group.copy(groupTile = GroupTile().withMain("cover.garage"))
+        assertEquals(main, WidgetConfigStore.decode(WidgetConfigStore.encode(WidgetConfig(items = listOf(main)))).items.single())
+        assertEquals("cover.garage", main.stateEntityId)
+        assertEquals(group.entityId, group.stateEntityId)
+
+        assertEquals(ConfirmMode.NONE, main.confirmFor(listOf("cover.garage"), "toggle"))
+        val asks = main.copy(groupTile = main.tile.copy(iconConfirm = ConfirmMode.DIALOG))
+        assertEquals(ConfirmMode.DIALOG, asks.confirmFor(listOf("cover.garage"), "toggle"))
+        assertEquals(ConfirmMode.NONE, asks.confirmFor(listOf("light.a"), "turn_on"))
+        val member = main.withMembers(listOf("cover.garage"), mapOf("cover.garage" to MemberSettings(confirm = ConfirmMode.DIALOG)))
+        assertEquals(ConfirmMode.DIALOG, member.confirmFor(listOf("cover.garage"), "toggle"))
+    }
 }

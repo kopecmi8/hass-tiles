@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
 
 /** The group editor's chips and the switch for the tile's readings, tapped as the user does; what it would save is in the draft. */
 @RunWith(AndroidJUnit4::class)
-@Config(qualifiers = "w411dp-h914dp")
+@Config(qualifiers = "w411dp-h2000dp")
 class GroupEditorTest {
 
     @get:Rule

@@ -43,8 +43,12 @@ class GroupTileChoicesTest {
     private fun ids(list: List<EntityState>) = list.map { it.entityId }
 
     @Test
-    fun `scenes and scripts, the area's first`() {
-        assertEquals(listOf("scene.party", "scene.evening", "script.goodnight"), ids(sceneCandidates(all, "living", registry, "")))
+    fun `the main entity can be any, the group's own first, then its area's, diagnostic ones last`() {
+        val found = ids(mainCandidates(all, listOf("light.lamp", "sensor.attic"), "living", registry, ""))
+        assertEquals(all.size, found.size)
+        assertEquals(setOf("light.lamp", "sensor.attic"), found.take(2).toSet())
+        assertEquals(setOf("sensor.living_t", "scene.party"), found.subList(2, 4).toSet())
+        assertEquals("sensor.plug_t", found.last())
     }
 
     @Test

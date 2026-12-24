@@ -265,6 +265,7 @@ internal fun GroupEditor(
                     onTap = { tap = it },
                     hasLights = members.any { it.startsWith("light.") },
                     hasQuickAction = hasQuickAction(draft.edited()),
+                    members = members,
                     states = states,
                     isMissing = isMissing,
                     onPick = { tilePick = it },
@@ -420,6 +421,7 @@ internal fun GroupEditor(
             onTile = { tile = it },
             onPick = { tilePick = it },
             all = searchable,
+            members = members,
             area = groupArea(members, registry, draft.areaId),
             registry = registry,
         )

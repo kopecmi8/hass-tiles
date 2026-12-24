@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A group's main entity.** Pick the entity a group stands for, such as the lock of the hall, the garage door or the main light: the group's tile shows its state and color, with its icon unless the group has one, and a tap on the icon switches or runs it. It needn't be in the group, so a helper made in Home Assistant, like "any window open", works too. Without one the tile sums the group up as before.
+- The icon of a group's tile can run any entity, not only a scene or script, and the group's switch can include fans, humidifiers and toggle helpers (off until you turn them on for the entity).
 - **Chips in groups.** An entity in a group can be a chip at the top of the group's panel instead of a row, with the same **Chip** button as on the widget: the CO₂, the power used, an open window, or a scene to run. A tap on a sensor's chip opens its details with the history. The readings of a group's chips show on its tile too.
 - In a group's settings one switch says whether its tile on the widget shows sensor readings: the temperature, the humidity and what its chips read; the chips in the group's panel don't depend on it. For a sensor of your choice, add it to the group and turn on **Chip**. A sensor you picked there before is such a chip when you open the group's settings.
 

@@ -68,6 +68,7 @@ class GroupChipsTest {
         state("scene.film", "2026-12-20T10:00:00+00:00", "Film  night"),
         state("button.gate", "unknown", "Gate"),
         state("input_text.note", "", "Note"),
+        state("sensor.outside", "-3", "Outside", "device_class" to "temperature", "unit_of_measurement" to "°C"),
     )
 
     @Before
@@ -147,6 +148,17 @@ class GroupChipsTest {
         val note = WidgetItem("input_text.note", style = ItemStyle.CHIP)
         val p = EntityPresenter.present(app, note, states.first { it.entityId == "input_text.note" })
         assertEquals("Note", groupChipText(p, note, GroupPresenter.chipReading(app, states.first { it.entityId == "input_text.note" }), missing = false))
+    }
+
+    @Test
+    fun `the header has the main entity's state and opens it`() {
+        open(emptyMap(), GroupTile().withMain("sensor.outside"))
+
+        compose.onNodeWithText("-3 °C").performClick()
+
+        await { exists(hasContentDescription(app.getString(R.string.back))) }
+        compose.onNodeWithText("Outside").assertExists()
+        assertEquals(0, sent.size)
     }
 
     private fun chips(vararg ids: String) = ids.associateWith { MemberSettings(style = ItemStyle.CHIP) }

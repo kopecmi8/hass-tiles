@@ -16,25 +16,24 @@ internal fun groupArea(members: List<String>, registry: Registry, picked: String
         .groupingBy { it }.eachCount()
         .maxByOrNull { it.value }?.key
 
-/** The scenes and scripts matching [query], those in the group's [area] first. */
-internal fun sceneCandidates(all: List<SearchEntry>, area: String?, registry: Registry, query: String): List<EntityState> =
-    nearestFirst(all.filter { it.entity.domain in SCENE_DOMAINS }, area, registry, query)
+/** The entities that can stand for the group on its tile, matching [query]: its own, then those in its [area], then the rest. */
+internal fun mainCandidates(all: List<SearchEntry>, members: List<String>, area: String?, registry: Registry, query: String): List<EntityState> =
+    nearestFirst(all, area, registry, query, members.toSet())
 
 /**
- * What tapping an item can run instead of its own entity ([io.github.kopecmi8.hasstiles.data.ActionType.RUN_ENTITY]):
+ * What tapping an item, or a group's icon, can run instead of its own entity ([io.github.kopecmi8.hasstiles.data.ActionType.RUN_ENTITY]):
  * whatever has a quick action, those in the item's [area] first, matching [query].
  */
 internal fun actionCandidates(all: List<SearchEntry>, area: String?, registry: Registry, query: String): List<EntityState> =
     nearestFirst(all.filter { EntityPresenter.hasQuickAction(it.entity.entityId) }, area, registry, query)
 
-/** What a group's icon can run: both start with turn_on. */
-internal val SCENE_DOMAINS = setOf("scene", "script")
-
+/** Those of [members] first, then the others in [area], then the rest, then config, diagnostic and hidden ones; then how well they match. */
 private fun nearestFirst(
     entries: List<SearchEntry>,
     area: String?,
     registry: Registry,
     query: String,
+    members: Set<String> = emptySet(),
 ): List<EntityState> {
     val tokens = searchTokens(query)
     return entries
@@ -44,6 +43,7 @@ private fun nearestFirst(
                 { (entry, _) ->
                     val id = entry.entity.entityId
                     when {
+                        id in members -> 0
                         // A device's own diagnostic thermometer and the like: last.
                         registry.entities[id]?.secondary == true -> 3
                         area != null && registry.entities[id]?.areaId == area -> 1

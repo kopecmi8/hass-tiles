@@ -43,7 +43,7 @@ class GroupPresenterTest {
         WidgetItem.group(name ?: "", icon, members.toList()).let { if (name == null) it.copy(name = null) else it }
 
     private fun present(group: WidgetItem, vararg states: EntityState) =
-        GroupPresenter.present(group, states.associateBy { it.entityId }, home = null, str, plural)
+        GroupPresenter.present(group, states.associateBy { it.entityId }, home = null, str, plural = plural)
 
     @Test
     fun `a group without its own icon shows its area's, and the sofa without either`() {
@@ -332,7 +332,7 @@ class GroupPresenterTest {
         val away = group.withMembers(
             group.members, mapOf("sensor.out" to MemberSettings(style = ItemStyle.CHIP, visibility = listOf(ConnectionCondition(home = false)))),
         )
-        fun text(home: Boolean) = GroupPresenter.present(away, states.associateBy { it.entityId }, home, str, plural).stateText
+        fun text(home: Boolean) = GroupPresenter.present(away, states.associateBy { it.entityId }, home, str, plural = plural).stateText
         assertEquals("21 °C", text(home = true))
         assertEquals("-3 °C", text(home = false))
     }
@@ -344,7 +344,7 @@ class GroupPresenterTest {
             .copy(groupTile = GroupTile(temperature = "sensor.out"))
         assertEquals(old, old.withPickedReadingsAsChips())
         val states = listOf(entity("sensor.t", "21", temperature), entity("sensor.out", "-3", temperature)).associateBy { it.entityId }
-        assertEquals("-3 °C", GroupPresenter.present(old, states, true, str, plural).stateText)
+        assertEquals("-3 °C", GroupPresenter.present(old, states, true, str, plural = plural).stateText)
     }
 
     @Test
@@ -367,7 +367,7 @@ class GroupPresenterTest {
             listOf("sensor.x"),
             mapOf("sensor.x" to MemberSettings(style = ItemStyle.CHIP, visibility = listOf(ConnectionCondition(home = true)))),
         )
-        fun text(home: Boolean?) = GroupPresenter.present(group, mapOf("sensor.x" to entity("sensor.x", "7")), home, str, plural).stateText
+        fun text(home: Boolean?) = GroupPresenter.present(group, mapOf("sensor.x" to entity("sensor.x", "7")), home, str, plural = plural).stateText
         assertEquals("7", text(true))
         assertFalse("7" in text(false))
     }
@@ -375,7 +375,7 @@ class GroupPresenterTest {
     @Test
     fun `the sheet's line says what the tile does, but for the chips below it`() {
         fun line(group: WidgetItem, vararg states: EntityState) =
-            GroupPresenter.sheetStateText(group, states.associateBy { it.entityId }, null, str, plural)
+            GroupPresenter.sheetStateText(group, states.associateBy { it.entityId }, null, str, plural = plural)
         val states = arrayOf(entity("light.a", "off"), entity("sensor.t", "21", temperature))
         assertEquals("group_lights_off · 21 °C", line(group("light.a", "sensor.t"), *states))
         assertEquals("group_lights_off", line(group("light.a", "sensor.t").chips("sensor.t"), *states))
@@ -399,5 +399,57 @@ class GroupPresenterTest {
         assertEquals(present(old, *states), present(chips, *states))
         val hidden = group("sensor.t").copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN))
         assertEquals(hidden, hidden.withPickedReadingsAsChips())
+    }
+
+    @Test
+    fun `a group with a main entity has its state, color and quick action, and keeps its own name`() {
+        val group = group("light.a", "sensor.t", "sensor.co2").chips("sensor.co2").let { it.copy(groupTile = GroupTile().withMain("cover.garage")) }
+        val states = arrayOf(entity("light.a", "on"), entity("sensor.t", "21", temperature), entity("sensor.co2", "640"), entity("cover.garage", "open"))
+        val p = present(group, *states)
+        val cover = EntityPresenter.present(WidgetItem("cover.garage"), states.last(), str)
+        assertEquals("Living room", p.name)
+        // Neither the lights count nor the automatic temperature, but the chips.
+        assertEquals("${cover.stateText} · 640", p.stateText)
+        assertEquals(cover.color, p.color)
+        assertEquals(cover.icon, p.icon)
+        assertTrue(p.highlight)
+        assertEquals(TapAction.Service("cover", "toggle", entityIds = listOf("cover.garage")), p.tap)
+        assertTrue(GroupPresenter.hasQuickAction(group))
+        assertTrue("cover.garage" in group.entityIds)
+        assertEquals("fridge", present(group.copy(icon = "mdi:fridge"), *states).icon)
+        assertEquals("countertop", present(group.copy(areaId = "k", areaIcon = "mdi:countertop"), *states).icon)
+        // The sheet's switch still goes by the lights.
+        assertEquals(AMBER, GroupPresenter.litColor(group, states.associateBy { it.entityId }))
+    }
+
+    @Test
+    fun `a main entity without a quick action, unavailable or missing leaves the icon to open the group`() {
+        val sensor = group("light.a").copy(groupTile = GroupTile().withMain("binary_sensor.windows"))
+        assertEquals(TapAction.OpenApp, present(sensor, entity("light.a", "on"), entity("binary_sensor.windows", "on")).tap)
+        assertFalse(GroupPresenter.hasQuickAction(sensor))
+        val lamp = group("light.a").copy(groupTile = GroupTile().withMain("light.a"))
+        assertEquals(TapAction.OpenApp, present(lamp, entity("light.a", "unavailable")).tap)
+        assertEquals("state_missing", GroupPresenter.present(lamp, emptyMap(), null, str, missing = true, plural = plural).stateText)
+    }
+
+    @Test
+    fun `picking a main entity takes the icon along, unless it was set to something else`() {
+        assertEquals(GroupIconAction.MAIN, GroupTile().withMain("lock.door").iconAction)
+        assertEquals(GroupTile(), GroupTile().withMain("lock.door").withMain(null))
+        val scene = GroupTile().withIconEntity("scene.film")
+        assertEquals(GroupIconAction.SCENE, scene.withMain("lock.door").iconAction)
+        assertEquals(GroupIconAction.ENTITY, GroupTile().withIconEntity("cover.garage").iconAction)
+    }
+
+    @Test
+    fun `the icon runs another entity's quick action, and a fan can be on the group's switch`() {
+        val group = group("fan.a", "light.a").copy(groupTile = GroupTile().withIconEntity("input_button.gate"))
+        assertEquals(TapAction.Service("input_button", "press", entityIds = listOf("input_button.gate")), present(group, entity("input_button.gate", "unknown")).tap)
+        val fan = group("fan.a", "light.a").withMembers(listOf("fan.a", "light.a"), mapOf("fan.a" to MemberSettings(groupSwitch = true)))
+        assertEquals(
+            TapAction.Service("homeassistant", "turn_on", optimisticState = "on", entityIds = listOf("fan.a", "light.a")),
+            present(fan, entity("fan.a", "off"), entity("light.a", "off")).tap,
+        )
+        assertFalse(group("fan.a").inGroupSwitch("fan.a"))
     }
 }

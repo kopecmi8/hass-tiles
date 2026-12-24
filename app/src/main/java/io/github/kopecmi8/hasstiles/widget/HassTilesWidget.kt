@@ -124,7 +124,7 @@ private val LocalHome = compositionLocalOf<Boolean?> { null }
 /** [item] as the widget shows it: a color would claim that a light is on now, which nobody knows offline. */
 @Composable
 private fun shownItem(item: WidgetItem, states: Map<String, EntityState>): Presentation {
-    val p = presentItem(LocalContext.current, item, states, LocalHome.current, item.entityId in LocalMissing.current)
+    val p = presentItem(LocalContext.current, item, states, LocalHome.current, item.stateEntityId in LocalMissing.current)
     return if (LocalOffline.current) p.copy(color = EntityPresenter.GRAY, active = false, highlight = false) else p
 }
 
