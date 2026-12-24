@@ -299,8 +299,10 @@ class GroupPresenterTest {
         val states = arrayOf(
             entity("sensor.t", "21", temperature), entity("sensor.h", "45", humidity), entity("sensor.t2", "4", temperature), entity("sensor.co2", "640"),
         )
-        assertEquals("21 °C · 45 % · 640", present(group.chips("sensor.co2"), *states).stateText)
-        assertEquals("45 % · 4 °C", present(group.chips("sensor.t2"), *states).stateText)
+        // Chips first: they are what the user chose to see.
+        assertEquals("640 · 21 °C · 45 %", present(group.chips("sensor.co2"), *states).stateText)
+        assertEquals("21 °C · 45 %", present(group("sensor.h", "sensor.t").chips("sensor.t"), *states).stateText)
+        assertEquals("4 °C · 45 %", present(group.chips("sensor.t2"), *states).stateText)
         assertEquals("21 °C · 45 %", present(group.chips("sensor.t", "sensor.h"), *states).stateText)
     }
 
@@ -339,7 +341,7 @@ class GroupPresenterTest {
     fun `a sensor picked by an older version stays on the tile next to a chip that measures the same`() {
         val group = group("sensor.t").chips("sensor.t").copy(groupTile = GroupTile(temperature = "sensor.out"))
         val states = arrayOf(entity("sensor.t", "21", temperature), entity("sensor.out", "-3", temperature))
-        assertEquals("-3 °C · 21 °C", present(group, *states).stateText)
+        assertEquals("21 °C · -3 °C", present(group, *states).stateText)
         assertEquals("-3 °C · 21 °C", present(group.withPickedReadingsAsChips(), *states).stateText)
     }
 

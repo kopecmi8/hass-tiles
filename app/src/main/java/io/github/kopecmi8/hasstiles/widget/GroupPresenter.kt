@@ -10,9 +10,9 @@ import io.github.kopecmi8.hasstiles.data.double
 import java.util.Locale
 
 /**
- * Sums a group up for its tile: how many of its lights are on, then its temperature and humidity,
- * like Home Assistant's area card, and the readings of its chips. The tile is lit, in the color of a light, only while one of its
- * lights is on.
+ * Sums a group up for its tile: how many of its lights are on, then the readings of its chips, then
+ * its temperature and humidity, like Home Assistant's area card. The tile is lit, in the color of a
+ * light, only while one of its lights is on.
  *
  * Its icon switches the group's lights (or the members set to be in the group's switch instead):
  * off when any is on, otherwise all on. The group's [GroupTile]
@@ -45,8 +45,9 @@ object GroupPresenter {
         val tile = item.tile
         val summary = (
             listOfNotNull(lightsSummary(item, states, str, plural)) +
-                readings(item, states, home, str) +
-                if (tile.showReadings) shownChips(item, states, home).mapNotNull { chipReading(it, str) } else emptyList()
+                // What the user chose to see comes first, in the group's order.
+                (if (tile.showReadings) shownChips(item, states, home).mapNotNull { chipReading(it, str) } else emptyList()) +
+                readings(item, states, home, str)
             ).joinToString(" · ")
 
         return Presentation(
