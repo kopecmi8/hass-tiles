@@ -202,9 +202,9 @@ object GroupPresenter {
         else -> TapAction.Service(switchDomain(switchable), "turn_on", optimisticState = "on", entityIds = switchable)
     }
 
-    /** Whether the tile leaves out what a chip of [s] reads: its temperature or humidity is turned off. */
+    /** Whether the tile leaves out what a chip of [s] reads: all readings are turned off, or just its temperature or humidity. */
     private fun GroupTile.hides(s: EntityState): Boolean =
-        temperature == GroupTile.HIDDEN && readsTemperature(s) || humidity == GroupTile.HIDDEN && measures(s, "humidity")
+        !showReadings || temperature == GroupTile.HIDDEN && readsTemperature(s) || humidity == GroupTile.HIDDEN && measures(s, "humidity")
 
     private fun readsTemperature(s: EntityState): Boolean = measures(s, "temperature") || currentTemperature(s) != null
 

@@ -47,8 +47,8 @@ import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 internal enum class TilePick { ICON, SCENE }
 
 /**
- * The group tile's settings in the group editor: whether it shows the group's temperature and
- * humidity, whether it counts the lights on, what its icon does and what tapping it does.
+ * The group tile's settings in the group editor: whether it shows what the group's
+ * sensors read, whether it counts the lights on, what its icon does and what tapping it does.
  * The dialogs [onPick] opens are [GroupTileDialogs].
  */
 @Composable
@@ -66,15 +66,12 @@ internal fun GroupTileSection(
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     Column {
         SectionHeader(stringResource(R.string.group_tile))
-        // One switch for both, for the tile alone: the chips in the group's sheet stay as they are.
-        val readings = tile.temperature != GroupTile.HIDDEN || tile.humidity != GroupTile.HIDDEN
-        fun onReadings(on: Boolean) = (if (on) null else GroupTile.HIDDEN).let { onTile(tile.copy(temperature = it, humidity = it)) }
         ListItem(
-            modifier = Modifier.clickable { onReadings(!readings) },
+            modifier = Modifier.clickable { onTile(tile.withReadings(!tile.showReadings)) },
             colors = transparent,
-            leadingContent = { MdiIcon("thermometer", null) },
+            leadingContent = { MdiIcon("gauge", null) },
             headlineContent = { Text(stringResource(R.string.group_tile_readings)) },
-            trailingContent = { Switch(checked = readings, onCheckedChange = ::onReadings) },
+            trailingContent = { Switch(checked = tile.showReadings, onCheckedChange = { onTile(tile.withReadings(it)) }) },
         )
         if (hasLights) {
             ListItem(

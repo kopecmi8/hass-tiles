@@ -305,7 +305,7 @@ class GroupPresenterTest {
     }
 
     @Test
-    fun `with the temperature and humidity turned off, the tile leaves out the chips that read them, too`() {
+    fun `with the readings turned off, the tile leaves out those of all chips, too`() {
         val group = group("sensor.t", "sensor.h", "climate.c", "sensor.co2").chips("sensor.t", "sensor.h", "climate.c", "sensor.co2")
         val states = arrayOf(
             entity("sensor.t", "21", temperature), entity("sensor.h", "45", humidity),
@@ -313,7 +313,9 @@ class GroupPresenterTest {
         )
         fun text(tile: GroupTile) = present(group.copy(groupTile = tile), *states).stateText
         assertEquals("21 °C · 45 % · 19.5° · 640", text(GroupTile()))
-        assertEquals("640", text(GroupTile(temperature = GroupTile.HIDDEN, humidity = GroupTile.HIDDEN)))
+        assertEquals("", text(GroupTile().withReadings(false)))
+        assertEquals("21 °C · 45 % · 19.5° · 640", text(GroupTile().withReadings(false).withReadings(true)))
+        // Just one hidden, as an older version could: the rest shows.
         assertEquals("45 % · 640", text(GroupTile(temperature = GroupTile.HIDDEN)))
     }
 

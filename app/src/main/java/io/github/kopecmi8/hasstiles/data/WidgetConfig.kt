@@ -482,6 +482,15 @@ data class GroupTile(
 
     val isDefault: Boolean get() = this == GroupTile()
 
+    /**
+     * Whether the tile shows what the group's sensors read: its temperature and humidity, and its
+     * chips. Off is both of those hidden, as an older version, without chips, has it too. The chips
+     * in the group's sheet don't depend on it.
+     */
+    val showReadings: Boolean get() = temperature != HIDDEN || humidity != HIDDEN
+
+    fun withReadings(show: Boolean): GroupTile = (if (show) null else HIDDEN).let { copy(temperature = it, humidity = it) }
+
     /** Whether the user turned off something the tile would show. */
     val hidesSome: Boolean get() = temperature == HIDDEN || humidity == HIDDEN || !showLights
 
