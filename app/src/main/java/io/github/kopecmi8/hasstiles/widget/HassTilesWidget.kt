@@ -104,7 +104,7 @@ class HassTilesWidget : GlanceAppWidget() {
             val offline by Reachability.offline.collectAsState()
 
             GlanceTheme {
-                CompositionLocalProvider(LocalOffline provides offline, LocalMissing provides missing) {
+                CompositionLocalProvider(LocalOffline provides offline, LocalMissing provides missing, LocalHome provides home) {
                     WidgetContent(appWidgetId, config, server, states, home)
                 }
             }
@@ -118,10 +118,13 @@ private val LocalOffline = compositionLocalOf { false }
 /** Entities Home Assistant doesn't have ([StateRepository.missing]). */
 private val LocalMissing = compositionLocalOf { emptySet<String>() }
 
+/** Whether Home Assistant is reached at home ([ConnectionPlace.home]). */
+private val LocalHome = compositionLocalOf<Boolean?> { null }
+
 /** [item] as the widget shows it: a color would claim that a light is on now, which nobody knows offline. */
 @Composable
 private fun shownItem(item: WidgetItem, states: Map<String, EntityState>): Presentation {
-    val p = presentItem(LocalContext.current, item, states, item.entityId in LocalMissing.current)
+    val p = presentItem(LocalContext.current, item, states, LocalHome.current, item.entityId in LocalMissing.current)
     return if (LocalOffline.current) p.copy(color = EntityPresenter.GRAY, active = false, highlight = false) else p
 }
 
@@ -261,13 +264,13 @@ private fun OfflineBadge() {
 private data class ChipView(val item: WidgetItem, val p: Presentation, val text: String)
 
 /** Domains whose state ("On · 65 %") says little without a name; their chips show the name. */
-private val NAMED_CHIP_DOMAINS = setOf(
+internal val NAMED_CHIP_DOMAINS = setOf(
     "light", "switch", "fan", "input_boolean", "cover", "lock", "climate", "media_player", "scene",
     "script", "button", "input_button", "automation", "vacuum", "humidifier", "siren", "valve",
 )
 
 /** The name for things you switch (the tint says if they're on) and groups, the reading for sensors. */
-private fun chipText(p: Presentation, item: WidgetItem): String =
+internal fun chipText(p: Presentation, item: WidgetItem): String =
     (if (item.isGroup || item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS) p.name else p.stateText)
         .replace(Regex("\\s+"), " ")
 

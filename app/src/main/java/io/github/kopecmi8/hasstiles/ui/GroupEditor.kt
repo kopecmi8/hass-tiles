@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -140,7 +141,7 @@ internal fun GroupEditor(
 
     fun memberItem(entityId: String): WidgetItem {
         val s = settings[entityId]
-        return WidgetItem(entityId, name = s?.name, icon = s?.icon, tap = s?.tap, tapAction = s?.tapAction, iconAction = s?.iconAction)
+        return WidgetItem(entityId, style = s?.style ?: ItemStyle.TILE, name = s?.name, icon = s?.icon, tap = s?.tap, tapAction = s?.tapAction, iconAction = s?.iconAction)
     }
 
     /** Whether the group's switch turns [entityId] on and off, as set or by default. */
@@ -150,7 +151,7 @@ internal fun GroupEditor(
     /**
      * Fills the group in from [area], replacing what was there: tapping another area starts over
      * instead of piling one area's entities onto another's. The sensors the area shows its
-     * temperature and humidity with go on the tile, not in the list.
+     * temperature and humidity with are chips, first in the list.
      */
     fun fillFrom(area: Area) {
         name = area.name
@@ -167,9 +168,10 @@ internal fun GroupEditor(
             .sortedWith(compareBy({ entityTier(it, registry.entities[it.entityId]) }, { it.friendlyName.lowercase() }))
         val tileSensors = setOfNotNull(area.temperatureSensor, area.humiditySensor)
         members.clear()
-        members.addAll(entities.map { it.entityId }.filter { it !in tileSensors })
+        members.addAll(tileSensors + entities.map { it.entityId }.filter { it !in tileSensors })
         settings.clear()
-        tile = tile.copy(temperature = area.temperatureSensor, humidity = area.humiditySensor)
+        tileSensors.forEach { draft.setChip(it, true) }
+        tile = tile.copy(temperature = null, humidity = null)
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -342,7 +344,16 @@ internal fun GroupEditor(
                                 )
                             },
                             trailingContent = {
-                                IconButton(onClick = { members.remove(entityId) }) { MdiIcon("close", stringResource(R.string.remove)) }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    // As on the widget: a chip at the top of the group's sheet instead of a row.
+                                    val chip = settings[entityId]?.style == ItemStyle.CHIP
+                                    FilterChip(
+                                        selected = chip,
+                                        onClick = { draft.setChip(entityId, !chip) },
+                                        label = { Text(stringResource(R.string.configure_chip)) },
+                                    )
+                                    IconButton(onClick = { members.remove(entityId) }) { MdiIcon("close", stringResource(R.string.remove)) }
+                                }
                             },
                         )
                     }
@@ -409,7 +420,6 @@ internal fun GroupEditor(
             onTile = { tile = it },
             onPick = { tilePick = it },
             all = searchable,
-            members = members,
             area = groupArea(members, registry, draft.areaId),
             registry = registry,
         )
@@ -425,7 +435,7 @@ internal fun GroupEditor(
         val opened = remember(entityId) { settings[entityId] ?: MemberSettings() }
         EditItemDialog(
             item = WidgetItem(
-                entityId, name = opened.name, icon = opened.icon, tap = opened.tap, confirm = opened.confirm,
+                entityId, style = opened.style, name = opened.name, icon = opened.icon, tap = opened.tap, confirm = opened.confirm,
                 tapAction = opened.tapAction, iconAction = opened.iconAction,
                 visibility = opened.visibility,
             ),
@@ -451,6 +461,7 @@ internal fun GroupEditor(
                     tapAction = edited.tapAction,
                     iconAction = edited.iconAction,
                     visibility = edited.visibility,
+                    style = edited.style,
                 )
                 draft.editMember(entityId, opened, s)
                 onSaveMember?.invoke(entityId)

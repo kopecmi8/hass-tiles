@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Chips in groups.** An entity in a group can be a chip at the top of the group's panel instead of a row, with the same **Chip** button as on the widget: the CO₂, the power used, an open window, or a scene to run. A tap on a sensor's chip opens its details with the history. The readings of a group's chips show on its tile too.
+- In a group's settings one switch says whether its tile on the widget shows sensor readings: the temperature, the humidity and what its chips read; the chips in the group's panel don't depend on it. For a sensor of your choice, add it to the group and turn on **Chip**. A sensor you picked there before is such a chip when you open the group's settings.
+
 ## v0.6.1
 
 - **Live updates are back sooner after Home Assistant restarts.** The app could take up to a minute to notice that Home Assistant had ended the connection, and until then said it was connected while the widgets kept old states. Now it notices at once, and reconnects within about ten seconds of Home Assistant being back.

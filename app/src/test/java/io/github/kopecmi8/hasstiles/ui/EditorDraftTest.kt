@@ -276,4 +276,33 @@ class EditorDraftTest {
         draft.closeGroup(keep = true)
         assertEquals(conditions, draft.items.first { it.entityId == kitchen.entityId }.visibility)
     }
+
+    @Test
+    fun `a sensor picked for the tile by an older version is a chip in the group's editor, with no edits`() {
+        val saved = WidgetItem.group("Hall", null, listOf("light.a")).copy(groupTile = GroupTile(temperature = "sensor.out"))
+        val draft = GroupDraft(saved)
+        assertFalse(draft.hasEdits)
+        assertEquals(listOf("sensor.out", "light.a"), draft.members.toList())
+        assertEquals(ItemStyle.CHIP, draft.settings["sensor.out"]?.style)
+
+        // Saved elsewhere meanwhile: that comes in, and the chip isn't taken for an edit made here.
+        draft.name = "Hallway"
+        draft.rebase(saved.copy(members = listOf("light.a", "light.b")))
+        assertEquals(listOf("sensor.out", "light.a", "light.b"), draft.members.toList())
+        assertEquals("Hallway", draft.edited().name)
+    }
+
+    @Test
+    fun `a member is made a chip and a row again`() {
+        val draft = GroupDraft(WidgetItem.group("Hall", null, listOf("sensor.co2")))
+        draft.setChip("sensor.co2", true)
+        assertTrue(draft.hasEdits)
+        assertEquals(listOf("sensor.co2"), draft.edited().chipMembers)
+        // Its dialog keeps what it doesn't change.
+        draft.editMember("sensor.co2", MemberSettings(style = ItemStyle.CHIP), MemberSettings(name = "Air", style = ItemStyle.CHIP))
+        assertEquals(MemberSettings(name = "Air", style = ItemStyle.CHIP), draft.settings["sensor.co2"])
+        draft.editMember("sensor.co2", MemberSettings(name = "Air", style = ItemStyle.CHIP), MemberSettings(style = ItemStyle.CHIP))
+        draft.setChip("sensor.co2", false)
+        assertFalse(draft.hasEdits)
+    }
 }

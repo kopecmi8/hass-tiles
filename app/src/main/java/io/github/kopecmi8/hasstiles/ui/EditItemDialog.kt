@@ -67,8 +67,8 @@ import io.github.kopecmi8.hasstiles.widget.MdiIcons
  * stands for; [entities] are Home Assistant's, for the visibility conditions, those of [sameDevice]
  * (the entity's own device) first. For a group's member
  * the group's switch can turn on and off, [groupSwitch] is whether it does; [onSave] gives it back
- * as set (null when there is none to set); [inGroup] says it is a group's member, a row in its
- * sheet. Its tap and its icon can also run another entity, one of [actions], or the tap nothing.
+ * as set (null when there is none to set); [inGroup] says it is a group's member, a row (or a
+ * chip, by its style) in its sheet. Its tap and its icon can also run another entity, one of [actions], or the tap nothing.
  * Other entities it uses that Home Assistant doesn't have ([isMissing]) are marked.
  */
 @Composable
@@ -149,8 +149,8 @@ internal fun EditItemDialog(
                 )
                 val tapLabel = stringResource(
                     when {
-                        inGroup -> R.string.item_tap_row
                         item.style == ItemStyle.CHIP -> R.string.item_tap_chip
+                        inGroup -> R.string.item_tap_row
                         else -> R.string.item_tap_tile
                     }
                 )

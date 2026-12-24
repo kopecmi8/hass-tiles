@@ -43,20 +43,6 @@ class GroupTileChoicesTest {
     private fun ids(list: List<EntityState>) = list.map { it.entityId }
 
     @Test
-    fun `temperature comes from sensors and thermostats, the group's, its area's, the rest, diagnostic ones last`() {
-        assertEquals(
-            listOf("sensor.kitchen_t", "sensor.living_t", "sensor.attic", "climate.hall", "sensor.plug_t"),
-            ids(readingCandidates(all, GroupReading.TEMPERATURE, listOf("sensor.kitchen_t"), "living", registry, "")),
-        )
-        assertEquals(listOf("sensor.living_h"), ids(readingCandidates(all, GroupReading.HUMIDITY, emptyList(), null, registry, "")))
-    }
-
-    @Test
-    fun `a search narrows the sensors`() {
-        assertEquals(listOf("sensor.attic"), ids(readingCandidates(all, GroupReading.TEMPERATURE, emptyList(), null, registry, "att")))
-    }
-
-    @Test
     fun `scenes and scripts, the area's first`() {
         assertEquals(listOf("scene.party", "scene.evening", "script.goodnight"), ids(sceneCandidates(all, "living", registry, "")))
     }
