@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -30,6 +31,37 @@ internal val PRESS_DOMAINS = setOf("button", "input_button")
 /** How long the check mark stays after a press went through. */
 internal const val PRESS_DONE_MILLIS = 1_200L
 
+/** A press being made and the check mark after it, so that a double tap presses once. */
+internal class PressState(private val scope: CoroutineScope) {
+    var running by mutableStateOf(false)
+        private set
+    var done by mutableStateOf(false)
+        private set
+
+    /** Makes the call with [press], which reports whether it went through; nothing while one runs or has just gone through. */
+    fun press(press: (onDone: (Boolean) -> Unit) -> Unit) {
+        if (running || done) return
+        running = true
+        val result = CompletableDeferred<Boolean>()
+        press { result.complete(it) }
+        scope.launch {
+            val ok = result.await()
+            running = false
+            if (ok) {
+                done = true
+                delay(PRESS_DONE_MILLIS)
+                done = false
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberPressState(): PressState {
+    val scope = rememberCoroutineScope()
+    return remember { PressState(scope) }
+}
+
 /**
  * A small "Press" button for a group's row, where lights have their switch. [press] makes the call
  * and reports whether it went through. While it runs the button is disabled, and while the check
@@ -38,29 +70,14 @@ internal const val PRESS_DONE_MILLIS = 1_200L
  */
 @Composable
 internal fun PressButton(name: String, press: (onDone: (Boolean) -> Unit) -> Unit, modifier: Modifier = Modifier) {
-    val scope = rememberCoroutineScope()
-    var running by remember { mutableStateOf(false) }
-    var done by remember { mutableStateOf(false) }
+    val state = rememberPressState()
+    val done = state.done
     val description = stringResource(R.string.press_entity, name)
     val pressed = stringResource(R.string.state_pressed)
     FilledTonalButton(
-        onClick = {
-            if (running || done) return@FilledTonalButton
-            running = true
-            val result = CompletableDeferred<Boolean>()
-            press { result.complete(it) }
-            scope.launch {
-                val ok = result.await()
-                running = false
-                if (ok) {
-                    done = true
-                    delay(PRESS_DONE_MILLIS)
-                    done = false
-                }
-            }
-        },
+        onClick = { state.press(press) },
         // Not disabled for the check mark, which would gray it out.
-        enabled = !running,
+        enabled = !state.running,
         // The height of the lights' switch, so the rows line up; the touch target stays 48dp.
         modifier = modifier
             .height(32.dp)

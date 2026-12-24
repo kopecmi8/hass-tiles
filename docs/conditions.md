@@ -33,7 +33,7 @@ In the widget's settings, an eye marks everything that shows only sometimes. It 
 - **Several values in one condition mean "or".** "Vacuum is Cleaning or Returning" holds for either. With **is not**, none of them may match.
 - **When in doubt, it shows.** Until the entity's state is known, or if the entity is no longer in Home Assistant, the condition is ignored. A missing entity turns the eye red.
 - **`unavailable` is a state like any other.** "Is on" doesn't hold for an unavailable entity, "is not off" does. Add `unavailable` to the values of an **is not** condition to hide the item then too.
-- **A hidden entity still counts in its group.** The group's tile keeps it in the number of lights that are on; only its row in the panel is hidden, and the group's switch still switches it.
+- **A hidden entity still counts in its group.** The group's tile keeps it in the number of lights that are on; only its row in the panel is hidden, and the group's switch still switches it. A hidden chip's reading leaves the tile too.
 - **If nothing is left to show,** the widget says "Nothing to show right now".
 
 ## Home or away

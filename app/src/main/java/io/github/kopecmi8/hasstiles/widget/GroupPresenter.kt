@@ -10,32 +10,32 @@ import io.github.kopecmi8.hasstiles.data.double
 import java.util.Locale
 
 /**
- * Sums a group up for its tile: how many of its lights are on, then its temperature and humidity,
- * like Home Assistant's area card. The tile is lit, in the color of a light, only while one of its
- * lights is on.
+ * Sums a group up for its tile: how many of its lights are on, then the readings of its chips, then
+ * its temperature and humidity, like Home Assistant's area card. The tile is lit, in the color of a
+ * light, only while one of its lights is on.
  *
  * Its icon switches the group's lights (or the members set to be in the group's switch instead):
  * off when any is on, otherwise all on. The group's [GroupTile]
- * can pick the sensors shown, from the group or not, hide a reading, or have the icon run a scene
+ * can hide the temperature, humidity or lights, or have the icon run a scene
  * or do nothing.
  */
 object GroupPresenter {
     const val DEFAULT_ICON = "sofa-outline"
 
-    fun present(context: Context, item: WidgetItem, states: Map<String, EntityState>): Presentation =
-        present(item, states, context::getString) { id, n -> context.resources.getQuantityString(id, n, n) }
+    /** [home] is whether Home Assistant is reached at home, for the chips' visibility conditions. */
+    fun present(context: Context, item: WidgetItem, states: Map<String, EntityState>, home: Boolean?): Presentation =
+        present(item, states, home, context::getString) { id, n -> context.resources.getQuantityString(id, n, n) }
 
     /** [present] with strings looked up by [str] and plurals by [plural], so it can be unit tested. */
     internal fun present(
         item: WidgetItem,
         states: Map<String, EntityState>,
+        home: Boolean?,
         str: (Int) -> String,
         plural: (Int, Int) -> String,
     ): Presentation {
         val members = item.members.map { id -> id to states[id] }
         val shown = members.map { (id, s) -> EntityPresenter.present(WidgetItem(id), s, str) }
-        val lights = members.filter { (id, _) -> id.substringBefore('.') == "light" }
-        val lightsOn = lights.filter { (_, s) -> s?.state == "on" }
 
         // Only a light that is on lights the group up, in its color. Not everything an entity tile
         // lights up for: with a window open, the blinds up or a plug on, the group would look lit
@@ -43,23 +43,12 @@ object GroupPresenter {
         val litBy = item.members.zip(shown).firstOrNull { (id, p) -> id.startsWith("light.") && p.highlight }?.second
 
         val tile = item.tile
-        val summary = listOfNotNull(
-            when {
-                !tile.showLights || lights.isEmpty() -> null
-                lightsOn.isEmpty() -> str(R.string.group_lights_off)
-                else -> plural(R.plurals.group_lights_on, lightsOn.size)
-            },
-            when (tile.temperature) {
-                null -> reading(members, "temperature", str) ?: climateTemperature(members)
-                GroupTile.HIDDEN -> null
-                else -> chosenReading(states[tile.temperature], str)
-            },
-            when (tile.humidity) {
-                null -> reading(members, "humidity", str)
-                GroupTile.HIDDEN -> null
-                else -> chosenReading(states[tile.humidity], str)
-            },
-        ).joinToString(" · ")
+        val summary = (
+            listOfNotNull(lightsSummary(item, states, str, plural)) +
+                // What the user chose to see comes first, in the group's order.
+                (if (tile.showReadings) shownChips(item, states, home).mapNotNull { chipReading(it, str) } else emptyList()) +
+                readings(item, states, home, str)
+            ).joinToString(" · ")
 
         return Presentation(
             name = item.name?.takeIf { it.isNotBlank() } ?: str(R.string.group),
@@ -76,6 +65,72 @@ object GroupPresenter {
             },
             highlight = litBy != null,
         )
+    }
+
+    /** The group's chips that show now, by their conditions. */
+    private fun shownChips(item: WidgetItem, states: Map<String, EntityState>, home: Boolean?): List<EntityState> =
+        item.chipMembers.filter { item.member(it).isShown(states, home) }.mapNotNull { states[it] }
+
+    /**
+     * The group's temperature and humidity, without a chip set for them: from the first member that
+     * measures each, or the sensor picked for the tile, in the group or not. None for what is turned
+     * off. A chip shows its reading itself, so none is taken from one, nor from another member while
+     * a chip reads the same; a chip hidden by its conditions, or with nothing to read, leaves it to them.
+     */
+    private fun readings(item: WidgetItem, states: Map<String, EntityState>, home: Boolean?, str: (Int) -> String): List<String> {
+        val rows = (item.members - item.chipMembers.toSet()).mapNotNull { states[it] }
+        val chips = shownChips(item, states, home).filter { chipReading(it, str) != null }
+        fun reading(choice: String?, onChip: (EntityState) -> Boolean, first: () -> String?): String? = when (choice) {
+            null -> if (chips.any(onChip)) null else first()
+            GroupTile.HIDDEN -> null
+            else -> if (choice in item.chipMembers) null else chosenReading(states[choice], str)
+        }
+        return listOfNotNull(
+            reading(item.tile.temperature, ::readsTemperature) { reading(rows, "temperature", str) ?: climateTemperature(rows) },
+            reading(item.tile.humidity, { measures(it, "humidity") }) { reading(rows, "humidity", str) },
+        )
+    }
+
+    /**
+     * What a chip in the group reads, for the group's tile and the chip: a thermostat's current
+     * temperature, or the state of what the widget's own chips show by its state ([chipText]). None
+     * for what they show by its name (a light, a scene), nor while there is nothing to read.
+     */
+    fun chipReading(context: Context, state: EntityState?): String? = chipReading(state, context::getString)
+
+    internal fun chipReading(state: EntityState?, str: (Int) -> String): String? = when {
+        state == null || state.state == "unavailable" || state.state == "unknown" -> null
+        state.domain == "climate" -> currentTemperature(state)
+        state.domain in NAMED_CHIP_DOMAINS -> null
+        // An empty text helper has an empty state.
+        else -> EntityPresenter.stateText(state, str).takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * What the group's sheet writes under its name: what the tile says, but for the readings of the
+     * group's chips, which are right below it.
+     */
+    fun sheetStateText(context: Context, item: WidgetItem, states: Map<String, EntityState>, home: Boolean?): String =
+        sheetStateText(item, states, home, context::getString) { id, n -> context.resources.getQuantityString(id, n, n) }
+
+    internal fun sheetStateText(
+        item: WidgetItem,
+        states: Map<String, EntityState>,
+        home: Boolean?,
+        str: (Int) -> String,
+        plural: (Int, Int) -> String,
+    ): String = (listOfNotNull(lightsSummary(item, states, str, plural)) + readings(item, states, home, str)).joinToString(" · ")
+        .ifEmpty { if (item.chipMembers.isNotEmpty()) "" else present(item, states, home, str, plural).stateText }
+
+    /** How many of the group's lights are on; nothing without lights, or if the user turned it off. */
+    private fun lightsSummary(item: WidgetItem, states: Map<String, EntityState>, str: (Int) -> String, plural: (Int, Int) -> String): String? {
+        val lights = item.members.filter { it.substringBefore('.') == "light" }
+        val on = lights.count { states[it]?.state == "on" }
+        return when {
+            !item.tile.showLights || lights.isEmpty() -> null
+            on == 0 -> str(R.string.group_lights_off)
+            else -> plural(R.plurals.group_lights_on, on)
+        }
     }
 
     /**
@@ -147,11 +202,19 @@ object GroupPresenter {
         else -> TapAction.Service(switchDomain(switchable), "turn_on", optimisticState = "on", entityIds = switchable)
     }
 
+    private fun readsTemperature(s: EntityState): Boolean = measures(s, "temperature") || currentTemperature(s) != null
+
+    /** Whether [s] is a sensor of [deviceClass]. */
+    private fun measures(s: EntityState, deviceClass: String): Boolean = s.domain == "sensor" && s.deviceClass == deviceClass
+
+    /** What a thermostat measures; null for anything else, or one that doesn't say. */
+    private fun currentTemperature(s: EntityState): String? =
+        s.takeIf { it.domain == "climate" }?.attributes?.double("current_temperature")?.let { EntityPresenter.temperature(it, s) }
+
     /** The first member sensor of [deviceClass] with a number, as its tile shows it. */
-    private fun reading(members: List<Pair<String, EntityState?>>, deviceClass: String, str: (Int) -> String): String? =
-        members.firstNotNullOfOrNull { (_, s) ->
-            s?.takeIf { it.domain == "sensor" && it.deviceClass == deviceClass && it.state.toDoubleOrNull() != null }
-        }?.let { EntityPresenter.stateText(it, str) }
+    private fun reading(members: List<EntityState>, deviceClass: String, str: (Int) -> String): String? =
+        members.firstOrNull { measures(it, deviceClass) && it.state.toDoubleOrNull() != null }
+            ?.let { EntityPresenter.stateText(it, str) }
 
     /**
      * The reading of the sensor the user picked, as its tile shows it, or a thermostat's current
@@ -159,21 +222,18 @@ object GroupPresenter {
      */
     private fun chosenReading(state: EntityState?, str: (Int) -> String): String? = when {
         state == null -> null
-        state.domain == "climate" -> state.attributes.double("current_temperature")?.let { EntityPresenter.temperature(it, state) }
+        state.domain == "climate" -> currentTemperature(state)
         state.state.toDoubleOrNull() == null -> null
         else -> EntityPresenter.stateText(state, str)
     }
 
     /** Without a temperature sensor, the one a thermostat in the group measures. */
-    private fun climateTemperature(members: List<Pair<String, EntityState?>>): String? =
-        members.firstNotNullOfOrNull { (_, s) ->
-            s?.takeIf { it.domain == "climate" }?.attributes?.double("current_temperature")?.let { EntityPresenter.temperature(it, s) }
-        }
+    private fun climateTemperature(members: List<EntityState>): String? = members.firstNotNullOfOrNull(::currentTemperature)
 }
 
 /** What a widget item shows: a group's summary, or its entity, [missing] if Home Assistant doesn't have it. */
-fun presentItem(context: Context, item: WidgetItem, states: Map<String, EntityState>, missing: Boolean): Presentation =
-    if (item.isGroup) GroupPresenter.present(context, item, states)
+fun presentItem(context: Context, item: WidgetItem, states: Map<String, EntityState>, home: Boolean?, missing: Boolean): Presentation =
+    if (item.isGroup) GroupPresenter.present(context, item, states, home)
     else EntityPresenter.present(context, item, states[item.entityId], missing)
 
 /** Whether tapping the item's icon (or the item itself, if set so) does something besides open it. */

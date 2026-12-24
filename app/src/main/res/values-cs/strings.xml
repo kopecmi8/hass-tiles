@@ -287,11 +287,7 @@
     <string name="group_name_required">Pojmenuj skupinu</string>
     <string name="group_edit">Upravit skupinu</string>
     <string name="group_tile">Nastavení dlaždice</string>
-    <string name="group_tile_temperature">Teplota</string>
-    <string name="group_tile_humidity">Vlhkost</string>
-    <string name="group_tile_auto">Automaticky</string>
-    <string name="group_tile_auto_help">První senzor ve skupině</string>
-    <string name="group_tile_hidden">Nezobrazovat</string>
+    <string name="group_tile_readings">Ukazovat hodnoty senzorů</string>
     <string name="group_tile_search">Hledat</string>
     <string name="group_tile_lights">Ukazovat, kolik světel svítí</string>
     <string name="group_tile_icon">Ikona</string>
@@ -301,7 +297,6 @@
     <string name="group_tile_tap">Po klepnutí na dlaždici</string>
     <string name="group_tap_open">Otevře skupinu</string>
     <string name="group_tap_quick">Udělá totéž co ikona</string>
-    <string name="group_tile_no_sensors">Takový senzor v Home Assistantu není</string>
     <string name="group_tile_no_scenes">V Home Assistantu zatím nejsou žádné scény ani skripty</string>
     <string name="back">Zpět</string>
     <string name="widget_all_hidden">Teď tu není co zobrazit</string>

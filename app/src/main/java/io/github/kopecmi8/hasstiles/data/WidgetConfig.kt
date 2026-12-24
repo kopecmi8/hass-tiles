@@ -178,6 +178,34 @@ data class WidgetItem(
         else -> this
     }
 
+    /** The members of this group shown as chips at the top of its sheet, as the widget's own chips are. */
+    val chipMembers: List<String> get() = members.filter { memberSettings[it]?.style == ItemStyle.CHIP }
+
+    /**
+     * This group with the sensors picked for its tile ([GroupTile.temperature], [GroupTile.humidity],
+     * as up to 0.6) as chips, which is how its editor has them: first in the group, in case they
+     * aren't in it, and in its header and on its tile as before. A reading turned off stays so. One
+     * picked from the group that has conditions stays picked: they are about its row, and as a chip's
+     * they would take it off the tile too.
+     */
+    fun withPickedReadingsAsChips(): WidgetItem {
+        val tile = groupTile ?: return this
+        fun picked(choice: String?) = choice?.takeIf {
+            it != GroupTile.HIDDEN && (it !in members || memberSettings[it]?.visibility.isNullOrEmpty())
+        }
+        val chips = listOfNotNull(picked(tile.temperature), picked(tile.humidity)).distinct()
+        if (chips.isEmpty()) return this
+        return copy(
+            groupTile = tile.copy(
+                temperature = tile.temperature.takeIf { it !in chips },
+                humidity = tile.humidity.takeIf { it !in chips },
+            ).takeUnless { it.isDefault },
+        ).withMembers(
+            chips.filter { it !in members } + members,
+            memberSettings + chips.associateWith { (memberSettings[it] ?: MemberSettings()).copy(style = ItemStyle.CHIP) },
+        )
+    }
+
     /** A group's tile settings, the default ones if it has none. */
     val tile: GroupTile get() = groupTile ?: GroupTile()
 
@@ -260,11 +288,12 @@ data class WidgetItem(
     fun withTap(mode: TapMode, hasQuickAction: Boolean): WidgetItem =
         copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
 
-    /** A member of this group as an item of its own, with its name, icon, tap, actions, confirmation and visibility. */
+    /** A member of this group as an item of its own, with its style, name, icon, tap, actions, confirmation and visibility. */
     fun member(entityId: String): WidgetItem {
         val settings = memberSettings[entityId]
         return WidgetItem(
-            entityId, name = settings?.name, icon = settings?.icon, tap = settings?.tap,
+            entityId, style = settings?.style ?: ItemStyle.TILE,
+            name = settings?.name, icon = settings?.icon, tap = settings?.tap,
             confirm = settings?.confirm ?: ConfirmMode.NONE,
             tapAction = settings?.tapAction, iconAction = settings?.iconAction,
             visibility = settings?.visibility.orEmpty(),
@@ -433,8 +462,10 @@ data class WidgetItem(
 
 /**
  * What a group's tile shows and what its icon does. [temperature] and [humidity] are null for the
- * first such sensor among the members, [HIDDEN], or the sensor to show, which needn't be a member:
- * it shows on the tile and in the sheet's header without a row of its own. With [iconAction]
+ * first such sensor among the members (unless one of its chips measures it), [HIDDEN], or the sensor
+ * to show, which needn't be a member: it shows on the tile and in the sheet's header without a row of
+ * its own. Up to 0.6 the editor picked such a sensor here; now it is a chip in the group
+ * ([WidgetItem.withPickedReadingsAsChips]), but groups saved then still have it. With [iconAction]
  * [GroupIconAction.SCENE] the icon runs [scene], a scene or script.
  */
 @Serializable
@@ -455,6 +486,15 @@ data class GroupTile(
 
     val isDefault: Boolean get() = this == GroupTile()
 
+    /**
+     * Whether the tile shows what the group's sensors read: its temperature and humidity, and its
+     * chips. Off is both of those hidden, as an older version, without chips, has it too. The chips
+     * in the group's sheet don't depend on it.
+     */
+    val showReadings: Boolean get() = temperature != HIDDEN || humidity != HIDDEN
+
+    fun withReadings(show: Boolean): GroupTile = (if (show) null else HIDDEN).let { copy(temperature = it, humidity = it) }
+
     /** Whether the user turned off something the tile would show. */
     val hidesSome: Boolean get() = temperature == HIDDEN || humidity == HIDDEN || !showLights
 
@@ -474,7 +514,8 @@ enum class GroupIconAction { LIGHTS, SCENE, NONE }
  * [WidgetItem.groupSwitchDefault]. [tapAction] and [iconAction] are what tapping its row in the
  * group's sheet, and its icon, do when set to something else than the default, as for an item.
  * [visibility] is when it shows in the group's sheet. A member hidden by it still counts on the
- * group's tile and for its switch: it is in the group, just not shown now.
+ * group's tile and for its switch: it is in the group, just not shown now. [style] is whether it is
+ * a row in the sheet, or a chip at its top, whose reading is on the group's tile too while it shows.
  */
 @Serializable
 data class MemberSettings(
@@ -489,6 +530,8 @@ data class MemberSettings(
     // Left out while empty, so a widget without conditions is saved as before them.
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER) val visibility: List<VisibilityCondition> = emptyList(),
+    // Not saved for a row, so a group without chips is saved as before them; an older version shows a chip as a row.
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val style: ItemStyle = ItemStyle.TILE,
 ) {
     val isDefault: Boolean get() = this == MemberSettings()
 }

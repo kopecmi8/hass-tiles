@@ -607,4 +607,15 @@ class WidgetConfigTest {
         val asking = group.withMembers(group.members, mapOf("lock.door" to MemberSettings(confirm = ConfirmMode.DIALOG)))
         assertEquals(group.withMembers(group.members, emptyMap()), asking.withEdits(asking, group.withMembers(group.members, emptyMap())))
     }
+
+    @Test
+    fun `a member's style is saved only for a chip`() {
+        val row = WidgetItem.group("Hall", null, listOf("sensor.co2")).withMembers(listOf("sensor.co2"), mapOf("sensor.co2" to MemberSettings(name = "Air")))
+        val chip = row.withMembers(row.members, mapOf("sensor.co2" to MemberSettings(name = "Air", style = ItemStyle.CHIP)))
+        fun settings(item: WidgetItem) = WidgetConfigStore.encode(WidgetConfig(items = listOf(item))).substringAfter("memberSettings")
+        assertFalse("CHIP" in settings(row) || "style" in settings(row))
+        assertEquals(chip, WidgetConfigStore.decode(WidgetConfigStore.encode(WidgetConfig(items = listOf(chip)))).items.single())
+        assertEquals(ItemStyle.CHIP, chip.member("sensor.co2").style)
+        assertEquals(TapMode.QUICK, chip.member("sensor.co2").tapMode)
+    }
 }
