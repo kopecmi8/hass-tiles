@@ -61,7 +61,7 @@ class GroupChipsTest {
         state("light.lamp", "on", "Lamp"),
         state("sensor.t", "21.4", "Living temperature", "device_class" to "temperature", "unit_of_measurement" to "°C"),
         state("sensor.co2", "640", "Air quality", "device_class" to "carbon_dioxide", "unit_of_measurement" to "ppm"),
-        state("scene.film", "2026-12-20T10:00:00+00:00", "Film night"),
+        state("scene.film", "2026-12-20T10:00:00+00:00", "Film  night"),
     )
 
     @Before
@@ -83,7 +83,9 @@ class GroupChipsTest {
         open(chips("sensor.co2", "scene.film"))
 
         compose.onNodeWithContentDescription("Air quality: 640 ppm").assertExists()
-        compose.onNodeWithContentDescription("Film night", substring = true).assertExists()
+        // Its name has two spaces in Home Assistant; the state is read out, not the name twice.
+        compose.onNodeWithContentDescription("Film night: ", substring = true).assertExists()
+        compose.onAllNodesWithContentDescription("Film night: Film night").assertCountEquals(0)
         // The temperature the tile shows by itself is no chip, just a row.
         compose.onAllNodesWithContentDescription("Living temperature: 21.4 °C").assertCountEquals(0)
         compose.onNodeWithText("Living temperature").assertExists()

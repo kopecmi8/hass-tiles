@@ -45,9 +45,8 @@ object GroupPresenter {
         val tile = item.tile
         val summary = (
             listOfNotNull(lightsSummary(item, states, str, plural)) +
-                readings(item, states, str) +
-                item.chipMembers.filter { item.member(it).isShown(states, home) }.mapNotNull { states[it] }
-                    .filterNot { tile.hides(it) }.mapNotNull { chipReading(it, str) }
+                readings(item, states, home, str) +
+                if (tile.showReadings) shownChips(item, states, home).mapNotNull { chipReading(it, str) } else emptyList()
             ).joinToString(" · ")
 
         return Presentation(
@@ -67,28 +66,27 @@ object GroupPresenter {
         )
     }
 
+    /** The group's chips that show now, by their conditions. */
+    private fun shownChips(item: WidgetItem, states: Map<String, EntityState>, home: Boolean?): List<EntityState> =
+        item.chipMembers.filter { item.member(it).isShown(states, home) }.mapNotNull { states[it] }
+
     /**
      * The group's temperature and humidity, without a chip set for them: from the first member that
      * measures each, or the sensor picked for the tile, in the group or not. None for what is turned
-     * off, or measured by one of the group's own chips, which show it themselves.
+     * off. A chip shows its reading itself, so none is taken from one, nor from another member while
+     * a chip reads the same; a chip hidden by its conditions, or with nothing to read, leaves it to them.
      */
-    private fun readings(item: WidgetItem, states: Map<String, EntityState>, str: (Int) -> String): List<String> {
-        val members = item.members.mapNotNull { states[it] }
-        val chips = item.chipMembers.mapNotNull { states[it] }
-        val tile = item.tile
+    private fun readings(item: WidgetItem, states: Map<String, EntityState>, home: Boolean?, str: (Int) -> String): List<String> {
+        val rows = (item.members - item.chipMembers.toSet()).mapNotNull { states[it] }
+        val chips = shownChips(item, states, home).filter { chipReading(it, str) != null }
+        fun reading(choice: String?, onChip: (EntityState) -> Boolean, first: () -> String?): String? = when (choice) {
+            null -> if (chips.any(onChip)) null else first()
+            GroupTile.HIDDEN -> null
+            else -> if (choice in item.chipMembers) null else chosenReading(states[choice], str)
+        }
         return listOfNotNull(
-            if (chips.any(::readsTemperature)) null
-            else when (tile.temperature) {
-                null -> reading(members, "temperature", str) ?: climateTemperature(members)
-                GroupTile.HIDDEN -> null
-                else -> chosenReading(states[tile.temperature], str)
-            },
-            if (chips.any { measures(it, "humidity") }) null
-            else when (tile.humidity) {
-                null -> reading(members, "humidity", str)
-                GroupTile.HIDDEN -> null
-                else -> chosenReading(states[tile.humidity], str)
-            },
+            reading(item.tile.temperature, ::readsTemperature) { reading(rows, "temperature", str) ?: climateTemperature(rows) },
+            reading(item.tile.humidity, { measures(it, "humidity") }) { reading(rows, "humidity", str) },
         )
     }
 
@@ -119,7 +117,7 @@ object GroupPresenter {
         home: Boolean?,
         str: (Int) -> String,
         plural: (Int, Int) -> String,
-    ): String = (listOfNotNull(lightsSummary(item, states, str, plural)) + readings(item, states, str)).joinToString(" · ")
+    ): String = (listOfNotNull(lightsSummary(item, states, str, plural)) + readings(item, states, home, str)).joinToString(" · ")
         .ifEmpty { if (item.chipMembers.isNotEmpty()) "" else present(item, states, home, str, plural).stateText }
 
     /** How many of the group's lights are on; nothing without lights, or if the user turned it off. */
@@ -201,10 +199,6 @@ object GroupPresenter {
         switchable.isEmpty() -> TapAction.OpenApp
         else -> TapAction.Service(switchDomain(switchable), "turn_on", optimisticState = "on", entityIds = switchable)
     }
-
-    /** Whether the tile leaves out what a chip of [s] reads: all readings are turned off, or just its temperature or humidity. */
-    private fun GroupTile.hides(s: EntityState): Boolean =
-        !showReadings || temperature == GroupTile.HIDDEN && readsTemperature(s) || humidity == GroupTile.HIDDEN && measures(s, "humidity")
 
     private fun readsTemperature(s: EntityState): Boolean = measures(s, "temperature") || currentTemperature(s) != null
 

@@ -315,8 +315,32 @@ class GroupPresenterTest {
         assertEquals("21 °C · 45 % · 19.5° · 640", text(GroupTile()))
         assertEquals("", text(GroupTile().withReadings(false)))
         assertEquals("21 °C · 45 % · 19.5° · 640", text(GroupTile().withReadings(false).withReadings(true)))
-        // Just one hidden, as an older version could: the rest shows.
-        assertEquals("45 % · 640", text(GroupTile(temperature = GroupTile.HIDDEN)))
+        // Just one hidden, as an older version could: that is about the one shown by itself, not a chip set since.
+        assertEquals("21 °C · 45 % · 19.5° · 640", text(GroupTile(temperature = GroupTile.HIDDEN)))
+        assertEquals("45 %", present(group("sensor.t", "sensor.h").copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN)), *states).stateText)
+    }
+
+    @Test
+    fun `a chip that shows nothing now leaves the temperature to another sensor in the group`() {
+        val group = group("sensor.out", "sensor.t")
+        val states = arrayOf(entity("sensor.t", "21", temperature), entity("sensor.out", "-3", temperature))
+        assertEquals("-3 °C", present(group.chips("sensor.out"), *states).stateText)
+        assertEquals("21 °C", present(group.chips("sensor.out"), states[0], entity("sensor.out", "unavailable", temperature)).stateText)
+        // Shown only away: at home not on the tile, nor read as the group's own.
+        val away = group.withMembers(
+            group.members, mapOf("sensor.out" to MemberSettings(style = ItemStyle.CHIP, visibility = listOf(ConnectionCondition(home = false)))),
+        )
+        fun text(home: Boolean) = GroupPresenter.present(away, states.associateBy { it.entityId }, home, str, plural).stateText
+        assertEquals("21 °C", text(home = true))
+        assertEquals("-3 °C", text(home = false))
+    }
+
+    @Test
+    fun `a sensor picked by an older version stays on the tile next to a chip that measures the same`() {
+        val group = group("sensor.t").chips("sensor.t").copy(groupTile = GroupTile(temperature = "sensor.out"))
+        val states = arrayOf(entity("sensor.t", "21", temperature), entity("sensor.out", "-3", temperature))
+        assertEquals("-3 °C · 21 °C", present(group, *states).stateText)
+        assertEquals("-3 °C · 21 °C", present(group.withPickedReadingsAsChips(), *states).stateText)
     }
 
     @Test

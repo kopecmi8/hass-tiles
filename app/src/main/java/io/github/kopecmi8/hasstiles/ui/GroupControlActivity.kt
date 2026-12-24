@@ -316,7 +316,9 @@ private fun GroupChip(p: Presentation, text: String, onClick: (() -> Unit)?) {
             MdiIcon(p.icon, null, size = 18.dp, tint = Color(p.color))
             Spacer(Modifier.width(6.dp))
             // A reading doesn't say what of, nor a name whether it is on: TalkBack reads both.
-            val label = "${p.name}: ${if (text == p.name) p.stateText else text}"
+            // The text has its spaces collapsed, as on the widget.
+            val name = p.name.replace(Regex("\\s+"), " ")
+            val label = "$name: ${if (text == name) p.stateText else text}"
             Text(
                 text,
                 style = MaterialTheme.typography.labelLarge,
