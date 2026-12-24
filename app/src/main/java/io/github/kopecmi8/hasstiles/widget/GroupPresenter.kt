@@ -102,7 +102,8 @@ object GroupPresenter {
         state == null || state.state == "unavailable" || state.state == "unknown" -> null
         state.domain == "climate" -> currentTemperature(state)
         state.domain in NAMED_CHIP_DOMAINS -> null
-        else -> EntityPresenter.stateText(state, str)
+        // An empty text helper has an empty state.
+        else -> EntityPresenter.stateText(state, str).takeIf { it.isNotBlank() }
     }
 
     /**

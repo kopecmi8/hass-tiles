@@ -3,7 +3,9 @@ package io.github.kopecmi8.hasstiles.ui
 import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -62,6 +64,8 @@ class GroupChipsTest {
         state("sensor.t", "21.4", "Living temperature", "device_class" to "temperature", "unit_of_measurement" to "°C"),
         state("sensor.co2", "640", "Air quality", "device_class" to "carbon_dioxide", "unit_of_measurement" to "ppm"),
         state("scene.film", "2026-12-20T10:00:00+00:00", "Film  night"),
+        state("button.gate", "unknown", "Gate"),
+        state("input_text.note", "", "Note"),
     )
 
     @Before
@@ -114,11 +118,37 @@ class GroupChipsTest {
         compose.onAllNodesWithText("Living temperature").assertCountEquals(0)
     }
 
+    @Test
+    fun `a double tap on a button's chip presses once, and shows that it went through`() {
+        val finish = CopyOnWriteArrayList<suspend (Boolean) -> Unit>()
+        Triggers.send = { _, trigger, _, onDone -> sent += trigger; finish += onDone }
+        open(chips("button.gate"))
+        val chip = compose.onNodeWithContentDescription("Gate: ", substring = true)
+
+        chip.performClick()
+        chip.performClick()
+        assertEquals(listOf("button.gate"), sent.single().entityIds)
+
+        compose.mainClock.autoAdvance = false
+        runBlocking { finish.single()(true) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        chip.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, app.getString(R.string.state_pressed)))
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun `a chip with nothing to read says what it is`() {
+        open(chips("input_text.note"))
+        compose.onNodeWithText("Note").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Note: ", substring = true).assertExists()
+    }
+
     private fun chips(vararg ids: String) = ids.associateWith { MemberSettings(style = ItemStyle.CHIP) }
 
     private fun open(settings: Map<String, MemberSettings>, tile: GroupTile? = null) {
         val group = WidgetItem.group("Living room", null, emptyList())
-            .withMembers(listOf("light.lamp", "sensor.t", "sensor.co2", "scene.film"), settings).copy(groupTile = tile)
+            .withMembers(listOf("light.lamp", "sensor.t", "sensor.co2", "scene.film", "button.gate", "input_text.note"), settings).copy(groupTile = tile)
         val manager = AppWidgetManager.getInstance(app)
         shadowOf(manager).setAllowedToBindAppWidgets(true)
         manager.bindAppWidgetIdIfAllowed(W1, ComponentName(app, HassTilesWidgetReceiver::class.java))

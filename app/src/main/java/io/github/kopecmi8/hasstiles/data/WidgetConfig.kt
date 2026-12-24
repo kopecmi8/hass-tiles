@@ -184,17 +184,21 @@ data class WidgetItem(
     /**
      * This group with the sensors picked for its tile ([GroupTile.temperature], [GroupTile.humidity],
      * as up to 0.6) as chips, which is how its editor has them: first in the group, in case they
-     * aren't in it, and in its header and on its tile as before. A reading turned off stays so.
+     * aren't in it, and in its header and on its tile as before. A reading turned off stays so. One
+     * picked from the group that has conditions stays picked: they are about its row, and as a chip's
+     * they would take it off the tile too.
      */
     fun withPickedReadingsAsChips(): WidgetItem {
         val tile = groupTile ?: return this
-        fun picked(choice: String?) = choice?.takeIf { it != GroupTile.HIDDEN }
+        fun picked(choice: String?) = choice?.takeIf {
+            it != GroupTile.HIDDEN && (it !in members || memberSettings[it]?.visibility.isNullOrEmpty())
+        }
         val chips = listOfNotNull(picked(tile.temperature), picked(tile.humidity)).distinct()
         if (chips.isEmpty()) return this
         return copy(
             groupTile = tile.copy(
-                temperature = tile.temperature.takeIf { it == GroupTile.HIDDEN },
-                humidity = tile.humidity.takeIf { it == GroupTile.HIDDEN },
+                temperature = tile.temperature.takeIf { it !in chips },
+                humidity = tile.humidity.takeIf { it !in chips },
             ).takeUnless { it.isDefault },
         ).withMembers(
             chips.filter { it !in members } + members,

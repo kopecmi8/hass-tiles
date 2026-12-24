@@ -338,6 +338,22 @@ class GroupPresenterTest {
     }
 
     @Test
+    fun `a sensor picked by an older version whose row has conditions stays picked, and on the tile`() {
+        val away = MemberSettings(visibility = listOf(ConnectionCondition(home = false)))
+        val old = group("sensor.t", "sensor.out").withMembers(listOf("sensor.t", "sensor.out"), mapOf("sensor.out" to away))
+            .copy(groupTile = GroupTile(temperature = "sensor.out"))
+        assertEquals(old, old.withPickedReadingsAsChips())
+        val states = listOf(entity("sensor.t", "21", temperature), entity("sensor.out", "-3", temperature)).associateBy { it.entityId }
+        assertEquals("-3 °C", GroupPresenter.present(old, states, true, str, plural).stateText)
+    }
+
+    @Test
+    fun `a chip with an empty state adds nothing to the tile`() {
+        val group = group("input_text.note", "sensor.t").chips("input_text.note")
+        assertEquals("21 °C", present(group, entity("input_text.note", ""), entity("sensor.t", "21", temperature)).stateText)
+    }
+
+    @Test
     fun `a sensor picked by an older version stays on the tile next to a chip that measures the same`() {
         val group = group("sensor.t").chips("sensor.t").copy(groupTile = GroupTile(temperature = "sensor.out"))
         val states = arrayOf(entity("sensor.t", "21", temperature), entity("sensor.out", "-3", temperature))
