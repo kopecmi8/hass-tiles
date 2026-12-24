@@ -273,7 +273,7 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
     val name = p.name.replace(Regex("\\s+"), " ")
     // A button's state is when it was last pressed, which the row says nothing about: "Press" is
     // on the button, so the line under the name would only repeat it (or say "Unknown" for one
-    // never pressed).
+    // never pressed), unless it is set to show something else.
     val pressable = state != null && state.domain in PRESS_DOMAINS && state.state != "unavailable" && quick != null
     ListItem(
         modifier = Modifier
@@ -290,7 +290,7 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
             ) { TileIcon(p) }
         },
         headlineContent = { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = if (pressable) null else {
+        supportingContent = if (pressable && member.shownContent == null) null else {
             { Text(p.stateText, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         },
         trailingContent = if (state != null && state.domain in SWITCH_DOMAINS && state.state in setOf("on", "off")) {

@@ -12,7 +12,6 @@ import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** What a tap on a tile does. */
 sealed interface TapAction {
@@ -109,7 +108,7 @@ object EntityPresenter {
             ?: defaultIcon(s)
         return Presentation(
             name = name,
-            stateText = stateText(s, str),
+            stateText = contentText(s, item.shownContent, str),
             icon = icon,
             color = if (active) activeColor(s) else GRAY,
             active = active,
@@ -299,7 +298,22 @@ object EntityPresenter {
 
     // ---- state text ----
 
-    internal fun stateText(s: EntityState, str: (Int) -> String): String {
+    /**
+     * What [s] shows for its state: [content] ([WidgetItem.stateContent]), joined as Home Assistant's
+     * tile card does. An attribute it doesn't have now is left out, and with nothing left it shows
+     * its state (a light that is off has no brightness: "Off"). Unavailable always shows as such,
+     * even if some attributes are still there.
+     */
+    internal fun contentText(s: EntityState, content: List<String>?, str: (Int) -> String): String {
+        if (content == null || s.state == "unavailable") return stateText(s, str)
+        return content.distinct()
+            .mapNotNull { if (it == WidgetItem.STATE) stateText(s, str, alone = true) else AttributeText.text(s, it, str) }
+            .joinToString(" · ")
+            .ifEmpty { stateText(s, str) }
+    }
+
+    /** [s]'s state in words, with the attribute that belongs to it (a light's brightness), or [alone]. */
+    internal fun stateText(s: EntityState, str: (Int) -> String, alone: Boolean = false): String {
         fun translate(state: String) = translate(state, str)
         val st = s.state
         if (st == "unavailable") return str(R.string.state_unavailable)
@@ -307,26 +321,26 @@ object EntityPresenter {
         val a = s.attributes
         return when (s.domain) {
             "light" -> {
-                val brightness = a.int("brightness")
-                if (st == "on" && brightness != null) "${str(R.string.state_on)} · ${(brightness / 2.55).roundToInt()} %"
+                val brightness = a.double("brightness")
+                if (st == "on" && brightness != null && !alone) "${str(R.string.state_on)} · ${AttributeText.brightnessPercent(brightness)} %"
                 else translate(st)
             }
             "fan" -> {
                 val pct = a.int("percentage")
-                if (st == "on" && pct != null) "${str(R.string.state_on)} · $pct %" else translate(st)
+                if (st == "on" && pct != null && !alone) "${str(R.string.state_on)} · $pct %" else translate(st)
             }
             "climate" -> listOfNotNull(
                 translate(a.string("hvac_action") ?: st),
-                a.double("current_temperature")?.let { "${formatNumber(it)}°" },
+                a.double("current_temperature")?.takeUnless { alone }?.let { "${formatNumber(it)}°" },
             ).joinToString(" · ")
             "cover", "valve" -> {
                 val pos = a.int("current_position")
-                if (st == "open" && pos != null && pos in 1..99) "${translate(st)} · $pos %" else translate(st)
+                if (st == "open" && !alone && pos != null && pos in 1..99) "${translate(st)} · $pos %" else translate(st)
             }
             "binary_sensor" -> binarySensorText(s, str)
             "person", "device_tracker" -> translate(st)
             "media_player" -> when (st) {
-                "playing" -> a.string("media_title") ?: str(R.string.state_playing)
+                "playing" -> a.string("media_title").takeUnless { alone } ?: str(R.string.state_playing)
                 else -> translate(st)
             }
             "sensor", "number", "input_number", "counter" -> withUnit(st, a.string("unit_of_measurement"))
