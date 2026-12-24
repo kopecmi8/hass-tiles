@@ -302,14 +302,17 @@ private fun MemberChip(member: WidgetItem, state: EntityState?, states: Map<Stri
     val context = LocalContext.current
     val p = EntityPresenter.present(context, member, state, missing)
     val taps = MemberTaps(member, p, states, LocalConfirmations.current, onOpen)
-    // Without a reading to show, a missing sensor's chip says which one it is.
-    val text = if (missing) p.name else GroupPresenter.chipReading(context, state) ?: chipText(p, member).ifBlank { p.name }
+    val text = groupChipText(p, member, GroupPresenter.chipReading(context, state), missing)
     // A button pressed as its row's Press button does: once for a double tap, then a check mark.
     val press = rememberPressState()
     val presses = state?.domain in PRESS_DOMAINS && taps.quick != null && member.effectiveTapAction.action == ActionType.QUICK_ACTION
     val onClick = if (presses) ({ press.press { onDone -> taps.runQuick { onDone(it) } } }) else taps.onTap(member.effectiveTapAction)
     GroupChip(p, text, done = press.done, onClick)
 }
+
+/** What a member's chip says: its [reading], else as the widget's chip; its name when that is nothing, or it is [missing]. */
+internal fun groupChipText(p: Presentation, member: WidgetItem, reading: String?, missing: Boolean): String =
+    if (missing) p.name else reading ?: chipText(p, member).ifBlank { p.name }
 
 /**
  * A chip that looks like the widget's: the icon of [p] and [text], tinted while it is on; a check
@@ -327,7 +330,7 @@ private fun GroupChip(p: Presentation, text: String, done: Boolean, onClick: (()
             // A reading doesn't say what of, nor a name whether it is on: TalkBack reads both.
             // The text has its spaces collapsed, as on the widget.
             val name = p.name.replace(Regex("\\s+"), " ")
-            val label = "$name: ${if (text == name) p.stateText else text}"
+            val label = listOf(name, if (text == name) p.stateText else text).filter { it.isNotBlank() }.joinToString(": ")
             Text(
                 text,
                 style = MaterialTheme.typography.labelLarge,

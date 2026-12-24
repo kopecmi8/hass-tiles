@@ -26,6 +26,8 @@ import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
+import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidgetReceiver
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -140,8 +142,11 @@ class GroupChipsTest {
     @Test
     fun `a chip with nothing to read says what it is`() {
         open(chips("input_text.note"))
-        compose.onNodeWithText("Note").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Note: ", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Note").assertExists()
+
+        val note = WidgetItem("input_text.note", style = ItemStyle.CHIP)
+        val p = EntityPresenter.present(app, note, states.first { it.entityId == "input_text.note" })
+        assertEquals("Note", groupChipText(p, note, GroupPresenter.chipReading(app, states.first { it.entityId == "input_text.note" }), missing = false))
     }
 
     private fun chips(vararg ids: String) = ids.associateWith { MemberSettings(style = ItemStyle.CHIP) }
