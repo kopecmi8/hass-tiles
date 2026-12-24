@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **An attribute instead of the state.** A tile, chip or an entity in a group's panel can show one of its attributes, alone or after the state ("Heating · 21°"): a thermostat's target temperature, a player's volume, a vacuum's battery. Pick it in the entity's settings under **What it shows**, from a list with each attribute's value now. A chip then shows the value instead of the name.
+
 ## v0.6.1
 
 - **Live updates are back sooner after Home Assistant restarts.** The app could take up to a minute to notice that Home Assistant had ended the connection, and until then said it was connected while the widgets kept old states. Now it notices at once, and reconnects within about ten seconds of Home Assistant being back.

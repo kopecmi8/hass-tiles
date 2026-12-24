@@ -266,9 +266,12 @@ private val NAMED_CHIP_DOMAINS = setOf(
     "script", "button", "input_button", "automation", "vacuum", "humidifier", "siren", "valve",
 )
 
-/** The name for things you switch (the tint says if they're on) and groups, the reading for sensors. */
+/**
+ * The name for things you switch (the tint says if they're on) and groups, the reading for sensors.
+ * One set to show something for its state shows just that: a chip has no room for both.
+ */
 private fun chipText(p: Presentation, item: WidgetItem): String =
-    (if (item.isGroup || item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS) p.name else p.stateText)
+    (if (item.isGroup || (item.shownContent == null && item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS)) p.name else p.stateText)
         .replace(Regex("\\s+"), " ")
 
 /** Rough width of a chip: padding, icon, gap, and about 6.7dp per character at 13sp. */

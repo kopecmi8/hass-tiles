@@ -129,6 +129,9 @@ internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
  * group that shows its area's icon ([followsArea], marked by [iconFromArea]) has it in [icon] too,
  * kept up to date: a version that doesn't know areas, or drops them when it saves, still shows it.
  * [visibility] is when the item shows on the widget ([isShown]); a member's is in its settings.
+ * [stateContent] is what an entity's item shows for its state, named as the tile card's `state_content`
+ * in Home Assistant is: [STATE] and attributes by name, in the order shown. Null is the state as the
+ * app words it, which has an attribute with it for some (a light's brightness).
  *
  * Groups were called rooms up to 0.4.0, and what is saved keeps those names, so that saved widgets
  * read back, also after a downgrade: [groupTile] is saved as `roomTile`, a member's
@@ -151,6 +154,7 @@ data class WidgetItem(
     // Not saved while unset, so a widget without actions saves byte for byte as 0.4.0 did.
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val iconAction: ItemAction? = null,
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val stateContent: List<String>? = null,
     // Left out while empty, so a widget without conditions is saved as before them.
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER) val visibility: List<VisibilityCondition> = emptyList(),
@@ -250,6 +254,9 @@ data class WidgetItem(
         },
     )
 
+    /** What this item shows for its state when set to something else than the default: [stateContent]. */
+    val shownContent: List<String>? get() = stateContent?.takeUnless { isGroup || it.isEmpty() }
+
     val defaultTap: TapMode get() = if (style == ItemStyle.CHIP && !isGroup) TapMode.QUICK else TapMode.CONTROLS
     val tapMode: TapMode get() = tap ?: defaultTap
 
@@ -260,13 +267,14 @@ data class WidgetItem(
     fun withTap(mode: TapMode, hasQuickAction: Boolean): WidgetItem =
         copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
 
-    /** A member of this group as an item of its own, with its name, icon, tap, actions, confirmation and visibility. */
+    /** A member of this group as an item of its own, with its name, icon, tap, actions, confirmation, content and visibility. */
     fun member(entityId: String): WidgetItem {
         val settings = memberSettings[entityId]
         return WidgetItem(
             entityId, name = settings?.name, icon = settings?.icon, tap = settings?.tap,
             confirm = settings?.confirm ?: ConfirmMode.NONE,
             tapAction = settings?.tapAction, iconAction = settings?.iconAction,
+            stateContent = settings?.stateContent,
             visibility = settings?.visibility.orEmpty(),
         )
     }
@@ -395,6 +403,9 @@ data class WidgetItem(
     }
 
     companion object {
+        /** The state itself in [stateContent], among attributes by name; Home Assistant's tile card calls it so too. */
+        const val STATE = "state"
+
         /**
          * Starts a group's id; a domain no Home Assistant integration uses, so it can't be taken for
          * an entity, HA's own `group.` ones included. Groups were called rooms when it was chosen;
@@ -473,6 +484,7 @@ enum class GroupIconAction { LIGHTS, SCENE, NONE }
  * whether triggering it asks first; null follows Home Assistant, the default tap, or
  * [WidgetItem.groupSwitchDefault]. [tapAction] and [iconAction] are what tapping its row in the
  * group's sheet, and its icon, do when set to something else than the default, as for an item.
+ * [stateContent] is what its row shows for its state, as an item's.
  * [visibility] is when it shows in the group's sheet. A member hidden by it still counts on the
  * group's tile and for its switch: it is in the group, just not shown now.
  */
@@ -486,6 +498,7 @@ data class MemberSettings(
     // As an item's ([WidgetItem.tapAction]); not saved while unset.
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val iconAction: ItemAction? = null,
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val stateContent: List<String>? = null,
     // Left out while empty, so a widget without conditions is saved as before them.
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER) val visibility: List<VisibilityCondition> = emptyList(),

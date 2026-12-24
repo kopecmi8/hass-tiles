@@ -25,6 +25,8 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -114,8 +116,22 @@ class WidgetChipsTest {
         assertEquals("hasstiles://entity/sensor.chip_19", widget.tap(READINGS[19]))
     }
 
-    private fun widget(chips: List<String>, tiles: List<String>, height: Int, title: String? = null): View = runBlocking {
-        val items = chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map { WidgetItem(it) }
+    @Test
+    fun `a chip set to show an attribute shows it instead of the name`() {
+        val light = EntityState("light.lamp", "on", buildJsonObject { put("friendly_name", JsonPrimitive("Lamp")); put("brightness", JsonPrimitive(200)) })
+        StateRepository.upsertAll(listOf(light))
+        val chip = WidgetItem("light.lamp", style = ItemStyle.CHIP)
+
+        assertEquals(listOf("Lamp"), show(listOf(chip), HEIGHT_4X2).texts())
+        assertEquals(listOf("78 %"), show(listOf(chip.copy(stateContent = listOf("brightness"))), HEIGHT_4X2).texts())
+        val tile = WidgetItem("light.lamp", stateContent = listOf("brightness"))
+        assertEquals(listOf("Lamp", "78 %"), show(listOf(tile), HEIGHT_4X2).texts())
+    }
+
+    private fun widget(chips: List<String>, tiles: List<String>, height: Int, title: String? = null): View =
+        show(chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map { WidgetItem(it) }, height, title)
+
+    private fun show(items: List<WidgetItem>, height: Int, title: String? = null): View = runBlocking {
         WidgetConfigStore.save(app, ID, WidgetConfig(title, items))
         val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(WIDTH.dp, height.dp))
         // Android fills a widget's list only inside the launcher's host view.

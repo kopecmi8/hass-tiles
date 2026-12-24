@@ -153,7 +153,8 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
     val server by remember { Settings.serverFlow(context) }.collectAsState(initial = null)
     val state = states[item.entityId]
     val gone = state == null && item.entityId in missing
-    val p = EntityPresenter.present(context, item, state, gone)
+    // The controls are about the state, whatever the item shows for it.
+    val p = EntityPresenter.present(context, item.copy(stateContent = null), state, gone)
     // Every control here triggers through the sheet's confirmations, which ask first if set so.
     val confirmations = LocalConfirmations.current
     val call: (String, String, JsonObject) -> Unit = { domain, service, data ->

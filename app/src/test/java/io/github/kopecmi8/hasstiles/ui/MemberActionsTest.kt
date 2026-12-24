@@ -126,6 +126,19 @@ class MemberActionsTest {
         assertEquals(0, compose.onAllNodes(icon()).fetchSemanticsNodes().size)
     }
 
+    @Test
+    fun `a row shows the attribute it is set to, the controls the state`() {
+        StateRepository.upsertAll(
+            listOf(EntityState(DOOR, "off", buildJsonObject { put("friendly_name", JsonPrimitive("Door")); put("battery_level", JsonPrimitive(80)) })),
+        )
+        open(MemberSettings(stateContent = listOf("battery_level")))
+
+        compose.onNodeWithText("80 %").assertExists()
+        compose.onNodeWithText("Door").performClick()
+        await { compose.onAllNodesWithText("80 %").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText(app.getString(R.string.state_off)).assertExists()
+    }
+
     /** The icon, when it has an action of its own: the one thing to tap with neither text nor a description. */
     private fun icon() = hasClickAction() and lacks(SemanticsProperties.Text) and lacks(SemanticsProperties.ContentDescription)
 

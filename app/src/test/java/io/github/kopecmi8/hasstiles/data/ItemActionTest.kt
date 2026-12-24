@@ -114,6 +114,26 @@ class ItemActionTest {
     }
 
     @Test
+    fun `what is shown for the state is saved, for a member too, and not at all when it isn't set`() {
+        val group = WidgetItem.group("Bath", null, emptyList())
+            .withMembers(listOf("climate.x"), mapOf("climate.x" to MemberSettings(stateContent = listOf("temperature"))))
+        val config = WidgetConfig(items = listOf(WidgetItem("climate.x", stateContent = listOf("state", "temperature")), group))
+        val read = WidgetConfigStore.decode(WidgetConfigStore.encode(config))
+        assertEquals(config, read)
+        assertEquals(listOf("temperature"), read.items[1].member("climate.x").shownContent)
+        assertFalse("stateContent" in WidgetConfigStore.encode(WidgetConfig(items = listOf(WidgetItem("climate.x")))))
+    }
+
+    @Test
+    fun `what is shown for the state merges with what was saved meanwhile`() {
+        val base = WidgetItem("climate.x")
+        val renamed = base.copy(name = "Bath")
+        assertEquals(renamed.copy(stateContent = listOf("temperature")), renamed.withEdits(base, base.copy(stateContent = listOf("temperature"))))
+        val set = renamed.copy(stateContent = listOf("temperature"))
+        assertEquals(renamed, set.withEdits(base.copy(stateContent = listOf("temperature")), base))
+    }
+
+    @Test
     fun `the icon's default is saved as none`() {
         assertNull(WidgetItem("light.x").withIconAction(ItemAction.QUICK_ACTION, true).iconAction)
         assertEquals(ItemAction.MORE_INFO, WidgetItem("light.x").withIconAction(ItemAction.MORE_INFO, true).iconAction)
