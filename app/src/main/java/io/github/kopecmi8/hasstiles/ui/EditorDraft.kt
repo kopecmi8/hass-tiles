@@ -5,12 +5,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import io.github.kopecmi8.hasstiles.widget.hasQuickAction
 import kotlinx.serialization.Serializable
 
@@ -180,6 +182,33 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
     fun setChip(entityId: String, chip: Boolean) {
         val edited = (settings[entityId] ?: MemberSettings()).copy(style = if (chip) ItemStyle.CHIP else ItemStyle.TILE)
         if (edited.isDefault) settings.remove(entityId) else settings[entityId] = edited
+    }
+
+    /** The chips [showReadings] turned off, to bring back when it is turned on again. */
+    private var readingChipsOff = emptyList<String>()
+
+    /** The group's chips that show a temperature or humidity. */
+    private fun readingChips(states: Map<String, EntityState>): List<String> =
+        members.filter { id -> settings[id]?.style == ItemStyle.CHIP && states[id]?.let(GroupPresenter::readsTemperatureOrHumidity) == true }
+
+    /** Whether the group shows a temperature or humidity: by itself, or with a chip for it. */
+    fun showsReadings(states: Map<String, EntityState>): Boolean =
+        tile.temperature != GroupTile.HIDDEN || tile.humidity != GroupTile.HIDDEN || readingChips(states).isNotEmpty()
+
+    /**
+     * Shows the group's temperature and humidity or not. Off takes in the chips that show them, which
+     * become rows: a group filled in from an area, or with sensors picked by an older version, shows
+     * them just with chips, so the switch would do nothing otherwise.
+     */
+    fun showReadings(on: Boolean, states: Map<String, EntityState>) {
+        val choice = if (on) null else GroupTile.HIDDEN
+        tile = tile.copy(temperature = choice, humidity = choice)
+        if (on) {
+            readingChipsOff.filter { it in members }.forEach { setChip(it, true) }
+            readingChipsOff = emptyList()
+        } else {
+            readingChipsOff = readingChips(states).onEach { setChip(it, false) }
+        }
     }
 
     /** Whether [entityId] is a member of the group as it was taken; one just added isn't. */

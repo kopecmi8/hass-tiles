@@ -48,13 +48,15 @@ internal enum class TilePick { ICON, SCENE }
 
 /**
  * The group tile's settings in the group editor: whether it shows the group's temperature and
- * humidity by itself, whether it counts the lights on, what its icon does and what tapping it does.
+ * humidity, whether it counts the lights on, what its icon does and what tapping it does.
  * The dialogs [onPick] opens are [GroupTileDialogs].
  */
 @Composable
 internal fun GroupTileSection(
     tile: GroupTile,
     onTile: (GroupTile) -> Unit,
+    readings: Boolean,
+    onReadings: (Boolean) -> Unit,
     tap: TapMode,
     onTap: (TapMode) -> Unit,
     hasLights: Boolean,
@@ -67,15 +69,13 @@ internal fun GroupTileSection(
     Column {
         SectionHeader(stringResource(R.string.group_tile))
         // One switch for both; a sensor of the user's choice is a chip in the group instead.
-        val automatic = tile.temperature != GroupTile.HIDDEN || tile.humidity != GroupTile.HIDDEN
-        fun onAutomatic(on: Boolean) = (if (on) null else GroupTile.HIDDEN).let { onTile(tile.copy(temperature = it, humidity = it)) }
         ListItem(
-            modifier = Modifier.clickable { onAutomatic(!automatic) },
+            modifier = Modifier.clickable { onReadings(!readings) },
             colors = transparent,
             leadingContent = { MdiIcon("thermometer", null) },
             headlineContent = { Text(stringResource(R.string.group_tile_readings)) },
             supportingContent = { Text(stringResource(R.string.group_tile_readings_help)) },
-            trailingContent = { Switch(checked = automatic, onCheckedChange = ::onAutomatic) },
+            trailingContent = { Switch(checked = readings, onCheckedChange = onReadings) },
         )
         if (hasLights) {
             ListItem(

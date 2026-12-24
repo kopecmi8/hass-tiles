@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.ui
 
 import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.ConnectionCondition
+import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
@@ -10,6 +11,9 @@ import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.widget.GroupPresenter
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -304,5 +308,35 @@ class EditorDraftTest {
         draft.editMember("sensor.co2", MemberSettings(name = "Air", style = ItemStyle.CHIP), MemberSettings(style = ItemStyle.CHIP))
         draft.setChip("sensor.co2", false)
         assertFalse(draft.hasEdits)
+    }
+
+    @Test
+    fun `turning the temperature and humidity off takes their chips in, and on brings them back`() {
+        fun sensor(id: String, value: String, deviceClass: String) =
+            id to EntityState(id, value, buildJsonObject { put("device_class", JsonPrimitive(deviceClass)) })
+        val states = mapOf(
+            sensor("sensor.t", "21", "temperature"), sensor("sensor.h", "48", "humidity"), sensor("sensor.co2", "640", "carbon_dioxide"),
+        )
+        // As a group filled in from an area: its sensors are chips.
+        val draft = GroupDraft(WidgetItem.group("Hall", null, states.keys.toList()))
+        states.keys.forEach { draft.setChip(it, true) }
+        val before = draft.edited()
+        assertTrue(draft.showsReadings(states))
+
+        draft.showReadings(false, states)
+        assertFalse(draft.showsReadings(states))
+        assertEquals(listOf("sensor.co2"), draft.edited().chipMembers)
+        assertEquals(emptyList<GroupPresenter.Reading>(), GroupPresenter.readings(draft.edited(), states) { "" })
+
+        draft.showReadings(true, states)
+        assertTrue(draft.showsReadings(states))
+        assertEquals(before, draft.edited())
+
+        // A chip turned on for one of them while off: the switch says it shows, and turns it off again.
+        draft.showReadings(false, states)
+        draft.setChip("sensor.t", true)
+        assertTrue(draft.showsReadings(states))
+        draft.showReadings(false, states)
+        assertEquals(listOf("sensor.co2"), draft.edited().chipMembers)
     }
 }

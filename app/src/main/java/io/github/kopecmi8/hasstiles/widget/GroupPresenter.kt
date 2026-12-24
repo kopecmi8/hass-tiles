@@ -82,7 +82,7 @@ object GroupPresenter {
         val chips = item.chipMembers.mapNotNull { states[it] }
         val tile = item.tile
         return listOfNotNull(
-            if (chips.any { measures(it, "temperature") || currentTemperature(it) != null }) null
+            if (chips.any(::readsTemperature)) null
             else when (tile.temperature) {
                 null -> reading(members, "temperature", str) ?: climateTemperature(members)
                 GroupTile.HIDDEN -> null
@@ -206,6 +206,11 @@ object GroupPresenter {
         switchable.isEmpty() -> TapAction.OpenApp
         else -> TapAction.Service(switchDomain(switchable), "turn_on", optimisticState = "on", entityIds = switchable)
     }
+
+    /** Whether a chip of [s] shows a temperature or humidity, as the group does by itself ([readings]). */
+    fun readsTemperatureOrHumidity(s: EntityState): Boolean = readsTemperature(s) || measures(s, "humidity")
+
+    private fun readsTemperature(s: EntityState): Boolean = measures(s, "temperature") || currentTemperature(s) != null
 
     /** Whether [s] is a sensor of [deviceClass]. */
     private fun measures(s: EntityState, deviceClass: String): Boolean = s.domain == "sensor" && s.deviceClass == deviceClass

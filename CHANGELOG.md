@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Chips in groups.** An entity in a group can be a chip at the top of the group's panel instead of a row, with the same **Chip** button as on the widget: the CO₂, the power used, an open window, or a scene to run. A tap on a sensor's chip opens its details with the history. The readings of a group's chips show on its tile too.
-- The temperature and humidity a group shows by itself are chips in its panel as well, so a tap opens their history. In the group's settings one switch turns them on or off; for a sensor of your choice, add it to the group and turn on **Chip**. A sensor you picked there before is such a chip when you open the group's settings.
+- The temperature and humidity a group shows by itself are chips in its panel as well, so a tap opens their history. In the group's settings one switch turns them on or off, along with chips of such sensors; for a sensor of your choice, add it to the group and turn on **Chip**. A sensor you picked there before is such a chip when you open the group's settings.
 
 ## v0.6.1
 
