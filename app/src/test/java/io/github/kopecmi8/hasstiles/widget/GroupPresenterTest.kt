@@ -316,6 +316,22 @@ class GroupPresenterTest {
     }
 
     @Test
+    fun `a chip set to show an attribute puts that on the tile, while it has a value`() {
+        fun set(vararg content: String) = MemberSettings(style = ItemStyle.CHIP, stateContent = content.toList())
+        val group = group("light.a", "climate.t", "sensor.t")
+            .withMembers(listOf("light.a", "climate.t", "sensor.t"), mapOf("light.a" to set("brightness"), "climate.t" to set("temperature")))
+        val climate = entity("climate.t", "heat", """{"temperature":22,"current_temperature":20}""").copy(temperatureUnit = "°C")
+        val sensor = entity("sensor.t", "21", temperature)
+
+        // The thermostat's chip shows its target, so the sensor still says how warm it is.
+        assertEquals("group_lights_on(1) · 78 % · 22 °C · 21 °C", present(group, entity("light.a", "on", """{"brightness":200}"""), climate, sensor).stateText)
+        assertEquals("22 °C · 21 °C", present(group, entity("light.a", "off"), climate, sensor).stateText.substringAfter(" · "))
+        assertEquals("78 %", GroupPresenter.chipReading(entity("light.a", "on", """{"brightness":200}"""), listOf("brightness"), str))
+        assertEquals(null, GroupPresenter.chipReading(entity("light.a", "off"), listOf("brightness"), str))
+        assertEquals(null, GroupPresenter.chipReading(entity("light.a", "unavailable", """{"brightness":200}"""), listOf("brightness"), str))
+    }
+
+    @Test
     fun `with the readings turned off, the tile leaves out those of all chips, too`() {
         val group = group("sensor.t", "sensor.h", "climate.c", "sensor.co2").chips("sensor.t", "sensor.h", "climate.c", "sensor.co2")
         val states = arrayOf(

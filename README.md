@@ -30,6 +30,7 @@
 
 - Tiles shrink so that all of them fit. Show them with states, with names only, as round icons that look like the apps around them, or as bare icons.
 - Turn the background off to let your wallpaper through. Colors follow Material You, in light and dark mode.
+- Show an attribute instead of the state: a thermostat's target temperature, a player's volume.
 - Use any `mdi:` icon and your own names, and drag things into order.
 - Show a tile [only when it matters](#a-widget-that-fits-the-moment): the alarm once everyone has left, the vacuum while it cleans.
 

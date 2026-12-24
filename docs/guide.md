@@ -12,7 +12,7 @@ To change a widget, open the Hass Tiles app and pick it under **Your widgets**. 
 
 - add entities: things you control (lights, switches, covers, scenes, ...) come first in the list. The search takes words in any order and knows areas and types too: "kitchen lights". Tap it for filters by area and type, which stay on while you add more,
 - set the order: drag an entity by its handle, or hold its row,
-- tap an entity to rename it, pick another icon (any `mdi:` one, found by its name or by everyday words in English or Czech), choose what a tap does, or show it [only when conditions hold](conditions.md).
+- tap an entity to rename it, pick another icon (any `mdi:` one, found by its name or by everyday words in English or Czech), choose [what it shows](#what-it-shows) and what a tap does, or show it [only when conditions hold](conditions.md).
 
 ## How a widget looks
 
@@ -30,6 +30,12 @@ Tiles fill the widget, and get smaller until all of them fit. When there isn't r
 A tap on just an icon, also with its name, does what is set for the icon. Sensors always show their reading.
 
 **Transparent background** lets the wallpaper show between the tiles. Tiles, chips and the title keep a fill of their own, so they stay readable.
+
+## What it shows
+
+A tile, a chip or an entity in a group's panel can show one of its attributes instead of its state, or after it: a thermostat's target temperature ("Heating · 21 °C"), a player's volume, a vacuum's battery. Set it under **What it shows** in the entity's settings; the list to pick from has each attribute's value now. A chip then shows the value instead of the name.
+
+An attribute without a value now, like the brightness of a light that is off, leaves the state there. The icon, the color and the taps go by the state as before. Known attributes get their unit; for another unit, rounding or a text of your own, make a template sensor in Home Assistant and show that.
 
 ## What a tap does
 

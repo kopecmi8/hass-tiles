@@ -147,7 +147,7 @@ class GroupChipsTest {
 
         val note = WidgetItem("input_text.note", style = ItemStyle.CHIP)
         val p = EntityPresenter.present(app, note, states.first { it.entityId == "input_text.note" })
-        assertEquals("Note", groupChipText(p, note, GroupPresenter.chipReading(app, states.first { it.entityId == "input_text.note" }), missing = false))
+        assertEquals("Note", groupChipText(p, note, GroupPresenter.chipReading(app, states.first { it.entityId == "input_text.note" }, null), missing = false))
     }
 
     @Test

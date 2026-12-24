@@ -442,7 +442,7 @@ internal fun GroupEditor(
             item = WidgetItem(
                 entityId, style = opened.style, name = opened.name, icon = opened.icon, tap = opened.tap, confirm = opened.confirm,
                 tapAction = opened.tapAction, iconAction = opened.iconAction,
-                visibility = opened.visibility,
+                stateContent = opened.stateContent, visibility = opened.visibility,
             ),
             defaultName = GroupPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
@@ -466,6 +466,7 @@ internal fun GroupEditor(
                     confirm = edited.confirm,
                     tapAction = edited.tapAction,
                     iconAction = edited.iconAction,
+                    stateContent = edited.stateContent,
                     visibility = edited.visibility,
                     style = edited.style,
                 )
