@@ -205,7 +205,8 @@ internal fun GroupTileDialogs(
 
 /**
  * Picks an entity from [candidates] of the search, or one of the [fixed] choices above them
- * (their value, and its label). [selected] is marked. [none] says there is nothing to pick.
+ * (their value, and its label). [selected] is marked, and comes first until the user searches, so
+ * it needn't be looked for. [none] says there is nothing to pick.
  * [inputs] are what [candidates] reads besides the query, so the list follows them: the entities
  * and the registry may still be loading when the dialog opens.
  */
@@ -222,7 +223,9 @@ internal fun EntityPickerDialog(
 ) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    val results = remember(query, inputs) { candidates(query) }
+    val results = remember(query, inputs, selected) {
+        candidates(query).let { if (query.isBlank()) it.withFirst(selected) else it }
+    }
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     AlertDialog(
         onDismissRequest = onDismiss,

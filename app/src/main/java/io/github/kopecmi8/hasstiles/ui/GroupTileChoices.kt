@@ -27,6 +27,10 @@ internal fun mainCandidates(all: List<SearchEntry>, members: List<String>, area:
 internal fun actionCandidates(all: List<SearchEntry>, area: String?, registry: Registry, query: String): List<EntityState> =
     nearestFirst(all.filter { EntityPresenter.hasQuickAction(it.entity.entityId) }, area, registry, query)
 
+/** These with [entityId] moved to the front, if it is among them. */
+internal fun List<EntityState>.withFirst(entityId: String?): List<EntityState> =
+    if (entityId == null) this else sortedByDescending { it.entityId == entityId }
+
 /** Those of [members] first, then the others in [area], then the rest, then config, diagnostic and hidden ones; then how well they match. */
 private fun nearestFirst(
     entries: List<SearchEntry>,

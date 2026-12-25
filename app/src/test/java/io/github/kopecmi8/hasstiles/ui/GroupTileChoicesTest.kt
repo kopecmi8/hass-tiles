@@ -52,6 +52,15 @@ class GroupTileChoicesTest {
     }
 
     @Test
+    fun `the picked entity comes first, the others stay in order`() {
+        val found = mainCandidates(all, listOf("light.lamp"), "living", registry, "")
+        assertEquals("sensor.plug_t", ids(found).last())
+        assertEquals(listOf("sensor.plug_t") + ids(found).dropLast(1), ids(found.withFirst("sensor.plug_t")))
+        assertEquals(found, found.withFirst(null))
+        assertEquals(found, found.withFirst("light.gone"))
+    }
+
+    @Test
     fun `the group's area is the one it was filled from, or else the one most of its members are in`() {
         assertEquals("kitchen", groupArea(listOf("light.lamp"), registry, "kitchen"))
         assertEquals("living", groupArea(listOf("light.lamp", "sensor.living_t", "sensor.attic"), registry, null))
