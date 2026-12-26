@@ -1,0 +1,4 @@
+• Hlavní entita skupiny: dlaždice může ukazovat stav třeba garážových vrat nebo hlavního světla a klepnutí na ikonu je přepne nebo spustí, pokud to jde.
+• Čipy ve skupinách: hodnoty senzorů a scény nahoře v panelu skupiny, hodnoty i na její dlaždici.
+• Termostaty ukazují °C nebo °F.
+• Entity, které se mění každou chvíli, třeba spotřeba, méně zatěžují telefon a widget se u nich už nezasekne.

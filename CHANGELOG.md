@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.7.0
 
 - **A group's main entity.** Pick the entity a group stands for, such as the garage door, the main light or the motion sensor: the group's tile shows its state and color, with its icon unless the group has one, and a tap on the icon switches or runs it, if it can be. It needn't be in the group, so a helper made in Home Assistant, like "any window open", works too. Without one the tile sums the group up as before.
 - The icon of a group's tile can run any entity, not only a scene or script, and the group's switch can include fans, humidifiers and toggle helpers (off until you turn them on for the entity). For a garage door, switch, button, scene or script that isn't in the group, the icon can be set to ask first; the question names what is about to run.
