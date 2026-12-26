@@ -36,6 +36,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.LazyListScope
@@ -431,6 +432,10 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
     val quick = itemAction(context, item, p, states, item.effectiveIconAction) ?: body
     // HA joins device and entity names with a double space now and then ("Kitchen  Table light").
     val name = p.name.replace(Regex("\\s+"), " ")
+    if (layout.look == TileLook.ICON) {
+        IconTile(item, p, name, quick, layout)
+        return
+    }
     val modifier = GlanceModifier
         .fillMaxSize()
         .roundedBackground(p.background(), R.dimen.widget_tile_radius, R.drawable.widget_shape_r20)
@@ -487,48 +492,31 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
     }
 }
 
-/** A tile too small for the name and state beside the icon, see [TileLook.STACKED] and the looks after it. */
+/** A tile too narrow for the name and state beside the icon, see [TileLook.STACKED] and [TileLook.LABELED]. */
 @Composable
 private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout, modifier: GlanceModifier) {
     val context = LocalContext.current
-    val look = layout.look
-    val fontScale = context.resources.configuration.fontScale
-    // A sensor is there for its reading. A missing one's name says more, as on a chip.
-    val reading = item.entityId.substringBefore('.') in READING_DOMAINS && item.entityId !in LocalWidgetStates.current.missing
-    val title = when {
-        look == TileLook.STACKED -> name
-        reading -> p.stateText
-        look == TileLook.LABELED -> name
-        else -> null
-    }
-    val state = p.stateText.takeIf { look == TileLook.STACKED && it.isNotEmpty() }
-    val textHeight = ((if (title != null) SMALL_NAME_LINE else 0.dp) + (if (state != null) SMALL_STATE_LINE else 0.dp)) * fontScale
-    val room = minOf(layout.tileHeight - textHeight, layout.tileWidth) - SMALL_TILE_PADDING * 2
-    val iconSize = minOf(room.value, 48f).toInt()
+    val stacked = layout.look == TileLook.STACKED
+    val title = if (!stacked && showsReading(item)) p.stateText else name
+    val state = p.stateText.takeIf { stacked && it.isNotEmpty() }
+    val textHeight = (SMALL_NAME_LINE + if (state != null) SMALL_STATE_LINE else 0.dp) * context.resources.configuration.fontScale
+    val iconSize = minOf((minOf(layout.tileHeight - textHeight, layout.tileWidth) - SMALL_TILE_PADDING * 2).value, 48f).toInt()
     Column(
         modifier = modifier.padding(SMALL_TILE_PADDING),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Below that, a reading alone is easier to read.
-        if (iconSize >= 16 || title == null) {
+        // Below that, the text alone is easier to read.
+        if (iconSize >= MIN_ICON) {
             Image(
                 provider = ImageProvider(
                     MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
                 ),
-                // What the tile has no room to show.
-                contentDescription = listOfNotNull(name.takeIf { title != name }, p.stateText.takeIf { title != it && state == null && it.isNotEmpty() })
-                    .joinToString().ifEmpty { null },
+                contentDescription = hiddenText(p, name, title, state),
                 modifier = GlanceModifier.size(iconSize.dp).let { if (quick != null) it.clickable(quick) else it },
             )
         }
-        if (title != null) {
-            Text(
-                text = title,
-                maxLines = 1,
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
-            )
-        }
+        SmallTitle(title)
         if (state != null) {
             Text(
                 text = state,
@@ -538,6 +526,58 @@ private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Ac
         }
     }
 }
+
+/**
+ * The smallest look, [TileLook.ICON]: just the icon on its circle, as large as fits, with no tile
+ * around it. There is no room to tap beside the icon, so all of it does what the icon does.
+ */
+@Composable
+private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
+    val context = LocalContext.current
+    val title = if (showsReading(item)) p.stateText else null
+    val textHeight = if (title != null) SMALL_NAME_LINE * context.resources.configuration.fontScale else 0.dp
+    val iconSize = minOf(minOf(layout.tileHeight - textHeight, layout.tileWidth).value, 56f).toInt()
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .cornerRadius(R.dimen.widget_tile_radius)
+            .let { if (quick != null) it.clickable(quick, roundedRipple(R.drawable.widget_ripple_r20)) else it },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (iconSize >= MIN_ICON || title == null) {
+            // The circle says that the entity is on, as the whole tile does in the larger looks.
+            val circle = if (p.highlight) MdiIcons.tileTint(p.color) else MdiIcons.softBackground(p.color, p.active)
+            Image(
+                provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), circle)),
+                contentDescription = hiddenText(p, name, title, null),
+                modifier = GlanceModifier.size(iconSize.dp),
+            )
+        }
+        if (title != null) SmallTitle(title)
+    }
+}
+
+@Composable
+private fun SmallTitle(text: String) {
+    Text(
+        text = text,
+        maxLines = 1,
+        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+    )
+}
+
+/** What a small tile has no room to show of the name and state, for screen readers. */
+private fun hiddenText(p: Presentation, name: String, title: String?, state: String?): String? =
+    listOf(name, p.stateText).filter { it.isNotEmpty() && it != title && it != state }.joinToString().ifEmpty { null }
+
+/** A sensor is there for its reading. A missing one's name says more, as on a chip. */
+@Composable
+private fun showsReading(item: WidgetItem): Boolean =
+    item.entityId.substringBefore('.') in READING_DOMAINS && item.entityId !in LocalWidgetStates.current.missing
+
+/** In dp: a smaller icon is left out when there is text to show instead. */
+private const val MIN_ICON = 16
 
 /** Domains whose small tiles show the state rather than the name. */
 private val READING_DOMAINS = setOf("sensor", "number", "input_number")

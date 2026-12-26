@@ -134,6 +134,21 @@ class WidgetChipsTest {
         assertEquals(wide.size, widget.described("light.l_"))
     }
 
+    @Test
+    fun `a tile shrunk to its icon does what the icon does wherever it is tapped`() {
+        StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
+        val widget = widget(emptyList(), listOf("light.l_0", "light.l_1", "light.l_2"), height = 48 * 3 + 24, shrink = true, width = 57)
+
+        val icon = checkNotNull(widget.describedView("light.l_0"))
+        assertEquals(1, generateSequence(icon) { it.parent as? View }.count { it.hasOnClickListeners() })
+        generateSequence(icon) { it.parent as? View }.first { it.hasOnClickListeners() }.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    private fun View.describedView(prefix: String): View? =
+        takeIf { contentDescription?.startsWith(prefix) == true } ?: children().firstNotNullOfOrNull { it.describedView(prefix) }
+
     private fun View.described(prefix: String): Int =
         (if (contentDescription?.startsWith(prefix) == true) 1 else 0) + children().sumOf { it.described(prefix) }
 

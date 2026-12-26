@@ -28,7 +28,7 @@ internal enum class TileLook {
     /** The icon and one line of text: the name, or a sensor's reading. */
     LABELED,
 
-    /** Just the icon, or a sensor's reading with its icon if there is room. */
+    /** Just the icon on its circle, without a tile around it; a sensor's reading below it if there is room. */
     ICON,
 }
 
@@ -53,7 +53,7 @@ private val MIN_ROW_WIDTH = 90.dp
 private val MIN_LABEL_WIDTH = 60.dp
 private val MIN_ICON_TILE = 40.dp
 
-/** Padding of the [TileLook.STACKED] and smaller looks, on each side. */
+/** Padding of the [TileLook.STACKED] and [TileLook.LABELED] looks, on each side. */
 internal val SMALL_TILE_PADDING = 4.dp
 
 /** The heights of their lines of text (12sp and 11sp) at the default font size. */

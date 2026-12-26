@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Tiles that shrink to fit.** Turn on **Shrink tiles to fit** in a widget's settings and all its tiles show at once instead of scrolling: three of them fit a 4x1 widget with their names and states. With more tiles, or larger text set on the phone, the state goes first, then the name, down to just an icon; sensors keep their reading. Tiles that wouldn't fit even so still scroll.
+- **Tiles that shrink to fit.** Turn on **Shrink tiles to fit** in a widget's settings and all its tiles show at once instead of scrolling: three of them fit a 4x1 widget with their names and states. With more tiles, or larger text set on the phone, the state goes first, then the name, down to just an icon on its circle, where a tap does what the icon does; sensors keep their reading. Tiles that wouldn't fit even so still scroll.
 - A widget can be made one cell wide, and its tiles then have the name below the icon.
 
 ## v0.7.0
