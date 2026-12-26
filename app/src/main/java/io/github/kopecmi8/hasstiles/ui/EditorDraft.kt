@@ -194,15 +194,15 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
     }
 
     /**
-     * Runs [edit], which changes the members, so that the entity the tile's icon runs asks first as
+     * Runs [edit], which changes the members, so that the tile's main entity, or the one its icon runs, asks first as
      * before: that is a member's own setting, and the tile's for an entity that isn't one.
      */
     private fun keepingIconConfirm(edit: () -> Unit) {
         fun setting(id: String) = settings[id] ?: MemberSettings()
-        val id = tile.iconEntity
+        val id = tile.confirmEntity
         val confirm = if (id != null && id in members) setting(id).confirm else tile.iconConfirm
         edit()
-        if (id == null || id != tile.iconEntity) return
+        if (id == null || id != tile.confirmEntity) return
         if (id in members) {
             val edited = setting(id).copy(confirm = confirm)
             if (edited.isDefault) settings.remove(id) else settings[id] = edited

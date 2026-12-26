@@ -455,18 +455,18 @@ class GroupPresenterTest {
     }
 
     @Test
-    fun `the icon goes on asking first until it runs another entity`() {
+    fun `the tile goes on asking first until it is for another entity`() {
         val main = GroupTile().withMain("cover.garage").copy(iconConfirm = ConfirmMode.DIALOG)
         assertEquals(main, main.withMain("cover.garage"))
-        assertEquals(main, main.withIconMain())
-        assertEquals(main, main.copy(iconAction = GroupIconAction.NONE).withIconMain())
+        assertEquals(main, main.withIconAction(GroupIconAction.MAIN))
+        assertEquals(main, main.withIconAction(GroupIconAction.NONE).withIconAction(GroupIconAction.MAIN))
         assertEquals(ConfirmMode.NONE, main.withMain("cover.gate").iconConfirm)
         assertEquals(GroupTile(), main.withMain(null))
         val entity = GroupTile().withIconEntity("switch.gate").copy(iconConfirm = ConfirmMode.DIALOG)
         assertEquals(entity, entity.withIconEntity("switch.gate"))
         assertEquals(ConfirmMode.NONE, entity.withIconEntity("switch.pump").iconConfirm)
         assertEquals(ConfirmMode.DIALOG, entity.withMain("cover.garage").iconConfirm)
-        assertEquals(ConfirmMode.NONE, entity.withMain("cover.garage").withIconMain().iconConfirm)
+        assertEquals(ConfirmMode.NONE, entity.withMain("cover.garage").withIconAction(GroupIconAction.MAIN).iconConfirm)
     }
 
     @Test
@@ -477,6 +477,8 @@ class GroupPresenterTest {
             group.member("cover.garage").confirmFor(listOf("cover.garage"), "open_cover"),
         ).distinct().single()
         assertEquals(ConfirmMode.DIALOG, asks(group))
+        // It is the main entity's, whatever the icon does.
+        assertEquals(ConfirmMode.DIALOG, asks(group.copy(groupTile = group.tile.withIconAction(GroupIconAction.LIGHTS))))
         assertEquals(ConfirmMode.NONE, group.member("light.a").confirm)
         assertEquals(ConfirmMode.NONE, asks(group.withMembers(listOf("cover.garage"), emptyMap())))
         assertEquals(ConfirmMode.DIALOG, asks(group.withMembers(listOf("cover.garage"), mapOf("cover.garage" to MemberSettings(confirm = ConfirmMode.DIALOG)))))
