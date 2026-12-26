@@ -45,8 +45,9 @@ class WidgetStates(
             // Taps that run another entity depend on its state too.
             val targets = listOf(item.effectiveTapAction, item.effectiveIconAction)
                 .filter { it.action == ActionType.RUN_ENTITY }.mapNotNull { it.target }
-            Pair(
+            Triple(
                 present(context, item),
+                GroupPresenter.iconEntityName(item, states),
                 targets.map { EntityPresenter.quickActionOf(it, states[it]) to states[it]?.friendlyName },
             )
         },

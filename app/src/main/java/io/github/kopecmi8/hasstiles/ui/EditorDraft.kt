@@ -168,7 +168,7 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
                 name = name.trim(),
                 icon = icon.trim().ifBlank { null } ?: areaIcon.takeIf { areaId != null },
                 iconFromArea = icon.isBlank() && areaId != null,
-                groupTile = tile.takeUnless { it.isDefault },
+                groupTile = tile.withoutUnusedConfirm(members).takeUnless { it.isDefault },
                 areaId = areaId,
                 areaIcon = areaIcon.takeIf { areaId != null },
                 visibility = visibility,
@@ -177,39 +177,46 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         return group.withTap(tap, hasQuickAction(group))
     }
 
-    fun addMember(entityId: String) = keepingIconConfirm { members.add(entityId) }
+    /** Whether [entityId] asks first: a member's own setting, and the tile's for an entity that isn't one. */
+    private fun confirmOf(entityId: String): ConfirmMode =
+        if (entityId in members) settings[entityId]?.confirm ?: ConfirmMode.NONE else tile.confirmOf(entityId)
 
-    fun removeMember(entityId: String) = keepingIconConfirm { members.remove(entityId) }
+    private fun setConfirm(entityId: String, mode: ConfirmMode) {
+        if (entityId !in members) {
+            tile = tile.withConfirm(entityId, mode)
+            return
+        }
+        val edited = (settings[entityId] ?: MemberSettings()).copy(confirm = mode)
+        if (edited.isDefault) settings.remove(entityId) else settings[entityId] = edited
+    }
+
+    /** Adds a member; one that asks first as the tile's main entity, say, goes on asking. */
+    fun addMember(entityId: String) {
+        val confirm = confirmOf(entityId)
+        members.add(entityId)
+        setConfirm(entityId, confirm)
+    }
+
+    /** Removes a member; still the tile's main entity or run by its icon, it goes on asking first if it did. */
+    fun removeMember(entityId: String) {
+        val confirm = confirmOf(entityId)
+        members.remove(entityId)
+        setConfirm(entityId, confirm)
+    }
 
     /**
      * Makes [ids] the group's members instead of those it has, with default settings but for [chips].
-     * A main entity that isn't among them goes too: it was the previous members'.
+     * A main entity that isn't among them goes too: it was the previous members'. What the tile
+     * still has goes on asking first.
      */
-    fun replaceMembers(ids: List<String>, chips: Set<String>) = keepingIconConfirm {
+    fun replaceMembers(ids: List<String>, chips: Set<String>) {
+        val confirm = setOfNotNull(tile.main, tile.scene).associateWith(::confirmOf)
         members.clear()
         members.addAll(ids)
         settings.clear()
         chips.forEach { setChip(it, true) }
         if (tile.main !in ids) tile = tile.withMain(null)
-    }
-
-    /**
-     * Runs [edit], which changes the members, so that the entity the tile's icon runs asks first as
-     * before: that is a member's own setting, and the tile's for an entity that isn't one.
-     */
-    private fun keepingIconConfirm(edit: () -> Unit) {
-        fun setting(id: String) = settings[id] ?: MemberSettings()
-        val id = tile.iconEntity
-        val confirm = if (id != null && id in members) setting(id).confirm else tile.iconConfirm
-        edit()
-        if (id == null || id != tile.iconEntity) return
-        if (id in members) {
-            val edited = setting(id).copy(confirm = confirm)
-            if (edited.isDefault) settings.remove(id) else settings[id] = edited
-            tile = tile.copy(iconConfirm = ConfirmMode.NONE)
-        } else {
-            tile = tile.copy(iconConfirm = confirm)
-        }
+        confirm.forEach(::setConfirm)
     }
 
     /** Makes the member [entityId] a chip at the top of the group's sheet, or a row again. */

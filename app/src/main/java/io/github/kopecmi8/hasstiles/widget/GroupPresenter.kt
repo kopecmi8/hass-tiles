@@ -52,7 +52,8 @@ object GroupPresenter {
                 name = name,
                 stateText = (listOf(p.stateText).filter { it.isNotEmpty() } + chips).joinToString(" · "),
                 icon = ownIcon(item)?.takeUnless { missing } ?: p.icon,
-                tap = tap,
+                // As on its own tile, so not while its state is unknown.
+                tap = if (tile.iconAction == GroupIconAction.MAIN) (p.tap as? TapAction.Service)?.copy(entityIds = listOf(main)) ?: TapAction.OpenApp else tap,
             )
         }
 
@@ -225,6 +226,10 @@ object GroupPresenter {
         GroupIconAction.MAIN, GroupIconAction.ENTITY -> item.tile.iconEntity?.let(EntityPresenter::hasQuickAction) == true
         GroupIconAction.NONE -> false
     }
+
+    /** The name of the one entity the icon of [item]'s tile runs, for asking before it: the group's name wouldn't say what is about to move. */
+    fun iconEntityName(item: WidgetItem, states: Map<String, EntityState>): String? =
+        item.tile.iconEntity?.let { item.member(it).name?.ifBlank { null } ?: states[it]?.friendlyName ?: it }
 
     /** Runs [entityId], a scene or a script; both start with turn_on. */
     private fun sceneAction(entityId: String?): TapAction =

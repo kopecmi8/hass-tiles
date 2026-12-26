@@ -455,28 +455,36 @@ class GroupPresenterTest {
     }
 
     @Test
-    fun `the icon goes on asking first until it runs another entity`() {
-        val main = GroupTile().withMain("cover.garage").copy(iconConfirm = ConfirmMode.DIALOG)
-        assertEquals(main, main.withMain("cover.garage"))
-        assertEquals(main, main.withIconMain())
-        assertEquals(main, main.copy(iconAction = GroupIconAction.NONE).withIconMain())
-        assertEquals(ConfirmMode.NONE, main.withMain("cover.gate").iconConfirm)
-        assertEquals(GroupTile(), main.withMain(null))
-        val entity = GroupTile().withIconEntity("switch.gate").copy(iconConfirm = ConfirmMode.DIALOG)
-        assertEquals(entity, entity.withIconEntity("switch.gate"))
-        assertEquals(ConfirmMode.NONE, entity.withIconEntity("switch.pump").iconConfirm)
-        assertEquals(ConfirmMode.DIALOG, entity.withMain("cover.garage").iconConfirm)
-        assertEquals(ConfirmMode.NONE, entity.withMain("cover.garage").withIconMain().iconConfirm)
+    fun `each entity of the tile asks first by itself, whatever the icon does`() {
+        val asks = GroupTile().withMain("cover.garage").withConfirm("cover.garage", ConfirmMode.DIALOG)
+        for (tile in listOf(asks.withMain("cover.garage"), asks.copy(iconAction = GroupIconAction.NONE), asks.withIconEntity("switch.gate"))) {
+            assertEquals(ConfirmMode.DIALOG, tile.confirmOf("cover.garage"))
+            assertEquals(ConfirmMode.NONE, tile.confirmOf("switch.gate"))
+        }
+        assertEquals(GroupTile().withMain("cover.gate"), asks.withMain("cover.gate").withoutUnusedConfirm(emptyList()))
+        assertEquals(GroupTile().withMain("cover.garage"), asks.withoutUnusedConfirm(listOf("cover.garage")))
+        assertEquals(asks, asks.withoutUnusedConfirm(listOf("light.a")))
+    }
+
+    @Test
+    fun `asking names the entity the icon runs, and an unknown main entity only opens the group`() {
+        val group = group("light.a").copy(groupTile = GroupTile().withMain("cover.garage"))
+        val door = entity("cover.garage", "unknown", """{"friendly_name":"Garage door"}""")
+        assertEquals("Garage door", GroupPresenter.iconEntityName(group, mapOf(door.entityId to door)))
+        assertEquals("cover.garage", GroupPresenter.iconEntityName(group, emptyMap()))
+        assertEquals(null, GroupPresenter.iconEntityName(group.copy(groupTile = null), emptyMap()))
+        assertEquals(TapAction.OpenApp, present(group, door).tap)
     }
 
     @Test
     fun `an entity the icon runs asks first in the group's sheet too, a member as it is set itself`() {
-        val group = group("light.a").copy(groupTile = GroupTile().withMain("cover.garage").copy(iconConfirm = ConfirmMode.DIALOG))
+        val group = group("light.a").copy(groupTile = GroupTile().withMain("cover.garage").withConfirm("cover.garage", ConfirmMode.DIALOG))
         fun asks(group: WidgetItem) = listOf(
             group.confirmFor(listOf("cover.garage"), "toggle"),
             group.member("cover.garage").confirmFor(listOf("cover.garage"), "open_cover"),
         ).distinct().single()
         assertEquals(ConfirmMode.DIALOG, asks(group))
+        assertEquals(ConfirmMode.DIALOG, asks(group.copy(groupTile = group.tile.copy(iconAction = GroupIconAction.LIGHTS))))
         assertEquals(ConfirmMode.NONE, group.member("light.a").confirm)
         assertEquals(ConfirmMode.NONE, asks(group.withMembers(listOf("cover.garage"), emptyMap())))
         assertEquals(ConfirmMode.DIALOG, asks(group.withMembers(listOf("cover.garage"), mapOf("cover.garage" to MemberSettings(confirm = ConfirmMode.DIALOG)))))

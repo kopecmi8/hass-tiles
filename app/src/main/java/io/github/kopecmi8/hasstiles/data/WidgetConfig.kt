@@ -292,14 +292,11 @@ data class WidgetItem(
         copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
 
     /**
-     * Whether this group asks before it triggers [entityId]: a member as it is set itself, the
-     * entity its tile's icon runs without being a member as the icon is ([GroupTile.iconConfirm]).
+     * Whether this group asks before it triggers [entityId]: a member as it is set itself, its tile's
+     * main entity or the one its icon runs, without being a member, as the tile says ([GroupTile.confirm]).
      */
-    private fun groupConfirm(entityId: String): ConfirmMode = when {
-        entityId in members -> memberSettings[entityId]?.confirm ?: ConfirmMode.NONE
-        entityId == tile.iconEntity -> tile.iconConfirm
-        else -> ConfirmMode.NONE
-    }
+    private fun groupConfirm(entityId: String): ConfirmMode =
+        if (entityId in members) memberSettings[entityId]?.confirm ?: ConfirmMode.NONE else tile.confirmOf(entityId)
 
     /** A member of this group, or another entity its sheet opens, as an item of its own, with its style, name, icon, tap, actions, confirmation and visibility. */
     fun member(entityId: String): WidgetItem {
@@ -333,8 +330,8 @@ data class WidgetItem(
 
     /**
      * How the user confirms [service] called on [entityIds] from this item: as the entity is set,
-     * or for a group (its switch, its tile's icon) as the strictest of the members called on, or as the
-     * icon is set for what it runs ([GroupTile.iconConfirm]); another
+     * or for a group (its switch, its tile's icon) as the strictest of the members called on, or as its tile
+     * is set for an entity that isn't one ([GroupTile.confirm]); another
      * entity a tap on the item runs ([tapAction], [iconAction]) as that action is set. Only entities
      * that [confirmable] says can ask; stopping a cover or valve never does.
      */
@@ -481,8 +478,9 @@ data class WidgetItem(
  * its own. Up to 0.6 the editor picked such a sensor here; now it is a chip in the group
  * ([WidgetItem.withPickedReadingsAsChips]), but groups saved then still have it. With [iconAction]
  * [GroupIconAction.SCENE] the icon runs [scene], a scene or script, and with [GroupIconAction.ENTITY]
- * it does the quick action of any other entity in [scene]; [iconConfirm] is whether what it runs asks
- * first when it isn't a member; a member asks as it is set itself.
+ * it does the quick action of any other entity in [scene]; [confirm] is which of [main]
+ * and [scene] ask first when they aren't members, each for itself whatever the icon does now; a
+ * member asks as it is set itself.
  *
  * [main] is the entity the tile stands for, in the group or not: the tile has its state, color and,
  * without an icon of the group's own, its icon. Null sums the group up instead.
@@ -496,7 +494,7 @@ data class GroupTile(
     val scene: String? = null,
     // Not saved while unset, so a group without them saves as before.
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val main: String? = null,
-    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val iconConfirm: ConfirmMode = ConfirmMode.NONE,
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val confirm: Map<String, ConfirmMode> = emptyMap(),
 ) {
     /** The entities the tile follows besides the group's members. */
     val entityIds: List<String>
@@ -528,20 +526,23 @@ data class GroupTile(
             GroupIconAction.MAIN -> if (entityId != null) GroupIconAction.MAIN else GroupIconAction.LIGHTS
             else -> iconAction
         },
-    ).keepingConfirmOf(this)
-
-    /** This tile with its icon doing the main entity's quick action. */
-    fun withIconMain(): GroupTile = copy(iconAction = GroupIconAction.MAIN).keepingConfirmOf(this)
+    )
 
     /** This tile with its icon running [entityId]. Scenes and scripts are saved as before other entities could be run, for older versions. */
     fun withIconEntity(entityId: String): GroupTile = copy(
         iconAction = if (entityId.substringBefore('.') in setOf("scene", "script")) GroupIconAction.SCENE else GroupIconAction.ENTITY,
         scene = entityId,
-    ).keepingConfirmOf(this)
+    )
 
-    /** Asking first was set for the entity the icon ran [before]: another one starts without it, the same one picked again keeps it. */
-    private fun keepingConfirmOf(before: GroupTile): GroupTile =
-        if (before.iconEntity == null || before.iconEntity == iconEntity) this else copy(iconConfirm = ConfirmMode.NONE)
+    /** Whether [entityId], which isn't a member, asks before it is triggered. */
+    fun confirmOf(entityId: String): ConfirmMode = confirm[entityId] ?: ConfirmMode.NONE
+
+    fun withConfirm(entityId: String, mode: ConfirmMode): GroupTile =
+        copy(confirm = if (mode == ConfirmMode.NONE) confirm - entityId else confirm + (entityId to mode))
+
+    /** This tile without [confirm] of entities it no longer has, and of [members], which have their own. */
+    fun withoutUnusedConfirm(members: List<String>): GroupTile =
+        copy(confirm = confirm.filterKeys { (it == main || it == scene) && it !in members })
 
     val isDefault: Boolean get() = this == GroupTile()
 

@@ -623,16 +623,17 @@ class WidgetConfigTest {
     fun `a main entity is saved only when set, and asks first as the icon or the member is set`() {
         val group = WidgetItem.group("Garage", null, listOf("light.a")).copy(groupTile = GroupTile(showLights = false))
         val plain = WidgetConfigStore.encode(WidgetConfig(items = listOf(group)))
-        assertFalse("main" in plain || "iconConfirm" in plain)
+        assertFalse("\"main\"" in plain || "\"confirm\"" in plain.substringAfter("roomTile"))
         val main = group.copy(groupTile = GroupTile().withMain("cover.garage"))
         assertEquals(main, WidgetConfigStore.decode(WidgetConfigStore.encode(WidgetConfig(items = listOf(main)))).items.single())
         assertEquals("cover.garage", main.stateEntityId)
         assertEquals(group.entityId, group.stateEntityId)
 
         assertEquals(ConfirmMode.NONE, main.confirmFor(listOf("cover.garage"), "toggle"))
-        val asks = main.copy(groupTile = main.tile.copy(iconConfirm = ConfirmMode.DIALOG))
+        val asks = main.copy(groupTile = main.tile.withConfirm("cover.garage", ConfirmMode.DIALOG))
         assertEquals(ConfirmMode.DIALOG, asks.confirmFor(listOf("cover.garage"), "toggle"))
         assertEquals(ConfirmMode.NONE, asks.confirmFor(listOf("light.a"), "turn_on"))
+        assertEquals(asks, WidgetConfigStore.decode(WidgetConfigStore.encode(WidgetConfig(items = listOf(asks)))).items.single())
         val member = main.withMembers(listOf("cover.garage"), mapOf("cover.garage" to MemberSettings(confirm = ConfirmMode.DIALOG)))
         assertEquals(ConfirmMode.DIALOG, member.confirmFor(listOf("cover.garage"), "toggle"))
     }

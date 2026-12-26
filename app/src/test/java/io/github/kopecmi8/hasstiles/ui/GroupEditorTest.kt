@@ -3,10 +3,12 @@ package io.github.kopecmi8.hasstiles.ui
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.GroupIconAction
 import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
@@ -131,34 +134,46 @@ class GroupEditorTest {
         compose.onNodeWithContentDescription(app.getString(R.string.remove)).performClick()
         compose.waitForIdle()
         assertEquals(emptyList<String>(), draft.edited().members)
-        assertEquals(ConfirmMode.DIALOG, draft.edited().tile.iconConfirm)
+        assertEquals(mapOf("light.a" to ConfirmMode.DIALOG), draft.edited().tile.confirm)
 
         draft.addMember("light.a")
         assertEquals(before, draft.edited())
 
         // Turned off while it wasn't a member, it stays off.
         draft.removeMember("light.a")
-        draft.tile = draft.tile.copy(iconConfirm = ConfirmMode.NONE)
+        draft.tile = draft.tile.withConfirm("light.a", ConfirmMode.NONE)
         draft.addMember("light.a")
         assertEquals(emptyMap<String, MemberSettings>(), draft.edited().memberSettings)
     }
 
     @Test
-    fun `asking first is under the icon, for an entity it runs that can ask and isn't a member`() {
-        val draft = GroupDraft(WidgetItem.group("Hall", null, listOf("light.a")).copy(groupTile = GroupTile().withMain("cover.garage")))
+    fun `asking first is under the icon, for what the tile can trigger that can ask and isn't a member`() {
+        val draft = GroupDraft(WidgetItem.group("Hall", null, listOf("light.a")).copy(groupTile = GroupTile().withMain("cover.hall_door")))
         show(draft)
         val ask = compose.onNodeWithText(app.getString(R.string.item_confirm))
         fun top(text: Int) = compose.onNodeWithText(app.getString(text)).getUnclippedBoundsInRoot().top
         assertTrue(top(R.string.group_tile_icon) < top(R.string.item_confirm) && top(R.string.item_confirm) < top(R.string.group_tile_tap))
         ask.performClick()
         compose.waitForIdle()
-        assertEquals(ConfirmMode.DIALOG, draft.edited().tile.iconConfirm)
+        assertEquals(mapOf("cover.hall_door" to ConfirmMode.DIALOG), draft.edited().tile.confirm)
+
+        // The panel opens the main entity whatever the icon does, so it is still there, by name.
+        compose.onNodeWithText("cover.hall_door").assertExists()
+        compose.onAllNodesWithText("cover.hall_door").assertCountEquals(1)
+        draft.tile = draft.tile.copy(iconAction = GroupIconAction.LIGHTS)
+        compose.waitForIdle()
+        compose.onAllNodesWithText("cover.hall_door").assertCountEquals(2)
+        ask.assertExists()
+        draft.addMember("cover.hall_door")
+        assertEquals(ConfirmMode.DIALOG, draft.edited().memberSettings["cover.hall_door"]?.confirm)
+        draft.removeMember("cover.hall_door")
+        assertEquals(mapOf("cover.hall_door" to ConfirmMode.DIALOG), draft.edited().tile.confirm)
 
         draft.tile = GroupTile().withMain("light.b")
         compose.waitForIdle()
         ask.assertDoesNotExist()
-        draft.tile = GroupTile().withMain("cover.garage")
-        draft.addMember("cover.garage")
+        draft.tile = GroupTile().withMain("cover.hall_door")
+        draft.addMember("cover.hall_door")
         compose.waitForIdle()
         ask.assertDoesNotExist()
     }
@@ -169,7 +184,7 @@ class GroupEditorTest {
             states.associate { it.entityId to RegistryInfo(category = null, hidden = false, areaId = "hall") },
             listOf(Area("hall", "Hall")),
         )
-        val garage = GroupTile().withMain("cover.garage").copy(iconConfirm = ConfirmMode.DIALOG)
+        val garage = GroupTile().withMain("cover.garage").withConfirm("cover.garage", ConfirmMode.DIALOG)
         val draft = GroupDraft(WidgetItem.group("Garage", null, listOf("cover.garage")).copy(groupTile = garage))
         show(draft, registry)
         compose.onNodeWithText("Hall").performClick()
@@ -177,7 +192,7 @@ class GroupEditorTest {
         assertEquals(null, draft.edited().groupTile)
 
         val own = GroupDraft(null)
-        own.tile = GroupTile().withMain("light.a").copy(iconConfirm = ConfirmMode.DIALOG)
+        own.tile = GroupTile().withMain("light.a").withConfirm("light.a", ConfirmMode.DIALOG)
         own.replaceMembers(listOf("light.a", "sensor.t"), chips = setOf("sensor.t"))
         assertEquals(GroupTile().withMain("light.a"), own.edited().tile)
         assertEquals(ConfirmMode.DIALOG, own.edited().memberSettings["light.a"]?.confirm)
