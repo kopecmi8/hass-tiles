@@ -5,13 +5,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.GroupIconAction
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.StateRepository
@@ -36,7 +41,7 @@ import org.robolectric.annotation.Config
 
 /** The group editor's chips and the switch for the tile's readings, tapped as the user does; what it would save is in the draft. */
 @RunWith(AndroidJUnit4::class)
-@Config(qualifiers = "w411dp-h914dp")
+@Config(qualifiers = "w411dp-h2000dp")
 class GroupEditorTest {
 
     @get:Rule
@@ -113,6 +118,87 @@ class GroupEditorTest {
         assertEquals(listOf("sensor.t", "sensor.h", "light.a"), draft.members.toList())
         assertEquals(listOf("sensor.t", "sensor.h"), draft.edited().chipMembers)
         assertTrue(draft.edited().tile.showReadings)
+    }
+
+    @Test
+    fun `removing the entity the icon runs keeps it asking first, and adding it back takes that along`() {
+        val asks = mapOf("light.a" to MemberSettings(confirm = ConfirmMode.DIALOG))
+        val draft = GroupDraft(
+            WidgetItem.group("Hall", null, emptyList()).withMembers(listOf("light.a"), asks).copy(groupTile = GroupTile().withMain("light.a")),
+        )
+        val before = draft.edited()
+        show(draft)
+
+        compose.onNodeWithContentDescription(app.getString(R.string.remove)).performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), draft.edited().members)
+        assertEquals(mapOf("light.a" to ConfirmMode.DIALOG), draft.edited().tile.confirm)
+
+        draft.addMember("light.a")
+        assertEquals(before, draft.edited())
+
+        // Turned off while it wasn't a member, it stays off.
+        draft.removeMember("light.a")
+        draft.tile = draft.tile.withConfirm("light.a", ConfirmMode.NONE)
+        draft.addMember("light.a")
+        assertEquals(emptyMap<String, MemberSettings>(), draft.edited().memberSettings)
+    }
+
+    @Test
+    fun `asking first is under the icon, for an entity it runs that can ask and isn't a member`() {
+        val draft = GroupDraft(WidgetItem.group("Hall", null, listOf("light.a")).copy(groupTile = GroupTile().withMain("cover.hall_door")))
+        show(draft)
+        val ask = compose.onNodeWithText(app.getString(R.string.item_confirm))
+        fun top(text: Int) = compose.onNodeWithText(app.getString(text)).getUnclippedBoundsInRoot().top
+        assertTrue(top(R.string.group_tile_icon) < top(R.string.item_confirm) && top(R.string.item_confirm) < top(R.string.group_tile_tap))
+        ask.performClick()
+        compose.waitForIdle()
+        assertEquals(mapOf("cover.hall_door" to ConfirmMode.DIALOG), draft.edited().tile.confirm)
+
+        // Only the icon asks, so there is nothing to set while it doesn't run it; the setting is kept.
+        draft.tile = draft.tile.copy(iconAction = GroupIconAction.LIGHTS)
+        compose.waitForIdle()
+        ask.assertDoesNotExist()
+        draft.tile = draft.tile.copy(iconAction = GroupIconAction.MAIN)
+        compose.waitForIdle()
+        ask.assertExists()
+        draft.addMember("cover.hall_door")
+        assertEquals(ConfirmMode.DIALOG, draft.edited().memberSettings["cover.hall_door"]?.confirm)
+        draft.removeMember("cover.hall_door")
+        assertEquals(mapOf("cover.hall_door" to ConfirmMode.DIALOG), draft.edited().tile.confirm)
+
+        // A lock has no quick action, so the icon doesn't run it.
+        draft.tile = GroupTile().withMain("lock.door")
+        compose.waitForIdle()
+        ask.assertDoesNotExist()
+        draft.tile = GroupTile().withMain("light.b")
+        compose.waitForIdle()
+        ask.assertDoesNotExist()
+        draft.tile = GroupTile().withMain("cover.hall_door")
+        draft.addMember("cover.hall_door")
+        compose.waitForIdle()
+        ask.assertDoesNotExist()
+    }
+
+    @Test
+    fun `filling in from an area drops a main entity from elsewhere and keeps one of its own`() {
+        val registry = Registry(
+            states.associate { it.entityId to RegistryInfo(category = null, hidden = false, areaId = "hall") },
+            listOf(Area("hall", "Hall")),
+        )
+        val garage = GroupTile().withMain("cover.garage").withConfirm("cover.garage", ConfirmMode.DIALOG)
+        val draft = GroupDraft(WidgetItem.group("Garage", null, listOf("cover.garage")).copy(groupTile = garage))
+        show(draft, registry)
+        compose.onNodeWithText("Hall").performClick()
+        compose.waitForIdle()
+        assertEquals(null, draft.edited().groupTile)
+
+        val own = GroupDraft(null)
+        own.tile = GroupTile().withMain("light.a").withConfirm("light.a", ConfirmMode.DIALOG)
+        own.replaceMembers(listOf("light.a", "sensor.t"), chips = setOf("sensor.t"))
+        assertEquals(GroupTile().withMain("light.a"), own.edited().tile)
+        assertEquals(ConfirmMode.DIALOG, own.edited().memberSettings["light.a"]?.confirm)
+        assertEquals(listOf("sensor.t"), own.edited().chipMembers)
     }
 
     private fun show(draft: GroupDraft, registry: Registry = Registry(emptyMap())) {

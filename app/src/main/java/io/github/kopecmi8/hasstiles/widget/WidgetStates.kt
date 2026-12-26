@@ -29,7 +29,7 @@ class WidgetStates(
 ) {
     /** [item] as the widget shows it: a color would claim that a light is on now, which nobody knows offline. */
     fun present(context: Context, item: WidgetItem): Presentation {
-        val p = presentItem(context, item, states, home, item.entityId in missing)
+        val p = presentItem(context, item, states, home, item.stateEntityId in missing)
         return if (offline) p.copy(color = EntityPresenter.GRAY, active = false, highlight = false) else p
     }
 
@@ -45,8 +45,9 @@ class WidgetStates(
             // Taps that run another entity depend on its state too.
             val targets = listOf(item.effectiveTapAction, item.effectiveIconAction)
                 .filter { it.action == ActionType.RUN_ENTITY }.mapNotNull { it.target }
-            Pair(
+            Triple(
                 present(context, item),
+                GroupPresenter.iconEntityName(item, states),
                 targets.map { EntityPresenter.quickActionOf(it, states[it]) to states[it]?.friendlyName },
             )
         },

@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.data.ActionType
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
@@ -70,6 +71,20 @@ class WidgetRedrawTest {
         val on = WidgetStates(before.states + state("light.garage", "on"))
         // The tap says which state to show before Home Assistant answers.
         assertNotEquals(looks(off, config), looks(on, config))
+    }
+
+    @Test
+    fun `a group's main entity and the one its icon runs count though they aren't members`() {
+        val hall = WidgetItem.group("Hall", null, listOf("light.kitchen"))
+        fun looks(id: String, state: String?, tile: GroupTile) = looks(
+            WidgetStates(before.states + listOfNotNull(state?.let { state(id, it) }), missing = if (state == null) setOf(id) else emptySet()),
+            WidgetConfig(items = listOf(hall.copy(groupTile = tile))),
+        )
+        val main = GroupTile().withMain("cover.garage")
+        assertNotEquals(looks("cover.garage", "open", main), looks("cover.garage", "closed", main))
+        assertNotEquals(looks("cover.garage", "open", main), looks("cover.garage", null, main))
+        val icon = GroupTile().withIconEntity("light.garage")
+        assertNotEquals(looks("light.garage", "on", icon), looks("light.garage", "off", icon))
     }
 
     @Test

@@ -206,6 +206,9 @@ data class WidgetItem(
         )
     }
 
+    /** The entity whose state this item shows: its own, or a group's main one ([GroupTile.main]); a group without one only has its id. */
+    val stateEntityId: String get() = groupTile?.main?.takeIf { isGroup } ?: entityId
+
     /** A group's tile settings, the default ones if it has none. */
     val tile: GroupTile get() = groupTile ?: GroupTile()
 
@@ -288,7 +291,18 @@ data class WidgetItem(
     fun withTap(mode: TapMode, hasQuickAction: Boolean): WidgetItem =
         copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
 
-    /** A member of this group as an item of its own, with its style, name, icon, tap, actions, confirmation and visibility. */
+    /**
+     * Whether this group asks before it triggers [entityId]: a member as it is set itself, another one
+     * its tile's icon runs as the tile says ([GroupTile.confirm]).
+     */
+    private fun groupConfirm(entityId: String): ConfirmMode =
+        if (entityId in members) memberSettings[entityId]?.confirm ?: ConfirmMode.NONE else tile.confirmOf(entityId)
+
+    /**
+     * A member of this group as an item of its own, with its style, name, icon, tap, actions,
+     * confirmation and visibility. The main entity its sheet opens without being a member has none of
+     * those: [GroupTile.confirm] is against a tap on the widget by mistake, not in an open sheet.
+     */
     fun member(entityId: String): WidgetItem {
         val settings = memberSettings[entityId]
         return WidgetItem(
@@ -320,7 +334,8 @@ data class WidgetItem(
 
     /**
      * How the user confirms [service] called on [entityIds] from this item: as the entity is set,
-     * or for a group (its switch, its tile's icon) as the strictest of the members called on; another
+     * or for a group (its switch, its tile's icon) as the strictest of the members called on, or as its tile
+     * is set for an entity that isn't one ([GroupTile.confirm]); another
      * entity a tap on the item runs ([tapAction], [iconAction]) as that action is set. Only entities
      * that [confirmable] says can ask; stopping a cover or valve never does.
      */
@@ -328,7 +343,7 @@ data class WidgetItem(
         if (service in NEVER_CONFIRMED) return ConfirmMode.NONE
         return entityIds.filter(::confirmable).maxOfOrNull { id ->
             when {
-                isGroup -> memberSettings[id]?.confirm ?: ConfirmMode.NONE
+                isGroup -> groupConfirm(id)
                 else -> maxOf(
                     if (id == entityId) confirm else ConfirmMode.NONE,
                     customActions.filter { it.target == id }.maxOfOrNull { it.confirm } ?: ConfirmMode.NONE,
@@ -348,7 +363,7 @@ data class WidgetItem(
 
     /**
      * Whether the group's switch (in its sheet, and its tile's icon) turns [entityId] on and off:
-     * as the member is set, otherwise lights do and switches don't. Nothing else can.
+     * as the member is set, otherwise lights do and the others that can (a plug, a fan) don't.
      */
     fun inGroupSwitch(entityId: String): Boolean =
         groupSwitchable(entityId) && (memberSettings[entityId]?.groupSwitch ?: groupSwitchDefault(entityId))
@@ -435,14 +450,14 @@ data class WidgetItem(
             WidgetItem(GROUP_PREFIX + UUID.randomUUID().toString().take(8), name = name, icon = icon, members = members)
 
         /** The domains a group's switch can turn on and off. */
-        private val GROUP_SWITCH_DOMAINS = setOf("light", "switch")
+        private val GROUP_SWITCH_DOMAINS = setOf("light", "switch", "fan", "humidifier", "input_boolean")
 
         /** Whether a group's switch can turn [entityId] on and off, if set so. */
         fun groupSwitchable(entityId: String): Boolean = entityId.substringBefore('.') in GROUP_SWITCH_DOMAINS
 
         /**
          * Whether a group's switch turns [entityId] on and off unless set otherwise: lights yes, as
-         * before this could be set; a switch may power a fridge, so only when the user says.
+         * before this could be set; a switch may power a fridge, so that and the rest only when the user says.
          */
         fun groupSwitchDefault(entityId: String): Boolean = entityId.substringBefore('.') == "light"
 
@@ -466,7 +481,13 @@ data class WidgetItem(
  * to show, which needn't be a member: it shows on the tile and in the sheet's header without a row of
  * its own. Up to 0.6 the editor picked such a sensor here; now it is a chip in the group
  * ([WidgetItem.withPickedReadingsAsChips]), but groups saved then still have it. With [iconAction]
- * [GroupIconAction.SCENE] the icon runs [scene], a scene or script.
+ * [GroupIconAction.SCENE] the icon runs [scene], a scene or script, and with [GroupIconAction.ENTITY]
+ * it does the quick action of any other entity in [scene]; [confirm] is which of [main]
+ * and [scene] the icon asks before running when they aren't members, kept for each while the icon
+ * does something else; a member asks as it is set itself.
+ *
+ * [main] is the entity the tile stands for, in the group or not: the tile has its state, color and,
+ * without an icon of the group's own, its icon. Null sums the group up instead.
  */
 @Serializable
 data class GroupTile(
@@ -475,14 +496,57 @@ data class GroupTile(
     val showLights: Boolean = true,
     val iconAction: GroupIconAction = GroupIconAction.LIGHTS,
     val scene: String? = null,
+    // Not saved while unset, so a group without them saves as before.
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val main: String? = null,
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val confirm: Map<String, ConfirmMode> = emptyMap(),
 ) {
     /** The entities the tile follows besides the group's members. */
     val entityIds: List<String>
         get() = listOfNotNull(
             temperature?.takeIf { it != HIDDEN },
             humidity?.takeIf { it != HIDDEN },
-            scene?.takeIf { iconAction == GroupIconAction.SCENE },
+            scene?.takeIf { iconAction == GroupIconAction.SCENE || iconAction == GroupIconAction.ENTITY },
+            main,
         )
+
+    /** The one entity the icon runs, if it runs one: the main entity, or the one picked. */
+    val iconEntity: String?
+        get() = when (iconAction) {
+            GroupIconAction.MAIN -> main
+            GroupIconAction.SCENE, GroupIconAction.ENTITY -> scene
+            GroupIconAction.LIGHTS, GroupIconAction.NONE -> null
+        }
+
+    /**
+     * This tile standing for [entityId], or summing the group up when null. The icon goes with the
+     * first one unless it was set to something else than switching the group: a tap on a lock's icon
+     * that turned the lights off would surprise. With a main entity already there, an icon that
+     * switches the group was set so, and stays.
+     */
+    fun withMain(entityId: String?): GroupTile = copy(
+        main = entityId,
+        iconAction = when (iconAction) {
+            GroupIconAction.LIGHTS -> if (main == null && entityId != null) GroupIconAction.MAIN else GroupIconAction.LIGHTS
+            GroupIconAction.MAIN -> if (entityId != null) GroupIconAction.MAIN else GroupIconAction.LIGHTS
+            else -> iconAction
+        },
+    )
+
+    /** This tile with its icon running [entityId]. Scenes and scripts are saved as before other entities could be run, for older versions. */
+    fun withIconEntity(entityId: String): GroupTile = copy(
+        iconAction = if (entityId.substringBefore('.') in setOf("scene", "script")) GroupIconAction.SCENE else GroupIconAction.ENTITY,
+        scene = entityId,
+    )
+
+    /** Whether the icon asks before running [entityId], which isn't a member. */
+    fun confirmOf(entityId: String): ConfirmMode = confirm[entityId] ?: ConfirmMode.NONE
+
+    fun withConfirm(entityId: String, mode: ConfirmMode): GroupTile =
+        copy(confirm = if (mode == ConfirmMode.NONE) confirm - entityId else confirm + (entityId to mode))
+
+    /** This tile without [confirm] of entities it no longer has, and of [members], which have their own. */
+    fun withoutUnusedConfirm(members: List<String>): GroupTile =
+        copy(confirm = confirm.filterKeys { (it == main || it == scene) && it !in members })
 
     val isDefault: Boolean get() = this == GroupTile()
 
@@ -504,9 +568,13 @@ data class GroupTile(
     }
 }
 
-/** What a group tile's icon does: switch the group's lights, run a scene, or nothing but open the group. */
+/**
+ * What a group tile's icon does: switch the group's lights (or the members in its switch), run a
+ * scene or script, nothing but open the group, or do the quick action of the group's main entity
+ * ([GroupTile.main]) or of another one. A version that doesn't know one reads it as [LIGHTS].
+ */
 @Serializable
-enum class GroupIconAction { LIGHTS, SCENE, NONE }
+enum class GroupIconAction { LIGHTS, SCENE, NONE, MAIN, ENTITY }
 
 /**
  * A group member's own name, icon and tap, whether the group's switch turns it on and off, and

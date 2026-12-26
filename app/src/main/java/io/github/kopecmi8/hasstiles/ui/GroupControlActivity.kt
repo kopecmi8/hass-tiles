@@ -182,8 +182,10 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
     val missing by StateRepository.missing.collectAsState()
     val shown = group.members.filter { group.member(it).isShown(states, home) }
     val (chips, rows) = shown.partition { group.member(it).style == ItemStyle.CHIP }
-    val p = GroupPresenter.present(context, group, states, home)
-    val stateText = GroupPresenter.sheetStateText(context, group, states, home)
+    val main = group.tile.main
+    val p = GroupPresenter.present(context, group, states, home, missing = main in missing)
+    val stateText = GroupPresenter.sheetStateText(context, group, states, home, missing = main in missing)
+    val switchColor = Color(GroupPresenter.litColor(group, states) ?: EntityPresenter.GRAY)
 
     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "header") {
@@ -191,14 +193,20 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TileIcon(p, size = 48.dp)
-                Spacer(Modifier.width(16.dp))
                 // A small pencil right after the name, away from the switch so it isn't hit by mistake.
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f, fill = false)) {
-                        Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (stateText.isNotEmpty()) {
-                            Text(stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // The state is the main entity's, so tapping it opens that one, which needn't have a row.
+                    Row(
+                        Modifier.weight(1f, fill = false).let { m -> if (main != null) m.clip(RoundedCornerShape(24.dp)).clickable { onOpen(main) }.padding(end = 12.dp) else m },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TileIcon(p, size = 48.dp)
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f, fill = false)) {
+                            Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (stateText.isNotEmpty()) {
+                                Text(stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                     if (onEdit != null) {
@@ -212,7 +220,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                     Switch(
                         checked = switchedOn.isNotEmpty(),
                         colors = SwitchDefaults.colors(
-                            checkedTrackColor = Color(p.color),
+                            checkedTrackColor = switchColor,
                             checkedThumbColor = Color.White,
                             checkedBorderColor = Color.Transparent,
                         ),
