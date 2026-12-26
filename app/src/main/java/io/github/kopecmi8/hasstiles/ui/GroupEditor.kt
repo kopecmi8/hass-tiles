@@ -116,7 +116,7 @@ internal fun GroupEditor(
     val linkedArea = registry.areas.firstOrNull { it.id == draft.areaId }
     val areaIcon = if (linkedArea != null) linkedArea.icon else draft.areaIcon.takeIf { draft.areaId != null }
 
-    val searchable = remember(all) { all.orEmpty().map(::SearchEntry) }
+    val searchable = remember(all, registry) { searchEntries(all.orEmpty(), registry) }
     val candidates = remember(searchable, query, registry) { rankCandidates(searchable, query, registry) }
     val searching = query.isNotBlank()
     val listState = rememberLazyListState()
@@ -424,7 +424,7 @@ internal fun GroupEditor(
         )
     }
 
-    VisibilityDialog(editingCondition, draft.visibility, { draft.visibility = it }, all ?: states.values)
+    VisibilityDialog(editingCondition, draft.visibility, { draft.visibility = it }, all ?: states.values, registry)
 
     // A member removed elsewhere takes its dialog with it.
     editingMember?.takeIf { it in members }?.let { entityId ->
@@ -441,6 +441,7 @@ internal fun GroupEditor(
             defaultName = GroupPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
             entities = all ?: states.values,
+            registry = registry,
             sameDevice = registry.sameDevice(entityId),
             isMissing = isMissing,
             onDismiss = { editingMember = null },

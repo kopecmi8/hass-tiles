@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Search by area and type.** Wherever you pick an entity, the search also knows its Home Assistant area and what it is, in English and Czech: "kitchen lights" or "obývák světla" finds the lights there whatever they are called. Those with the words in their name still come first.
+- An entity of a part of a device (Home Assistant 2026.9 and later) that has no area of its own is now in the whole device's area, also when a group is filled in from an area.
 - **A group's main entity.** Pick the entity a group stands for, such as the lock of the hall, the garage door or the main light: the group's tile shows its state and color, with its icon unless the group has one, and a tap on the icon switches or runs it. It needn't be in the group, so a helper made in Home Assistant, like "any window open", works too. Without one the tile sums the group up as before.
 - The icon of a group's tile can run any entity, not only a scene or script, and the group's switch can include fans, humidifiers and toggle helpers (off until you turn them on for the entity).
 - **Chips in groups.** An entity in a group can be a chip at the top of the group's panel instead of a row, with the same **Chip** button as on the widget: the CO₂, the power used, an open window, or a scene to run. A tap on a sensor's chip opens its details with the history. The readings of a group's chips show on its tile too.

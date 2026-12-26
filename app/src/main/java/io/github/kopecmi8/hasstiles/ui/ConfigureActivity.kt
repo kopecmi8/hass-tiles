@@ -357,7 +357,7 @@ private fun EntityEditor(
 
     val selectedIds = items.map { it.entityId }.toSet()
     // Folded names are computed once per load, not on every keystroke.
-    val searchable = remember(all) { all.orEmpty().map(::SearchEntry) }
+    val searchable = remember(all, registry) { searchEntries(all.orEmpty(), registry) }
     // Entities already on the widget stay in the results, marked, so a search never seems to miss them.
     val candidates = remember(searchable, query, registry) { rankCandidates(searchable, query, registry) }
     // While searching, the list shows only the results.
@@ -597,6 +597,7 @@ private fun EntityEditor(
                 item = opened,
                 defaultName = states[item.entityId]?.friendlyName ?: item.entityId,
                 entities = all ?: states.values,
+                registry = registry,
                 sameDevice = registry.sameDevice(item.entityId),
                 isMissing = isMissing,
                 onDismiss = { editing = null },

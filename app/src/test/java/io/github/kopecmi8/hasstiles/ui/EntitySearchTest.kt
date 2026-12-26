@@ -1,7 +1,9 @@
 package io.github.kopecmi8.hasstiles.ui
 
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.Registry
+import io.github.kopecmi8.hasstiles.ha.RegistryInfo
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -10,8 +12,9 @@ import org.junit.Test
 
 class EntitySearchTest {
 
-    private fun entry(entityId: String, name: String) = SearchEntry(
+    private fun entry(entityId: String, name: String, area: String? = null) = SearchEntry(
         EntityState(entityId, "on", JsonObject(mapOf("friendly_name" to JsonPrimitive(name)))),
+        area,
     )
 
     private val bedLight = entry("light.bed_light", "Bed Light")
@@ -63,6 +66,40 @@ class EntitySearchTest {
     fun `every word has to match`() {
         assertNull(rank(bedLight, "bed kitchen"))
         assertNull(rank(bedLight, "switch.bed_light"))
+    }
+
+    @Test
+    fun `an entity is found by its area, after those named so`() {
+        val lamp = entry("light.hue_1", "Lampička", area = "Obývák")
+        assertEquals(5, rank(lamp, "obyvak"))
+        assertEquals(5, rank(lamp, "Obývák lampička"))
+        assertEquals(1, rank(livingRoom, "obyvak"))
+        assertNull(rank(lamp, "kuchyn"))
+        assertNull(rank(entry("light.hue_1", "Lampička"), "obyvak"))
+    }
+
+    @Test
+    fun `an entity is found by its type in English and Czech, in any form`() {
+        val spot = entry("light.hue_1", "Spot", area = "Obývák")
+        for (query in listOf("obývák světlo", "světla obývák", "obyvak sve", "lights obývák")) assertEquals(query, 5, rank(spot, query))
+        assertNull(rank(spot, "obývák zásuvka"))
+        assertEquals(5, rank(entry("switch.p1", "TV", area = "Obývák"), "obývák zásuvka"))
+        assertEquals(5, rank(entry("lock.front", "Vchod"), "zámky"))
+        // Too short, or only starting like a type.
+        assertNull(rank(spot, "sv"))
+        assertNull(rank(entry("fan.f1", "Loznice"), "fantastic"))
+    }
+
+    @Test
+    fun `the areas' names come from the registry`() {
+        val spot = EntityState("light.hue_1", "on", JsonObject(emptyMap()))
+        val registry = Registry(
+            mapOf("light.hue_1" to RegistryInfo(null, false, areaId = "living")),
+            listOf(Area("living", "Living room")),
+        )
+        assertEquals(listOf("light.hue_1"), rankCandidates(searchEntries(listOf(spot), registry), "living lamps", registry).map { it.entityId })
+        assertEquals(emptyList<EntityState>(), rankCandidates(searchEntries(listOf(spot), Registry(emptyMap())), "living lamps", registry))
+        assertEquals(listOf("light.hue_1"), conditionCandidates(listOf(spot), "living", registry).map { it.entityId })
     }
 
     @Test
