@@ -12,7 +12,10 @@ internal data class GridLayout(
     /** Tiles narrower than [ROOMY_TILE_WIDTH] get less padding around the icon, so names keep their room. */
     val narrow: Boolean,
     val tileWidth: Dp,
-)
+) {
+    /** A widget one cell wide: a line for the name and one for the state in each tile would be too much text. */
+    val oneCellWide: Boolean get() = columns == 1 && tileWidth < MIN_ROW_WIDTH
+}
 
 /** What a tile shows and how, from the roomiest to the smallest. */
 internal enum class TileLook {
@@ -22,7 +25,11 @@ internal enum class TileLook {
     /** The icon with the name and the state beside it. */
     ROW,
 
-    /** The icon with the name and the state below it in small text, for tiles too narrow for [ROW]. */
+    /**
+     * The icon with the name and the state below it in small text, for tiles too narrow for [ROW]. In a
+     * widget one cell wide ([GridLayout.oneCellWide]) only sensors have the state, others up to two
+     * lines of the name.
+     */
     STACKED,
 
     /** The icon and one line of text: the name, or a sensor's reading. */

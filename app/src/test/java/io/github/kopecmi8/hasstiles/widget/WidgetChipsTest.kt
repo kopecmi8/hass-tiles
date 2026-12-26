@@ -146,6 +146,17 @@ class WidgetChipsTest {
         assertNull(shadowOf(app).nextStartedActivity)
     }
 
+    @Test
+    fun `a widget one cell wide has the names without the states, but for sensors`() {
+        StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
+        val widget = widget(emptyList(), listOf("light.l_0", "sensor.tile_0"), height = 300, width = 85)
+
+        val texts = widget.texts()
+        assertEquals("light.l_0", texts[0])
+        assertEquals("sensor.tile_0", texts[1])
+        assertEquals(3, texts.size)
+    }
+
     private fun View.describedView(prefix: String): View? =
         takeIf { contentDescription?.startsWith(prefix) == true } ?: children().firstNotNullOfOrNull { it.describedView(prefix) }
 

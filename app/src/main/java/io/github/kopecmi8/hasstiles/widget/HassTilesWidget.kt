@@ -497,9 +497,13 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
 private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout, modifier: GlanceModifier) {
     val context = LocalContext.current
     val stacked = layout.look == TileLook.STACKED
-    val title = if (!stacked && showsReading(item)) p.stateText else name
-    val state = p.stateText.takeIf { stacked && it.isNotEmpty() }
-    val textHeight = (SMALL_NAME_LINE + if (state != null) SMALL_STATE_LINE else 0.dp) * context.resources.configuration.fontScale
+    val reading = showsReading(item)
+    val title = if (!stacked && reading) p.stateText else name
+    val nameOnly = stacked && layout.oneCellWide && !reading
+    val state = p.stateText.takeIf { stacked && !nameOnly && it.isNotEmpty() }
+    // The room for a second line is kept for short names too, so the icons are all as large.
+    val secondLine = if (nameOnly) SMALL_NAME_LINE else if (state != null) SMALL_STATE_LINE else 0.dp
+    val textHeight = (SMALL_NAME_LINE + secondLine) * context.resources.configuration.fontScale
     val iconSize = minOf((minOf(layout.tileHeight - textHeight, layout.tileWidth) - SMALL_TILE_PADDING * 2).value, 48f).toInt()
     Column(
         modifier = modifier.padding(SMALL_TILE_PADDING),
@@ -516,7 +520,7 @@ private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Ac
                 modifier = GlanceModifier.size(iconSize.dp).let { if (quick != null) it.clickable(quick) else it },
             )
         }
-        SmallTitle(title)
+        SmallTitle(title, maxLines = if (nameOnly) 2 else 1)
         if (state != null) {
             Text(
                 text = state,
@@ -559,10 +563,10 @@ private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Act
 }
 
 @Composable
-private fun SmallTitle(text: String) {
+private fun SmallTitle(text: String, maxLines: Int = 1) {
     Text(
         text = text,
-        maxLines = 1,
+        maxLines = maxLines,
         style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
     )
 }
