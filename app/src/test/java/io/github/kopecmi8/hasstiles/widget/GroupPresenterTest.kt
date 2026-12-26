@@ -140,6 +140,14 @@ class GroupPresenterTest {
     }
 
     @Test
+    fun `a thermostat's temperature has the unit Home Assistant uses`() {
+        val thermostat = entity("climate.t", "heat", """{"current_temperature":19.5}""").copy(temperatureUnit = "°C")
+        assertEquals("19.5 °C", present(group("climate.t"), thermostat).stateText)
+        val chosen = group("light.a").copy(groupTile = GroupTile(temperature = "climate.t"))
+        assertEquals("group_lights_off · 19.5 °C", present(chosen, entity("light.a", "off"), thermostat).stateText)
+    }
+
+    @Test
     fun `nothing to sum up gives the number of entities, also before states arrive`() {
         assertEquals("settings_widget_entities(2)", present(group("switch.x", "lock.y")).stateText)
     }

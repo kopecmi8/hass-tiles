@@ -332,6 +332,11 @@ private fun EntityEditor(
             StateRepository.loadedAll(WidgetConfigStore.allEntityIds(context), list.map { it.entityId }.toSet())
             StateRepository.upsertAll(list)
             all = list
+            // Also for thermostats not on a widget yet, which the refreshes don't ask for.
+            if (list.any { it.domain == "climate" }) launch {
+                HaRestClient(server).loadTemperatureUnit()
+                all = list.map { if (it.domain == "climate") StateRepository.states.value[it.entityId] ?: it else it }
+            }
             // Optional: without it, entities are just ordered by domain.
             HaRegistry.load(server)?.let { loaded ->
                 registry = loaded

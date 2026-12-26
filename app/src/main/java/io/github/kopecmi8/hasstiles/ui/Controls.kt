@@ -171,7 +171,7 @@ fun ThermostatControl(s: EntityState, call: Call) {
                 .size(240.dp)
                 .semantics {
                     contentDescription = targetLabel
-                    stateDescription = shown?.let { "${format(it)}°" } ?: EntityPresenter.translate(context, s.state)
+                    stateDescription = shown?.let { EntityPresenter.temperature(format(it), s) } ?: EntityPresenter.translate(context, s.state)
                 }
                 .pointerInput(target != null, min, max, step) {
                     if (target == null) return@pointerInput
@@ -233,7 +233,7 @@ fun ThermostatControl(s: EntityState, call: Call) {
                             append(text.substring(0, split))
                             withStyle(SpanStyle(fontSize = MaterialTheme.typography.headlineSmall.fontSize)) {
                                 append(text.substring(split))
-                                append("°")
+                                append(s.temperatureUnit ?: "°")
                             }
                         },
                         style = MaterialTheme.typography.displayLarge,
@@ -244,7 +244,7 @@ fun ThermostatControl(s: EntityState, call: Call) {
                 if (current != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MdiIcon("thermometer", null, size = 18.dp, tint = color)
-                        Text("${EntityPresenter.formatNumber(current)}°", style = MaterialTheme.typography.titleMedium, color = color)
+                        Text(EntityPresenter.temperature(current, s), style = MaterialTheme.typography.titleMedium, color = color)
                     }
                 }
             }

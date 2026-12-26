@@ -8,6 +8,7 @@ import android.os.Build
 import android.graphics.Color as AndroidColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import androidx.glance.appwidget.lazy.LazyListScope
 import androidx.glance.appwidget.lazy.itemsIndexed
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -65,12 +67,9 @@ import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
-import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
-import io.github.kopecmi8.hasstiles.ha.ConnectionPlace
-import io.github.kopecmi8.hasstiles.ha.Reachability
 import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
 import io.github.kopecmi8.hasstiles.ui.MainActivity
@@ -87,6 +86,14 @@ class HassTilesWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Exact
 
+    override val stateDefinition = WidgetStatesDefinition
+
+    override fun onCompositionError(context: Context, glanceId: GlanceId, appWidgetId: Int, throwable: Throwable) {
+        // It may have been composed and then failed to reach the screen: the next change tries again.
+        WidgetUpdater.failed(appWidgetId)
+        super.onCompositionError(context, glanceId, appWidgetId, throwable)
+    }
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val initialConfig = WidgetConfigStore.get(context, appWidgetId)
@@ -98,35 +105,25 @@ class HassTilesWidget : GlanceAppWidget() {
             val serverFlow = remember { Settings.serverFlow(context) }
             val config by configFlow.collectAsState(initialConfig)
             val server by serverFlow.collectAsState(initialServer)
-            val states by StateRepository.states.collectAsState()
-            val missing by StateRepository.missing.collectAsState()
-            val home by ConnectionPlace.home.collectAsState()
-            val offline by Reachability.offline.collectAsState()
+            // Not collected: each change would then draw the widget once by itself and once more when
+            // WidgetUpdater asks for it, and as often as an entity changes.
+            val now = currentState<WidgetStates?>() ?: WidgetStates.current()
+            SideEffect { WidgetUpdater.drawn(appWidgetId, now.looks(context, config)) }
 
             GlanceTheme {
-                CompositionLocalProvider(LocalOffline provides offline, LocalMissing provides missing, LocalHome provides home) {
-                    WidgetContent(appWidgetId, config, server, states, home)
+                CompositionLocalProvider(LocalWidgetStates provides now) {
+                    WidgetContent(appWidgetId, config, server, now.states, now.home)
                 }
             }
         }
     }
 }
 
-/** Home Assistant can't be reached: the states are the last known ones and shown without color. */
-private val LocalOffline = compositionLocalOf { false }
+/** What the widget is drawn from, see [WidgetStates]. */
+private val LocalWidgetStates = compositionLocalOf<WidgetStates> { error("No widget states") }
 
-/** Entities Home Assistant doesn't have ([StateRepository.missing]). */
-private val LocalMissing = compositionLocalOf { emptySet<String>() }
-
-/** Whether Home Assistant is reached at home ([ConnectionPlace.home]). */
-private val LocalHome = compositionLocalOf<Boolean?> { null }
-
-/** [item] as the widget shows it: a color would claim that a light is on now, which nobody knows offline. */
 @Composable
-private fun shownItem(item: WidgetItem, states: Map<String, EntityState>): Presentation {
-    val p = presentItem(LocalContext.current, item, states, LocalHome.current, item.stateEntityId in LocalMissing.current)
-    return if (LocalOffline.current) p.copy(color = EntityPresenter.GRAY, active = false, highlight = false) else p
-}
+private fun shownItem(item: WidgetItem): Presentation = LocalWidgetStates.current.present(LocalContext.current, item)
 
 @Composable
 private fun WidgetContent(
@@ -148,7 +145,7 @@ private fun WidgetContent(
 
     // The title row says that the widget is offline. Without one a badge over the corner does:
     // a row of its own would push the tiles around each time the phone leaves home.
-    val badge = LocalOffline.current && config.title.isNullOrBlank() &&
+    val badge = LocalWidgetStates.current.offline && config.title.isNullOrBlank() &&
         server.isConfigured && !server.tokenRejected && config.items.isNotEmpty()
     Box(
         modifier = GlanceModifier
@@ -176,9 +173,9 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 if (!config.title.isNullOrBlank()) Header(config.title, configure)
                 if (shown.isEmpty()) Message(context.getString(R.string.widget_all_hidden), configure)
                 val chipViews = chips.map { item ->
-                    val p = shownItem(item, states)
+                    val p = shownItem(item)
                     // Without a reading to show, a missing sensor's chip says which one it is.
-                    val named = item.entityId in LocalMissing.current
+                    val named = item.entityId in LocalWidgetStates.current.missing
                     ChipView(item, p, if (named) p.name else chipText(p, item))
                 }
                 val chipLines = wrapChips(chipViews, LocalSize.current.width - 20.dp)
@@ -213,7 +210,7 @@ private fun Header(title: String, configure: Action) {
             modifier = GlanceModifier.defaultWeight().clickable(configure),
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium),
         )
-        if (LocalOffline.current) {
+        if (LocalWidgetStates.current.offline) {
             OfflineIcon(contentDescription = null)
             Text(
                 text = context.getString(R.string.widget_offline),
@@ -402,7 +399,7 @@ private fun TileRow(row: List<WidgetItem>, states: Map<String, EntityState>, lay
 @Composable
 private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: GridLayout) {
     val context = LocalContext.current
-    val p = shownItem(item, states)
+    val p = shownItem(item)
     // The tile opens the entity's controls; its icon does the quick action (toggle, run, press),
     // like Mushroom cards. Things without a quick action (sensors, locks) open the controls too.
     // The user can make the whole tile do the quick action instead. A group's tile opens the group,

@@ -149,6 +149,11 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
                             put("type", "subscribe_entities")
                             put("entity_ids", buildJsonArray { entityIds.forEach { add(JsonPrimitive(it)) } })
                         }.toString())
+                        // For the thermostats, whose states don't say what unit their temperatures are in.
+                        if (entityIds.any { it.startsWith("climate.") }) webSocket.send(buildJsonObject {
+                            put("id", CONFIG_ID)
+                            put("type", "get_config")
+                        }.toString())
                     }
 
                     "event" -> if ((msg["id"] as? JsonPrimitive)?.intOrNull == SUBSCRIPTION_ID) {
@@ -157,6 +162,8 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
 
                     "result" -> if ((msg["success"] as? JsonPrimitive)?.contentOrNull == "false") {
                         Log.w(TAG, "Command failed: $text")
+                    } else if ((msg["id"] as? JsonPrimitive)?.intOrNull == CONFIG_ID) {
+                        temperatureUnit(msg["result"] as? JsonObject)?.let(StateRepository::setTemperatureUnit)
                     }
                 }
             }
@@ -263,6 +270,7 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
         const val RESTART_BACKOFF = 10_000L
         const val TAG = "HaLiveConnection"
         const val SUBSCRIPTION_ID = 1
+        const val CONFIG_ID = 2
         const val FAILURES_UNTIL_OFFLINE = 2
         const val INITIAL_BACKOFF = 2_000L
         const val MAX_BACKOFF = 60_000L

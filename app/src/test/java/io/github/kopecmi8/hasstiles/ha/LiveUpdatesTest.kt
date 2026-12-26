@@ -86,7 +86,7 @@ class LiveUpdatesTest {
     }
 
     // Removed, and then no longer known as missing either.
-    private fun forget() = listOf(LIGHT, SENSOR).forEach {
+    private fun forget() = listOf(LIGHT, SENSOR, THERMOSTAT).forEach {
         StateRepository.upsert(EntityState(it, "forgotten"))
         StateRepository.change(it) { null }
     }
@@ -173,6 +173,24 @@ class LiveUpdatesTest {
     }
 
     @Test
+    fun `with a thermostat it asks what unit its temperatures are in`() {
+        HaLiveConnection(scope).start(
+            ServerSettings(homeUrl = "", remoteUrl = server.url("/").toString().trimEnd('/'), token = "live-token"),
+            setOf(LIGHT, SENSOR, THERMOSTAT),
+        )
+        val ha = accept(light = "on")
+        val ask = next()
+        assertTrue(ask, "\"get_config\"" in ask && "\"id\":2" in ask)
+        ha.event("""{"a":{"$THERMOSTAT":{"s":"heat","a":{"current_temperature":21.5},"c":"03","lc":100.5}}}""")
+        ha.send("""{"id":2,"type":"result","success":true,"result":{"unit_system":{"temperature":"°F"}}}""")
+
+        states { it[THERMOSTAT]?.temperatureUnit == "°F" }
+        ha.event("""{"c":{"$THERMOSTAT":{"+":{"a":{"current_temperature":22}}}}}""")
+        val changed = states { it[THERMOSTAT]?.attributes?.string("current_temperature") == "22" }
+        assertEquals("°F", changed.getValue(THERMOSTAT).temperatureUnit)
+    }
+
+    @Test
     fun `after the connection drops it comes back with what changed meanwhile`() {
         val ha = connect()
         states { it[LIGHT]?.state == "on" }
@@ -195,6 +213,7 @@ class LiveUpdatesTest {
 
     private companion object {
         const val LIGHT = "light.desk"
+        const val THERMOSTAT = "climate.room"
         const val SENSOR = "sensor.room_temperature"
     }
 }

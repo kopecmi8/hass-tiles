@@ -243,7 +243,7 @@ object GroupPresenter {
 
     /** What a thermostat measures; null for anything else, or one that doesn't say. */
     private fun currentTemperature(s: EntityState): String? =
-        s.takeIf { it.domain == "climate" }?.attributes?.double("current_temperature")?.let { "${EntityPresenter.formatNumber(it)}°" }
+        s.takeIf { it.domain == "climate" }?.attributes?.double("current_temperature")?.let { EntityPresenter.temperature(it, s) }
 
     /** The first member sensor of [deviceClass] with a number, as its tile shows it. */
     private fun reading(members: List<EntityState>, deviceClass: String, str: (Int) -> String): String? =
