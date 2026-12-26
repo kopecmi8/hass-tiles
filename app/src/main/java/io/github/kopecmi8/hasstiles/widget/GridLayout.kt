@@ -14,8 +14,10 @@ internal data class GridLayout(
     val tileWidth: Dp,
 ) {
     /** A widget one cell wide: a line for the name and one for the state in each tile would be too much text. */
-    val oneCellWide: Boolean get() = columns == 1 && tileWidth < MIN_ROW_WIDTH
+    val oneCellWide: Boolean get() = isOneCellWide(columns, tileWidth)
 }
+
+private fun isOneCellWide(columns: Int, tileWidth: Dp) = columns == 1 && tileWidth < MIN_ROW_WIDTH
 
 /** What a tile shows and how, from the roomiest to the smallest. */
 internal enum class TileLook {
@@ -32,7 +34,10 @@ internal enum class TileLook {
      */
     STACKED,
 
-    /** The icon and one line of text: the name, or a sensor's reading. */
+    /**
+     * The icon and one line of text: the name, or a sensor's reading. A widget one cell wide goes
+     * straight to [ICON]: names there are mostly cut off, and the icons alone are larger.
+     */
     LABELED,
 
     /** Just the icon on its circle, without a tile around it; a sensor's reading below it if there is room. */
@@ -96,7 +101,8 @@ internal fun gridLayout(count: Int, width: Dp, height: Dp): GridLayout {
         tileHeight = tileHeight,
         look = when {
             tileWidth < MIN_LABEL_WIDTH -> TileLook.ICON
-            tileWidth < MIN_ROW_WIDTH -> if (tileHeight >= 72.dp) TileLook.STACKED else TileLook.LABELED
+            // So narrow only in a widget one cell wide: there is always just one column.
+            tileWidth < MIN_ROW_WIDTH -> if (tileHeight >= 72.dp) TileLook.STACKED else TileLook.ICON
             tileHeight >= VERTICAL_FROM -> TileLook.TALL
             else -> TileLook.ROW
         },
@@ -121,6 +127,7 @@ internal fun shrunkLayout(count: Int, width: Dp, height: Dp, fontScale: Float): 
         val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
         val tileHeight = (height - TILE_GAP * (rows - 1)) / rows
         val look = largestLook(tileWidth, tileHeight, fontScale)
+            .let { if (it == TileLook.LABELED && isOneCellWide(columns, tileWidth)) TileLook.ICON else it }
         if (look == null || rows > MAX_FIXED_ROWS) return@mapNotNull null
         GridLayout(columns, tileHeight, look, fits = true, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth)
     }.minWithOrNull(compareBy({ it.look }, { -minOf(it.tileWidth, it.tileHeight).value })) ?: usual

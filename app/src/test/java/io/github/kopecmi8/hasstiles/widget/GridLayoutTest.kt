@@ -88,6 +88,9 @@ class GridLayoutTest {
     @Test
     fun `three tiles shrink to fit one column of cells`() {
         assertEquals(TileLook.STACKED, shrunk(3, width = 77.dp, height = 412.dp).look)
+        // Lower tiles go straight to icons: six on a Pixel 11, in 411dp and 517dp.
+        assertEquals(TileLook.ICON, shrunk(6, width = 74.dp, height = 403.dp).look)
+        assertEquals(TileLook.STACKED, shrunk(6, width = 74.dp, height = 509.dp).look)
         // 57dp on a Pixel 4.
         assertEquals(TileLook.ICON, shrunk(3, width = 49.dp, height = 447.dp).look)
     }
@@ -117,8 +120,8 @@ class GridLayoutTest {
     }
 
     @Test
-    fun `a one-cell wide widget that scrolls has the text below the icon`() {
-        assertEquals(TileLook.LABELED, gridLayout(12, 77.dp, 412.dp).look)
+    fun `a one-cell wide widget that scrolls has the text below the icon, or just icons`() {
+        assertEquals(TileLook.ICON, gridLayout(12, 77.dp, 412.dp).look)
         assertEquals(TileLook.STACKED, gridLayout(3, 77.dp, 412.dp).look)
         // The narrowest widget there was before keeps its rows.
         assertEquals(TileLook.ROW, gridLayout(12, 90.dp, 412.dp).look)
