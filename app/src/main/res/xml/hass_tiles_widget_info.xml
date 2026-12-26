@@ -2,7 +2,8 @@
 <!--
     Default size 4x2. Android 12+ launchers use targetCellWidth/Height; older ones count the cells
     from minWidth/minHeight (70 x cells - 30 dp), so 250dp asks for four columns, 110dp for two rows.
-    minResizeWidth/Height still let the user shrink it.
+    minResizeWidth/Height still let the user shrink it, down to one cell (57 x 102 dp upright and
+    127 x 51 dp on its side on a Pixel 4).
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="io.github.kopecmi8.hasstiles.ui.ConfigureActivity"
@@ -10,8 +11,8 @@
     android:initialLayout="@layout/glance_default_loading_layout"
     android:minWidth="250dp"
     android:minHeight="110dp"
-    android:minResizeWidth="110dp"
-    android:minResizeHeight="60dp"
+    android:minResizeWidth="56dp"
+    android:minResizeHeight="50dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"

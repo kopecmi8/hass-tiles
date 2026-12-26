@@ -429,6 +429,11 @@ private fun EntityEditor(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
             }
+            if (!searching) item(key = "shrink_tiles") {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    SettingSwitch(R.string.configure_shrink, R.string.configure_shrink_help, editor.shrinkTiles) { editor.shrinkTiles = it }
+                }
+            }
             if (!searching) item(key = "selected_header") { SectionHeader(stringResource(R.string.configure_selected)) }
             if (!searching && items.isEmpty()) {
                 item(key = "selected_empty") {

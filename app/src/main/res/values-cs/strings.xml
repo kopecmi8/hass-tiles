@@ -22,6 +22,8 @@
 
     <string name="configure_title">Widget</string>
     <string name="configure_widget_title">Nadpis (nepovinný)</string>
+    <string name="configure_shrink">Zmenšit dlaždice, aby se vešly</string>
+    <string name="configure_shrink_help">Všechny dlaždice jsou vidět najednou, bez posouvání. Nejmenší ukazují jen ikonu, senzory hodnotu.</string>
     <string name="configure_selected">Na widgetu</string>
     <string name="configure_selected_empty">Zatím nic. Přidej entity ze seznamu níže. Klepnutím na entitu ji můžeš přejmenovat nebo jí změnit ikonu.</string>
     <string name="configure_chip">Chip</string>

@@ -31,6 +31,9 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     /** The title as typed; saved trimmed, and blank as none. */
     var title by mutableStateOf(edited.title.orEmpty())
 
+    /** Whether the tiles shrink until they all fit. */
+    var shrinkTiles by mutableStateOf(edited.shrinkTiles)
+
     /** The widget's items as edited here. */
     val items = mutableStateListOf(*edited.items.toTypedArray())
 
@@ -43,7 +46,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         private set
 
     /** The widget as it would be saved now. */
-    fun edited(): WidgetConfig = WidgetConfig(title.trim().ifBlank { null }, items.toList())
+    fun edited(): WidgetConfig = WidgetConfig(title.trim().ifBlank { null }, items.toList(), shrinkTiles)
 
     /** Whether saving would change anything, or a group's editor is open. */
     val hasEdits: Boolean get() = edited() != base || group?.hasEdits == true
@@ -87,6 +90,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         val rebased = saved.withEdits(base, edited)
         base = saved
         if (rebased.title != edited.title) title = rebased.title.orEmpty()
+        shrinkTiles = rebased.shrinkTiles
         if (rebased.items != edited.items) {
             items.clear()
             items.addAll(rebased.items)

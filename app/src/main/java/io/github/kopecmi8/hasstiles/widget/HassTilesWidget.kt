@@ -79,8 +79,8 @@ import kotlin.math.roundToInt
 
 /**
  * One home-screen widget: an optional title, a row of chips and a grid of Mushroom-style tiles.
- * The grid scrolls when there are more tiles than fit, and the chips scroll with it when they would
- * leave no room for it.
+ * The grid scrolls when there are more tiles than fit, unless the widget is set to shrink them, and
+ * the chips scroll with it when they would leave no room for it.
  */
 class HassTilesWidget : GlanceAppWidget() {
 
@@ -161,7 +161,7 @@ private fun WidgetContent(
 @Composable
 private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: ServerSettings, states: Map<String, EntityState>, configure: Action) {
     val context = LocalContext.current
-    Column(modifier = GlanceModifier.fillMaxSize().padding(10.dp)) {
+    Column(modifier = GlanceModifier.fillMaxSize().padding(widgetPadding())) {
         when {
             !server.isConfigured -> Message(context.getString(R.string.widget_not_connected), configure)
             server.tokenRejected -> TokenRejectedMessage()
@@ -178,17 +178,25 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                     val named = item.entityId in LocalWidgetStates.current.missing
                     ChipView(item, p, if (named) p.name else chipText(p, item))
                 }
-                val chipLines = wrapChips(chipViews, LocalSize.current.width - 20.dp)
+                val width = LocalSize.current.width - widgetPadding() * 2
+                val chipLines = wrapChips(chipViews, width)
                 // Widget height minus padding and title row.
-                val height = LocalSize.current.height - 20.dp -
+                val height = LocalSize.current.height - widgetPadding() * 2 -
                     (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp)
-                if (chipsStayInPlace(chipLines.size, tiles.size, height)) {
+                val chipsHeight = if (chipLines.isEmpty()) 0.dp else chipLinesHeight(chipLines.size) + TILE_GAP
+                // Shrunk tiles may fit below chips that would otherwise scroll with them.
+                val shrunk = if (config.shrinkTiles && tiles.isNotEmpty()) {
+                    shrunkLayout(tiles.size, width, height - chipsHeight, context.resources.configuration.fontScale).takeIf { it.fits }
+                } else {
+                    null
+                }
+                val fixedChips = if (shrunk != null) chipLines.size <= MAX_FIXED_ROWS else chipsStayInPlace(chipLines.size, tiles.size, height)
+                if (fixedChips) {
                     if (chipLines.isNotEmpty()) {
                         ChipLines(chipLines, states)
                         Spacer(GlanceModifier.height(TILE_GAP))
                     }
-                    val chipsHeight = if (chipLines.isEmpty()) 0.dp else chipLinesHeight(chipLines.size) + TILE_GAP
-                    if (tiles.isNotEmpty()) TileGrid(tiles, states, height - chipsHeight)
+                    if (tiles.isNotEmpty()) TileGrid(tiles, states, shrunk ?: gridLayout(tiles.size, width, height - chipsHeight))
                 } else {
                     ScrollingChipsAndTiles(chipLines, tiles, states)
                 }
@@ -196,6 +204,10 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
         }
     }
 }
+
+/** A one-cell wide widget has little room to spare. */
+@Composable
+private fun widgetPadding(): Dp = if (LocalSize.current.width < 100.dp) 4.dp else 10.dp
 
 @Composable
 private fun Header(title: String, configure: Action) {
@@ -337,8 +349,7 @@ private fun ChipLine(line: List<ChipView>, states: Map<String, EntityState>, mod
 }
 
 @Composable
-private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, availableHeight: Dp) {
-    val layout = gridLayout(tiles.size, LocalSize.current.width - 20.dp, availableHeight)
+private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, layout: GridLayout) {
     val rows = tiles.chunked(layout.columns)
 
     if (layout.fits) {
@@ -347,7 +358,8 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
             rows.forEachIndexed { index, row ->
                 TileRow(
                     row, states, layout,
-                    GlanceModifier.fillMaxWidth().defaultWeight().padding(top = if (index > 0) TILE_GAP else 0.dp),
+                    GlanceModifier.fillMaxWidth().defaultWeight()
+                        .padding(top = gapBefore(index, rows.size), bottom = gapAfter(index, rows.size)),
                 )
             }
         }
@@ -364,7 +376,7 @@ private fun ScrollingChipsAndTiles(
     states: Map<String, EntityState>,
 ) {
     // No height to share between the rows, so they get the height of scrolling tiles.
-    val layout = gridLayout(tiles.size, LocalSize.current.width - 20.dp, 0.dp)
+    val layout = gridLayout(tiles.size, LocalSize.current.width - widgetPadding() * 2, 0.dp)
     LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
         itemsIndexed(chipLines) { index, line ->
             val gap = if (index < chipLines.lastIndex) CHIP_GAP else if (tiles.isNotEmpty()) TILE_GAP else 0.dp
@@ -384,12 +396,20 @@ private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<Str
     }
 }
 
+/**
+ * The gap between tiles as padding of the [index]th of [count] rows or columns that share the room by
+ * weight: spacers would count towards the 10 children a Column or Row can have. Each gets the same
+ * share of the gaps, so the tiles are all as large.
+ */
+private fun gapBefore(index: Int, count: Int): Dp = TILE_GAP * index / count
+private fun gapAfter(index: Int, count: Int): Dp = TILE_GAP * (count - 1 - index) / count
+
 @Composable
 private fun TileRow(row: List<WidgetItem>, states: Map<String, EntityState>, layout: GridLayout, modifier: GlanceModifier) {
     Row(modifier = modifier) {
         for (column in 0 until layout.columns) {
-            if (column > 0) Spacer(GlanceModifier.width(TILE_GAP))
-            Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
+            val gaps = GlanceModifier.padding(start = gapBefore(column, layout.columns), end = gapAfter(column, layout.columns))
+            Box(modifier = gaps.defaultWeight().fillMaxHeight()) {
                 row.getOrNull(column)?.let { Tile(it, states, layout) }
             }
         }
@@ -418,7 +438,9 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
     val nameStyle = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     val stateStyle = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp)
 
-    if (layout.vertical) {
+    if (layout.look > TileLook.ROW) {
+        SmallTile(item, p, name, quick, layout, modifier)
+    } else if (layout.look == TileLook.TALL) {
         // Mushroom's vertical card: big icon on top, centered name and state below.
         val iconSize = if (layout.tileHeight >= 130.dp) 56 else 48
         Column(
@@ -464,6 +486,61 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
         }
     }
 }
+
+/** A tile too small for the name and state beside the icon, see [TileLook.STACKED] and the looks after it. */
+@Composable
+private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout, modifier: GlanceModifier) {
+    val context = LocalContext.current
+    val look = layout.look
+    val fontScale = context.resources.configuration.fontScale
+    // A sensor is there for its reading. A missing one's name says more, as on a chip.
+    val reading = item.entityId.substringBefore('.') in READING_DOMAINS && item.entityId !in LocalWidgetStates.current.missing
+    val title = when {
+        look == TileLook.STACKED -> name
+        reading -> p.stateText
+        look == TileLook.LABELED -> name
+        else -> null
+    }
+    val state = p.stateText.takeIf { look == TileLook.STACKED && it.isNotEmpty() }
+    val textHeight = ((if (title != null) SMALL_NAME_LINE else 0.dp) + (if (state != null) SMALL_STATE_LINE else 0.dp)) * fontScale
+    val room = minOf(layout.tileHeight - textHeight, layout.tileWidth) - SMALL_TILE_PADDING * 2
+    val iconSize = minOf(room.value, 48f).toInt()
+    Column(
+        modifier = modifier.padding(SMALL_TILE_PADDING),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Below that, a reading alone is easier to read.
+        if (iconSize >= 16 || title == null) {
+            Image(
+                provider = ImageProvider(
+                    MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
+                ),
+                // What the tile has no room to show.
+                contentDescription = listOfNotNull(name.takeIf { title != name }, p.stateText.takeIf { title != it && state == null && it.isNotEmpty() })
+                    .joinToString().ifEmpty { null },
+                modifier = GlanceModifier.size(iconSize.dp).let { if (quick != null) it.clickable(quick) else it },
+            )
+        }
+        if (title != null) {
+            Text(
+                text = title,
+                maxLines = 1,
+                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+            )
+        }
+        if (state != null) {
+            Text(
+                text = state,
+                maxLines = 1,
+                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp, textAlign = TextAlign.Center),
+            )
+        }
+    }
+}
+
+/** Domains whose small tiles show the state rather than the name. */
+private val READING_DOMAINS = setOf("sensor", "number", "input_number")
 
 @Composable
 private fun Message(text: String, action: Action) {
