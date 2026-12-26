@@ -241,6 +241,13 @@ class EntityPresenterTest {
     }
 
     @Test
+    fun `climate shows the unit Home Assistant uses, once it is known`() {
+        val thermostat = entity("climate.x", "heat", """{"current_temperature": 21.46}""")
+        assertEquals("state_heat · 21.5 °C", EntityPresenter.stateText(thermostat.copy(temperatureUnit = "°C"), str))
+        assertEquals("state_heat · 21.5 °F", EntityPresenter.stateText(thermostat.copy(temperatureUnit = "°F"), str))
+    }
+
+    @Test
     fun `covers show a position only partway open`() {
         assertEquals("state_open · 40 %", text("cover.x", "open", """{"current_position": 40}"""))
         assertEquals("state_open", text("cover.x", "open", """{"current_position": 100}"""))

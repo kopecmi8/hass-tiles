@@ -4,6 +4,7 @@
 
 - **Chips in groups.** An entity in a group can be a chip at the top of the group's panel instead of a row, with the same **Chip** button as on the widget: the CO₂, the power used, an open window, or a scene to run. A tap on a sensor's chip opens its details with the history. The readings of a group's chips show on its tile too.
 - In a group's settings one switch says whether its tile on the widget shows sensor readings: the temperature, the humidity and what its chips read; the chips in the group's panel don't depend on it. For a sensor of your choice, add it to the group and turn on **Chip**. A sensor you picked there before is such a chip when you open the group's settings.
+- **Thermostats show °C or °F.** The temperature of a thermostat, on its tile, on a group's and in its controls, had only a ° sign. Now it has the unit set in Home Assistant, like sensors do.
 - **Less work for the phone with sensors that change often.** An entity that changes every second or more often, such as a power meter, made the launcher redraw the widget twice for each change, and at about four changes a second the widget stopped following them. Now the first change shows right away and further ones at most once a second, each drawn once. Changes you can't see on the widget don't redraw it.
 
 ## v0.6.1

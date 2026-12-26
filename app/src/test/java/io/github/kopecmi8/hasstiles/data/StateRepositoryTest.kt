@@ -29,6 +29,21 @@ class StateRepositoryTest {
     }
 
     @Test
+    fun `thermostats get Home Assistant's unit of temperature, whichever comes first`() {
+        fun unit(id: String) = StateRepository.states.value.getValue(id).temperatureUnit
+        StateRepository.upsertAll(listOf(EntityState("climate.a", "heat"), lamp))
+        StateRepository.setTemperatureUnit("°C")
+        StateRepository.upsert(EntityState("climate.b", "heat"))
+        // A new state from Home Assistant doesn't have it.
+        StateRepository.upsert(EntityState("climate.a", "off"))
+        assertEquals(listOf("°C", "°C", null), listOf("climate.a", "climate.b", "light.lamp").map(::unit))
+
+        StateRepository.setTemperatureUnit("°F")
+        assertEquals("°F", unit("climate.a"))
+        listOf("climate.a", "climate.b").forEach { id -> StateRepository.change(id) { null } }
+    }
+
+    @Test
     fun `an entity is missing once full loads lack it for a while, not after one`() {
         StateRepository.upsert(lamp)
         load(0, "light.other")

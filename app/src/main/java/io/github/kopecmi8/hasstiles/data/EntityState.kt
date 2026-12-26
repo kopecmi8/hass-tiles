@@ -16,6 +16,11 @@ data class EntityState(
     val state: String,
     val attributes: JsonObject = JsonObject(emptyMap()),
     val lastChanged: String? = null,
+    /**
+     * What a thermostat's temperatures are in ("°C"). Home Assistant doesn't say so in its state, only
+     * in its own settings; [StateRepository] fills it in.
+     */
+    val temperatureUnit: String? = null,
 ) {
     val domain: String get() = entityId.substringBefore('.')
     val friendlyName: String get() = attributes.string("friendly_name") ?: entityId

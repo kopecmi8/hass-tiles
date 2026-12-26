@@ -317,7 +317,7 @@ object EntityPresenter {
             }
             "climate" -> listOfNotNull(
                 translate(a.string("hvac_action") ?: st),
-                a.double("current_temperature")?.let { "${formatNumber(it)}°" },
+                a.double("current_temperature")?.let { temperature(it, s) },
             ).joinToString(" · ")
             "cover", "valve" -> {
                 val pos = a.int("current_position")
@@ -411,6 +411,11 @@ object EntityPresenter {
         val value = state.toDoubleOrNull()?.let(::formatNumber) ?: state
         return if (unit.isNullOrBlank()) value else "$value $unit"
     }
+
+    /** [value], a temperature of the thermostat [s], with Home Assistant's unit; just ° while it isn't known. */
+    fun temperature(value: Double, s: EntityState): String = temperature(formatNumber(value), s)
+
+    fun temperature(value: String, s: EntityState): String = s.temperatureUnit?.let { "$value $it" } ?: "$value°"
 
     /**
      * Fewer decimals for bigger numbers: 0.123 → 0.12, 21.46 → 21.5, 1234.5 → 1 235. Halves round

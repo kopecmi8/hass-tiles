@@ -1,10 +1,13 @@
 package io.github.kopecmi8.hasstiles.ha
 
+import android.util.Log
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.string
 import io.github.kopecmi8.hasstiles.data.webSocketUrl
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -177,6 +180,21 @@ class HaRestClient(
         HaJson.parseToJsonElement(body).jsonObject.string("location_name") ?: "Home Assistant"
     }
 
+    /**
+     * Asks Home Assistant what unit its temperatures are in, for the thermostats, whose states don't
+     * say. When it fails, they keep the last known one.
+     */
+    suspend fun loadTemperatureUnit() {
+        try {
+            execute("/api/config") { body -> temperatureUnit(HaJson.parseToJsonElement(body) as? JsonObject) }
+                ?.let(StateRepository::setTemperatureUnit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.i("HaRestClient", "Temperature unit not loaded: ${e.message}")
+        }
+    }
+
     suspend fun states(): List<EntityState> = execute("/api/states") { body ->
         (HaJson.parseToJsonElement(body) as JsonArray).mapNotNull { (it as? JsonObject)?.toEntityState() }
     }
@@ -211,6 +229,10 @@ class HaRestClient(
         }
     }
 }
+
+/** The unit of temperature in Home Assistant's [config], as both of its APIs send it. */
+internal fun temperatureUnit(config: JsonObject?): String? =
+    (config?.get("unit_system") as? JsonObject)?.string("temperature")?.takeIf { it.isNotBlank() }
 
 private fun JsonObject.toEntityState(): EntityState? {
     val id = string("entity_id") ?: return null
