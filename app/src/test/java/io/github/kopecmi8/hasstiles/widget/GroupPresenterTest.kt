@@ -477,17 +477,16 @@ class GroupPresenterTest {
     }
 
     @Test
-    fun `an entity the icon runs asks first in the group's sheet too, a member as it is set itself`() {
+    fun `the widget asks before the icon runs an entity set so, the group's sheet doesn't, a member as it is set itself`() {
         val group = group("light.a").copy(groupTile = GroupTile().withMain("cover.garage").withConfirm("cover.garage", ConfirmMode.DIALOG))
-        fun asks(group: WidgetItem) = listOf(
-            group.confirmFor(listOf("cover.garage"), "toggle"),
-            group.member("cover.garage").confirmFor(listOf("cover.garage"), "open_cover"),
-        ).distinct().single()
-        assertEquals(ConfirmMode.DIALOG, asks(group))
-        assertEquals(ConfirmMode.DIALOG, asks(group.copy(groupTile = group.tile.copy(iconAction = GroupIconAction.LIGHTS))))
-        assertEquals(ConfirmMode.NONE, group.member("light.a").confirm)
-        assertEquals(ConfirmMode.NONE, asks(group.withMembers(listOf("cover.garage"), emptyMap())))
-        assertEquals(ConfirmMode.DIALOG, asks(group.withMembers(listOf("cover.garage"), mapOf("cover.garage" to MemberSettings(confirm = ConfirmMode.DIALOG)))))
+        fun widget(group: WidgetItem) = group.confirmFor(listOf("cover.garage"), "toggle")
+        fun sheet(group: WidgetItem) = group.member("cover.garage").confirmFor(listOf("cover.garage"), "open_cover")
+        assertEquals(ConfirmMode.DIALOG, widget(group))
+        assertEquals(ConfirmMode.NONE, sheet(group))
+        val member = group.withMembers(listOf("cover.garage"), emptyMap())
+        assertEquals(listOf(ConfirmMode.NONE, ConfirmMode.NONE), listOf(widget(member), sheet(member)))
+        val asking = group.withMembers(listOf("cover.garage"), mapOf("cover.garage" to MemberSettings(confirm = ConfirmMode.DIALOG)))
+        assertEquals(listOf(ConfirmMode.DIALOG, ConfirmMode.DIALOG), listOf(widget(asking), sheet(asking)))
     }
 
     @Test

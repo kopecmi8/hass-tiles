@@ -3,12 +3,10 @@ package io.github.kopecmi8.hasstiles.ui
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -147,7 +145,7 @@ class GroupEditorTest {
     }
 
     @Test
-    fun `asking first is under the icon, for what the tile can trigger that can ask and isn't a member`() {
+    fun `asking first is under the icon, for an entity it runs that can ask and isn't a member`() {
         val draft = GroupDraft(WidgetItem.group("Hall", null, listOf("light.a")).copy(groupTile = GroupTile().withMain("cover.hall_door")))
         show(draft)
         val ask = compose.onNodeWithText(app.getString(R.string.item_confirm))
@@ -157,18 +155,22 @@ class GroupEditorTest {
         compose.waitForIdle()
         assertEquals(mapOf("cover.hall_door" to ConfirmMode.DIALOG), draft.edited().tile.confirm)
 
-        // The panel opens the main entity whatever the icon does, so it is still there, by name.
-        compose.onNodeWithText("cover.hall_door").assertExists()
-        compose.onAllNodesWithText("cover.hall_door").assertCountEquals(1)
+        // Only the icon asks, so there is nothing to set while it doesn't run it; the setting is kept.
         draft.tile = draft.tile.copy(iconAction = GroupIconAction.LIGHTS)
         compose.waitForIdle()
-        compose.onAllNodesWithText("cover.hall_door").assertCountEquals(2)
+        ask.assertDoesNotExist()
+        draft.tile = draft.tile.copy(iconAction = GroupIconAction.MAIN)
+        compose.waitForIdle()
         ask.assertExists()
         draft.addMember("cover.hall_door")
         assertEquals(ConfirmMode.DIALOG, draft.edited().memberSettings["cover.hall_door"]?.confirm)
         draft.removeMember("cover.hall_door")
         assertEquals(mapOf("cover.hall_door" to ConfirmMode.DIALOG), draft.edited().tile.confirm)
 
+        // A lock has no quick action, so the icon doesn't run it.
+        draft.tile = GroupTile().withMain("lock.door")
+        compose.waitForIdle()
+        ask.assertDoesNotExist()
         draft.tile = GroupTile().withMain("light.b")
         compose.waitForIdle()
         ask.assertDoesNotExist()

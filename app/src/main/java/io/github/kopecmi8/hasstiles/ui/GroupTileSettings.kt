@@ -104,20 +104,15 @@ internal fun GroupTileSection(
             headlineContent = { Text(stringResource(R.string.group_tile_icon)) },
             supportingContent = { Text(iconChoice(tile, states, isMissing), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
-        // A member asks as it is set itself; the others the tile can trigger are set here. One the
-        // icon doesn't run now is named: the main entity can still be triggered in the group's sheet.
-        listOfNotNull(tile.iconEntity, tile.main).distinct().filter { it !in members && WidgetItem.confirmable(it) }.forEach { id ->
+        // A member asks as it is set itself; for another entity the icon runs it is set here.
+        tile.iconEntity?.takeIf { it !in members && WidgetItem.confirmable(it) && EntityPresenter.hasQuickAction(it) }?.let { id ->
             val asks = tile.confirmOf(id) != ConfirmMode.NONE
             fun onAsk(on: Boolean) = onTile(tile.withConfirm(id, if (on) ConfirmMode.DIALOG else ConfirmMode.NONE))
-            val runs = id == tile.iconEntity && EntityPresenter.hasQuickAction(id)
             ListItem(
                 modifier = Modifier.clickable { onAsk(!asks) }.padding(start = 40.dp),
                 colors = transparent,
                 leadingContent = { MdiIcon("subdirectory-arrow-right", null) },
                 headlineContent = { Text(stringResource(R.string.item_confirm)) },
-                supportingContent = if (runs) null else {
-                    { Text(states[id]?.friendlyName ?: id, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                },
                 trailingContent = { Switch(checked = asks, onCheckedChange = ::onAsk) },
             )
         }

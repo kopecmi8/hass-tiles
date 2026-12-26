@@ -292,19 +292,23 @@ data class WidgetItem(
         copy(tap = mode.takeIf { hasQuickAction && it != defaultTap })
 
     /**
-     * Whether this group asks before it triggers [entityId]: a member as it is set itself, its tile's
-     * main entity or the one its icon runs, without being a member, as the tile says ([GroupTile.confirm]).
+     * Whether this group asks before it triggers [entityId]: a member as it is set itself, another one
+     * its tile's icon runs as the tile says ([GroupTile.confirm]).
      */
     private fun groupConfirm(entityId: String): ConfirmMode =
         if (entityId in members) memberSettings[entityId]?.confirm ?: ConfirmMode.NONE else tile.confirmOf(entityId)
 
-    /** A member of this group, or another entity its sheet opens, as an item of its own, with its style, name, icon, tap, actions, confirmation and visibility. */
+    /**
+     * A member of this group as an item of its own, with its style, name, icon, tap, actions,
+     * confirmation and visibility. The main entity its sheet opens without being a member has none of
+     * those: [GroupTile.confirm] is against a tap on the widget by mistake, not in an open sheet.
+     */
     fun member(entityId: String): WidgetItem {
         val settings = memberSettings[entityId]
         return WidgetItem(
             entityId, style = settings?.style ?: ItemStyle.TILE,
             name = settings?.name, icon = settings?.icon, tap = settings?.tap,
-            confirm = groupConfirm(entityId),
+            confirm = settings?.confirm ?: ConfirmMode.NONE,
             tapAction = settings?.tapAction, iconAction = settings?.iconAction,
             visibility = settings?.visibility.orEmpty(),
         )
@@ -479,8 +483,8 @@ data class WidgetItem(
  * ([WidgetItem.withPickedReadingsAsChips]), but groups saved then still have it. With [iconAction]
  * [GroupIconAction.SCENE] the icon runs [scene], a scene or script, and with [GroupIconAction.ENTITY]
  * it does the quick action of any other entity in [scene]; [confirm] is which of [main]
- * and [scene] ask first when they aren't members, each for itself whatever the icon does now; a
- * member asks as it is set itself.
+ * and [scene] the icon asks before running when they aren't members, kept for each while the icon
+ * does something else; a member asks as it is set itself.
  *
  * [main] is the entity the tile stands for, in the group or not: the tile has its state, color and,
  * without an icon of the group's own, its icon. Null sums the group up instead.
@@ -534,7 +538,7 @@ data class GroupTile(
         scene = entityId,
     )
 
-    /** Whether [entityId], which isn't a member, asks before it is triggered. */
+    /** Whether the icon asks before running [entityId], which isn't a member. */
     fun confirmOf(entityId: String): ConfirmMode = confirm[entityId] ?: ConfirmMode.NONE
 
     fun withConfirm(entityId: String, mode: ConfirmMode): GroupTile =
