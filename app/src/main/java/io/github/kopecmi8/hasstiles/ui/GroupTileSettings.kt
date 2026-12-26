@@ -45,7 +45,7 @@ import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 
 /** Which of the tile's settings has its dialog open. */
-internal enum class TilePick { MAIN, ICON, ENTITY }
+internal enum class TilePick { MAIN, ICON, ENTITY, TAP }
 
 /**
  * The group tile's settings in the group editor: the main entity it stands for, whether it shows
@@ -58,7 +58,6 @@ internal fun GroupTileSection(
     tile: GroupTile,
     onTile: (GroupTile) -> Unit,
     tap: TapMode,
-    onTap: (TapMode) -> Unit,
     hasLights: Boolean,
     hasQuickAction: Boolean,
     members: List<String>,
@@ -101,7 +100,7 @@ internal fun GroupTileSection(
             modifier = Modifier.clickable { onPick(TilePick.ICON) },
             colors = transparent,
             leadingContent = { MdiIcon("gesture-tap", null) },
-            headlineContent = { Text(stringResource(R.string.group_tile_icon)) },
+            headlineContent = { Text(stringResource(R.string.item_icon_tap)) },
             supportingContent = { Text(iconChoice(tile, states, isMissing), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
         // A member asks as it is set itself; for another entity the icon runs it is set here.
@@ -117,25 +116,30 @@ internal fun GroupTileSection(
             )
         }
         if (hasQuickAction) {
-            Column(Modifier.padding(horizontal = 16.dp).selectableGroup()) {
-                Text(stringResource(R.string.group_tile_tap), style = MaterialTheme.typography.labelLarge)
-                listOf(
-                    TapMode.CONTROLS to R.string.group_tap_open,
-                    TapMode.QUICK to R.string.group_tap_quick,
-                ).forEach { (mode, label) ->
-                    RadioRow(stringResource(label), selected = tap == mode) { onTap(mode) }
-                }
-            }
+            ListItem(
+                modifier = Modifier.clickable { onPick(TilePick.TAP) },
+                colors = transparent,
+                leadingContent = { MdiIcon("gesture-tap-button", null) },
+                headlineContent = { Text(stringResource(R.string.item_tap_tile)) },
+                supportingContent = { Text(stringResource(tapLabel(tap))) },
+            )
         }
     }
 }
 
-/** The dialog for [pick]: the main entity, what the icon does, or the entity it runs. */
+private fun tapLabel(tap: TapMode): Int = when (tap) {
+    TapMode.CONTROLS -> R.string.group_tap_open
+    TapMode.QUICK -> R.string.group_tap_quick
+}
+
+/** The dialog for [pick]: the main entity, what the icon does, the entity it runs, or what tapping the tile does. */
 @Composable
 internal fun GroupTileDialogs(
     pick: TilePick,
     tile: GroupTile,
     onTile: (GroupTile) -> Unit,
+    tap: TapMode,
+    onTap: (TapMode) -> Unit,
     onPick: (TilePick?) -> Unit,
     all: List<SearchEntry>,
     members: List<String>,
@@ -159,7 +163,7 @@ internal fun GroupTileDialogs(
         )
         TilePick.ICON -> AlertDialog(
             onDismissRequest = { onPick(null) },
-            title = { Text(stringResource(R.string.group_tile_icon)) },
+            title = { Text(stringResource(R.string.item_icon_tap)) },
             text = {
                 Column(Modifier.selectableGroup()) {
                     if (mainRuns) RadioRow(stringResource(R.string.group_icon_main), tile.iconAction == GroupIconAction.MAIN) {
@@ -199,6 +203,22 @@ internal fun GroupTileDialogs(
                 if (id != null) onTile(tile.withIconEntity(id))
                 onPick(null)
             },
+        )
+        TilePick.TAP -> AlertDialog(
+            onDismissRequest = { onPick(null) },
+            title = { Text(stringResource(R.string.item_tap_tile)) },
+            text = {
+                Column(Modifier.selectableGroup()) {
+                    listOf(TapMode.CONTROLS, TapMode.QUICK).forEach { mode ->
+                        RadioRow(stringResource(tapLabel(mode)), selected = tap == mode) {
+                            onTap(mode)
+                            onPick(null)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { onPick(null) }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
