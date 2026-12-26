@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- **A group's main entity.** Pick the entity a group stands for, such as the lock of the hall, the garage door or the main light: the group's tile shows its state and color, with its icon unless the group has one, and a tap on the icon switches or runs it. It needn't be in the group, so a helper made in Home Assistant, like "any window open", works too. Without one the tile sums the group up as before.
-- The icon of a group's tile can run any entity, not only a scene or script, and the group's switch can include fans, humidifiers and toggle helpers (off until you turn them on for the entity).
+- **A group's main entity.** Pick the entity a group stands for, such as the garage door, the main light or the motion sensor: the group's tile shows its state and color, with its icon unless the group has one, and a tap on the icon switches or runs it, if it can be. It needn't be in the group, so a helper made in Home Assistant, like "any window open", works too. Without one the tile sums the group up as before.
+- The icon of a group's tile can run any entity, not only a scene or script, and the group's switch can include fans, humidifiers and toggle helpers (off until you turn them on for the entity). For a garage door, switch, button, scene or script that isn't in the group, the icon can be set to ask first; the question names what is about to run.
+- What tapping a group's tile does is picked in a dialog in the group's settings, like what tapping its icon does.
 - **Chips in groups.** An entity in a group can be a chip at the top of the group's panel instead of a row, with the same **Chip** button as on the widget: the CO₂, the power used, an open window, or a scene to run. A tap on a sensor's chip opens its details with the history. The readings of a group's chips show on its tile too.
 - In a group's settings one switch says whether its tile on the widget shows sensor readings: the temperature, the humidity and what its chips read; the chips in the group's panel don't depend on it. For a sensor of your choice, add it to the group and turn on **Chip**. A sensor you picked there before is such a chip when you open the group's settings.
 - **Thermostats show °C or °F.** The temperature of a thermostat, on its tile, on a group's and in its controls, had only a ° sign. Now it has the unit set in Home Assistant, like sensors do.
