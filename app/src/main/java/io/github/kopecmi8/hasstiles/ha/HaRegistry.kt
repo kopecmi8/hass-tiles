@@ -185,24 +185,28 @@ object HaRegistry {
     /**
      * [entities] in the compact format: {"entity_categories": {"0": "config", ...}, "entities":
      * [{"ei": id, "ec": category index, "hb": hidden, "ai": area, "di": device}, ...]}. An entity
-     * without an area of its own is in its device's, from [devices]: [{"id", "area_id"}, ...].
+     * without an area of its own is in its device's, from [devices]: [{"id", "area_id",
+     * "parent_device_id"}, ...]. A part of another device (Home Assistant 2026.9 and later) without
+     * an area of its own is in that one's.
      */
     internal fun parse(entities: JsonObject, devices: JsonArray?, areas: JsonArray?): Registry {
         val categories = (entities["entity_categories"] as? JsonObject)
             ?.mapValues { (it.value as? JsonPrimitive)?.contentOrNull }
             .orEmpty()
-        val deviceAreas = devices.orEmpty().mapNotNull { element ->
-            val device = element as? JsonObject ?: return@mapNotNull null
-            val id = device.string("id") ?: return@mapNotNull null
-            device.string("area_id")?.let { id to it }
+        val devicesById = devices.orEmpty().mapNotNull { element ->
+            (element as? JsonObject)?.let { device -> device.string("id")?.let { it to device } }
         }.toMap()
+        fun deviceArea(id: String): String? {
+            val device = devicesById[id] ?: return null
+            return device.string("area_id") ?: device.string("parent_device_id")?.let(devicesById::get)?.string("area_id")
+        }
         val infos = (entities["entities"] as? JsonArray).orEmpty().mapNotNull { element ->
             val entity = element as? JsonObject ?: return@mapNotNull null
             val id = entity.string("ei") ?: return@mapNotNull null
             val category = (entity["ec"] as? JsonPrimitive)?.intOrNull?.let { categories[it.toString()] }
             val hidden = (entity["hb"] as? JsonPrimitive)?.let { it.booleanOrNull ?: (it.contentOrNull != null) } ?: false
             val device = entity.string("di")
-            val area = entity.string("ai") ?: device?.let(deviceAreas::get)
+            val area = entity.string("ai") ?: device?.let(::deviceArea)
             id to RegistryInfo(category, hidden, area, device)
         }.toMap()
         return Registry(infos, parseAreas(areas))

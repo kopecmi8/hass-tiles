@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.ui
 
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.valueText
+import io.github.kopecmi8.hasstiles.ha.Registry
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -100,11 +101,14 @@ private fun kotlinx.serialization.json.JsonObject.strings(key: String): List<Str
  * helpers' kinds of things matter more here than in the widget. Those whose state is only when
  * they were last used ([NO_CONDITION_DOMAINS]) aren't offered; a condition saved on one still works.
  */
-internal fun conditionCandidates(all: Collection<EntityState>, query: String, limit: Int = Int.MAX_VALUE): List<EntityState> {
+internal fun conditionCandidates(
+    all: Collection<EntityState>,
+    query: String,
+    registry: Registry = Registry(emptyMap()),
+    limit: Int = Int.MAX_VALUE,
+): List<EntityState> {
     val tokens = searchTokens(query)
-    return all.asSequence()
-        .filter { it.domain !in NO_CONDITION_DOMAINS }
-        .map(::SearchEntry)
+    return searchEntries(all.filter { it.domain !in NO_CONDITION_DOMAINS }, registry).asSequence()
         .mapNotNull { entry -> matchRank(entry, tokens)?.let { entry.entity to it } }
         .sortedWith(
             compareBy(
