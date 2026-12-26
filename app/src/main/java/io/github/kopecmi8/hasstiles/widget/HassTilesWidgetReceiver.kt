@@ -20,6 +20,7 @@ class HassTilesWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
         (context.applicationContext as HassTilesApp).appScope.launch {
+            appWidgetIds.forEach(WidgetUpdater::forget)
             WidgetConfigStore.delete(context, appWidgetIds)
         }
     }
