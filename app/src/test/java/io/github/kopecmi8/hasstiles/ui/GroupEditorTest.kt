@@ -15,7 +15,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.EntityState
-import io.github.kopecmi8.hasstiles.data.GroupIconAction
 import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
@@ -145,27 +144,16 @@ class GroupEditorTest {
     }
 
     @Test
-    fun `asking first is right under the main entity, or under the icon when that runs another entity`() {
+    fun `asking first is under the icon, for an entity it runs that can ask and isn't a member`() {
         val draft = GroupDraft(WidgetItem.group("Hall", null, listOf("light.a")).copy(groupTile = GroupTile().withMain("cover.garage")))
         show(draft)
         val ask = compose.onNodeWithText(app.getString(R.string.item_confirm))
         fun top(text: Int) = compose.onNodeWithText(app.getString(text)).getUnclippedBoundsInRoot().top
-        assertTrue(top(R.string.group_tile_main) < top(R.string.item_confirm) && top(R.string.item_confirm) < top(R.string.group_tile_readings))
+        assertTrue(top(R.string.group_tile_icon) < top(R.string.item_confirm) && top(R.string.item_confirm) < top(R.string.group_tile_tap))
         ask.performClick()
         compose.waitForIdle()
         assertEquals(ConfirmMode.DIALOG, draft.edited().tile.iconConfirm)
 
-        draft.tile = draft.tile.withIconAction(GroupIconAction.LIGHTS)
-        compose.waitForIdle()
-        assertEquals(ConfirmMode.DIALOG, draft.tile.iconConfirm)
-        ask.assertExists()
-
-        draft.tile = draft.tile.withIconEntity("switch.gate")
-        compose.waitForIdle()
-        assertEquals(ConfirmMode.NONE, draft.tile.iconConfirm)
-        assertTrue(top(R.string.group_tile_icon) < top(R.string.item_confirm))
-
-        // A light can't ask, and a member is set itself.
         draft.tile = GroupTile().withMain("light.b")
         compose.waitForIdle()
         ask.assertDoesNotExist()

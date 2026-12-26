@@ -293,12 +293,11 @@ data class WidgetItem(
 
     /**
      * Whether this group asks before it triggers [entityId]: a member as it is set itself, the
-     * tile's main entity, or the one its icon runs, as the tile is when it isn't a member
-     * ([GroupTile.iconConfirm]).
+     * entity its tile's icon runs without being a member as the icon is ([GroupTile.iconConfirm]).
      */
     private fun groupConfirm(entityId: String): ConfirmMode = when {
         entityId in members -> memberSettings[entityId]?.confirm ?: ConfirmMode.NONE
-        entityId == tile.confirmEntity -> tile.iconConfirm
+        entityId == tile.iconEntity -> tile.iconConfirm
         else -> ConfirmMode.NONE
     }
 
@@ -482,8 +481,8 @@ data class WidgetItem(
  * its own. Up to 0.6 the editor picked such a sensor here; now it is a chip in the group
  * ([WidgetItem.withPickedReadingsAsChips]), but groups saved then still have it. With [iconAction]
  * [GroupIconAction.SCENE] the icon runs [scene], a scene or script, and with [GroupIconAction.ENTITY]
- * it does the quick action of any other entity in [scene]; [iconConfirm] is whether
- * [confirmEntity] asks first when it isn't a member; a member asks as it is set itself.
+ * it does the quick action of any other entity in [scene]; [iconConfirm] is whether what it runs asks
+ * first when it isn't a member; a member asks as it is set itself.
  *
  * [main] is the entity the tile stands for, in the group or not: the tile has its state, color and,
  * without an icon of the group's own, its icon. Null sums the group up instead.
@@ -516,9 +515,6 @@ data class GroupTile(
             GroupIconAction.LIGHTS, GroupIconAction.NONE -> null
         }
 
-    /** The entity [iconConfirm] is for: another one the icon runs, else the main entity, whatever the icon does. */
-    val confirmEntity: String? get() = iconEntity ?: main
-
     /**
      * This tile standing for [entityId], or summing the group up when null. The icon goes with the
      * first one unless it was set to something else than switching the group: a tap on a lock's icon
@@ -534,8 +530,8 @@ data class GroupTile(
         },
     ).keepingConfirmOf(this)
 
-    /** This tile with its icon doing [action], which needs no entity picked for it. */
-    fun withIconAction(action: GroupIconAction): GroupTile = copy(iconAction = action).keepingConfirmOf(this)
+    /** This tile with its icon doing the main entity's quick action. */
+    fun withIconMain(): GroupTile = copy(iconAction = GroupIconAction.MAIN).keepingConfirmOf(this)
 
     /** This tile with its icon running [entityId]. Scenes and scripts are saved as before other entities could be run, for older versions. */
     fun withIconEntity(entityId: String): GroupTile = copy(
@@ -543,9 +539,9 @@ data class GroupTile(
         scene = entityId,
     ).keepingConfirmOf(this)
 
-    /** Asking first was set for the entity it was for [before]: another one starts without it, the same one picked again keeps it. */
+    /** Asking first was set for the entity the icon ran [before]: another one starts without it, the same one picked again keeps it. */
     private fun keepingConfirmOf(before: GroupTile): GroupTile =
-        if (before.confirmEntity == null || before.confirmEntity == confirmEntity) this else copy(iconConfirm = ConfirmMode.NONE)
+        if (before.iconEntity == null || before.iconEntity == iconEntity) this else copy(iconConfirm = ConfirmMode.NONE)
 
     val isDefault: Boolean get() = this == GroupTile()
 

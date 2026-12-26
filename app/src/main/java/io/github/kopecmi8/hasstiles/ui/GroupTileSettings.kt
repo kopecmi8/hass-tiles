@@ -67,20 +67,6 @@ internal fun GroupTileSection(
     onPick: (TilePick) -> Unit,
 ) {
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
-    // Right under the entity it is for: the main one, or another one the icon runs. A member asks as it is set itself.
-    val askFirst = @Composable {
-        if (tile.confirmEntity?.let { it !in members && WidgetItem.confirmable(it) } == true) {
-            val asks = tile.iconConfirm != ConfirmMode.NONE
-            fun onAsk(on: Boolean) = onTile(tile.copy(iconConfirm = if (on) ConfirmMode.DIALOG else ConfirmMode.NONE))
-            ListItem(
-                modifier = Modifier.clickable { onAsk(!asks) }.padding(start = 40.dp),
-                colors = transparent,
-                leadingContent = { MdiIcon("subdirectory-arrow-right", null) },
-                headlineContent = { Text(stringResource(R.string.item_confirm)) },
-                trailingContent = { Switch(checked = asks, onCheckedChange = ::onAsk) },
-            )
-        }
-    }
     Column {
         SectionHeader(stringResource(R.string.group_tile))
         ListItem(
@@ -94,7 +80,6 @@ internal fun GroupTileSection(
                 else Text(if (isMissing(main)) missingLabel(main) else entityLabel(main, states), maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
         )
-        if (tile.confirmEntity == tile.main) askFirst()
         ListItem(
             modifier = Modifier.clickable { onTile(tile.withReadings(!tile.showReadings)) },
             colors = transparent,
@@ -119,7 +104,18 @@ internal fun GroupTileSection(
             headlineContent = { Text(stringResource(R.string.group_tile_icon)) },
             supportingContent = { Text(iconChoice(tile, states, isMissing), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
-        if (tile.confirmEntity != tile.main) askFirst()
+        // A member asks as it is set itself; for any other entity the icon runs it is set here.
+        tile.iconEntity?.takeIf { it !in members && WidgetItem.confirmable(it) }?.let {
+            val asks = tile.iconConfirm != ConfirmMode.NONE
+            fun onAsk(on: Boolean) = onTile(tile.copy(iconConfirm = if (on) ConfirmMode.DIALOG else ConfirmMode.NONE))
+            ListItem(
+                modifier = Modifier.clickable { onAsk(!asks) }.padding(start = 40.dp),
+                colors = transparent,
+                leadingContent = { MdiIcon("subdirectory-arrow-right", null) },
+                headlineContent = { Text(stringResource(R.string.item_confirm)) },
+                trailingContent = { Switch(checked = asks, onCheckedChange = ::onAsk) },
+            )
+        }
         if (hasQuickAction) {
             Column(Modifier.padding(horizontal = 16.dp).selectableGroup()) {
                 Text(stringResource(R.string.group_tile_tap), style = MaterialTheme.typography.labelLarge)
@@ -167,11 +163,11 @@ internal fun GroupTileDialogs(
             text = {
                 Column(Modifier.selectableGroup()) {
                     if (mainRuns) RadioRow(stringResource(R.string.group_icon_main), tile.iconAction == GroupIconAction.MAIN) {
-                        onTile(tile.withIconAction(GroupIconAction.MAIN))
+                        onTile(tile.withIconMain())
                         onPick(null)
                     }
                     RadioRow(stringResource(R.string.group_icon_lights), tile.iconAction == GroupIconAction.LIGHTS) {
-                        onTile(tile.withIconAction(GroupIconAction.LIGHTS))
+                        onTile(tile.copy(iconAction = GroupIconAction.LIGHTS))
                         onPick(null)
                     }
                     // The entity is picked next; the choice holds only once one is.
@@ -182,7 +178,7 @@ internal fun GroupTileDialogs(
                         stringResource(R.string.group_icon_none),
                         tile.iconAction == GroupIconAction.NONE || (tile.iconAction == GroupIconAction.MAIN && !mainRuns),
                     ) {
-                        onTile(tile.withIconAction(GroupIconAction.NONE))
+                        onTile(tile.copy(iconAction = GroupIconAction.NONE))
                         onPick(null)
                     }
                 }
