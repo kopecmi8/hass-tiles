@@ -356,12 +356,16 @@ private fun EntityEditor(
     LaunchedEffect(server) { load() }
 
     val selectedIds = items.map { it.entityId }.toSet()
+    // Stays on after adding an entity, to add more of a room's or a kind; a search doesn't.
+    var picked by rememberSaveable(stateSaver = EntityFilter.Saver) { mutableStateOf(EntityFilter()) }
+    val filter = picked.knownIn(registry)
     // Folded names are computed once per load, not on every keystroke.
     val searchable = remember(all, registry) { searchEntries(all.orEmpty(), registry) }
     // Entities already on the widget stay in the results, marked, so a search never seems to miss them.
-    val candidates = remember(searchable, query, registry) { rankCandidates(searchable, query, registry) }
-    // While searching, the list shows only the results.
+    val candidates = remember(searchable, query, registry, filter) { rankCandidates(searchable, query, registry, filter) }
+    // While searching or filtering, the list shows only the results.
     val searching = query.isNotBlank()
+    val narrowed = searching || filter.isActive
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
     // Indices here count every row of the list (title, headers, ...); go by keys instead.
@@ -377,7 +381,10 @@ private fun EntityEditor(
     val keyboard = LocalSoftwareKeyboardController.current
     // The list keeps the item that was on top in place when the results change, which leaves new,
     // better matches scrolled out of view above it; start at the top on every change instead.
-    LaunchedEffect(query) { listState.scrollToItem(0) }
+    LaunchedEffect(query, filter) { listState.scrollToItem(0) }
+
+    // Back leads from the results to the widget's own list first.
+    BackHandler(enabled = editor.group == null && filter.isActive) { picked = EntityFilter() }
 
     editor.group?.let { group ->
         // A group's Save saves just that group, at once: opened from its sheet, it goes back to the
@@ -419,8 +426,9 @@ private fun EntityEditor(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
+        all?.let { EntityFilterRow(filter, { picked = it }, it, registry) }
         EntityList(listState, Modifier.weight(1f)) {
-            if (!searching) item(key = "title") {
+            if (!narrowed) item(key = "title") {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -429,8 +437,8 @@ private fun EntityEditor(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
             }
-            if (!searching) item(key = "selected_header") { SectionHeader(stringResource(R.string.configure_selected)) }
-            if (!searching && items.isEmpty()) {
+            if (!narrowed) item(key = "selected_header") { SectionHeader(stringResource(R.string.configure_selected)) }
+            if (!narrowed && items.isEmpty()) {
                 item(key = "selected_empty") {
                     Text(
                         stringResource(R.string.configure_selected_empty),
@@ -440,7 +448,7 @@ private fun EntityEditor(
                     )
                 }
             }
-            if (!searching) itemsIndexed(items, key = { _, it -> "sel_" + it.entityId }) { index, item ->
+            if (!narrowed) itemsIndexed(items, key = { _, it -> "sel_" + it.entityId }) { index, item ->
                 ReorderableItem(reorderState, key = "sel_" + item.entityId) { isDragging ->
                     val p = presentItem(context, item, states, home, isMissing(item.stateEntityId))
                     val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "drag")
@@ -511,7 +519,7 @@ private fun EntityEditor(
                     }
                 }
             }
-            if (!searching) item(key = "add_group") {
+            if (!narrowed) item(key = "add_group") {
                 ListItem(
                     modifier = Modifier.clickable { editor.openGroup(null) },
                     leadingContent = { MdiIcon("plus", null, tint = MaterialTheme.colorScheme.primary) },
@@ -519,7 +527,7 @@ private fun EntityEditor(
                     supportingContent = { Text(stringResource(R.string.group_add_help)) },
                 )
             }
-            if (!searching) item(key = "add_header") { SectionHeader(stringResource(R.string.configure_add)) }
+            if (!narrowed) item(key = "add_header") { SectionHeader(stringResource(R.string.configure_add)) }
             when {
                 loadError != null -> item {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -543,10 +551,11 @@ private fun EntityEditor(
                     ) {
                         MdiIcon("magnify-close", null, size = 40.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
-                            stringResource(R.string.configure_no_results, query.trim()),
+                            noResults(query, filter),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (filter.isActive) TextButton(onClick = { picked = EntityFilter() }) { Text(stringResource(R.string.filter_clear)) }
                     }
                 }
                 else -> items(candidates, key = { "all_" + it.entityId }) { entity ->
@@ -635,13 +644,19 @@ internal fun SectionHeader(text: String) {
 }
 
 /**
- * The entities matching [query], best first: things to control before sensors before config,
+ * The entities matching [query] and [filter], best first: things to control before sensors before config,
  * diagnostic and hidden ones; then how well they match; then by name. All of them: the lists
  * showing them are lazy, and a cut would hide entities without a word.
  */
-internal fun rankCandidates(searchable: List<SearchEntry>, query: String, registry: Registry): List<EntityState> {
+internal fun rankCandidates(
+    searchable: List<SearchEntry>,
+    query: String,
+    registry: Registry,
+    filter: EntityFilter = EntityFilter(),
+): List<EntityState> {
     val tokens = searchTokens(query)
     return searchable
+        .filter { filter.matches(it.entity, registry) }
         .mapNotNull { entry -> matchRank(entry, tokens)?.let { entry.entity to it } }
         .sortedWith(
             compareBy(
