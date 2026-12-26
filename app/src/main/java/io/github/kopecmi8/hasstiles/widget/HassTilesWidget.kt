@@ -88,6 +88,12 @@ class HassTilesWidget : GlanceAppWidget() {
 
     override val stateDefinition = WidgetStatesDefinition
 
+    override fun onCompositionError(context: Context, glanceId: GlanceId, appWidgetId: Int, throwable: Throwable) {
+        // It may have been composed and then failed to reach the screen: the next change tries again.
+        WidgetUpdater.failed(appWidgetId)
+        super.onCompositionError(context, glanceId, appWidgetId, throwable)
+    }
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val initialConfig = WidgetConfigStore.get(context, appWidgetId)
@@ -102,7 +108,7 @@ class HassTilesWidget : GlanceAppWidget() {
             // Not collected: each change would then draw the widget once by itself and once more when
             // WidgetUpdater asks for it, and as often as an entity changes.
             val now = currentState<WidgetStates?>() ?: WidgetStates.current()
-            SideEffect { WidgetUpdater.drawn(appWidgetId, now) }
+            SideEffect { WidgetUpdater.drawn(appWidgetId, now.looks(context, config)) }
 
             GlanceTheme {
                 CompositionLocalProvider(LocalWidgetStates provides now) {

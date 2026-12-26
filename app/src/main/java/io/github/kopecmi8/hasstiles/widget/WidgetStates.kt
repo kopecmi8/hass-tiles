@@ -35,16 +35,18 @@ class WidgetStates(
 
     /**
      * Everything about a widget with [config] that depends on the states: two of these that are equal
-     * draw the same widget, with the same taps. Has to cover whatever [HassTilesWidget] reads from them.
+     * draw the same widget, with the same taps, in the language the phone has
+     * at the time. Has to cover whatever [HassTilesWidget] reads from them.
      */
     fun looks(context: Context, config: WidgetConfig): Any = listOf(
+        config,
         offline,
         config.items.filter { it.isShown(states, home) }.map { item ->
             // Taps that run another entity depend on its state too.
             val targets = listOf(item.effectiveTapAction, item.effectiveIconAction)
                 .filter { it.action == ActionType.RUN_ENTITY }.mapNotNull { it.target }
-            Triple(
-                item, present(context, item),
+            Pair(
+                present(context, item),
                 targets.map { EntityPresenter.quickActionOf(it, states[it]) to states[it]?.friendlyName },
             )
         },

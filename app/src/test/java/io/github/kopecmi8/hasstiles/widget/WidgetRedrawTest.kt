@@ -6,8 +6,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.data.ActionType
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ItemAction
+import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
+import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.drop
@@ -21,6 +24,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
+import java.util.concurrent.atomic.AtomicInteger
 
 /** When a state change redraws the widgets, and how often. */
 @RunWith(AndroidJUnit4::class)
@@ -65,6 +70,57 @@ class WidgetRedrawTest {
         val on = WidgetStates(before.states + state("light.garage", "on"))
         // The tap says which state to show before Home Assistant answers.
         assertNotEquals(looks(off, config), looks(on, config))
+    }
+
+    @Test
+    fun `a change of language counts`() {
+        val english = looks(before)
+        RuntimeEnvironment.setQualifiers("cs")
+        assertNotEquals(english, looks(before))
+    }
+
+    @Test
+    fun `a widget catches up with a change that came while it was being drawn, and tries again after a failure`() = runBlocking {
+        WidgetConfigStore.save(app, ID, config)
+        StateRepository.upsertAll(before.states.values)
+        val updates = AtomicInteger()
+        fun draw(states: WidgetStates) = WidgetUpdater.drawn(ID, states.looks(app, config))
+        val updater = launch(Dispatchers.Default) {
+            WidgetUpdater.redrawOnChanges(app, { setOf(ID) }) { updates.incrementAndGet(); draw(WidgetStates.current()) }
+        }
+        try {
+            delay(300)
+            // Nothing is known to be drawn yet: any change draws.
+            StateRepository.upsert(light.second.copy(lastChanged = "2"))
+            delay(SETTLED)
+            assertEquals(1, updates.get())
+
+            // The session took the light as on, and it was off again before that was drawn.
+            draw(WidgetStates(mapOf(power, state("light.kitchen", "on"))))
+            delay(SETTLED)
+            assertEquals(2, updates.get())
+
+            // Not again and again by itself, also when another widget is drawn.
+            WidgetUpdater.failed(ID)
+            WidgetUpdater.drawn(OTHER, "")
+            delay(SETTLED)
+            assertEquals(2, updates.get())
+            StateRepository.upsert(light.second.copy(lastChanged = "3"))
+            delay(SETTLED)
+            assertEquals(3, updates.get())
+        } finally {
+            updater.cancel()
+            WidgetUpdater.forget(ID)
+            WidgetUpdater.forget(OTHER)
+        }
+    }
+
+    private companion object {
+        const val ID = 41
+        const val OTHER = 42
+
+        /** Longer than redraws are apart. */
+        const val SETTLED = 1_500L
     }
 
     @Test
