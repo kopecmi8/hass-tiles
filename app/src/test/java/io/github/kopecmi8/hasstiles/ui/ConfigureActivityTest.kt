@@ -108,6 +108,18 @@ class ConfigureActivityTest {
     // --- Opened from a group's sheet (the pencil) ---
 
     @Test
+    fun `turning on shrinking is saved with the widget`() {
+        launch(fromLauncher())
+        listShown()
+        compose.onNodeWithText(string(R.string.configure_shrink)).performClick()
+
+        clickSave()
+
+        await { stored().shrinkTiles }
+        assertEquals(listOf(KITCHEN, LAMP), stored().items)
+    }
+
+    @Test
     fun `a group's pencil opens just that group's editor, and saving it saves just the group`() {
         launch(pencil(KITCHEN))
         groupEditorShown("Kitchen")

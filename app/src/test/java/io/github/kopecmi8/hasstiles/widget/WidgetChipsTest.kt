@@ -114,10 +114,35 @@ class WidgetChipsTest {
         assertEquals("hasstiles://entity/sensor.chip_19", widget.tap(READINGS[19]))
     }
 
-    private fun widget(chips: List<String>, tiles: List<String>, height: Int, title: String? = null): View = runBlocking {
+    @Test
+    fun `a widget that shrinks its tiles shows them all without scrolling`() {
+        val tiles = List(3) { "sensor.tile_$it" }
+        assertNotNull(widget(emptyList(), tiles, height = 102).list())
+
+        val shrunk = widget(emptyList(), tiles, height = 102, shrink = true)
+
+        assertNull(shrunk.list())
+        assertEquals(3, shrunk.tiles())
+    }
+
+    @Test
+    fun `ten shrunk tiles in a row are all there`() {
+        val wide = List(10) { "light.l_$it" }
+        val widget = widget(emptyList(), wide, height = 60, shrink = true, width = 600)
+
+        assertNull(widget.list())
+        assertEquals(wide.size, widget.described("light.l_"))
+    }
+
+    private fun View.described(prefix: String): Int =
+        (if (contentDescription?.startsWith(prefix) == true) 1 else 0) + children().sumOf { it.described(prefix) }
+
+    private fun widget(
+        chips: List<String>, tiles: List<String>, height: Int, title: String? = null, shrink: Boolean = false, width: Int = WIDTH,
+    ): View = runBlocking {
         val items = chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map { WidgetItem(it) }
-        WidgetConfigStore.save(app, ID, WidgetConfig(title, items))
-        val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(WIDTH.dp, height.dp))
+        WidgetConfigStore.save(app, ID, WidgetConfig(title, items, shrink))
+        val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(width.dp, height.dp))
         // Android fills a widget's list only inside the launcher's host view.
         val parent = AppWidgetHostView(app)
         parent.addView(views.apply(app, parent))

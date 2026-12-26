@@ -61,14 +61,67 @@ class GridLayoutTest {
         val fits = gridLayout(4, 300.dp, 170.dp)
         assertTrue(fits.fits)
         assertEquals(81.dp, fits.tileHeight)
-        assertFalse(fits.vertical)
+        assertEquals(TileLook.ROW, fits.look)
 
         val scrolls = gridLayout(12, 300.dp, 170.dp)
         assertFalse(scrolls.fits)
         assertEquals(56.dp, scrolls.tileHeight)
 
         val tall = gridLayout(2, 300.dp, 170.dp)
-        assertTrue(tall.vertical)
+        assertEquals(TileLook.TALL, tall.look)
+    }
+
+    /** Grids of widgets on a 411dp phone (373dp) and a Pixel 4 (276 x 102dp). */
+    private fun shrunk(count: Int, width: Dp = 353.dp, height: Dp = 82.dp, fontScale: Float = 1f) =
+        shrunkLayout(count, width, height, fontScale)
+
+    @Test
+    fun `three tiles shrink to fit one row of cells with their names and states`() {
+        listOf(353.dp, 256.dp).forEach { width ->
+            val layout = shrunk(3, width)
+            assertTrue(layout.fits)
+            assertEquals(3, layout.columns)
+            assertEquals(TileLook.STACKED, layout.look)
+        }
+    }
+
+    @Test
+    fun `three tiles shrink to fit one column of cells`() {
+        assertEquals(TileLook.STACKED, shrunk(3, width = 77.dp, height = 412.dp).look)
+        // 57dp on a Pixel 4.
+        assertEquals(TileLook.ICON, shrunk(3, width = 49.dp, height = 447.dp).look)
+    }
+
+    @Test
+    fun `tiles that fit anyway keep their usual layout`() {
+        assertEquals(gridLayout(2, 353.dp, 82.dp), shrunk(2))
+        assertEquals(gridLayout(4, 353.dp, 180.dp), shrunk(4, height = 180.dp))
+    }
+
+    @Test
+    fun `the more tiles, the less each shows, and too many scroll`() {
+        assertEquals(TileLook.ROW, shrunk(6, height = 180.dp).look)
+        assertEquals(TileLook.STACKED, shrunk(9, height = 180.dp).look)
+        assertEquals(TileLook.LABELED, shrunk(12, height = 180.dp).look)
+        assertEquals(TileLook.ICON, shrunk(18, height = 180.dp).look)
+        val scrolls = shrunk(40, height = 180.dp)
+        assertFalse(scrolls.fits)
+        assertEquals(gridLayout(40, 353.dp, 180.dp), scrolls)
+    }
+
+    @Test
+    fun `larger text leaves the state out rather than cutting it off`() {
+        assertEquals(TileLook.STACKED, shrunk(3, fontScale = 1.3f).look)
+        assertEquals(TileLook.LABELED, shrunk(3, fontScale = 1.6f).look)
+        assertEquals(TileLook.ICON, shrunk(3, height = 60.dp, fontScale = 2f).look)
+    }
+
+    @Test
+    fun `a one-cell wide widget that scrolls has the text below the icon`() {
+        assertEquals(TileLook.LABELED, gridLayout(12, 77.dp, 412.dp).look)
+        assertEquals(TileLook.STACKED, gridLayout(3, 77.dp, 412.dp).look)
+        // The narrowest widget there was before keeps its rows.
+        assertEquals(TileLook.ROW, gridLayout(12, 90.dp, 412.dp).look)
     }
 
     @Test

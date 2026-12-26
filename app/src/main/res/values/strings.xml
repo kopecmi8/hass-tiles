@@ -23,6 +23,8 @@
 
     <string name="configure_title">Widget</string>
     <string name="configure_widget_title">Title (optional)</string>
+    <string name="configure_shrink">Shrink tiles to fit</string>
+    <string name="configure_shrink_help">All tiles show at once, without scrolling. The smallest ones show just an icon, sensors their reading.</string>
     <string name="configure_selected">On the widget</string>
     <string name="configure_selected_empty">Nothing yet. Add entities from the list below. Tap one to rename it or change its icon.</string>
     <string name="configure_chip">Chip</string>

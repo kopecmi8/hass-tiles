@@ -7,11 +7,30 @@ import androidx.compose.ui.unit.dp
 internal data class GridLayout(
     val columns: Int,
     val tileHeight: Dp,
-    val vertical: Boolean,
+    val look: TileLook,
     val fits: Boolean,
     /** Tiles narrower than [ROOMY_TILE_WIDTH] get less padding around the icon, so names keep their room. */
     val narrow: Boolean,
+    val tileWidth: Dp,
 )
+
+/** What a tile shows and how, from the roomiest to the smallest. */
+internal enum class TileLook {
+    /** Mushroom's vertical card: a big icon, the name and the state below it. */
+    TALL,
+
+    /** The icon with the name and the state beside it. */
+    ROW,
+
+    /** The icon with the name and the state below it in small text, for tiles too narrow for [ROW]. */
+    STACKED,
+
+    /** The icon and one line of text: the name, or a sensor's reading. */
+    LABELED,
+
+    /** Just the icon, or a sensor's reading with its icon if there is room. */
+    ICON,
+}
 
 internal val TILE_GAP = 8.dp
 
@@ -29,8 +48,26 @@ internal val ROOMY_TILE_WIDTH = 150.dp
 private val MIN_TILE_HEIGHT = 56.dp
 private val VERTICAL_FROM = 104.dp
 
+/** Narrower tiles have no room for text beside the icon. Only one-cell wide widgets have them, or shrunk tiles. */
+private val MIN_ROW_WIDTH = 90.dp
+private val MIN_LABEL_WIDTH = 60.dp
+private val MIN_ICON_TILE = 40.dp
+
+/** Padding of the [TileLook.STACKED] and smaller looks, on each side. */
+internal val SMALL_TILE_PADDING = 4.dp
+
+/** The heights of their lines of text (12sp and 11sp) at the default font size. */
+internal val SMALL_NAME_LINE = 16.5.dp
+internal val SMALL_STATE_LINE = 15.dp
+
+/** The name and state of a [TileLook.ROW] (15sp and 13sp) at the default font size. */
+private val ROW_TEXT = 37.5.dp
+
 /** A Glance Column holds at most 10 children; more rows, or lines of chips, than that always scroll. */
-private const val MAX_FIXED_ROWS = 10
+internal const val MAX_FIXED_ROWS = 10
+
+/** A Glance Row holds at most 10 children too. */
+private const val MAX_COLUMNS = 10
 
 /**
  * Columns are at least [MIN_TILE_WIDTH] wide, so names don't get cut off. When all rows fit, they
@@ -50,10 +87,46 @@ internal fun gridLayout(count: Int, width: Dp, height: Dp): GridLayout {
     return GridLayout(
         columns = columns,
         tileHeight = tileHeight,
-        vertical = tileHeight >= VERTICAL_FROM,
+        look = when {
+            tileWidth < MIN_LABEL_WIDTH -> TileLook.ICON
+            tileWidth < MIN_ROW_WIDTH -> if (tileHeight >= 72.dp) TileLook.STACKED else TileLook.LABELED
+            tileHeight >= VERTICAL_FROM -> TileLook.TALL
+            else -> TileLook.ROW
+        },
         fits = fits,
         narrow = tileWidth < ROOMY_TILE_WIDTH,
+        tileWidth = tileWidth,
     )
+}
+
+/**
+ * The layout of a widget whose tiles shrink so that all of them are seen at once: the usual one while
+ * the tiles fit in it, otherwise the one that leaves out the least, and of those the one with the
+ * largest tiles. Tiles that wouldn't fit even as icons scroll at their usual size.
+ *
+ * [fontScale] is the phone's font size: larger text needs taller tiles, or it would be cut off.
+ */
+internal fun shrunkLayout(count: Int, width: Dp, height: Dp, fontScale: Float): GridLayout {
+    val usual = gridLayout(count, width, height)
+    if (usual.fits && usual.look <= TileLook.ROW && usual.tileHeight >= ROW_TEXT * fontScale + 12.dp) return usual
+    return (1..minOf(count, MAX_COLUMNS)).mapNotNull { columns ->
+        val rows = (count + columns - 1) / columns
+        val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
+        val tileHeight = (height - TILE_GAP * (rows - 1)) / rows
+        val look = largestLook(tileWidth, tileHeight, fontScale)
+        if (look == null || rows > MAX_FIXED_ROWS) return@mapNotNull null
+        GridLayout(columns, tileHeight, look, fits = true, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth)
+    }.minWithOrNull(compareBy({ it.look }, { -minOf(it.tileWidth, it.tileHeight).value })) ?: usual
+}
+
+/** The look that shows the most in a tile of this size with none of its text cut off; null if not even an icon fits. */
+private fun largestLook(width: Dp, height: Dp, fontScale: Float): TileLook? = when {
+    width >= MIN_ROW_WIDTH && height >= ROW_TEXT * fontScale + 76.dp -> TileLook.TALL
+    width >= MIN_TILE_WIDTH && height >= ROW_TEXT * fontScale + 12.dp -> TileLook.ROW
+    width >= MIN_LABEL_WIDTH && height >= SMALL_TILE_PADDING * 2 + 28.dp + (SMALL_NAME_LINE + SMALL_STATE_LINE) * fontScale -> TileLook.STACKED
+    width >= MIN_LABEL_WIDTH && height >= SMALL_TILE_PADDING * 2 + 24.dp + SMALL_NAME_LINE * fontScale -> TileLook.LABELED
+    width >= MIN_ICON_TILE && height >= MIN_ICON_TILE -> TileLook.ICON
+    else -> null
 }
 
 /** The height of [lines] lines of chips with the gaps between them. */

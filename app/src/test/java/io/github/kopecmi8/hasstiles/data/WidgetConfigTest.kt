@@ -13,6 +13,16 @@ class WidgetConfigTest {
     private val decode = WidgetConfigStore::decode
 
     @Test
+    fun `shrinking tiles is saved only when on, and an edit elsewhere keeps it`() {
+        val plain = WidgetConfig(items = listOf(WidgetItem("light.x")))
+        assertEquals(false, "shrinkTiles" in WidgetConfigStore.encode(plain))
+        val shrinks = plain.copy(shrinkTiles = true)
+        assertEquals(shrinks, decode(WidgetConfigStore.encode(shrinks)))
+        assertEquals(shrinks, plain.withEdits(plain, shrinks))
+        assertEquals(shrinks.copy(title = "A"), shrinks.withEdits(plain, plain.copy(title = "A")))
+    }
+
+    @Test
     fun `a widget saved by 0_1 reads back`() {
         // HaJson writes defaults, so 0.1 saved every field it had; tap came in 0.2.
         val saved = """{"title":"Living room","items":[""" +
