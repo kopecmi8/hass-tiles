@@ -201,6 +201,35 @@ class GroupEditorTest {
         assertEquals(listOf("sensor.t"), own.edited().chipMembers)
     }
 
+    @Test
+    fun `filters stay on while entities are added, and Back takes them off before leaving`() {
+        val registry = Registry(
+            states.associate { it.entityId to RegistryInfo(null, false, areaId = if (it.entityId == "sensor.h") null else "hall") },
+            listOf(Area("hall", "Hall")),
+        )
+        val draft = GroupDraft(null)
+        show(draft, registry)
+        val nameField = compose.onNodeWithText(app.getString(R.string.item_name))
+
+        compose.onNodeWithText(app.getString(R.string.type_sensors)).performClick().assertIsSelected()
+        compose.onNodeWithText("Lamp").assertDoesNotExist()
+        nameField.assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.filter_area)).performClick()
+        compose.onNodeWithText("Hall").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Humidity").assertDoesNotExist()
+        compose.onNodeWithText("Temperature").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("sensor.t"), draft.members.toList())
+        nameField.assertDoesNotExist()
+
+        controller!!.get().let { a -> a.runOnUiThread { a.onBackPressedDispatcher.onBackPressed() } }
+        compose.waitForIdle()
+        nameField.assertExists()
+        compose.onNodeWithText(app.getString(R.string.leave_title)).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.type_sensors)).assertIsNotSelected()
+    }
+
     private fun show(draft: GroupDraft, registry: Registry = Registry(emptyMap())) {
         controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().also {
             it.get().setContent {
