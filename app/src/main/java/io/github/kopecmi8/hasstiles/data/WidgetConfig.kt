@@ -635,16 +635,39 @@ enum class TileContent {
     ICON,
 }
 
+/** What of a widget the wallpaper shows through. */
+enum class Transparency {
+    NONE,
+
+    /** The widget has no background; its tiles, chips and title stay filled. */
+    WIDGET,
+
+    /** The widget has no background, and its tiles, chips and title are like tinted glass. */
+    TILES,
+}
+
 @Serializable
 data class WidgetConfig(
     val title: String? = null,
     val items: List<WidgetItem> = emptyList(),
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tileContent: TileContent = TileContent.AUTO,
-    /** The wallpaper shows between the tiles and chips, which stay filled so they can be read over any. */
+    /** The wallpaper shows between the tiles and chips. See [transparency]. */
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val transparentBackground: Boolean = false,
     /** When the widget was first saved, in ms since 1970; null for one saved by a version that didn't keep it. */
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val createdAt: Long? = null,
+    /** It shows through them too. Of its own, so that 0.8.0, which knows just the background, still reads the rest. */
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val transparentTiles: Boolean = false,
 ) {
+    val transparency: Transparency
+        get() = when {
+            !transparentBackground -> Transparency.NONE
+            transparentTiles -> Transparency.TILES
+            else -> Transparency.WIDGET
+        }
+
+    fun withTransparency(transparency: Transparency): WidgetConfig =
+        copy(transparentBackground = transparency != Transparency.NONE, transparentTiles = transparency == Transparency.TILES)
+
     /**
      * Whether the widget was added within the last day, while it is likely still being put together: an
      * empty place among its tiles then offers to add one. Later it would only get in the way of taps.
@@ -670,7 +693,7 @@ data class WidgetConfig(
      * - an item added in the editor comes after the item before it there; one added elsewhere stays;
      * - the order is the editor's if it reordered, otherwise the saved one;
      * - the title is the editor's if it changed it, otherwise the saved one,
-     *   and so are what its tiles show and its background.
+     *   and so are what its tiles show and its transparency.
      */
     fun withEdits(base: WidgetConfig, edited: WidgetConfig): WidgetConfig {
         val before = base.items.associateBy { it.entityId }
@@ -706,9 +729,7 @@ data class WidgetConfig(
             title = if (edited.title != base.title) edited.title else title,
             items = result,
             tileContent = if (edited.tileContent != base.tileContent) edited.tileContent else tileContent,
-            transparentBackground =
-                if (edited.transparentBackground != base.transparentBackground) edited.transparentBackground else transparentBackground,
-        )
+        ).withTransparency(if (edited.transparency != base.transparency) edited.transparency else transparency)
     }
 
     /** These settings with every group's area as [areas] have it now; see [WidgetItem.withAreas]. */
