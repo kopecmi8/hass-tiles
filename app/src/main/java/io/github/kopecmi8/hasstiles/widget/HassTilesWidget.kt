@@ -42,6 +42,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.lazy.LazyColumn
@@ -186,7 +187,9 @@ private fun WidgetContent(
     // A widget with just a message (not connected, nothing to show) keeps its background, to be read and found.
     val transparent = config.transparentBackground && server.isConfigured && !server.tokenRejected && shown.isNotEmpty()
     val background = if (transparent) {
-        GlanceModifier
+        // From Android 12 on, launchers round the corners of every widget that doesn't say it does so itself,
+        // which cuts into the names and tiles there. A marked background with corners of its own says so.
+        GlanceModifier.appWidgetBackground().cornerRadius(0.dp)
     } else {
         GlanceModifier.roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_radius, R.drawable.widget_shape_r24)
     }
