@@ -287,12 +287,10 @@
     <string name="group_tile_readings">Show sensor readings</string>
     <string name="group_tile_search">Search</string>
     <string name="group_tile_lights">Show how many lights are on</string>
-    <string name="group_tile_icon">The icon</string>
     <string name="group_icon_main">Switches or runs the main entity</string>
     <string name="group_icon_lights">Switches the group\'s entities</string>
     <string name="group_icon_entity">Runs another entity</string>
     <string name="group_icon_none">Nothing, opens the group</string>
-    <string name="group_tile_tap">When the tile is tapped</string>
     <string name="group_tap_open">Opens the group</string>
     <string name="group_tap_quick">Does what the icon does</string>
     <string name="back">Back</string>

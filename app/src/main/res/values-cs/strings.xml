@@ -292,12 +292,10 @@
     <string name="group_tile_readings">Ukazovat hodnoty senzorů</string>
     <string name="group_tile_search">Hledat</string>
     <string name="group_tile_lights">Ukazovat, kolik světel svítí</string>
-    <string name="group_tile_icon">Ikona</string>
     <string name="group_icon_main">Přepne nebo spustí hlavní entitu</string>
     <string name="group_icon_lights">Přepne členy skupiny</string>
     <string name="group_icon_entity">Spustí jinou entitu</string>
     <string name="group_icon_none">Nic, otevře skupinu</string>
-    <string name="group_tile_tap">Po klepnutí na dlaždici</string>
     <string name="group_tap_open">Otevře skupinu</string>
     <string name="group_tap_quick">Udělá totéž co ikona</string>
     <string name="back">Zpět</string>

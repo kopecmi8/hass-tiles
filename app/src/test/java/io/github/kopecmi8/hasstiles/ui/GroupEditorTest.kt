@@ -20,6 +20,7 @@ import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.Registry
@@ -150,7 +151,7 @@ class GroupEditorTest {
         show(draft)
         val ask = compose.onNodeWithText(app.getString(R.string.item_confirm))
         fun top(text: Int) = compose.onNodeWithText(app.getString(text)).getUnclippedBoundsInRoot().top
-        assertTrue(top(R.string.group_tile_icon) < top(R.string.item_confirm) && top(R.string.item_confirm) < top(R.string.group_tile_tap))
+        assertTrue(top(R.string.item_icon_tap) < top(R.string.item_confirm) && top(R.string.item_confirm) < top(R.string.item_tap_tile))
         ask.performClick()
         compose.waitForIdle()
         assertEquals(mapOf("cover.hall_door" to ConfirmMode.DIALOG), draft.edited().tile.confirm)
@@ -178,6 +179,26 @@ class GroupEditorTest {
         draft.addMember("cover.hall_door")
         compose.waitForIdle()
         ask.assertDoesNotExist()
+    }
+
+    @Test
+    fun `what tapping the tile does is picked in a dialog, while the icon does something`() {
+        val draft = GroupDraft(WidgetItem.group("Hall", null, listOf("light.a")))
+        show(draft)
+        compose.onNodeWithText(app.getString(R.string.group_tap_open)).assertExists()
+
+        compose.onNodeWithText(app.getString(R.string.item_tap_tile)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.group_tap_quick)).assertIsNotSelected().performClick()
+        compose.waitForIdle()
+        assertEquals(TapMode.QUICK, draft.edited().tapMode)
+        // The dialog is closed and the row says what was picked.
+        compose.onNodeWithText(app.getString(R.string.group_tap_open)).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.group_tap_quick)).assertExists()
+
+        draft.tile = draft.tile.copy(iconAction = GroupIconAction.NONE)
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.item_tap_tile)).assertDoesNotExist()
     }
 
     @Test
