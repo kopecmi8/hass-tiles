@@ -24,14 +24,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.glance.appwidget.updateAll
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
-import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
+import io.github.kopecmi8.hasstiles.widget.WidgetDrawer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -222,7 +221,7 @@ class ConfirmTriggerActivity : ComponentActivity() {
                         val app = applicationContext
                         // The user is interacting with the app, so live updates may (re)start.
                         LiveUpdateService.start(app)
-                        Triggers.send(app, trigger, { HassTilesWidget().updateAll(app) }, {})
+                        Triggers.send(app, trigger, { WidgetDrawer.drawAllSoon(app) }, {})
                         finish()
                     },
                     onDismiss = ::finish,

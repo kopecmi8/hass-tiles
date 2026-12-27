@@ -1,8 +1,6 @@
 package io.github.kopecmi8.hasstiles.widget
 
 import android.content.Context
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.updateAll
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
@@ -55,11 +53,7 @@ object WidgetUpdater {
     }
 
     /** Redraws a widget when a state change makes it look different. */
-    suspend fun redrawOnChanges(context: Context) = redrawOnChanges(context, { WidgetConfigStore.placedWidgetIds(context) }) { id ->
-        // Throws for a widget removed from the home screen a moment ago.
-        val glanceId = runCatching { GlanceAppWidgetManager(context).getGlanceIdBy(id) }.getOrNull()
-        if (glanceId != null) HassTilesWidget().update(context, glanceId)
-    }
+    suspend fun redrawOnChanges(context: Context) = redrawOnChanges(context, { WidgetConfigStore.placedWidgetIds(context) }) { WidgetDrawer.draw(context, it) }
 
     /** [redrawOnChanges] of the widgets [placed], drawn by [update], so it can be tested without Glance. */
     internal suspend fun redrawOnChanges(context: Context, placed: () -> Set<Int>, update: suspend (Int) -> Unit) {
@@ -101,30 +95,30 @@ object WidgetUpdater {
     /**
      * Redraws every widget when Home Assistant rejects the token or a new one is saved, also where
      * there was none: until then the widgets say so instead of showing their items. A widget
-     * whose Glance session has ended doesn't see the settings change by itself, and without live
-     * updates no state change would redraw it either.
+     * doesn't see the settings change by itself, and without live updates no state change would
+     * redraw it either.
      */
     suspend fun redrawOnTokenRejection(context: Context) {
         // The first value is what the widgets were drawn with, unless HA rejected the token while
         // the process was starting (a worker's request before this first read): redraw for that.
         Settings.serverFlow(context).map { it.isConfigured to it.tokenRejected }.distinctUntilChanged().withIndex()
             .filter { (index, server) -> index > 0 || server.second }
-            .collect { HassTilesWidget().updateAll(context) }
+            .collect { WidgetDrawer.drawAll(context) }
     }
 
     /**
      * Redraws every widget when the app starts reaching Home Assistant at home, or away: items shown
-     * only at home or only away come and go. A widget whose Glance session has ended doesn't see it.
+     * only at home or only away come and go.
      */
     suspend fun redrawOnConnectionChange(context: Context) {
-        ConnectionPlace.home.drop(1).collect { HassTilesWidget().updateAll(context) }
+        ConnectionPlace.home.drop(1).collect { WidgetDrawer.drawAll(context) }
     }
 
     /** Redraws every widget when Home Assistant stops or starts being reachable. */
     suspend fun redrawOnReachability(context: Context) {
         // The first value is what the widgets were drawn with.
         Reachability.offline.drop(1).collect { offline ->
-            HassTilesWidget().updateAll(context)
+            WidgetDrawer.drawAll(context)
             // Back, but the live connection isn't (a proxy that doesn't pass WebSockets on), so it
             // doesn't bring the states that changed meanwhile.
             val live = LiveStatusHolder.status.value

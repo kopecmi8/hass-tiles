@@ -3,6 +3,7 @@ package io.github.kopecmi8.hasstiles.widget
 import android.content.Context
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.action.ActionCallback
 import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
@@ -29,11 +30,12 @@ class ServiceAction : ActionCallback {
 
         val optimisticState = parameters[ActionKeys.optimistic]
         val app = context.applicationContext
+        val appWidgetId = GlanceAppWidgetManager(app).getAppWidgetId(glanceId)
         val targets = parameters[ActionKeys.entities]?.split(',')?.filter { it.isNotBlank() } ?: listOf(entityId)
         val call = HaCommands.launch(
             app, targets, domain, service,
             optimistic = optimisticState?.let { state -> { it.copy(state = state) } },
-            afterLocalChange = { HassTilesWidget().update(app, glanceId) },
+            afterLocalChange = { WidgetDrawer.drawSoon(app, appWidgetId) },
         )
         // Glance runs this inside a broadcast that lasts until it returns, and Android reports the
         // app as not responding after 10 s; a slow device keeps a call waiting up to the 20 s read
@@ -50,7 +52,8 @@ class RefreshAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         LiveUpdateService.start(context)
         val app = context.applicationContext
-        val refresh = HaCommands.launchRefresh(app) { HassTilesWidget().update(app, glanceId) }
+        val appWidgetId = GlanceAppWidgetManager(app).getAppWidgetId(glanceId)
+        val refresh = HaCommands.launchRefresh(app) { WidgetDrawer.draw(app, appWidgetId) }
         // As in ServiceAction: with no answer from any address this takes longer than a broadcast may.
         withTimeoutOrNull(BROADCAST_WAIT_MS) { refresh.join() }
     }

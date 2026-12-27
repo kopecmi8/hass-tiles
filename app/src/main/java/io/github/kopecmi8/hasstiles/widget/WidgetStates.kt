@@ -64,7 +64,7 @@ class WidgetStates(
 
 /**
  * Hands the current [WidgetStates] to Glance each time a widget is told to update, so an update draws
- * it exactly once whether or not its Glance session is still running. Nothing is stored.
+ * it exactly once also where Glance draws it by itself ([WidgetDrawer]). Nothing is stored.
  */
 object WidgetStatesDefinition : GlanceStateDefinition<WidgetStates> {
     private val store = object : DataStore<WidgetStates> {

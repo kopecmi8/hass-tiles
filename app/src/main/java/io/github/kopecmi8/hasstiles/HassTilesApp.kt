@@ -5,14 +5,13 @@ import android.content.res.Configuration
 import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
-import androidx.glance.appwidget.updateAll
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.ha.ConnectionPlace
 import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import io.github.kopecmi8.hasstiles.ha.Reachability
 import io.github.kopecmi8.hasstiles.ha.TokenRejection
-import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
+import io.github.kopecmi8.hasstiles.widget.WidgetDrawer
 import io.github.kopecmi8.hasstiles.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -61,7 +60,7 @@ class HassTilesApp : Application() {
             val prefs = getSharedPreferences(WIDGET_PREFS, MODE_PRIVATE)
             if (prefs.getInt(KEY_NIGHT_MODE, -1) == night && prefs.getFloat(KEY_FONT_SCALE, 0f) == font) return@launch
             try {
-                HassTilesWidget().updateAll(this@HassTilesApp)
+                WidgetDrawer.drawAll(this@HassTilesApp)
                 // Only once drawn, so a redraw that fails or is cut short is tried again next time.
                 prefs.edit { putInt(KEY_NIGHT_MODE, night).putFloat(KEY_FONT_SCALE, font) }
             } catch (e: CancellationException) {
