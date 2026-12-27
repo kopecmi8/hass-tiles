@@ -1,0 +1,115 @@
+package io.github.kopecmi8.hasstiles.widget
+
+import android.app.Application
+import android.appwidget.AppWidgetHostView
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.view.View
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
+import androidx.glance.appwidget.AppWidgetId
+import androidx.glance.appwidget.compose
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.testing.WorkManagerTestInitHelper
+import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.ItemStyle
+import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.TileContent
+import io.github.kopecmi8.hasstiles.data.WidgetConfig
+import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
+import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * A widget with a transparent background, drawn: nothing between the tiles, and nothing of the wallpaper
+ * through them. Before and from Android 12, where the fills are made differently ([roundedBackground]).
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w411dp-h914dp-mdpi", sdk = [30, 35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class WidgetTransparentTest {
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun setUp() {
+        FakeAndroidKeyStore.install()
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        runBlocking { Settings.saveServer(app, ServerSettings("http://ha.invalid:8123", "", "made-up-token")) }
+        StateRepository.upsertAll(listOf(EntityState("light.on", "on"), EntityState("light.off", "off"), EntityState("sensor.t", "21")))
+    }
+
+    @Test
+    fun `tiles that are on and off are opaque, and there is nothing between them`() {
+        val widget = draw(WidgetConfig(items = TILES, transparentBackground = true))
+
+        assertEquals(0, widget.alphaAt(WIDTH / 2, 4))
+        assertEquals(0, widget.alphaAt(WIDTH / 2, HEIGHT / 2))
+        // Beside the text, near the bottom of each tile.
+        assertEquals(255, widget.alphaAt(WIDTH / 4, HEIGHT - 16))
+        assertEquals(255, widget.alphaAt(WIDTH * 3 / 4, HEIGHT - 16))
+    }
+
+    @Test
+    fun `chips and the title are opaque`() {
+        val chips = TILES.map { it.copy(style = ItemStyle.CHIP) }
+        val widget = draw(WidgetConfig("Home", chips, transparentBackground = true))
+
+        assertEquals(255, widget.alphaAt(WIDTH / 2, 14))
+        // The first chip, that is on, left of its icon.
+        assertEquals(255, widget.alphaAt(16, 10 + 30 + 17))
+        assertEquals(0, widget.alphaAt(WIDTH / 2, HEIGHT - 16))
+    }
+
+    @Test
+    fun `the circle of just an icon is opaque`() {
+        val widget = draw(WidgetConfig(items = TILES, tileContent = TileContent.ICON, transparentBackground = true))
+
+        // 64dp circles in the middle of each half; a point in the circle beside the icon.
+        assertEquals(255, widget.alphaAt(WIDTH / 4 - 25, HEIGHT / 2))
+        assertEquals(255, widget.alphaAt(WIDTH * 3 / 4 + 25, HEIGHT / 2))
+        assertEquals(0, widget.alphaAt(WIDTH / 4 - 45, HEIGHT / 2))
+    }
+
+    @Test
+    fun `without the setting, or with just a message to show, the widget has its background`() {
+        assertEquals(255, draw(WidgetConfig(items = TILES)).alphaAt(WIDTH / 2, 4))
+        assertEquals(255, draw(WidgetConfig(transparentBackground = true)).alphaAt(WIDTH / 2, 4))
+    }
+
+    private fun Bitmap.alphaAt(x: Int, y: Int) = Color.alpha(getPixel(x, y))
+
+    private fun draw(config: WidgetConfig): Bitmap = runBlocking {
+        WidgetConfigStore.save(app, ID, config)
+        val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(WIDTH.dp, HEIGHT.dp))
+        val parent = AppWidgetHostView(app)
+        parent.addView(views.apply(app, parent))
+        parent.setPadding(0, 0, 0, 0)
+        parent.measure(
+            View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY),
+        )
+        parent.layout(0, 0, WIDTH, HEIGHT)
+        createBitmap(WIDTH, HEIGHT).also { parent.draw(Canvas(it)) }
+    }
+
+    private companion object {
+        // Below -1: an id of no widget on the home screen, which Glance composes without a launcher.
+        const val ID = -7
+        const val WIDTH = 300
+        const val HEIGHT = 100
+        val TILES = listOf(WidgetItem("light.on"), WidgetItem("light.off"))
+    }
+}
