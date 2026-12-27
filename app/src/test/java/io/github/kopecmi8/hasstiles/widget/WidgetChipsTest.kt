@@ -2,6 +2,8 @@ package io.github.kopecmi8.hasstiles.widget
 
 import android.app.Application
 import android.appwidget.AppWidgetHostView
+import android.graphics.Rect
+import android.os.Bundle
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -15,10 +17,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.TileContent
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -31,6 +35,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -114,20 +119,139 @@ class WidgetChipsTest {
         assertEquals("hasstiles://entity/sensor.chip_19", widget.tap(READINGS[19]))
     }
 
-    private fun widget(chips: List<String>, tiles: List<String>, height: Int, title: String? = null): View = runBlocking {
-        val items = chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map { WidgetItem(it) }
-        WidgetConfigStore.save(app, ID, WidgetConfig(title, items))
-        val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(WIDTH.dp, height.dp))
+    @Test
+    fun `three tiles in a low widget all show without scrolling`() {
+        val tiles = List(3) { "sensor.tile_$it" }
+        val shrunk = widget(emptyList(), tiles, height = 102)
+
+        assertNull(shrunk.list())
+        assertEquals(3, shrunk.tiles())
+    }
+
+    @Test
+    fun `a widget as low as a cell of a phone on its side fits icons`() {
+        val widget = widget(emptyList(), listOf("light.l_0", "light.l_1"), height = 51, width = 127)
+
+        assertNull(widget.list())
+        assertEquals(2, widget.described("light.l_"))
+    }
+
+    @Test
+    fun `a widget whose launcher doesn't tell its size is laid out for the default one`() = runBlocking {
+        val items = List(2) { WidgetItem("light.l_$it") }
+        WidgetConfigStore.save(app, ID, WidgetConfig(null, items))
+        val views = HassTilesWidget().compose(app, AppWidgetId(ID), options = Bundle())
+
+        assertEquals(listOf("light.l_0", "light.l_1"), views.apply(app, AppWidgetHostView(app)).texts().filter { it.startsWith("light.") })
+    }
+
+    @Test
+    fun `a sensor with no room for its icon still says its name to a screen reader`() {
+        // Larger text leaves the icon no room above the reading.
+        RuntimeEnvironment.setFontScale(1.3f)
+        StateRepository.upsertAll(listOf(EntityState("sensor.tile_0", "21")))
+        val widget = widget(emptyList(), List(3) { "sensor.tile_$it" }, height = 40, width = 266)
+
+        assertEquals(1, widget.described("sensor.tile_0, 21"))
+    }
+
+    @Test
+    fun `a sensor's icon is as large as the others and in line with them, with its reading`() {
+        StateRepository.upsertAll(listOf(EntityState("sensor.tile_0", "21"), EntityState("light.l_0", "on")))
+        val widget = widget(emptyList(), listOf("light.l_0", "sensor.tile_0"), height = 100, content = TileContent.ICON)
+
+        fun bounds(id: String) = Rect().also { checkNotNull(widget.describedView(id)).getGlobalVisibleRect(it) }
+        val (light, sensor) = bounds("light.l_0") to bounds("sensor.tile_0")
+        assertEquals(light.top to light.bottom, sensor.top to sensor.bottom)
+        assertEquals(light.width(), sensor.width())
+        assertEquals(listOf("21"), widget.texts())
+    }
+
+    @Test
+    fun `ten shrunk tiles in a row are all there`() {
+        val wide = List(10) { "light.l_$it" }
+        val widget = widget(emptyList(), wide, height = 60, width = 600)
+
+        assertNull(widget.list())
+        assertEquals(wide.size, widget.described("light.l_"))
+    }
+
+    @Test
+    fun `a tile shrunk to its icon does what the icon does wherever it is tapped`() {
+        StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
+        val widget = widget(emptyList(), listOf("light.l_0", "light.l_1", "light.l_2"), height = 48 * 3 + 24, width = 57) {
+            // The other way round than by default, so the tap asks nothing of Home Assistant.
+            WidgetItem(it, tapAction = ItemAction.QUICK_ACTION, iconAction = ItemAction.MORE_INFO)
+        }
+
+        val icon = checkNotNull(widget.describedView("light.l_0"))
+        assertEquals(1, generateSequence(icon) { it.parent as? View }.count { it.hasOnClickListeners() })
+        generateSequence(icon) { it.parent as? View }.first { it.hasOnClickListeners() }.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("hasstiles://entity/light.l_0", shadowOf(app).nextStartedActivity?.dataString)
+    }
+
+    @Test
+    fun `a widget one cell wide has the names without the states, but for sensors`() {
+        StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
+        val widget = widget(emptyList(), listOf("light.l_0", "sensor.tile_0"), height = 300, width = 85)
+
+        val texts = widget.texts()
+        assertEquals("light.l_0", texts[0])
+        assertEquals("sensor.tile_0", texts[1])
+        assertEquals(3, texts.size)
+    }
+
+    @Test
+    fun `a widget one cell wide set to show states has them`() {
+        StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
+        val widget = widget(emptyList(), listOf("light.l_0"), height = 100, width = 85, content = TileContent.STATE)
+
+        assertEquals(2, widget.texts().size)
+    }
+
+    @Test
+    fun `a widget set to show names leaves the states out, but not a sensor's`() {
+        StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
+        val widget = widget(emptyList(), listOf("light.l_0", "sensor.tile_0"), HEIGHT_4X2, content = TileContent.NAME)
+
+        val texts = widget.texts()
+        assertEquals(listOf("light.l_0", "sensor.tile_0"), texts.take(2))
+        assertEquals(3, texts.size)
+    }
+
+    @Test
+    fun `icons that don't fit scroll with chips that leave no room`() {
+        val lights = List(12) { "light.l_$it" }
+        val widget = widget(CHIPS.take(12), lights, HEIGHT_4X2, content = TileContent.ICON)
+
+        assertNotNull(widget.list())
+        assertEquals(READINGS.take(12), widget.texts())
+    }
+
+    private fun View.describedView(prefix: String): View? =
+        takeIf { contentDescription?.startsWith(prefix) == true } ?: children().firstNotNullOfOrNull { it.describedView(prefix) }
+
+    private fun View.described(prefix: String): Int =
+        (if (contentDescription?.startsWith(prefix) == true) 1 else 0) + children().sumOf { it.described(prefix) }
+
+    private fun widget(
+        chips: List<String>, tiles: List<String>, height: Int, title: String? = null, width: Int = WIDTH,
+        content: TileContent = TileContent.AUTO, tile: (String) -> WidgetItem = { WidgetItem(it) },
+    ): View = runBlocking {
+        val items = chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map(tile)
+        WidgetConfigStore.save(app, ID, WidgetConfig(title, items, content))
+        val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(width.dp, height.dp))
         // Android fills a widget's list only inside the launcher's host view.
         val parent = AppWidgetHostView(app)
         parent.addView(views.apply(app, parent))
-        parent.layOut(height)
+        parent.layOut(height, width)
         parent
     }
 
-    private fun View.layOut(height: Int) {
+    private fun View.layOut(height: Int, width: Int) {
         val density = app.resources.displayMetrics.density
-        val (w, h) = (WIDTH * density).toInt() to (height * density).toInt()
+        val (w, h) = (width * density).toInt() to (height * density).toInt()
         measure(
             View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
@@ -139,7 +263,8 @@ class WidgetChipsTest {
     private fun View.tap(text: String): String? {
         list()?.let { list ->
             list.setSelection((0 until list.adapter.count).first { text in list.adapter.getView(it, null, list).texts() })
-            layOut((height / app.resources.displayMetrics.density).toInt())
+            val density = app.resources.displayMetrics.density
+            layOut((height / density).toInt(), (width / density).toInt())
         }
         val label = checkNotNull(find(text)) { "$text is not on screen" }
         generateSequence(label) { it.parent as? View }.first { it.hasOnClickListeners() }.performClick()

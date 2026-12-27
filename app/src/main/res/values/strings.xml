@@ -23,6 +23,15 @@
 
     <string name="configure_title">Widget</string>
     <string name="configure_widget_title">Title (optional)</string>
+    <string name="tile_content">Tiles show</string>
+    <string name="tile_content_auto">Automatic, by the widget\'s size</string>
+    <string name="tile_content_state">Icon, name and state</string>
+    <string name="tile_content_name">Icon and name</string>
+    <string name="tile_content_app">Just the icon with its name, like apps</string>
+    <string name="tile_content_icon">Just the icon</string>
+    <string name="tile_content_help">Tiles get smaller so that all of them fit. What you pick here stays on them; if there is no room for it, the widget scrolls. A tap on just the icon, also with its name, does what is set for the icon. Sensors always show their reading.</string>
+    <string name="transparent_background">Transparent background</string>
+    <string name="transparent_background_help">The wallpaper shows between the tiles</string>
     <string name="configure_selected">On the widget</string>
     <string name="configure_selected_empty">Nothing yet. Add entities from the list below. Tap one to rename it or change its icon.</string>
     <string name="configure_chip">Chip</string>

@@ -14,14 +14,19 @@ import io.github.kopecmi8.hasstiles.ha.Reachability
 import io.github.kopecmi8.hasstiles.ha.TokenRejection
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
 import io.github.kopecmi8.hasstiles.widget.WidgetUpdater
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 class HassTilesApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** The night mode and font size to draw the widgets with, taken one by one so the newest is always the last drawn. */
+    private val drawingLooks = Channel<Pair<Int, Float>>(Channel.CONFLATED)
 
     override fun onCreate() {
         super.onCreate()
@@ -37,37 +42,40 @@ class HassTilesApp : Application() {
         appScope.launch { RefreshWorker.recheckHomeWhenAway(this@HassTilesApp) }
         appScope.launch { WidgetUpdater.redrawOnReachability(this@HassTilesApp) }
         appScope.launch { WidgetUpdater.checkOnNetworkChange(this@HassTilesApp) }
-        redrawOnNightModeChange(resources.configuration)
+        appScope.launch { for ((night, font) in drawingLooks) redrawIfDrawnOtherwise(night, font) }
+        redrawOnLookChange(resources.configuration)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        redrawOnNightModeChange(newConfig)
+        redrawOnLookChange(newConfig)
     }
 
     /**
      * Before Android 12 every widget color, the background included, is fixed when the widget is
      * drawn, so after a switch between light and dark mode the widgets keep the old mode until
-     * they are redrawn. Redraw them when the night mode differs from the one they were last drawn
-     * in. That mode is kept across process restarts, so a switch while the app isn't running is
+     * they are redrawn. The text of a widget follows the font size by itself, but the size and look of
+     * its tiles don't, on any version. Redraw the widgets when either differs from what they were last
+     * drawn with. That is kept across process restarts, so a change while the app isn't running is
      * caught the next time it starts (the periodic refresh, a tap, live updates); nothing starts the
-     * app just for the switch, as apps can't listen for configuration changes while not running.
+     * app just for the change, as apps can't listen for configuration changes while not running.
      */
-    private fun redrawOnNightModeChange(config: Configuration) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
-        val night = config.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        appScope.launch {
-            val prefs = getSharedPreferences(WIDGET_PREFS, MODE_PRIVATE)
-            if (prefs.getInt(KEY_NIGHT_MODE, -1) == night) return@launch
-            try {
-                HassTilesWidget().updateAll(this@HassTilesApp)
-                // Only once drawn, so a redraw that fails or is cut short is tried again next time.
-                prefs.edit { putInt(KEY_NIGHT_MODE, night) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Redrawing widgets after a night mode change failed", e)
-            }
+    private fun redrawOnLookChange(config: Configuration) {
+        val night = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0 else config.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        drawingLooks.trySend(night to config.fontScale)
+    }
+
+    private suspend fun redrawIfDrawnOtherwise(night: Int, font: Float) {
+        val prefs = getSharedPreferences(WIDGET_PREFS, MODE_PRIVATE)
+        if (prefs.getInt(KEY_NIGHT_MODE, -1) == night && prefs.getFloat(KEY_FONT_SCALE, 0f) == font) return
+        try {
+            HassTilesWidget().updateAll(this)
+            // Only once drawn, so a redraw that fails or is cut short is tried again next time.
+            prefs.edit { putInt(KEY_NIGHT_MODE, night).putFloat(KEY_FONT_SCALE, font) }
+        } catch (e: Exception) {
+            // Drawing cut short is no reason to stop waiting for the next change.
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Redrawing widgets after a night mode or font size change failed", e)
         }
     }
 
@@ -75,5 +83,6 @@ class HassTilesApp : Application() {
         const val TAG = "HassTilesApp"
         const val WIDGET_PREFS = "widget_drawing"
         const val KEY_NIGHT_MODE = "night_mode"
+        const val KEY_FONT_SCALE = "font_scale"
     }
 }

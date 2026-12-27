@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /** What the widget shows while Home Assistant can't be reached. */
 @RunWith(AndroidJUnit4::class)
-@Config(qualifiers = "w411dp-h914dp-xhdpi")
+@Config(qualifiers = "w411dp-h914dp-xhdpi", sdk = [30, 33])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WidgetOfflineTest {
 
@@ -65,6 +65,23 @@ class WidgetOfflineTest {
         assertTrue(offline in widget.texts())
         assertTrue("120 W" in widget.texts())
         assertFalse(retry in widget.descriptions())
+    }
+
+    @Test
+    fun `offline a widget one cell wide has a whole icon by the title that tries again, with a background or without`() {
+        Reachability.lost()
+        for (transparent in listOf(false, true)) {
+            val widget = widget(title = "Kitchen", width = 57, transparent = transparent)
+
+            assertFalse(offline in widget.texts())
+            assertFalse(app.getString(R.string.refresh) in widget.descriptions())
+            val density = app.resources.displayMetrics.density
+            val icon = widget.all().single { it.contentDescription == retry }
+            assertEquals((20 * density).toInt(), icon.width)
+            val row = icon.parent as View
+            assertTrue("the icon ends at ${icon.right} of ${row.width}", icon.right <= row.width)
+            assertTrue("no room for the title", widget.all().single { it is TextView && it.text.toString() == "Kitchen" }.width > 8 * density)
+        }
     }
 
     @Test
@@ -126,13 +143,14 @@ class WidgetOfflineTest {
         }
     }
 
-    private fun widget(title: String?, style: ItemStyle = ItemStyle.TILE): View = runBlocking {
-        WidgetConfigStore.save(app, ID, WidgetConfig(title, listOf(WidgetItem("light.kitchen", style = style), WidgetItem("sensor.power", style = style))))
-        val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(WIDTH.dp, HEIGHT.dp))
+    private fun widget(title: String?, style: ItemStyle = ItemStyle.TILE, width: Int = WIDTH, transparent: Boolean = false): View = runBlocking {
+        val items = listOf(WidgetItem("light.kitchen", style = style), WidgetItem("sensor.power", style = style))
+        WidgetConfigStore.save(app, ID, WidgetConfig(title, items, transparentBackground = transparent))
+        val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(width.dp, HEIGHT.dp))
         val parent = FrameLayout(app)
         parent.addView(views.apply(app, parent))
         val density = app.resources.displayMetrics.density
-        val (w, h) = (WIDTH * density).toInt() to (HEIGHT * density).toInt()
+        val (w, h) = (width * density).toInt() to (HEIGHT * density).toInt()
         parent.measure(
             View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),

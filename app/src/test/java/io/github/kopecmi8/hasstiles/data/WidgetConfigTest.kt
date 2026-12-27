@@ -13,6 +13,28 @@ class WidgetConfigTest {
     private val decode = WidgetConfigStore::decode
 
     @Test
+    fun `what tiles show is saved only when set, an unknown value is automatic, and an edit elsewhere keeps it`() {
+        val plain = WidgetConfig(items = listOf(WidgetItem("light.x")))
+        assertEquals(false, "tileContent" in WidgetConfigStore.encode(plain))
+        val icons = plain.copy(tileContent = TileContent.ICON)
+        assertEquals(icons, decode(WidgetConfigStore.encode(icons)))
+        assertEquals(plain, decode(WidgetConfigStore.encode(icons).replace("ICON", "HOLOGRAM")))
+        assertEquals(icons, plain.withEdits(plain, icons))
+        assertEquals(icons.copy(title = "A"), icons.withEdits(plain, plain.copy(title = "A")))
+    }
+
+    @Test
+    fun `a transparent background is saved only when set, and an edit elsewhere keeps it`() {
+        val plain = WidgetConfig(items = listOf(WidgetItem("light.x")))
+        assertEquals(false, "transparentBackground" in WidgetConfigStore.encode(plain))
+        val transparent = plain.copy(transparentBackground = true)
+        assertEquals(transparent, decode(WidgetConfigStore.encode(transparent)))
+        assertEquals(transparent, plain.withEdits(plain, transparent))
+        assertEquals(transparent.copy(title = "A"), transparent.withEdits(plain, plain.copy(title = "A")))
+        assertEquals(plain, transparent.withEdits(transparent, plain))
+    }
+
+    @Test
     fun `a widget saved by 0_1 reads back`() {
         // HaJson writes defaults, so 0.1 saved every field it had; tap came in 0.2.
         val saved = """{"title":"Living room","items":[""" +
