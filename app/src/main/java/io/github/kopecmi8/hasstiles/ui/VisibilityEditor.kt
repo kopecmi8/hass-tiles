@@ -62,11 +62,12 @@ import io.github.kopecmi8.hasstiles.data.StateCondition
 import io.github.kopecmi8.hasstiles.data.UnknownCondition
 import io.github.kopecmi8.hasstiles.data.VisibilityCondition
 import io.github.kopecmi8.hasstiles.data.allMet
+import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 
 /**
  * When an item shows: its conditions, each to edit or remove, and a button to add one. [entities]
- * are Home Assistant's, to pick a condition's entity from and to name it by; those of [sameDevice],
+ * are Home Assistant's, to pick a condition's entity from (also by its area, from [registry]) and to name it by; those of [sameDevice],
  * the item's own device, are offered first. Its heading is the section's around it. Inside a lazy
  * list, which drops what scrolls away, its condition's dialog goes outside it: [editing] hoisted,
  * [withDialog] off, and [VisibilityDialog] next to the list. A condition on an entity Home Assistant
@@ -77,6 +78,7 @@ internal fun VisibilitySection(
     conditions: List<VisibilityCondition>,
     onChange: (List<VisibilityCondition>) -> Unit,
     entities: Collection<EntityState>,
+    registry: Registry = Registry(emptyMap()),
     sameDevice: List<String> = emptyList(),
     // -1 adds a new condition; saved, so the dialog stays open when the screen is rotated.
     editingState: MutableState<Int?> = rememberSaveable { mutableStateOf(null) },
@@ -120,7 +122,7 @@ internal fun VisibilitySection(
         }
     }
 
-    if (withDialog) VisibilityDialog(editingState, conditions, onChange, entities, sameDevice)
+    if (withDialog) VisibilityDialog(editingState, conditions, onChange, entities, registry, sameDevice)
 }
 
 /** The dialog of the condition [editingState] says (-1 a new one), for [VisibilitySection]. */
@@ -130,6 +132,7 @@ internal fun VisibilityDialog(
     conditions: List<VisibilityCondition>,
     onChange: (List<VisibilityCondition>) -> Unit,
     entities: Collection<EntityState>,
+    registry: Registry = Registry(emptyMap()),
     sameDevice: List<String> = emptyList(),
 ) {
     val context = LocalContext.current
@@ -141,6 +144,7 @@ internal fun VisibilityDialog(
         ConditionDialog(
             initial = initial,
             entities = byId,
+            registry = registry,
             sameDevice = sameDevice,
             connectionOffered = server?.let(::offersConnection) == true || initial is ConnectionCondition,
             onDismiss = { editing = null },
@@ -217,6 +221,7 @@ internal fun conditionText(context: Context, condition: VisibilityCondition, sta
 private fun ConditionDialog(
     initial: VisibilityCondition?,
     entities: Map<String, EntityState>,
+    registry: Registry,
     sameDevice: List<String>,
     connectionOffered: Boolean,
     onDismiss: () -> Unit,
@@ -254,7 +259,7 @@ private fun ConditionDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     // Every match, not just the first few: a list that ends early looks like all there is.
-                    val candidates = remember(entities, query) { conditionCandidates(entities.values, query) }
+                    val candidates = remember(entities, registry, query) { conditionCandidates(entities.values, query, registry) }
                     // The item's own device first: it is most often shown by another entity of it.
                     val (near, rest) = remember(candidates, sameDevice) {
                         val own = sameDevice.toSet()

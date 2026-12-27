@@ -58,6 +58,7 @@ import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 
@@ -76,6 +77,8 @@ internal fun EditItemDialog(
     item: WidgetItem,
     defaultName: String,
     entities: Collection<EntityState>,
+    /** The areas of [entities], to search by. */
+    registry: Registry = Registry(emptyMap()),
     sameDevice: List<String> = emptyList(),
     onDismiss: () -> Unit,
     groupSwitch: Boolean? = null,
@@ -197,7 +200,7 @@ internal fun EditItemDialog(
                     }
                 }
                 Section(stringResource(R.string.item_section_visibility)) {
-                    VisibilitySection(visibility, { visibility = it }, entities, sameDevice, isMissing = isMissing)
+                    VisibilitySection(visibility, { visibility = it }, entities, registry, sameDevice, isMissing = isMissing)
                 }
             }
         },

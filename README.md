@@ -54,7 +54,7 @@ They work for tiles, chips, groups and the entities in a group's panel, and the 
 3. Long-press the home screen → **Widgets** → **Hass Tiles**. Paste the token, preferably while you're at home.
    - **Home address** is optional: left empty, the app uses `http://homeassistant.local:8123`. Enter it if your Home Assistant runs elsewhere, e.g. `http://192.168.1.10:8123`. On saving, the app finds your Home Assistant on the network and remembers it; an `http://` home address is then used only where that same instance answers.
    - **Away address** is optional too: your Nabu Casa or own-domain URL (`https://`), so the widget keeps working when you're out. On your home Wi-Fi the home address is tried first, elsewhere the away one.
-4. Search for entities to add. Things you control (lights, switches, covers, scenes, ...) come first; words match in any order.
+4. Search for entities to add. Things you control (lights, switches, covers, scenes, ...) come first; words match in any order, and an area or a type works too: "kitchen lights".
 5. Drag entities by their handle (or hold a row) to set the order. Tap one to rename it, pick another icon, choose what tapping it and its icon does (open the controls, toggle / run, run another entity, or for the tile nothing), make it ask before triggering, or show it only when [conditions](docs/conditions.md) hold. Turn on **Chip** to show it in the compact rows at the top, of the widget or of a group's panel. **Add a group of entities** adds a group tile.
 
 To change a widget later, open the Hass Tiles app and pick it under **Your widgets**. On Android 12+ you can also long-press the widget and choose **Reconfigure**.
