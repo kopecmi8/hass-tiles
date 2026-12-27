@@ -90,8 +90,10 @@ object WidgetUpdater {
         intervalMs: Long = MIN_INTERVAL_MS,
         redraw: suspend () -> Boolean,
     ) = changes.conflate().collect {
+        val start = System.nanoTime()
         delay(mergeMs)
-        if (redraw()) delay(intervalMs - mergeMs)
+        // Counted from the change: drawing several widgets one after another takes a while by itself.
+        if (redraw()) delay(intervalMs - (System.nanoTime() - start) / 1_000_000)
     }
 
     /** Whether the widget would look different [now] than when it was last drawn. */

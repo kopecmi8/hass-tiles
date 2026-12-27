@@ -187,6 +187,24 @@ class WidgetRedrawTest {
     }
 
     @Test
+    fun `the time a redraw takes counts into the wait after it`() = runBlocking {
+        val states = MutableStateFlow(0)
+        val seen = mutableListOf<Int>()
+        val updater = launch {
+            WidgetUpdater.paced(states.drop(1).map { }, mergeMs = 10, intervalMs = 1_000) { seen.add(states.value); delay(900); true }
+        }
+        delay(50)
+        states.value = 1
+        delay(300)
+        states.value = 2
+        // Waiting a whole second after the redraw would make it 1.9 s from the first change.
+        delay(1_100)
+        updater.cancel()
+
+        assertEquals(listOf(1, 2), seen)
+    }
+
+    @Test
     fun `a change that isn't visible doesn't make the next one wait`() = runBlocking {
         val states = MutableStateFlow(0)
         val seen = mutableListOf<Int>()
