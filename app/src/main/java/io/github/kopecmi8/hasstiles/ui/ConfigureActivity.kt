@@ -390,9 +390,6 @@ private fun EntityEditor(
     // better matches scrolled out of view above it; start at the top on every change instead.
     LaunchedEffect(query, filter) { listState.scrollToItem(0) }
 
-    // Back leads from the results to the widget's own list first.
-    BackHandler(enabled = editor.group == null && filter.isActive) { picked = EntityFilter() }
-
     editor.group?.let { group ->
         // A group's Save saves just that group, at once: opened from its sheet, it goes back to the
         // sheet; from the list, back to the list. A new group joins the list,
@@ -418,22 +415,7 @@ private fun EntityEditor(
     Column(Modifier.fillMaxSize().imePadding()) {
         // Fixed above the list: it never moves while you type, so it keeps the focus, and the
         // results below it always fit above the keyboard.
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text(stringResource(R.string.configure_search)) },
-            leadingIcon = { MdiIcon("magnify", null) },
-            trailingIcon = if (query.isNotEmpty()) {
-                { IconButton(onClick = { query = "" }) { MdiIcon("close", stringResource(R.string.cancel)) } }
-            } else {
-                null
-            },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        all?.let { EntityFilterRow(filter, { picked = it }, it, registry) }
+        EntitySearchBar(stringResource(R.string.configure_search), query, { query = it }, filter, { picked = it }, all, registry)
         EntityList(listState, Modifier.weight(1f)) {
             if (!narrowed) item(key = "title") {
                 OutlinedTextField(

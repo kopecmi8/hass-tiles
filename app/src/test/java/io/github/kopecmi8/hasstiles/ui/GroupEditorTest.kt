@@ -223,7 +223,7 @@ class GroupEditorTest {
     }
 
     @Test
-    fun `filters stay on while entities are added, and Back takes them off before leaving`() {
+    fun `filters show once the search is tapped, stay on while entities are added, and Back takes them off before leaving`() {
         val registry = Registry(
             states.associate { it.entityId to RegistryInfo(null, false, areaId = if (it.entityId == "sensor.h") null else "hall") },
             listOf(Area("hall", "Hall")),
@@ -232,7 +232,13 @@ class GroupEditorTest {
         show(draft, registry)
         val nameField = compose.onNodeWithText(app.getString(R.string.item_name))
 
-        compose.onNodeWithText(app.getString(R.string.type_sensors)).performClick().assertIsSelected()
+        val sensors = compose.onNodeWithText(app.getString(R.string.type_sensors))
+
+        sensors.assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.group_search)).performClick()
+        compose.waitForIdle()
+        nameField.assertExists()
+        sensors.performClick().assertIsSelected()
         compose.onNodeWithText("Lamp").assertDoesNotExist()
         nameField.assertDoesNotExist()
         compose.onNodeWithText(app.getString(R.string.filter_area)).performClick()
@@ -248,7 +254,20 @@ class GroupEditorTest {
         compose.waitForIdle()
         nameField.assertExists()
         compose.onNodeWithText(app.getString(R.string.leave_title)).assertDoesNotExist()
-        compose.onNodeWithText(app.getString(R.string.type_sensors)).assertIsNotSelected()
+        sensors.assertDoesNotExist()
+    }
+
+    @Test
+    fun `filters go away with the last one taken off`() {
+        show(GroupDraft(null))
+        val sensors = compose.onNodeWithText(app.getString(R.string.type_sensors))
+        compose.onNodeWithText(app.getString(R.string.group_search)).performClick()
+        sensors.performClick()
+        compose.waitForIdle()
+        sensors.performClick()
+        compose.waitForIdle()
+        sensors.assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.item_name)).assertExists()
     }
 
     private fun show(draft: GroupDraft, registry: Registry = Registry(emptyMap())) {

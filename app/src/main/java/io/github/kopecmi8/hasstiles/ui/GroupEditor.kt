@@ -141,8 +141,6 @@ internal fun GroupEditor(
     var leaving by rememberSaveable { mutableStateOf(false) }
     fun leave() { if (draft.hasEdits) leaving = true else onCancel() }
     BackHandler(onBack = ::leave)
-    // From the results back to the group's own list first.
-    BackHandler(enabled = filter.isActive) { picked = EntityFilter() }
     if (leaving) LeaveDialog(onDiscard = { leaving = false; onCancel() }, onStay = { leaving = false })
 
     fun memberItem(entityId: String): WidgetItem {
@@ -185,20 +183,7 @@ internal fun GroupEditor(
                 style = MaterialTheme.typography.titleLarge,
             )
         }
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text(stringResource(R.string.group_search)) },
-            leadingIcon = { MdiIcon("magnify", null) },
-            trailingIcon = if (query.isNotEmpty()) {
-                { IconButton(onClick = { query = "" }) { MdiIcon("close", stringResource(R.string.cancel)) } }
-            } else {
-                null
-            },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        all?.let { EntityFilterRow(filter, { picked = it }, it, registry) }
+        EntitySearchBar(stringResource(R.string.group_search), query, { query = it }, filter, { picked = it }, all, registry)
         EntityList(listState, Modifier.weight(1f)) {
             if (!narrowed) item(key = "name") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

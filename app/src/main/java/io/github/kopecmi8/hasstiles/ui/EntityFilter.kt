@@ -1,19 +1,27 @@
 package io.github.kopecmi8.hasstiles.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +30,9 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
@@ -76,22 +87,86 @@ internal data class EntityFilter(val type: EntityType? = null, val area: String?
 }
 
 /**
+ * The search field of a list for adding entities, with the filters under it only while they are of
+ * use: while the field has the focus or some text, or a filter is on. The rest of the time the
+ * list keeps their room. Back ends the filtering before it leaves the screen.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun EntitySearchBar(
+    label: String,
+    query: String,
+    onQuery: (String) -> Unit,
+    filter: EntityFilter,
+    onFilter: (EntityFilter) -> Unit,
+    all: List<EntityState>?,
+    registry: Registry,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var focused by remember { mutableStateOf(false) }
+    var areasOpen by remember { mutableStateOf(false) }
+    val idle = query.isBlank() && !filter.isActive
+    // The field keeps the focus when its keyboard is closed; with nothing searched, that ends the search.
+    val keyboardOpen = WindowInsets.isImeVisible
+    LaunchedEffect(keyboardOpen, areasOpen) {
+        if (focused && !keyboardOpen && !areasOpen && idle) focusManager.clearFocus()
+    }
+    BackHandler(enabled = filter.isActive) {
+        onFilter(EntityFilter())
+        focusManager.clearFocus()
+    }
+    Column {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQuery,
+            label = { Text(label) },
+            leadingIcon = { MdiIcon("magnify", null) },
+            trailingIcon = if (query.isNotEmpty()) {
+                { IconButton(onClick = { onQuery("") }) { MdiIcon("close", stringResource(R.string.cancel)) } }
+            } else {
+                null
+            },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .onFocusChanged { focused = it.isFocused },
+        )
+        AnimatedVisibility(visible = all != null && (focused || !idle)) {
+            EntityFilterRow(
+                filter,
+                {
+                    onFilter(it)
+                    // What the filter found needs the keyboard's room; nothing found is no longer searched.
+                    if (query.isBlank()) {
+                        keyboard?.hide()
+                        if (!it.isActive) focusManager.clearFocus()
+                    }
+                },
+                all.orEmpty(), registry, areasOpen, { areasOpen = it },
+            )
+        }
+    }
+}
+
+/**
  * The filters of a list for adding entities, in one line to scroll sideways: a menu of areas, if
  * Home Assistant has any, and the types there are among [all]. Tapping the picked type again, or
  * the crossed-out funnel, takes the filter off.
  */
 @Composable
-internal fun EntityFilterRow(
+private fun EntityFilterRow(
     filter: EntityFilter,
     onChange: (EntityFilter) -> Unit,
     all: List<EntityState>,
     registry: Registry,
-    modifier: Modifier = Modifier,
+    menuOpen: Boolean,
+    onMenu: (Boolean) -> Unit,
 ) {
     val types = remember(all) { all.mapTo(mutableSetOf()) { EntityType.of(it.domain) }.sorted() }
-    var menuOpen by remember { mutableStateOf(false) }
     Row(
-        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -101,7 +176,7 @@ internal fun EntityFilterRow(
         if (registry.areas.isNotEmpty()) Box {
             FilterChip(
                 selected = filter.area != null,
-                onClick = { menuOpen = true },
+                onClick = { onMenu(true) },
                 label = {
                     Text(
                         when (filter.area) {
@@ -113,12 +188,12 @@ internal fun EntityFilterRow(
                 },
                 trailingIcon = { MdiIcon("menu-down", null, size = 18.dp) },
             )
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
                 @Composable
                 fun choice(area: String?, label: String) = DropdownMenuItem(
                     text = { Text(label) },
                     onClick = {
-                        menuOpen = false
+                        onMenu(false)
                         onChange(filter.copy(area = area))
                     },
                     trailingIcon = if (filter.area == area) ({ MdiIcon("check", null) }) else null,
