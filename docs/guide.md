@@ -1,0 +1,81 @@
+# Using Hass Tiles
+
+Back to the [README](../README.md) · [All screenshots](showcase.md) · [Guide to conditions](conditions.md)
+
+## Tiles and chips
+
+A **tile** has a round colored icon, a name and a state. A **chip** is smaller and sits in the rows above the tiles: it shows the name of a light or a switch, and the reading of a sensor. Turn on **Chip** at an entity to make it one.
+
+Entities that are on (a light shining, a door open) get a tile tinted in their color, RGB lights in the light's own.
+
+To change a widget, open the Hass Tiles app and pick it under **Your widgets**. On Android 12 and newer you can also long-press the widget and choose **Reconfigure**. There you can:
+
+- add entities: things you control (lights, switches, covers, scenes, ...) come first in the list. The search takes words in any order and knows areas and types too: "kitchen lights",
+- set the order: drag an entity by its handle, or hold its row,
+- tap an entity to rename it, pick another icon (any `mdi:` one, found by its name or by everyday words in English or Czech), choose what a tap does, or show it [only when conditions hold](conditions.md).
+
+## How a widget looks
+
+Tiles fill the widget, and get smaller until all of them fit. When there isn't room for everything, the state goes first, then the name, down to just an icon. Only when even icons wouldn't fit does the widget scroll. Chips that take up most of the widget scroll together with the tiles. A widget can be as small as one cell.
+
+**Tiles show** in the widget's settings decides it for you:
+
+| | |
+| --- | --- |
+| **Automatic** | as much as the widget's size allows |
+| **Icon, name and state** or **Icon and name** | these are never left out; the widget scrolls when there's no room |
+| **Just the icon with its name, like apps** | round icons that look like the apps around them |
+| **Just the icon** | the most entities in the least space |
+
+A tap on just an icon, also with its name, does what is set for the icon. Sensors always show their reading.
+
+**Transparent background** lets the wallpaper show between the tiles. Tiles, chips and the title keep a fill of their own, so they stay readable.
+
+## What a tap does
+
+| Tap on | Does |
+| --- | --- |
+| a tile | opens its controls over the home screen |
+| a tile's icon | toggles lights, switches and fans, opens or closes covers and valves, plays or pauses media, runs scenes and scripts, presses buttons |
+| a chip | the same as an icon |
+
+You can change this for each entity: the whole tile can toggle or run, do nothing, or it or its icon can **run another entity**. A garage door's sensor then shows whether the door is open, and a tap presses the button or runs the script that opens it.
+
+Locks, alarms and thermostats have no one-tap action, so an accidental tap can't unlock a door. Anything that triggers something, like a garage door, a lock or a button, can be set to **ask before it does**. Turn that on for a garage door that is a cover: otherwise a tap on its icon opens it right away.
+
+## Controls
+
+- **Thermostats:** a dial with the target temperature, and modes.
+- **Lights:** brightness, color temperature and colors.
+- **Covers and valves:** open, close and position.
+- **Fans:** speed. **Locks:** lock and unlock. **Media:** buttons and volume.
+- **Robot vacuums:** start, pause, return home, fan speed, cleaning chosen areas, and the battery level.
+- **Sensors:** a history graph of the last day, week or month.
+
+**Open in Home Assistant** goes straight to the entity's details in the Home Assistant app.
+
+## Groups
+
+**Add a group of entities** puts one tile on the widget for several entities. Pick them yourself, or fill the group in from a Home Assistant area and change it as you like.
+
+- **The tile** sums the group up: how many lights are on, the temperature, the humidity, and any sensor you make a chip. Or pick a **main entity** it stands for, such as the lock or the garage door.
+- **A tap on the tile** opens a panel with the group's chips and entities. Lights have their switch there and buttons a **Press** button, and each entity can have its own tap action.
+- **A tap on the icon** switches the group's lights, or the main entity.
+
+## Show only when
+
+A tile, a chip, a group or an entity in a group's panel can show only while your conditions hold. See the [guide to conditions](conditions.md).
+
+## Home and away
+
+With both addresses set, the app tries the home address first on your home Wi-Fi and the away one elsewhere, and switches when the phone changes network. How it makes sure that your token goes only to your Home Assistant is in [Your access token](access-token.md).
+
+## Live updates
+
+While the screen is on, the app keeps a WebSocket open to Home Assistant. It disconnects when the screen turns off, and refreshes the states every 15 minutes.
+
+Android only lets an app keep a connection open in a *foreground service*. Hass Tiles doesn't ask for permission to post notifications, so on Android 13 and newer the service shows no notification: Android lists it under **Active apps** at the bottom of Quick Settings, where you can also stop it. On Android 12 and older it shows a silent notification at the bottom of the shade; to hide it, long-press it → turn off **Live updates** notifications. Either way live updates keep working, and you can turn them off in the app.
+
+## Not in Home Assistant
+
+An entity that was deleted in Home Assistant, or got another ID, says **Not in Home Assistant** on the widget. The widget's settings mark it wherever it is used, conditions included; a condition on it is ignored.
