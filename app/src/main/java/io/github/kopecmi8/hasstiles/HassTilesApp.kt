@@ -18,10 +18,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 class HassTilesApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** The night mode and font size to draw the widgets with, taken one by one so the newest is always the last drawn. */
+    private val drawingLooks = Channel<Pair<Int, Float>>(Channel.CONFLATED)
 
     override fun onCreate() {
         super.onCreate()
@@ -37,6 +41,7 @@ class HassTilesApp : Application() {
         appScope.launch { RefreshWorker.recheckHomeWhenAway(this@HassTilesApp) }
         appScope.launch { WidgetUpdater.redrawOnReachability(this@HassTilesApp) }
         appScope.launch { WidgetUpdater.checkOnNetworkChange(this@HassTilesApp) }
+        appScope.launch { for ((night, font) in drawingLooks) redrawIfDrawnOtherwise(night, font) }
         redrawOnLookChange(resources.configuration)
     }
 
@@ -56,19 +61,20 @@ class HassTilesApp : Application() {
      */
     private fun redrawOnLookChange(config: Configuration) {
         val night = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0 else config.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        val font = config.fontScale
-        appScope.launch {
-            val prefs = getSharedPreferences(WIDGET_PREFS, MODE_PRIVATE)
-            if (prefs.getInt(KEY_NIGHT_MODE, -1) == night && prefs.getFloat(KEY_FONT_SCALE, 0f) == font) return@launch
-            try {
-                HassTilesWidget().updateAll(this@HassTilesApp)
-                // Only once drawn, so a redraw that fails or is cut short is tried again next time.
-                prefs.edit { putInt(KEY_NIGHT_MODE, night).putFloat(KEY_FONT_SCALE, font) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Redrawing widgets after a night mode or font size change failed", e)
-            }
+        drawingLooks.trySend(night to config.fontScale)
+    }
+
+    private suspend fun redrawIfDrawnOtherwise(night: Int, font: Float) {
+        val prefs = getSharedPreferences(WIDGET_PREFS, MODE_PRIVATE)
+        if (prefs.getInt(KEY_NIGHT_MODE, -1) == night && prefs.getFloat(KEY_FONT_SCALE, 0f) == font) return
+        try {
+            HassTilesWidget().updateAll(this)
+            // Only once drawn, so a redraw that fails or is cut short is tried again next time.
+            prefs.edit { putInt(KEY_NIGHT_MODE, night).putFloat(KEY_FONT_SCALE, font) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Redrawing widgets after a night mode or font size change failed", e)
         }
     }
 
