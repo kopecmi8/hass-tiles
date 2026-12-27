@@ -42,7 +42,7 @@ internal enum class TileLook {
      */
     LABELED,
 
-    /** Just the icon on its circle, without a tile around it; a sensor's reading below it if there is room. */
+    /** Just the icon on its circle, without a tile around it; a sensor's reading is on a badge over the circle. */
     ICON,
 }
 

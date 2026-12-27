@@ -78,10 +78,11 @@ object MdiIcons {
 
     /**
      * @param background circle color behind the glyph, or null for a bare glyph (chips, buttons).
+     * @param coveredPx how much of the circle's bottom is covered: the glyph fits above it.
      */
-    fun render(context: Context, name: String, color: Int, sizePx: Int, background: Int?): Bitmap {
+    fun render(context: Context, name: String, color: Int, sizePx: Int, background: Int?, coveredPx: Int = 0): Bitmap {
         ensureLoaded(context)
-        val key = "$name|$color|$sizePx|$background"
+        val key = "$name|$color|$sizePx|$background|$coveredPx"
         cache.get(key)?.let { return it }
 
         val codepoint = codepoints[name.removePrefix("mdi:")] ?: codepoints[FALLBACK] ?: '?'.code
@@ -94,12 +95,14 @@ object MdiIcons {
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = this@MdiIcons.typeface
-            textSize = if (background != null) sizePx * 0.55f else sizePx.toFloat()
+            textSize = if (background != null) minOf(sizePx * 0.55f, (sizePx - coveredPx) * 0.75f) else sizePx.toFloat()
             textAlign = Paint.Align.CENTER
             this.color = color
         }
         val metrics = paint.fontMetrics
-        val baseline = half - (metrics.ascent + metrics.descent) / 2f
+        // In the middle, or as low as the cover lets it be.
+        val middle = minOf(half, sizePx - coveredPx - paint.textSize * 0.55f)
+        val baseline = middle - (metrics.ascent + metrics.descent) / 2f
         canvas.drawText(String(Character.toChars(codepoint)), half, baseline, paint)
 
         cache.put(key, bitmap)

@@ -612,59 +612,85 @@ private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Ac
 }
 
 /**
- * [TileLook.ICON]: just the icon on its circle, as large as fits, with no tile around it. With
- * nothing else to tap, all of its room does what the icon does.
+ * [TileLook.ICON]: just the icon on its circle, as large as fits, with no tile around it. A sensor's has
+ * its reading on a badge over the bottom of the circle, so all circles are as large and in one line.
+ * With nothing else to tap, all of its room does what the icon does.
  */
 @Composable
 private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
     val context = LocalContext.current
-    val transparent = LocalTransparent.current
-    val title = if (showsReading(item)) p.stateText else null
-    val textHeight = if (title != null) SMALL_NAME_LINE * context.resources.configuration.fontScale else 0.dp
-    val iconSize = minOf(minOf(layout.tileHeight - textHeight, layout.tileWidth).value, 64f).toInt()
-    Column(
+    val reading = if (showsReading(item)) p.stateText else null
+    val badgeHeight = if (reading != null) SMALL_STATE_LINE * context.resources.configuration.fontScale else 0.dp
+    val iconSize = minOf(minOf(layout.tileHeight, layout.tileWidth).value, 64f).toInt()
+    // The badge hangs half out of the circle if there is room below it.
+    val overhang = minOf((layout.tileHeight - iconSize.dp) / 2, badgeHeight / 2)
+    val covered = badgeHeight - overhang
+    Box(
         modifier = GlanceModifier
             .fillMaxSize()
             // It rounds the ripple. With a reading at the bottom it would cut the corners off the text.
-            .let { if (title == null) it.cornerRadius(R.dimen.widget_tile_radius) else it }
+            .let { if (reading == null) it.cornerRadius(R.dimen.widget_tile_radius) else it }
             .let { if (quick != null) it.clickable(quick, roundedRipple(R.drawable.widget_ripple_r20)) else it },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
-        if (iconSize >= MIN_ICON || title == null) {
-            // The circle says that the entity is on, as the whole tile does in the larger looks.
-            val circle = if (p.highlight) MdiIcons.tileTint(p.color) else MdiIcons.softBackground(p.color, p.active)
-            Image(
-                provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), circle)),
-                contentDescription = hiddenText(p, name, title, null),
-                modifier = GlanceModifier.size(iconSize.dp).let {
-                    // The circle is see-through.
-                    if (transparent) it.background(ImageProvider(R.drawable.widget_circle), colorFilter = ColorFilter.tint(GlanceTheme.colors.widgetBackground)) else it
-                },
-            )
-        }
-        if (title != null) {
+        if (reading != null && iconSize.dp - covered < MIN_ICON.dp) {
             // Without the icon, which says the name to a screen reader, the reading says it.
-            val description = if (iconSize < MIN_ICON) "$name, $title" else null
-            if (transparent) {
-                Box(
-                    modifier = GlanceModifier
-                        .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
-                        .padding(horizontal = 4.dp),
-                ) { SmallTitle(title, description = description) }
-            } else {
-                SmallTitle(title, description = description)
+            Badge(reading, layout.tileWidth, description = "$name, $reading")
+        } else {
+            IconCircle(p, iconSize, covered, hiddenText(p, name, reading, null))
+            if (reading != null) {
+                Box(modifier = GlanceModifier.fillMaxWidth().height(iconSize.dp + overhang * 2), contentAlignment = Alignment.BottomCenter) {
+                    Badge(reading, layout.tileWidth)
+                }
             }
         }
     }
 }
 
+/** The icon of [p] on its circle, in the part of it above the bottom [covered] by a badge. */
 @Composable
-private fun SmallTitle(text: String, maxLines: Int = 1, description: String? = null) {
+private fun IconCircle(p: Presentation, size: Int, covered: Dp, description: String?) {
+    val context = LocalContext.current
+    // The circle says that the entity is on, as the whole tile does in the larger looks.
+    val circle = if (p.highlight) MdiIcons.tileTint(p.color) else MdiIcons.softBackground(p.color, p.active)
+    Image(
+        provider = ImageProvider(
+            MdiIcons.render(context, p.icon, p.color, dpToPx(context, size), circle, dpToPx(context, covered.value.roundToInt()))
+        ),
+        contentDescription = description,
+        modifier = GlanceModifier.size(size.dp).let {
+            // The circle is see-through.
+            if (LocalTransparent.current) {
+                it.background(ImageProvider(R.drawable.widget_circle), colorFilter = ColorFilter.tint(GlanceTheme.colors.widgetBackground))
+            } else {
+                it
+            }
+        },
+    )
+}
+
+/** A sensor's reading over its icon's circle. On a narrow tile the room is the text's. */
+@Composable
+private fun Badge(text: String, tileWidth: Dp, description: String? = null) {
+    Box(
+        modifier = GlanceModifier
+            .roundedBackground(GlanceTheme.colors.surfaceVariant, R.dimen.widget_badge_radius, R.drawable.widget_shape_r8)
+            .padding(horizontal = if (tileWidth < 56.dp) 2.dp else 4.dp),
+    ) {
+        Text(
+            text = text,
+            maxLines = 1,
+            modifier = if (description != null) GlanceModifier.semantics { contentDescription = description } else GlanceModifier,
+            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+        )
+    }
+}
+
+@Composable
+private fun SmallTitle(text: String, maxLines: Int = 1) {
     Text(
         text = text,
         maxLines = maxLines,
-        modifier = if (description != null) GlanceModifier.semantics { contentDescription = description } else GlanceModifier,
         style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
     )
 }
