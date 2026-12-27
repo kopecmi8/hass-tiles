@@ -145,10 +145,20 @@ class GridLayoutTest {
 
     @Test
     fun `chips scroll with tiles like apps that wouldn't fit below them whole`() {
-        val tiles = shown(TileContent.APP, 8, height = 58.dp)
+        val tiles = shown(TileContent.APP, 8, height = 40.dp)
         assertFalse(tiles.fits)
-        assertFalse(chipsStayInPlace(3, 8, 180.dp, tiles.tileHeight))
+        assertFalse(chipsStayInPlace(3, 8, 162.dp, tiles.tileHeight))
         assertTrue(chipsStayInPlace(1, 8, 180.dp, tiles.tileHeight))
+    }
+
+    @Test
+    fun `tiles like apps that scroll are low enough to be seen whole`() {
+        for (fontScale in listOf(1f, 1.3f, 1.6f)) {
+            val tiles = tileLayout(4, 111.dp, 72.dp, TileContent.APP, fontScale)
+            assertFalse(tiles.fits)
+            assertTrue("${tiles.tileHeight} at $fontScale", tiles.tileHeight <= 72.dp && tiles.tileHeight >= 24.dp + appLabelHeight(fontScale))
+        }
+        assertEquals(APP_ICON + appLabelHeight(1f), shown(TileContent.APP, 12, height = 0.dp).tileHeight)
     }
 
     private fun shown(content: TileContent, count: Int, width: Dp = 353.dp, height: Dp = 82.dp) =

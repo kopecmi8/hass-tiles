@@ -256,7 +256,8 @@ internal fun appLayout(count: Int, width: Dp, height: Dp, fontScale: Float): Gri
             .takeIf { rows <= MAX_FIXED_ROWS && it.tileWidth >= minWidth && it.tileHeight >= (if (rows == 1) MIN_APP_ICON_ROW else MIN_APP_ICON) + label }
     }.maxByOrNull { minOf(it.tileWidth, it.tileHeight - label, APP_ICON).value } ?: layout(
         columns = ((width + TILE_GAP) / (APP_ICON + 16.dp + TILE_GAP)).toInt().coerceIn(1, minOf(maxOf(count, 1), MAX_COLUMNS)),
-        tileHeight = APP_ICON + label,
+        // Low enough to see a whole tile at once, name included.
+        tileHeight = if (height >= MIN_APP_ICON + label) minOf(APP_ICON + label, height) else APP_ICON + label,
         fits = false,
     )
 }
