@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Widgets keep up with changes.** After many changes within an hour a widget could keep old states for a while, such as how many of a group's lights are on, although live updates were running: Android had stopped the background job that drew it. On Android 16 and later, which limit such jobs also during live updates, widgets are now drawn without one.
+
 ## v0.8.0
 
 - **All tiles in view.** A widget's tiles get smaller so that all of them show at once instead of scrolling: three of them fit a 4x1 widget with their names and states. With more tiles, or larger text set on the phone, the state goes first, then the name, down to just an icon on its circle, where a tap does what the icon does; sensors keep their reading, there on a badge over the circle. Tiles too narrow for a state have a longer name in its place. Only tiles that wouldn't fit even so scroll. This changes widgets that scrolled before.
@@ -9,7 +13,6 @@
 - A widget can be made one cell wide, and its tiles then show the icon with the name below it, sensors with their reading too. Lower tiles there are just icons. Pick what **Tiles show** to have the states there, or keep the names.
 - **Search by area and type.** Wherever you pick an entity, the search also knows its Home Assistant area and what it is, in English and Czech: "kitchen lights" or "obývák světla" finds the lights there whatever they are called. Entities with the words in their name come first.
 - An entity of a part of a device (Home Assistant 2026.9 and later) that has no area of its own is now in the whole device's area, also when a group is filled in from an area.
-- **Widgets keep up with changes.** After many changes within an hour a widget could keep old states for a while, such as how many of a group's lights are on, although live updates were running: Android had stopped the background job that drew it. On Android 16 and later, which limit such jobs also during live updates, widgets are now drawn without one.
 
 ## v0.7.0
 
