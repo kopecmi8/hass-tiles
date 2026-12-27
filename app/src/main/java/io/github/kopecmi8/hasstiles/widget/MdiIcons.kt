@@ -4,10 +4,13 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.util.Log
 import android.util.LruCache
 import androidx.core.graphics.createBitmap
+import kotlin.math.hypot
 
 /**
  * Draws Material Design Icons (the `mdi:` set Home Assistant uses) into bitmaps.
@@ -16,6 +19,11 @@ import androidx.core.graphics.createBitmap
  */
 object MdiIcons {
     private const val FALLBACK = "help-circle-outline"
+
+    /** How far from the middle an even glyph may reach, how wide or high and how large its text may be, in parts of the circle. */
+    private const val MAX_REACH = 0.34f
+    private const val MAX_SIDE = 0.62f
+    private const val MAX_EVEN = 0.83f
 
     @Volatile private var typeface: Typeface? = null
     @Volatile private var codepoints: Map<String, Int> = emptyMap()
@@ -79,16 +87,19 @@ object MdiIcons {
     /**
      * @param background circle color behind the glyph, or null for a bare glyph (chips, buttons).
      * @param coveredPx how much of the circle's bottom is covered: the glyph fits above it.
-     * @param glyph how large the glyph is on its circle.
+     * @param even sizes and centers each glyph by what is drawn of it, so that wide ones don't crowd the circle
+     *   and small ones don't get lost in it. For circles next to app icons.
      */
     fun render(
-        context: Context, name: String, color: Int, sizePx: Int, background: Int?, coveredPx: Int = 0, glyph: Float = 0.55f,
+        context: Context, name: String, color: Int, sizePx: Int, background: Int?, coveredPx: Int = 0, even: Boolean = false,
     ): Bitmap {
         ensureLoaded(context)
-        val key = "$name|$color|$sizePx|$background|$coveredPx|$glyph"
+        val key = "$name|$color|$sizePx|$background|$coveredPx|$even"
         cache.get(key)?.let { return it }
 
         val codepoint = codepoints[name.removePrefix("mdi:")] ?: codepoints[FALLBACK] ?: '?'.code
+        val text = String(Character.toChars(codepoint))
+        val ink = if (even) ink(text) else null
         val bitmap = createBitmap(sizePx, sizePx)
         val canvas = Canvas(bitmap)
         val half = sizePx / 2f
@@ -98,18 +109,40 @@ object MdiIcons {
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = this@MdiIcons.typeface
-            textSize = if (background != null) minOf(sizePx * glyph, (sizePx - coveredPx) * 0.75f) else sizePx.toFloat()
+            textSize = if (background != null) minOf(sizePx * (ink?.fit ?: 0.55f), (sizePx - coveredPx) * 0.75f) else sizePx.toFloat()
             textAlign = Paint.Align.CENTER
             this.color = color
         }
         val metrics = paint.fontMetrics
         // In the middle, or as low as the cover lets it be.
         val middle = minOf(half, sizePx - coveredPx - paint.textSize * 0.55f)
-        val baseline = middle - (metrics.ascent + metrics.descent) / 2f
-        canvas.drawText(String(Character.toChars(codepoint)), half, baseline, paint)
+        val x = half - (ink?.centerX ?: 0f) * paint.textSize
+        val baseline = middle - (ink?.let { it.centerY * paint.textSize } ?: ((metrics.ascent + metrics.descent) / 2f))
+        canvas.drawText(text, x, baseline, paint)
 
         cache.put(key, bitmap)
         return bitmap
+    }
+
+    /** The middle of what a glyph draws, from its origin, and how large the glyph fits a circle: in parts of the text size and of the circle's. */
+    private class Ink(val centerX: Float, val centerY: Float, val fit: Float)
+
+    private fun ink(text: String): Ink? {
+        val em = 100f
+        val path = Path()
+        Paint().apply {
+            typeface = this@MdiIcons.typeface
+            textSize = em
+            textAlign = Paint.Align.CENTER
+        }.getTextPath(text, 0, text.length, 0f, 0f, path)
+        if (path.isEmpty) return null
+        // Its corners, not its bounds': a round glyph may be larger than a square one. Each point is a fraction, x and y.
+        val points = path.approximate(0.5f).toList().chunked(3)
+        val bounds = RectF(points.minOf { it[1] }, points.minOf { it[2] }, points.maxOf { it[1] }, points.maxOf { it[2] })
+        val reach = points.maxOf { hypot(it[1] - bounds.centerX(), it[2] - bounds.centerY()) }
+        val side = maxOf(bounds.width(), bounds.height())
+        if (reach <= 0f) return null
+        return Ink(bounds.centerX() / em, bounds.centerY() / em, minOf(MAX_REACH * em / reach, MAX_SIDE * em / side, MAX_EVEN))
     }
 
     /** The entity's color at about 25 % opacity, laid over the widget: background of a tile that is on. */

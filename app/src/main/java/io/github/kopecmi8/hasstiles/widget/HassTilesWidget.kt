@@ -754,7 +754,7 @@ private fun IconCircle(p: Presentation, size: Int, covered: Dp, description: Str
             MdiIcons.render(
                 context, p.icon, p.color, dpToPx(context, size), circle, dpToPx(context, covered.value.roundToInt()),
                 // Apps' pictures fill more of their circles.
-                glyph = if (app) 0.72f else 0.55f,
+                even = app,
             )
         ),
         contentDescription = description,
