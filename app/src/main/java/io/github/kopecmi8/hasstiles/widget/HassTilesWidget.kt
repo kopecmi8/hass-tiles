@@ -205,7 +205,7 @@ private fun WidgetContent(
 @Composable
 private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: ServerSettings, states: Map<String, EntityState>, configure: Action) {
     val context = LocalContext.current
-    Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = sidePadding(), vertical = topPadding(config))) {
+    Column(modifier = GlanceModifier.fillMaxSize().padding(sidePadding(), topPadding(config), sidePadding(), bottomPadding(config))) {
         when {
             !server.isConfigured -> Message(context.getString(R.string.widget_not_connected), configure)
             server.tokenRejected -> TokenRejectedMessage()
@@ -225,7 +225,7 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 val width = LocalSize.current.width - sidePadding() * 2
                 val chipLines = wrapChips(chipViews, width)
                 // Widget height minus padding and title row.
-                val height = LocalSize.current.height - topPadding(config) * 2 -
+                val height = LocalSize.current.height - topPadding(config) - bottomPadding(config) -
                     (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp)
                 val chipsHeight = if (chipLines.isEmpty()) 0.dp else chipLinesHeight(chipLines.size) + TILE_GAP
                 fun layoutIn(room: Dp) = tileLayout(
@@ -259,12 +259,19 @@ private fun isOneCellWide() = LocalSize.current.width < 100.dp
 @Composable
 private fun sidePadding(): Dp = if (isOneCellWide()) 4.dp else 10.dp
 
+// Without a background around them, icons like apps' get its room, to be as large as the apps' in one cell.
+// The Pixel Launcher's sit a little below the middle of the cell.
 @Composable
-private fun topPadding(config: WidgetConfig): Dp {
-    // Without a background around them, icons like apps' get its room, to be as large as the apps' in one cell.
-    val appIcons = LocalTransparent.current && config.tileContent == TileContent.APP
-    return if (appIcons || LocalSize.current.height < 70.dp) 4.dp else 10.dp
-}
+private fun topPadding(config: WidgetConfig): Dp = if (bareAppIcons(config)) 5.5.dp else verticalPadding()
+
+@Composable
+private fun bottomPadding(config: WidgetConfig): Dp = if (bareAppIcons(config)) 2.dp else verticalPadding()
+
+@Composable
+private fun verticalPadding(): Dp = if (LocalSize.current.height < 70.dp) 4.dp else 10.dp
+
+@Composable
+private fun bareAppIcons(config: WidgetConfig) = LocalTransparent.current && config.tileContent == TileContent.APP
 
 @Composable
 private fun Header(title: String, configure: Action) {
@@ -525,7 +532,8 @@ private fun Tile(item: WidgetItem, p: Presentation, states: Map<String, EntitySt
     // An icon without an action of its own does what the tile does.
     val quick = itemAction(context, item, p, states, item.effectiveIconAction) ?: body
     // HA joins device and entity names with a double space now and then ("Kitchen  Table light").
-    val name = p.name.replace(Regex("\\s+"), " ")
+    // A space at the end would push a centered name aside.
+    val name = p.name.replace(Regex("\\s+"), " ").trim()
     if (layout.look == TileLook.ICON) {
         IconTile(item, p, name, quick, layout)
         return

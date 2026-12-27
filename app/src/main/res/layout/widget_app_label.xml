@@ -13,4 +13,4 @@
     android:shadowDy="1"
     android:shadowRadius="7"
     android:textColor="#FFFFFFFF"
-    android:textSize="13.5sp" />
+    android:textSize="14sp" />

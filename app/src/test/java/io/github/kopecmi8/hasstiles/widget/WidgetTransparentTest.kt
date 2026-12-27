@@ -97,6 +97,9 @@ class WidgetTransparentTest {
         assertEquals(0, drawn.alphaAt(7, 48))
         assertEquals(listOf("21", "sensor.t"), render(config("sensor.t", TileContent.APP), 85, 95).texts())
         assertEquals(2, render(config("light.on", TileContent.STATE), 85, 95).texts().size)
+        // A space at the end would push the name off the middle.
+        val spaced = one.copy(items = listOf(WidgetItem("light.on", name = "Kitchen ")))
+        assertEquals(listOf("Kitchen"), render(spaced, 85, 95).texts())
     }
 
     @Test

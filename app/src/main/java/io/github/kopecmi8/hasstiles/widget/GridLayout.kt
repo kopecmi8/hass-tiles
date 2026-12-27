@@ -229,8 +229,8 @@ internal val APP_GAP = 8.dp
 private val MIN_APP_GAP = 2.dp
 
 /** The size of the name below the icon in sp, also in widget_app_label.xml, and the height of its line. */
-internal const val APP_NAME_SIZE = 13.5f
-private val APP_NAME_LINE = 18.6.dp
+internal const val APP_NAME_SIZE = 14f
+private val APP_NAME_LINE = 19.3.dp
 
 /** What the name of a [TileLook.APP] tile takes from the icon's room at least. */
 internal fun appLabelHeight(fontScale: Float) = APP_NAME_LINE * fontScale + MIN_APP_GAP
