@@ -36,12 +36,12 @@ A tap on just an icon, also with its name, does what is set for the icon. Sensor
 | Tap on | Does |
 | --- | --- |
 | a tile | opens its controls over the home screen |
-| a tile's icon | toggles lights, switches and fans, runs scenes and scripts, presses buttons |
-| a chip | toggles or runs, like an icon |
+| a tile's icon | toggles lights, switches and fans, opens or closes covers and valves, plays or pauses media, runs scenes and scripts, presses buttons |
+| a chip | the same as an icon |
 
 You can change this for each entity: the whole tile can toggle or run, do nothing, or it or its icon can **run another entity**. A garage door's sensor then shows whether the door is open, and a tap presses the button or runs the script that opens it.
 
-Locks, alarms and thermostats have no one-tap action, so an accidental tap can't unlock a door. Anything that triggers something, like a garage door, a lock or a button, can be set to **ask before it does**.
+Locks, alarms and thermostats have no one-tap action, so an accidental tap can't unlock a door. Anything that triggers something, like a garage door, a lock or a button, can be set to **ask before it does**. Turn that on for a garage door that is a cover: otherwise a tap on its icon opens it right away.
 
 ## Controls
 
