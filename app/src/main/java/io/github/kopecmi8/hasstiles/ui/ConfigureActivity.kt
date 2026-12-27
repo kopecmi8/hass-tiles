@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,6 +82,7 @@ import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.TileContent
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
@@ -429,6 +433,7 @@ private fun EntityEditor(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
             }
+            if (!searching) item(key = "tile_content") { TileContentRow(editor.tileContent) { editor.tileContent = it } }
             if (!searching) item(key = "selected_header") { SectionHeader(stringResource(R.string.configure_selected)) }
             if (!searching && items.isEmpty()) {
                 item(key = "selected_empty") {
@@ -622,6 +627,50 @@ internal fun LeaveDialog(onDiscard: () -> Unit, onStay: () -> Unit) {
         confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.leave_discard)) } },
         dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.leave_stay)) } },
     )
+}
+
+/** How much the widget's tiles show: a row with the choice, which opens a dialog to change it. */
+@Composable
+private fun TileContentRow(content: TileContent, onContent: (TileContent) -> Unit) {
+    // Saved, so the dialog stays when the screen is rotated.
+    var picking by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        modifier = Modifier.padding(top = 8.dp).clickable { picking = true },
+        leadingContent = { MdiIcon("view-grid-outline", null) },
+        headlineContent = { Text(stringResource(R.string.tile_content)) },
+        supportingContent = { Text(stringResource(tileContentLabel(content))) },
+    )
+    if (picking) AlertDialog(
+        onDismissRequest = { picking = false },
+        title = { Text(stringResource(R.string.tile_content)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.selectableGroup()) {
+                    TileContent.entries.forEach { choice ->
+                        RadioRow(stringResource(tileContentLabel(choice)), selected = choice == content) {
+                            onContent(choice)
+                            picking = false
+                        }
+                    }
+                }
+                Text(
+                    stringResource(R.string.tile_content_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private fun tileContentLabel(content: TileContent): Int = when (content) {
+    TileContent.AUTO -> R.string.tile_content_auto
+    TileContent.STATE -> R.string.tile_content_state
+    TileContent.NAME -> R.string.tile_content_name
+    TileContent.ICON -> R.string.tile_content_icon
 }
 
 @Composable

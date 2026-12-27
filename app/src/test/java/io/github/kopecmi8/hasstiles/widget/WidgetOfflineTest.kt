@@ -68,6 +68,16 @@ class WidgetOfflineTest {
     }
 
     @Test
+    fun `offline a widget one cell wide has just the icon by the title, and keeps the refresh`() {
+        Reachability.lost()
+        val widget = widget(title = "Kitchen", width = 57)
+
+        assertFalse(offline in widget.texts())
+        assertTrue(offline in widget.descriptions())
+        assertTrue(app.getString(R.string.refresh) in widget.descriptions())
+    }
+
+    @Test
     fun `offline a widget without a title has a badge`() {
         Reachability.lost()
         val widget = widget(title = null)
@@ -126,13 +136,13 @@ class WidgetOfflineTest {
         }
     }
 
-    private fun widget(title: String?, style: ItemStyle = ItemStyle.TILE): View = runBlocking {
+    private fun widget(title: String?, style: ItemStyle = ItemStyle.TILE, width: Int = WIDTH): View = runBlocking {
         WidgetConfigStore.save(app, ID, WidgetConfig(title, listOf(WidgetItem("light.kitchen", style = style), WidgetItem("sensor.power", style = style))))
-        val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(WIDTH.dp, HEIGHT.dp))
+        val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(width.dp, HEIGHT.dp))
         val parent = FrameLayout(app)
         parent.addView(views.apply(app, parent))
         val density = app.resources.displayMetrics.density
-        val (w, h) = (WIDTH * density).toInt() to (HEIGHT * density).toInt()
+        val (w, h) = (width * density).toInt() to (HEIGHT * density).toInt()
         parent.measure(
             View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),

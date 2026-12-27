@@ -36,6 +36,7 @@ import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateCondition
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TapMode
+import io.github.kopecmi8.hasstiles.data.TileContent
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -106,6 +107,19 @@ class ConfigureActivityTest {
     }
 
     // --- Opened from a group's sheet (the pencil) ---
+
+    @Test
+    fun `what the tiles show is picked in a dialog and saved with the widget`() {
+        launch(fromLauncher())
+        listShown()
+        compose.onNodeWithText(string(R.string.tile_content)).performClick()
+        compose.onNodeWithText(string(R.string.tile_content_icon)).performClick()
+
+        clickSave()
+
+        await { stored().tileContent == TileContent.ICON }
+        assertEquals(listOf(KITCHEN, LAMP), stored().items)
+    }
 
     @Test
     fun `a group's pencil opens just that group's editor, and saving it saves just the group`() {
