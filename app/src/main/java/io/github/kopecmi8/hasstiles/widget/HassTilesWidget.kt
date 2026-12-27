@@ -59,6 +59,8 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -482,7 +484,9 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
         SmallTile(item, p, name, quick, layout, modifier)
     } else if (layout.look == TileLook.TALL) {
         // Mushroom's vertical card: big icon on top, centered name and state below.
-        val iconSize = if (layout.tileHeight >= 130.dp) 56 else 48
+        // It gives way to larger text: the padding, the gap and the text come first.
+        val room = layout.tileHeight - 28.dp - ROW_TEXT * context.resources.configuration.fontScale
+        val iconSize = minOf(if (layout.tileHeight >= 130.dp) 56 else 48, room.value.toInt())
         Column(
             modifier = modifier.padding(horizontal = 10.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -598,15 +602,17 @@ private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Act
                 modifier = GlanceModifier.size(iconSize.dp),
             )
         }
-        if (title != null) SmallTitle(title)
+        // Without the icon, which says the name to a screen reader, the reading says it.
+        if (title != null) SmallTitle(title, description = if (iconSize < MIN_ICON) "$name, $title" else null)
     }
 }
 
 @Composable
-private fun SmallTitle(text: String, maxLines: Int = 1) {
+private fun SmallTitle(text: String, maxLines: Int = 1, description: String? = null) {
     Text(
         text = text,
         maxLines = maxLines,
+        modifier = if (description != null) GlanceModifier.semantics { contentDescription = description } else GlanceModifier,
         style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
     )
 }

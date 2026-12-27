@@ -143,6 +143,14 @@ class WidgetChipsTest {
     }
 
     @Test
+    fun `a sensor with no room for its icon still says its name to a screen reader`() {
+        StateRepository.upsertAll(listOf(EntityState("sensor.tile_0", "21")))
+        val widget = widget(emptyList(), List(3) { "sensor.tile_$it" }, height = 40, width = 266)
+
+        assertEquals(1, widget.described("sensor.tile_0, 21"))
+    }
+
+    @Test
     fun `ten shrunk tiles in a row are all there`() {
         val wide = List(10) { "light.l_$it" }
         val widget = widget(emptyList(), wide, height = 60, width = 600)

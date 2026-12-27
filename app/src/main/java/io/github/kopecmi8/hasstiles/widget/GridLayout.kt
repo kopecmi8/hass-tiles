@@ -98,7 +98,7 @@ internal val SMALL_NAME_LINE = 16.5.dp
 internal val SMALL_STATE_LINE = 15.dp
 
 /** The name and state of a [TileLook.ROW] (15sp and 13sp) at the default font size. */
-private val ROW_TEXT = 37.5.dp
+internal val ROW_TEXT = 37.5.dp
 
 /** A Glance Column holds at most 10 children; more rows, or lines of chips, than that always scroll. */
 internal const val MAX_FIXED_ROWS = 10
