@@ -171,6 +171,9 @@ class GridLayoutTest {
         assertEquals(6, shown(TileContent.ICON, 6).columns)
         assertEquals(2, shown(TileContent.ICON, 4, height = 180.dp).columns)
         assertEquals(1, shown(TileContent.ICON, 6, width = 74.dp, height = 403.dp).columns)
+        // One row may be lower than the rows of a grid.
+        assertTrue(shown(TileContent.ICON, 4, height = 37.dp).fits)
+        assertTrue(shown(TileContent.AUTO, 4, height = 37.dp).fits)
         assertTrue(shown(TileContent.ICON, 7).fits)
         // Eight would be 37dp wide in a row, so they scroll at a comfortable size.
         val scrolls = shown(TileContent.ICON, 8)
@@ -214,8 +217,12 @@ class GridLayoutTest {
     fun `a one-cell wide widget that scrolls has the text below the icon, or just icons`() {
         assertEquals(TileLook.ICON, gridLayout(12, 77.dp, 412.dp).look)
         assertEquals(TileLook.STACKED, gridLayout(3, 77.dp, 412.dp).look)
-        // The narrowest widget there was before keeps its rows.
-        assertEquals(TileLook.ROW, gridLayout(12, 90.dp, 412.dp).look)
+        // A little wider ones have the state too; text beside the icon would be a few letters.
+        assertEquals(TileLook.STACKED, gridLayout(12, 95.dp, 412.dp).look)
+        assertEquals(TileLook.STACKED, shrunk(4, width = 95.dp, height = 420.dp).look)
+        assertTrue(shrunk(4, width = 95.dp, height = 420.dp).states)
+        assertEquals(TileLook.TALL, gridLayout(2, 95.dp, 412.dp).look)
+        assertEquals(TileLook.ROW, gridLayout(12, 130.dp, 412.dp).look)
     }
 
     @Test

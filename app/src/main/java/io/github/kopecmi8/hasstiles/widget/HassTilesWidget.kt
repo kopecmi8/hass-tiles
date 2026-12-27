@@ -503,7 +503,9 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
         // Low tiles (a title above, two rows in a 4x2 widget) get a smaller icon and a one-line
         // name, so the state below it is never cut off. Narrow tiles (two columns on a 360dp
         // phone) get a smaller icon and less padding, so the name keeps about 70dp.
-        val compact = layout.tileHeight < 80.dp
+        // Larger text gets the room of the padding too, so it is never cut off.
+        val fontScale = context.resources.configuration.fontScale
+        val compact = layout.tileHeight < maxOf(80.dp, 57.5.dp * fontScale + 20.dp)
         val iconSize = if (compact || layout.narrow) 36 else 42
         Row(
             modifier = modifier.padding(horizontal = if (layout.narrow) 8.dp else 12.dp, vertical = if (compact) 6.dp else 10.dp),
@@ -518,10 +520,10 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
             )
             Spacer(GlanceModifier.width(if (layout.narrow) 8.dp else if (compact) 10.dp else 12.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
-                // Two lines of name plus the state need about 70dp with the compact padding.
-                // Without the state its room is the name's, if two lines fit at the phone's font size.
-                val twoLines = 40.dp * context.resources.configuration.fontScale + 12.dp
-                val lines = if (layout.tileHeight >= if (state != null) 70.dp else minOf(twoLines, 70.dp)) 2 else 1
+                // Two lines of name plus the state need about 70dp with the compact padding, and more
+                // with larger text. Without the state its room is the name's.
+                val twoLines = (if (state != null) 57.5.dp else 40.dp) * fontScale + if (compact) 12.dp else 20.dp
+                val lines = if (layout.tileHeight >= twoLines) 2 else 1
                 Text(text = name, maxLines = lines, style = nameStyle)
                 if (state != null) Text(text = state, maxLines = 1, style = stateStyle)
             }
@@ -581,7 +583,8 @@ private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Act
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .cornerRadius(R.dimen.widget_tile_radius)
+            // It rounds the ripple. With a reading at the bottom it would cut the corners off the text.
+            .let { if (title == null) it.cornerRadius(R.dimen.widget_tile_radius) else it }
             .let { if (quick != null) it.clickable(quick, roundedRipple(R.drawable.widget_ripple_r20)) else it },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
