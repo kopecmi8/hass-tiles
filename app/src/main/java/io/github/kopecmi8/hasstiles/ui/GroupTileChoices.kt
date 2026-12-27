@@ -31,7 +31,7 @@ internal fun actionCandidates(all: List<SearchEntry>, area: String?, registry: R
 internal fun List<EntityState>.withFirst(entityId: String?): List<EntityState> =
     if (entityId == null) this else sortedByDescending { it.entityId == entityId }
 
-/** Those of [members] first, then the others in [area], then the rest, then config, diagnostic and hidden ones; then how well they match. */
+/** Those of [members] first, then the others in [area], then the rest, then config, diagnostic and hidden ones; those found only by area or type after those found by name; then how well they match. */
 private fun nearestFirst(
     entries: List<SearchEntry>,
     area: String?,
@@ -40,20 +40,23 @@ private fun nearestFirst(
     members: Set<String> = emptySet(),
 ): List<EntityState> {
     val tokens = searchTokens(query)
+    fun bucket(entry: SearchEntry): Int {
+        val id = entry.entity.entityId
+        return when {
+            id in members -> 0
+            // A device's own diagnostic thermometer and the like: last.
+            registry.entities[id]?.secondary == true -> 3
+            area != null && registry.entities[id]?.areaId == area -> 1
+            else -> 2
+        }
+    }
     return entries
         .mapNotNull { entry -> matchRank(entry, tokens)?.let { entry to it } }
         .sortedWith(
             compareBy(
-                { (entry, _) ->
-                    val id = entry.entity.entityId
-                    when {
-                        id in members -> 0
-                        // A device's own diagnostic thermometer and the like: last.
-                        registry.entities[id]?.secondary == true -> 3
-                        area != null && registry.entities[id]?.areaId == area -> 1
-                        else -> 2
-                    }
-                },
+                { (entry, _) -> bucket(entry) == 3 },
+                { (_, rank) -> byAreaOrType(rank) },
+                { (entry, _) -> bucket(entry) },
                 { (_, rank) -> rank },
                 { (entry, _) -> entry.name },
             )
