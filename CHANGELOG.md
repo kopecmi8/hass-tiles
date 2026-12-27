@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.8.0
 
 - **All tiles in view.** A widget's tiles get smaller so that all of them show at once instead of scrolling: three of them fit a 4x1 widget with their names and states. With more tiles, or larger text set on the phone, the state goes first, then the name, down to just an icon on its circle, where a tap does what the icon does; sensors keep their reading, there on a badge over the circle. Tiles too narrow for a state have a longer name in its place. Only tiles that wouldn't fit even so scroll. This changes widgets that scrolled before.
 - **Tiles show** in a widget's settings says how much stays on them: the icon, the name and the state, the icon and the name, just the icon with its name like an app, or just the icon. What you pick isn't left out, and the widget scrolls when there is no room for it. **Automatic** is the default.

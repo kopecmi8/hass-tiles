@@ -1,0 +1,5 @@
+• Dlaždice se zmenší tak, aby se do widgetu vešly všechny, místo aby se posouvaly. V nastavení widgetu vyberete, co ukazují.
+• Dlaždice jako ikony aplikací: kulatá ikona s názvem pod ní.
+• Průhledné pozadí: mezi dlaždicemi je vidět tapeta.
+• Widget může být široký jen jedno políčko.
+• Entity jde hledat podle oblasti a typu, třeba „obývák světla“.
