@@ -4,7 +4,7 @@ Live Android home-screen widgets for Home Assistant: many entities in one widget
 
 <p align="center">
   <a href="../fastlane/metadata/android/en-US/images/phoneScreenshots/1.png"><img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="270" alt="Your home at a glance: a widget with chips and ten tiles, updated live"></a>
-  <a href="../fastlane/metadata/android/en-US/images/phoneScreenshots/2.png"><img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="270" alt="Tiles like your apps: round icons with names, in line with the apps around them"></a>
+  <a href="../fastlane/metadata/android/en-US/images/phoneScreenshots/2.png"><img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="270" alt="Tiles like your apps: round icons with names among real apps"></a>
   <a href="../fastlane/metadata/android/en-US/images/phoneScreenshots/3.png"><img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="270" alt="Your wallpaper shows through: a widget with a transparent background"></a>
 </p>
 
