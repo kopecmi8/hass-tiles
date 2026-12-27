@@ -53,9 +53,7 @@ object WidgetUpdater {
     }
 
     /** Redraws a widget when a state change makes it look different. */
-    suspend fun redrawOnChanges(context: Context) = redrawOnChanges(context, { WidgetConfigStore.placedWidgetIds(context) }) { id ->
-        WidgetDrawer.draw(context, id) { looksDifferent(context, id, WidgetStates.current()) }
-    }
+    suspend fun redrawOnChanges(context: Context) = redrawOnChanges(context, { WidgetConfigStore.placedWidgetIds(context) }) { WidgetDrawer.draw(context, it) }
 
     /**
      * Redraws now what [redrawOnChanges] would in a moment, and returns when it's done, for work that
@@ -63,9 +61,8 @@ object WidgetUpdater {
      */
     suspend fun catchUp(context: Context) {
         if (!WidgetDrawer.drawsItself) return
-        WidgetConfigStore.placedWidgetIds(context).forEach { id ->
-            WidgetDrawer.draw(context, id) { looksDifferent(context, id, WidgetStates.current()) }
-        }
+        val now = WidgetStates.current()
+        WidgetConfigStore.placedWidgetIds(context).filter { looksDifferent(context, it, now) }.forEach { WidgetDrawer.draw(context, it) }
     }
 
     /** [redrawOnChanges] of the widgets [placed], drawn by [update], so it can be tested without Glance. */
@@ -102,7 +99,7 @@ object WidgetUpdater {
         // None since the process started: what is on the screen may be older than any state here.
         val last = drawn[appWidgetId]
         if (last is Failed && last.states === now.states) return false
-        return last != now.looks(context, WidgetConfigStore.get(context, appWidgetId))
+        return last != now.looks(context, WidgetConfigStore.get(context, appWidgetId), Settings.server(context))
     }
 
     /**

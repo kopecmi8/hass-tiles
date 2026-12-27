@@ -31,6 +31,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
 import io.github.kopecmi8.hasstiles.widget.WidgetDrawer
+import io.github.kopecmi8.hasstiles.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -221,7 +222,7 @@ class ConfirmTriggerActivity : ComponentActivity() {
                         val app = applicationContext
                         // The user is interacting with the app, so live updates may (re)start.
                         LiveUpdateService.start(app)
-                        Triggers.send(app, trigger, { WidgetDrawer.drawAllSoon(app) }, {})
+                        Triggers.send(app, trigger, { WidgetDrawer.drawAllSoon(app) }, { WidgetUpdater.catchUp(app) })
                         finish()
                     },
                     onDismiss = ::finish,

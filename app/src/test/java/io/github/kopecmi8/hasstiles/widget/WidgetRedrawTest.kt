@@ -9,6 +9,8 @@ import io.github.kopecmi8.hasstiles.data.ActionType
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.ItemAction
+import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
@@ -84,6 +86,13 @@ class WidgetRedrawTest {
     }
 
     @Test
+    fun `a rejected token counts`() {
+        val server = ServerSettings("http://ha.invalid:8123", token = "made-up-token")
+        assertNotEquals(before.looks(app, config, server), before.looks(app, config, server.copy(tokenRejected = true)))
+        assertNotEquals(before.looks(app, config), before.looks(app, config, server))
+    }
+
+    @Test
     fun `an entity that isn't on this widget changes nothing`() {
         assertEquals(looks(before), looks(WidgetStates(before.states + state("sensor.other", "1"))))
     }
@@ -124,7 +133,9 @@ class WidgetRedrawTest {
         WidgetConfigStore.save(app, ID, config)
         StateRepository.upsertAll(before.states.values)
         val updates = AtomicInteger()
-        fun draw(states: WidgetStates) = WidgetUpdater.drawn(ID, states.looks(app, config))
+        // Another test may have saved one.
+        val server = Settings.server(app)
+        fun draw(states: WidgetStates) = WidgetUpdater.drawn(ID, states.looks(app, config, server))
         val updater = launch(Dispatchers.Default) {
             WidgetUpdater.redrawOnChanges(app, { setOf(ID) }) { updates.incrementAndGet(); draw(WidgetStates.current()) }
         }

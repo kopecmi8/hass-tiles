@@ -119,7 +119,7 @@ class HassTilesWidget : GlanceAppWidget() {
             // Not collected: each change would then draw the widget once by itself and once more when
             // WidgetUpdater asks for it, and as often as an entity changes.
             val now = currentState<WidgetStates?>() ?: WidgetStates.current()
-            SideEffect { WidgetUpdater.drawn(appWidgetId, now.looks(context, config)) }
+            SideEffect { WidgetUpdater.drawn(appWidgetId, now.looks(context, config, server)) }
 
             GlanceTheme {
                 CompositionLocalProvider(LocalWidgetStates provides now, LocalSize provides knownSize()) {

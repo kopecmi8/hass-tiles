@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -43,6 +44,7 @@ import java.util.concurrent.TimeUnit
 class WidgetDrawerTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()
+    private val id = ++lastId
     private val manager = shadowOf(AppWidgetManager.getInstance(app))
 
     @Before
@@ -53,21 +55,21 @@ class WidgetDrawerTest {
         runBlocking { Settings.saveServer(app, ServerSettings("http://ha.invalid:8123", "", "made-up-token")) }
         lights(on = 3)
         manager.addBoundWidget(
-            ID,
+            id,
             AppWidgetProviderInfo().apply {
                 provider = ComponentName(app, HassTilesWidgetReceiver::class.java)
                 initialLayout = androidx.glance.appwidget.R.layout.glance_default_loading_layout
             },
         )
-        runBlocking { WidgetConfigStore.save(app, ID, WidgetConfig(items = listOf(WidgetItem.group("Lights", null, LIGHTS)))) }
+        runBlocking { WidgetConfigStore.save(app, id, WidgetConfig(items = listOf(WidgetItem.group("Lights", null, LIGHTS)))) }
     }
 
     @After
-    fun tearDown() = WidgetUpdater.forget(ID)
+    fun tearDown() = runBlocking { WidgetDrawer.forget(id) }
 
     @Test
     fun `a light switched off in a group shows on its tile with no job to draw it`() {
-        WidgetDrawer.drawSoon(app, ID)
+        WidgetDrawer.drawSoon(app, id)
         waitForText(on(3))
 
         // As the group's sheet does: only the states change.
@@ -81,34 +83,53 @@ class WidgetDrawerTest {
 
     @Test
     fun `a widget drawn again with other items shows just those`() {
-        WidgetDrawer.drawSoon(app, ID)
+        WidgetDrawer.drawSoon(app, id)
         waitForText(on(3))
 
-        runBlocking { WidgetConfigStore.save(app, ID, WidgetConfig("Home", LIGHTS.map(::WidgetItem))) }
-        WidgetDrawer.drawSoon(app, ID)
+        runBlocking { WidgetConfigStore.save(app, id, WidgetConfig("Home", LIGHTS.map(::WidgetItem))) }
+        WidgetDrawer.drawSoon(app, id)
         waitForText("Home")
         assertTrue("${texts()}", "Lights" !in texts())
 
-        runBlocking { WidgetConfigStore.save(app, ID, WidgetConfig(items = listOf(WidgetItem.group("Lights", null, LIGHTS)))) }
-        WidgetDrawer.drawSoon(app, ID)
+        runBlocking { WidgetConfigStore.save(app, id, WidgetConfig(items = listOf(WidgetItem.group("Lights", null, LIGHTS)))) }
+        WidgetDrawer.drawSoon(app, id)
         waitForText(on(3))
         assertTrue("${texts()}", "Home" !in texts())
     }
 
     @Test
     fun `whoever asked for a drawing may go, and it is still drawn`() {
-        val asking = CoroutineScope(Dispatchers.Default).launch { WidgetDrawer.draw(app, ID) }
-        while (!asking.isActive) Thread.sleep(1)
-        Thread.sleep(50)
+        val asking = CoroutineScope(Dispatchers.Default).launch { WidgetDrawer.draw(app, id) }
+        Thread.sleep(100)
         asking.cancel()
         waitForText(on(3))
     }
 
     @Test
-    fun `one drawn meanwhile isn't drawn again`() {
-        val drawing = CoroutineScope(Dispatchers.Default).launch { WidgetDrawer.draw(app, ID) { false } }
-        while (drawing.isActive) Thread.sleep(5)
-        assertEquals(emptyList<String>(), texts())
+    fun `a widget whose session ended is drawn again`() {
+        WidgetDrawer.drawSoon(app, id)
+        waitForText(on(3))
+        runBlocking { WidgetDrawer.forget(id) }
+
+        lights(on = 1)
+        WidgetDrawer.drawSoon(app, id)
+        waitForText(on(1))
+    }
+
+    @Test
+    fun `another layout is told apart from the one on the screen`() {
+        // The launcher only fills in the views it has when it gets a layout by the same ID, and the
+        // background, say, stays. Glance keeps which it has used, also between sessions.
+        val ids = listOf(false, true).map { transparent ->
+            runBlocking {
+                WidgetDrawer.forget(id)
+                WidgetConfigStore.save(app, id, WidgetConfig(items = LIGHTS.map(::WidgetItem), transparentBackground = transparent))
+            }
+            val drawn = WidgetDrawer.drawSoon(app, id)
+            waitFor("drawn") { !drawn.isActive }
+            manager.getViewFor(id).sourceLayoutResId
+        }
+        assertNotEquals(ids[0], ids[1])
     }
 
     private fun on(count: Int) = app.resources.getQuantityString(R.plurals.group_lights_on, count, count)
@@ -116,23 +137,27 @@ class WidgetDrawerTest {
     private fun lights(on: Int) =
         StateRepository.upsertAll(LIGHTS.mapIndexed { i, light -> EntityState(light, if (i < on) "on" else "off") })
 
+    private fun waitForText(text: String) = waitFor("$text in the widget") { text in texts() }
+
     /** The drawing runs on the main thread, so that one has to be free meanwhile. */
-    private fun waitForText(text: String) {
+    private fun waitFor(what: String, met: () -> Boolean) {
         val until = System.nanoTime() + 10_000_000_000
-        while (text !in texts() && System.nanoTime() < until) {
+        while (!met() && System.nanoTime() < until) {
             shadowOf(Looper.getMainLooper()).idleFor(20, TimeUnit.MILLISECONDS)
             Thread.sleep(20)
         }
-        assertTrue("$text not in ${texts()}", text in texts())
+        assertTrue("Not $what: ${texts()}", met())
     }
 
-    private fun texts() = (manager.getViewFor(ID) as View?)?.all().orEmpty().filterIsInstance<TextView>().map { it.text.toString() }
+    private fun texts() = (manager.getViewFor(id) as View?)?.all().orEmpty().filterIsInstance<TextView>().map { it.text.toString() }
 
     private fun View.all(): List<View> =
         listOf(this) + (this as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { g.getChildAt(it).all() } }.orEmpty()
 
     private companion object {
-        const val ID = 43
+
+        /** Each test has its own: Glance keeps a widget's layouts in a store that doesn't outlive a test. */
+        var lastId = 100
         val LIGHTS = listOf("light.a", "light.b", "light.c")
     }
 }

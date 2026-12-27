@@ -61,7 +61,11 @@ class RefreshAction : ActionCallback {
         LiveUpdateService.start(context)
         val app = context.applicationContext
         val appWidgetId = GlanceAppWidgetManager(app).getAppWidgetId(glanceId)
-        val refresh = HaCommands.launchRefresh(app) { WidgetDrawer.draw(app, appWidgetId) }
+        val refresh = HaCommands.launchRefresh(app) {
+            WidgetDrawer.draw(app, appWidgetId)
+            // It loaded the other widgets' states too.
+            WidgetUpdater.catchUp(app)
+        }
         // As in ServiceAction: with no answer from any address this takes longer than a broadcast may.
         withTimeoutOrNull(BROADCAST_WAIT_MS) { refresh.join() }
     }

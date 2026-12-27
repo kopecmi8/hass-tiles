@@ -26,15 +26,15 @@ class HassTilesWidgetReceiver : GlanceAppWidgetReceiver() {
     // The launcher resized the widget, or the phone was turned.
     @SuppressLint("MissingSuperCall")
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
-        if (WidgetDrawer.drawsItself) draw(context, intArrayOf(appWidgetId))
+        if (WidgetDrawer.drawsItself) draw(context, intArrayOf(appWidgetId), newOptions)
         else super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
     }
 
     /** Draws them while the broadcast keeps the app running; what takes longer than one may goes on without it. */
-    private fun draw(context: Context, appWidgetIds: IntArray) {
+    private fun draw(context: Context, appWidgetIds: IntArray, newOptions: Bundle? = null) {
         // Null when not called for a broadcast.
         val broadcast: PendingResult? = goAsync()
-        val drawing = WidgetDrawer.drawSoon(context, *appWidgetIds)
+        val drawing = WidgetDrawer.drawSoon(context, *appWidgetIds, newOptions = newOptions)
         (context.applicationContext as HassTilesApp).appScope.launch {
             withTimeoutOrNull(BROADCAST_WAIT_MS) { drawing.join() }
             try {
@@ -54,7 +54,7 @@ class HassTilesWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
         (context.applicationContext as HassTilesApp).appScope.launch {
-            appWidgetIds.forEach(WidgetUpdater::forget)
+            appWidgetIds.forEach { WidgetDrawer.forget(it) }
             WidgetConfigStore.delete(context, appWidgetIds)
         }
     }
