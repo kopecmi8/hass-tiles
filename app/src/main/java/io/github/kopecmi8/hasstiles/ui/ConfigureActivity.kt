@@ -632,6 +632,7 @@ internal fun LeaveDialog(onDiscard: () -> Unit, onStay: () -> Unit) {
 private fun LookSection(editor: EditorDraft, open: Boolean, onOpen: (Boolean) -> Unit) {
     val contents = listOf(
         TileContent.AUTO to stringResource(R.string.look_content_auto),
+        TileContent.STATE to stringResource(R.string.look_content_state),
         TileContent.NAME to stringResource(R.string.look_content_name),
         TileContent.ICON to stringResource(R.string.look_content_icon),
     )

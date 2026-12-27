@@ -29,6 +29,7 @@
     <string name="look_shrinks">shrink to fit</string>
     <string name="look_content">Tiles show</string>
     <string name="look_content_auto">Automatic</string>
+    <string name="look_content_state">Icon, name and state</string>
     <string name="look_content_name">Icon and name</string>
     <string name="look_content_icon">Just the icon</string>
     <string name="look_content_icon_help">A tap does what is set for the icon. Sensors keep their reading.</string>

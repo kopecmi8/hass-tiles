@@ -159,6 +159,14 @@ class WidgetChipsTest {
     }
 
     @Test
+    fun `a widget one cell wide set to show states has them`() {
+        StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
+        val widget = widget(emptyList(), listOf("light.l_0"), height = 100, width = 85, content = TileContent.STATE)
+
+        assertEquals(2, widget.texts().size)
+    }
+
+    @Test
     fun `a widget set to show names leaves the states out, but not a sensor's`() {
         StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
         val widget = widget(emptyList(), listOf("light.l_0", "sensor.tile_0"), HEIGHT_4X2, content = TileContent.NAME)

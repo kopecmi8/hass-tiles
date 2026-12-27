@@ -607,8 +607,11 @@ data class MemberSettings(
 /** What a widget's tiles show at most; when shrinking leaves no room for it, they show less. */
 @Serializable
 enum class TileContent {
-    /** As much as looks good in the widget's size: the icon, the name and the state where there is room. */
+    /** As much as looks good in the widget's size: a widget one cell wide has no states, and just icons in lower tiles. */
     AUTO,
+
+    /** The icon, the name and the state, in a widget one cell wide too. */
+    STATE,
 
     /** The icon and the name. Sensors have their reading too. */
     NAME,

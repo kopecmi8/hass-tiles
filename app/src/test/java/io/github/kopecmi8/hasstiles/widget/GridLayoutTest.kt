@@ -126,6 +126,21 @@ class GridLayoutTest {
     }
 
     @Test
+    fun `a widget set to show states has them one cell wide too`() {
+        val tall = shown(TileContent.STATE, 6, width = 74.dp, height = 509.dp)
+        assertEquals(TileLook.STACKED, tall.look)
+        assertTrue(tall.states)
+        assertFalse(shown(TileContent.AUTO, 6, width = 74.dp, height = 509.dp).states)
+        // Lower tiles scroll with the state rather than lose it, unless they shrink.
+        val scrolls = shown(TileContent.STATE, 6, width = 74.dp, height = 403.dp)
+        assertFalse(scrolls.fits)
+        assertEquals(TileLook.STACKED, scrolls.look)
+        assertEquals(TileLook.LABELED, shown(TileContent.STATE, 6, width = 74.dp, height = 403.dp, shrink = true).look)
+        // Wider ones have them anyway.
+        assertEquals(gridLayout(4, 353.dp, 180.dp), shown(TileContent.STATE, 4, height = 180.dp))
+    }
+
+    @Test
     fun `a widget set to show icons makes them as large as fits`() {
         assertEquals(6, shown(TileContent.ICON, 6).columns)
         assertEquals(2, shown(TileContent.ICON, 4, height = 180.dp).columns)

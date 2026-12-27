@@ -38,7 +38,7 @@ internal enum class TileLook {
 
     /**
      * The icon and one line of text: the name, or a sensor's reading. A widget one cell wide goes
-     * straight to [ICON], unless it is set to show names: names there are mostly cut off, and the icons alone are larger.
+     * straight to [ICON], unless it is set to show more: names there are mostly cut off, and the icons alone are larger.
      */
     LABELED,
 
@@ -67,6 +67,9 @@ private val MIN_ROW_WIDTH = 90.dp
 private val MIN_LABEL_WIDTH = 60.dp
 private val MIN_ICON_TILE = 40.dp
 
+/** From here tiles too narrow for [TileLook.ROW] have two lines of text. */
+private val MIN_STACKED_HEIGHT = 72.dp
+
 /** Padding of the [TileLook.STACKED] and [TileLook.LABELED] looks, on each side. */
 internal val SMALL_TILE_PADDING = 4.dp
 
@@ -89,7 +92,13 @@ internal fun tileLayout(count: Int, width: Dp, height: Dp, content: TileContent,
         content == TileContent.ICON -> iconLayout(count, width, height, shrink)
         shrink -> shrunkLayout(count, width, height, fontScale, content)
         else -> gridLayout(count, width, height, content)
-    }.let { if (content == TileContent.NAME) it.copy(states = false) else it }
+    }.let {
+        when (content) {
+            TileContent.STATE -> it.copy(states = true)
+            TileContent.NAME -> it.copy(states = false)
+            else -> it
+        }
+    }
 
 /**
  * Columns are at least [MIN_TILE_WIDTH] wide, so names don't get cut off. When all rows fit, they
@@ -102,10 +111,13 @@ internal fun gridLayout(count: Int, width: Dp, height: Dp, content: TileContent 
     val maxColumns = ((width + TILE_GAP) / (MIN_TILE_WIDTH + TILE_GAP)).toInt().coerceIn(1, 4)
     val columns = minOf(maxColumns, count).coerceAtLeast(1)
     val rows = (count + columns - 1) / columns
-    val fitted = (height - TILE_GAP * (rows - 1)) / rows
-    val fits = fitted >= MIN_TILE_HEIGHT && rows <= MAX_FIXED_ROWS
-    val tileHeight = if (fits) fitted else MIN_TILE_HEIGHT
     val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
+    // Narrow tiles set to show the state need more height for it.
+    val stacked = content == TileContent.STATE && tileWidth >= MIN_LABEL_WIDTH && tileWidth < MIN_ROW_WIDTH
+    val minHeight = if (stacked) MIN_STACKED_HEIGHT else MIN_TILE_HEIGHT
+    val fitted = (height - TILE_GAP * (rows - 1)) / rows
+    val fits = fitted >= minHeight && rows <= MAX_FIXED_ROWS
+    val tileHeight = if (fits) fitted else minHeight
     return GridLayout(
         columns = columns,
         tileHeight = tileHeight,
@@ -113,7 +125,7 @@ internal fun gridLayout(count: Int, width: Dp, height: Dp, content: TileContent 
             tileWidth < MIN_LABEL_WIDTH -> TileLook.ICON
             // So narrow only in a widget one cell wide: there is always just one column.
             tileWidth < MIN_ROW_WIDTH -> when {
-                tileHeight >= 72.dp -> TileLook.STACKED
+                tileHeight >= MIN_STACKED_HEIGHT -> TileLook.STACKED
                 content == TileContent.NAME -> TileLook.LABELED
                 else -> TileLook.ICON
             }

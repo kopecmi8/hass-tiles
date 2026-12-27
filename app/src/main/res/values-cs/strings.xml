@@ -28,6 +28,7 @@
     <string name="look_shrinks">zmenšit, aby se vešly</string>
     <string name="look_content">Dlaždice ukazují</string>
     <string name="look_content_auto">Automaticky</string>
+    <string name="look_content_state">Ikonu, název a stav</string>
     <string name="look_content_name">Ikonu a název</string>
     <string name="look_content_icon">Jen ikonu</string>
     <string name="look_content_icon_help">Klepnutí udělá to, co má nastavené ikona. Senzory dál ukazují hodnotu.</string>
