@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
@@ -84,6 +86,20 @@ class WidgetTransparentTest {
     }
 
     @Test
+    fun `small tiles with the icon and name look like app icons, with a sensor's reading on the icon`() {
+        val one = config("light.on", TileContent.NAME)
+        val widget = render(one, 85, 95)
+
+        assertEquals(listOf("light.on"), widget.texts())
+        val drawn = widget.drawn()
+        // In the circle beside the icon, then beside the circle, where a tile would be filled.
+        assertEquals(255, drawn.alphaAt(85 / 2 - 24, 34))
+        assertEquals(0, drawn.alphaAt(7, 48))
+        assertEquals(listOf("21", "sensor.t"), render(config("sensor.t", TileContent.NAME), 85, 95).texts())
+        assertEquals(2, render(config("light.on", TileContent.STATE), 85, 95).texts().size)
+    }
+
+    @Test
     fun `without the setting, or with just a message to show, the widget has its background`() {
         assertEquals(255, draw(WidgetConfig(items = TILES)).alphaAt(WIDTH / 2, 4))
         assertEquals(255, draw(WidgetConfig(transparentBackground = true)).alphaAt(WIDTH / 2, 4))
@@ -91,18 +107,31 @@ class WidgetTransparentTest {
 
     private fun Bitmap.alphaAt(x: Int, y: Int) = Color.alpha(getPixel(x, y))
 
-    private fun draw(config: WidgetConfig): Bitmap = runBlocking {
+    private fun config(id: String, content: TileContent) =
+        WidgetConfig(items = listOf(WidgetItem(id)), tileContent = content, transparentBackground = true)
+
+    private fun draw(config: WidgetConfig): Bitmap = render(config, WIDTH, HEIGHT).drawn()
+
+    private fun render(config: WidgetConfig, width: Int, height: Int): View = runBlocking {
         WidgetConfigStore.save(app, ID, config)
-        val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(WIDTH.dp, HEIGHT.dp))
+        val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(width.dp, height.dp))
         val parent = AppWidgetHostView(app)
         parent.addView(views.apply(app, parent))
         parent.setPadding(0, 0, 0, 0)
         parent.measure(
-            View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
         )
-        parent.layout(0, 0, WIDTH, HEIGHT)
-        createBitmap(WIDTH, HEIGHT).also { parent.draw(Canvas(it)) }
+        parent.layout(0, 0, width, height)
+        parent
+    }
+
+    private fun View.drawn(): Bitmap = createBitmap(width, height).also { draw(Canvas(it)) }
+
+    private fun View.texts(): List<String> = when (this) {
+        is TextView -> listOf(text.toString())
+        is ViewGroup -> List(childCount) { getChildAt(it) }.flatMap { it.texts() }
+        else -> emptyList()
     }
 
     private companion object {

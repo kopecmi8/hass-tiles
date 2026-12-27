@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.util.SizeF
+import android.widget.RemoteViews
 import androidx.annotation.DimenRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +36,7 @@ import androidx.glance.action.Action
 import androidx.glance.color.ColorProvider as DayNightColorProvider
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.LocalAppWidgetOptions
@@ -74,6 +76,7 @@ import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.data.TileContent
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -154,6 +157,9 @@ private val LocalWidgetStates = compositionLocalOf<WidgetStates> { error("No wid
  */
 private val LocalTransparent = compositionLocalOf { false }
 
+/** Whether small tiles look like the launcher's app icons, see [AppIconTile]. */
+private val LocalAppIcons = compositionLocalOf { false }
+
 @Composable
 private fun shownItem(item: WidgetItem): Presentation = LocalWidgetStates.current.present(LocalContext.current, item)
 
@@ -186,8 +192,13 @@ private fun WidgetContent(
     } else {
         GlanceModifier.roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_radius, R.drawable.widget_shape_r24)
     }
-    CompositionLocalProvider(LocalTransparent provides transparent) {
-        Box(modifier = GlanceModifier.fillMaxSize().then(background), contentAlignment = Alignment.BottomEnd) {
+    val appIcons = transparent && config.tileContent == TileContent.NAME
+    CompositionLocalProvider(LocalTransparent provides transparent, LocalAppIcons provides appIcons) {
+        Box(
+            modifier = GlanceModifier.fillMaxSize().then(background),
+            // At the bottom the badge would be over the last icon's name.
+            contentAlignment = if (appIcons) Alignment.TopEnd else Alignment.BottomEnd,
+        ) {
             WidgetBody(config, shown, server, states, configure)
             if (badge) OfflineBadge()
         }
@@ -252,7 +263,7 @@ private fun isOneCellWide() = LocalSize.current.width < 100.dp
 private fun sidePadding(): Dp = if (isOneCellWide()) 4.dp else 10.dp
 
 @Composable
-private fun topPadding(): Dp = if (LocalSize.current.height < 70.dp) 4.dp else 10.dp
+private fun topPadding(): Dp = if (LocalSize.current.height < 70.dp || LocalAppIcons.current) 4.dp else 10.dp
 
 @Composable
 private fun Header(title: String, configure: Action) {
@@ -478,7 +489,7 @@ private fun TileRow(row: List<WidgetItem>, states: Map<String, EntityState>, lay
             Box(modifier = gaps.defaultWeight().fillMaxHeight()) {
                 row.getOrNull(column)?.let { item ->
                     val p = shownItem(item)
-                    if (layout.look == TileLook.ICON) {
+                    if (layout.look == TileLook.ICON || LocalAppIcons.current && layout.look > TileLook.ROW) {
                         Tile(item, p, states, layout)
                     } else {
                         Backed(p, R.dimen.widget_tile_radius) { Tile(item, p, states, layout) }
@@ -505,6 +516,10 @@ private fun Tile(item: WidgetItem, p: Presentation, states: Map<String, EntitySt
     val name = p.name.replace(Regex("\\s+"), " ")
     if (layout.look == TileLook.ICON) {
         IconTile(item, p, name, quick, layout)
+        return
+    }
+    if (LocalAppIcons.current && layout.look > TileLook.ROW) {
+        AppIconTile(item, p, name, quick, layout)
         return
     }
     val modifier = GlanceModifier
@@ -618,13 +633,8 @@ private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Ac
  */
 @Composable
 private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
-    val context = LocalContext.current
     val reading = if (showsReading(item)) p.stateText else null
-    val badgeHeight = if (reading != null) SMALL_STATE_LINE * context.resources.configuration.fontScale else 0.dp
     val iconSize = minOf(minOf(layout.tileHeight, layout.tileWidth).value, 64f).toInt()
-    // The badge hangs half out of the circle if there is room below it.
-    val overhang = minOf((layout.tileHeight - iconSize.dp) / 2, badgeHeight / 2)
-    val covered = badgeHeight - overhang
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -633,16 +643,68 @@ private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Act
             .let { if (quick != null) it.clickable(quick, roundedRipple(R.drawable.widget_ripple_r20)) else it },
         contentAlignment = Alignment.Center,
     ) {
-        if (reading != null && iconSize.dp - covered < MIN_ICON.dp) {
-            // Without the icon, which says the name to a screen reader, the reading says it.
-            Badge(reading, layout.tileWidth, description = "$name, $reading")
-        } else {
-            IconCircle(p, iconSize, covered, hiddenText(p, name, reading, null))
-            if (reading != null) {
-                Box(modifier = GlanceModifier.fillMaxWidth().height(iconSize.dp + overhang * 2), contentAlignment = Alignment.BottomCenter) {
-                    Badge(reading, layout.tileWidth)
-                }
-            }
+        // Without the icon, which says the name to a screen reader, the reading says it.
+        IconWithReading(p, iconSize, reading, layout, hiddenText(p, name, reading, null), alone = "$name, $reading", (layout.tileHeight - iconSize.dp) / 2)
+    }
+}
+
+/**
+ * A small tile on a widget without a background that shows the icon and the name: like the launcher's
+ * app icons, the icon's circle with the name below it right on the wallpaper. Its color says that it is
+ * on, and all of it does what the icon does.
+ */
+@Composable
+private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
+    val context = LocalContext.current
+    val reading = if (showsReading(item)) p.stateText else null
+    val labelHeight = SMALL_NAME_LINE * context.resources.configuration.fontScale + APP_LABEL_PADDING
+    val iconSize = minOf(minOf(layout.tileHeight - labelHeight, layout.tileWidth).value, APP_ICON).toInt()
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .let { if (quick != null) it.clickable(quick, roundedRipple(R.drawable.widget_ripple_r20)) else it },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconWithReading(p, iconSize, reading, layout, hiddenText(p, name, name, reading), alone = null, overhang = 0.dp)
+        // Glance's Text has no shadow, which keeps white readable over a light wallpaper.
+        AndroidRemoteViews(
+            RemoteViews(context.packageName, R.layout.widget_app_label).apply { setTextViewText(R.id.widget_app_label, name) },
+            GlanceModifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** In dp: about as large as the Pixel Launcher's app icons. */
+private const val APP_ICON = 60f
+
+/** The padding in widget_app_label.xml: keep them in step. */
+private val APP_LABEL_PADDING = 4.dp
+
+/**
+ * The icon of [p] on its circle, a sensor's with its [reading] on a badge over the circle's bottom. The
+ * badge hangs up to half out of the circle, if there is [overhang] room below it. With no room for an icon
+ * above the badge it is just the badge, which says [alone] to a screen reader.
+ */
+@Composable
+private fun IconWithReading(
+    p: Presentation, size: Int, reading: String?, layout: GridLayout, description: String?, alone: String?, overhang: Dp,
+) {
+    if (reading == null) {
+        IconCircle(p, size, 0.dp, description)
+        return
+    }
+    val badgeHeight = SMALL_STATE_LINE * LocalContext.current.resources.configuration.fontScale
+    val out = minOf(overhang, badgeHeight / 2)
+    val covered = badgeHeight - out
+    if (size.dp - covered < MIN_ICON.dp) {
+        Badge(reading, layout.tileWidth, description = alone)
+        return
+    }
+    Box(modifier = GlanceModifier.fillMaxWidth().height(size.dp + out * 2), contentAlignment = Alignment.Center) {
+        IconCircle(p, size, covered, description)
+        Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Badge(reading, layout.tileWidth)
         }
     }
 }

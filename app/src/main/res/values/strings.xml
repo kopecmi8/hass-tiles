@@ -30,7 +30,7 @@
     <string name="tile_content_icon">Just the icon</string>
     <string name="tile_content_help">Tiles get smaller so that all of them fit. What you pick here stays on them; if there is no room for it, the widget scrolls. A tap on just the icon does what is set for the icon. Sensors always show their reading.</string>
     <string name="transparent_background">Transparent background</string>
-    <string name="transparent_background_help">The wallpaper shows between the tiles</string>
+    <string name="transparent_background_help">The wallpaper shows between the tiles. Small ones set to show the icon and name look like app icons.</string>
     <string name="configure_selected">On the widget</string>
     <string name="configure_selected_empty">Nothing yet. Add entities from the list below. Tap one to rename it or change its icon.</string>
     <string name="configure_chip">Chip</string>
