@@ -688,6 +688,7 @@ private fun tileContentLabel(content: TileContent): Int = when (content) {
     TileContent.AUTO -> R.string.tile_content_auto
     TileContent.STATE -> R.string.tile_content_state
     TileContent.NAME -> R.string.tile_content_name
+    TileContent.APP -> R.string.tile_content_app
     TileContent.ICON -> R.string.tile_content_icon
 }
 

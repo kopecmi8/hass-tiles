@@ -130,6 +130,17 @@ class GridLayoutTest {
         assertEquals(gridLayout(40, 353.dp, 180.dp), scrolls)
     }
 
+    @Test
+    fun `tiles like apps have icons as large as apps' in the fewest columns, and scroll when their names don't fit`() {
+        val cell = shown(TileContent.APP, 1, width = 77.dp, height = 87.dp)
+        assertEquals(TileLook.APP, cell.look)
+        assertTrue(cell.tileHeight - appLabelHeight(1f) >= APP_ICON)
+        assertEquals(4, shown(TileContent.APP, 4).columns)
+        assertEquals(2, shown(TileContent.APP, 4, height = 180.dp).columns)
+        assertEquals(1, shown(TileContent.APP, 3, width = 49.dp, height = 300.dp).columns)
+        assertFalse(shown(TileContent.APP, 12).fits)
+    }
+
     private fun shown(content: TileContent, count: Int, width: Dp = 353.dp, height: Dp = 82.dp) =
         tileLayout(count, width, height, content, fontScale = 1f)
 

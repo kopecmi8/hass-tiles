@@ -86,7 +86,7 @@ class WidgetLayoutTest {
     private fun assertNothingCutOff(fontScale: Float) {
         val problems = mutableListOf<String>()
         val context = app.createConfigurationContext(Configuration(app.resources.configuration).also { it.fontScale = fontScale })
-        val all = SIZES.flatMap { size -> listOf(3, 4, 6, 12).flatMap { count -> TileContent.entries.map { Case(size, count, it) } + Case(size, count, TileContent.NAME, transparent = true) } }
+        val all = SIZES.flatMap { size -> listOf(3, 4, 6, 12).flatMap { count -> TileContent.entries.map { Case(size, count, it) } + Case(size, count, TileContent.APP, transparent = true) } }
         for (some in all.chunked(60)) some.zip(compose(context, some)).forEach { (case, views) ->
             val widget = layOut(context, case, views)
             val found = mutableListOf<String>()

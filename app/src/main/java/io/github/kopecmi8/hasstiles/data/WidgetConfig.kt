@@ -619,6 +619,9 @@ enum class TileContent {
     /** The icon and the name. Sensors have their reading too. */
     NAME,
 
+    /** The icon on its circle with the name below it, like the launcher's app icons; a sensor's with its reading too. */
+    APP,
+
     /** Just the icon on its circle, a sensor's with its reading. */
     ICON,
 }

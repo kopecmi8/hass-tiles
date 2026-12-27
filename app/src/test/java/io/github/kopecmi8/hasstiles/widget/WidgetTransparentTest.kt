@@ -86,8 +86,8 @@ class WidgetTransparentTest {
     }
 
     @Test
-    fun `small tiles with the icon and name look like app icons, with a sensor's reading on the icon`() {
-        val one = config("light.on", TileContent.NAME)
+    fun `a tile like an app is the icon with the name on the wallpaper, a sensor's with its reading`() {
+        val one = config("light.on", TileContent.APP)
         val widget = render(one, 85, 95)
 
         assertEquals(listOf("light.on"), widget.texts())
@@ -95,7 +95,7 @@ class WidgetTransparentTest {
         // In the circle beside the icon, then beside the circle, where a tile would be filled.
         assertEquals(255, drawn.alphaAt(85 / 2 - 24, 34))
         assertEquals(0, drawn.alphaAt(7, 48))
-        assertEquals(listOf("21", "sensor.t"), render(config("sensor.t", TileContent.NAME), 85, 95).texts())
+        assertEquals(listOf("21", "sensor.t"), render(config("sensor.t", TileContent.APP), 85, 95).texts())
         assertEquals(2, render(config("light.on", TileContent.STATE), 85, 95).texts().size)
     }
 
@@ -128,9 +128,11 @@ class WidgetTransparentTest {
 
     private fun View.drawn(): Bitmap = createBitmap(width, height).also { draw(Canvas(it)) }
 
-    private fun View.texts(): List<String> = when (this) {
-        is TextView -> listOf(text.toString())
-        is ViewGroup -> List(childCount) { getChildAt(it) }.flatMap { it.texts() }
+    /** Before Android 12 Glance gives a view its size by an invisible text without any. */
+    private fun View.texts(): List<String> = when {
+        visibility != View.VISIBLE -> emptyList()
+        this is TextView -> listOf(text.toString())
+        this is ViewGroup -> List(childCount) { getChildAt(it) }.flatMap { it.texts() }
         else -> emptyList()
     }
 

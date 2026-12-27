@@ -44,6 +44,9 @@ internal enum class TileLook {
 
     /** Just the icon on its circle, without a tile around it; a sensor's reading is on a badge over the circle. */
     ICON,
+
+    /** The icon on its circle with the name below it, like an app: only when the widget is set to it ([TileContent.APP]). */
+    APP,
 }
 
 internal val TILE_GAP = 8.dp
@@ -106,12 +109,12 @@ internal const val MAX_FIXED_ROWS = 10
 /** A Glance Row holds at most 10 children too. */
 private const val MAX_COLUMNS = 10
 
-/** The layout of [count] tiles that show [content], see [shrunkLayout] and [iconLayout]. */
+/** The layout of [count] tiles that show [content], see [shrunkLayout], [iconLayout] and [appLayout]. */
 internal fun tileLayout(count: Int, width: Dp, height: Dp, content: TileContent, fontScale: Float): GridLayout =
-    if (content == TileContent.ICON) {
-        iconLayout(count, width, height)
-    } else {
-        shrunkLayout(count, width, height, fontScale, content)
+    when (content) {
+        TileContent.ICON -> iconLayout(count, width, height)
+        TileContent.APP -> appLayout(count, width, height, fontScale)
+        else -> shrunkLayout(count, width, height, fontScale, content)
     }.let {
         when (content) {
             TileContent.STATE -> it.copy(states = true)
@@ -213,6 +216,36 @@ internal fun iconLayout(count: Int, width: Dp, height: Dp): GridLayout {
     }.maxByOrNull { minOf(it.tileWidth, it.tileHeight).value } ?: layout(
         columns = ((width + TILE_GAP) / (MIN_TILE_HEIGHT + TILE_GAP)).toInt().coerceIn(1, minOf(maxOf(count, 1), MAX_COLUMNS)),
         tileHeight = MIN_TILE_HEIGHT,
+        fits = false,
+    )
+}
+
+/** The largest icon of the [TileLook.APP] look: about as large as the Pixel Launcher's. */
+internal val APP_ICON = 60.dp
+private val MIN_APP_ICON = 24.dp
+
+/** The name below the icon of a [TileLook.APP] tile, with the padding in widget_app_label.xml. */
+internal fun appLabelHeight(fontScale: Float) = SMALL_NAME_LINE * fontScale + 4.dp
+
+/**
+ * The layout of a widget whose tiles look like app icons: in as few columns as make the icons the
+ * largest, up to [APP_ICON]. More of them than fit scroll.
+ */
+internal fun appLayout(count: Int, width: Dp, height: Dp, fontScale: Float): GridLayout {
+    val label = appLabelHeight(fontScale)
+    fun layout(columns: Int, tileHeight: Dp, fits: Boolean): GridLayout {
+        val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
+        return GridLayout(columns, tileHeight, TileLook.APP, fits, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth, states = false)
+    }
+    // Names have room for a few letters at least, unless the widget itself is narrower.
+    val minWidth = minOf(MIN_LABEL_WIDTH, width)
+    return (1..count.coerceIn(1, MAX_COLUMNS)).mapNotNull { columns ->
+        val rows = (count + columns - 1) / columns
+        layout(columns, (height - TILE_GAP * (rows - 1)) / rows, fits = true)
+            .takeIf { rows <= MAX_FIXED_ROWS && it.tileWidth >= minWidth && it.tileHeight >= MIN_APP_ICON + label }
+    }.maxByOrNull { minOf(it.tileWidth, it.tileHeight - label, APP_ICON).value } ?: layout(
+        columns = ((width + TILE_GAP) / (APP_ICON + 16.dp + TILE_GAP)).toInt().coerceIn(1, minOf(maxOf(count, 1), MAX_COLUMNS)),
+        tileHeight = APP_ICON + label,
         fits = false,
     )
 }
