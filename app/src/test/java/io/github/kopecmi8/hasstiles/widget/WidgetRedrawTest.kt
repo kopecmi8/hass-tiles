@@ -63,6 +63,17 @@ class WidgetRedrawTest {
         app.onConfigurationChanged(larger)
         val drawn = app.getSharedPreferences("widget_drawing", Context.MODE_PRIVATE)
         withTimeout(10_000) { while (drawn.getFloat("font_scale", 0f) != 1.3f) delay(20) }
+
+        // Changes in quick succession end with the last one, not with whichever was drawn slowest.
+        val large = Configuration(larger).apply { fontScale = 1.1f }
+        repeat(50) {
+            app.onConfigurationChanged(large)
+            app.onConfigurationChanged(larger)
+            delay(20)
+        }
+        withTimeout(10_000) { while (drawn.getFloat("font_scale", 0f) != 1.3f) delay(20) }
+        delay(100)
+        assertEquals(1.3f, drawn.getFloat("font_scale", 0f))
     }
 
     @Test

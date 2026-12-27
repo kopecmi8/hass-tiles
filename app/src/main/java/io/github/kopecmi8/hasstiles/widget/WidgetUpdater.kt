@@ -53,7 +53,20 @@ object WidgetUpdater {
     }
 
     /** Redraws a widget when a state change makes it look different. */
-    suspend fun redrawOnChanges(context: Context) = redrawOnChanges(context, { WidgetConfigStore.placedWidgetIds(context) }) { WidgetDrawer.draw(context, it) }
+    suspend fun redrawOnChanges(context: Context) = redrawOnChanges(context, { WidgetConfigStore.placedWidgetIds(context) }) { id ->
+        WidgetDrawer.draw(context, id) { looksDifferent(context, id, WidgetStates.current()) }
+    }
+
+    /**
+     * Redraws now what [redrawOnChanges] would in a moment, and returns when it's done, for work that
+     * keeps the app running only until it ends. Glance's own drawing has a job that does that.
+     */
+    suspend fun catchUp(context: Context) {
+        if (!WidgetDrawer.drawsItself) return
+        WidgetConfigStore.placedWidgetIds(context).forEach { id ->
+            WidgetDrawer.draw(context, id) { looksDifferent(context, id, WidgetStates.current()) }
+        }
+    }
 
     /** [redrawOnChanges] of the widgets [placed], drawn by [update], so it can be tested without Glance. */
     internal suspend fun redrawOnChanges(context: Context, placed: () -> Set<Int>, update: suspend (Int) -> Unit) {

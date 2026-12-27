@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -47,6 +48,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -70,6 +72,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -186,7 +189,7 @@ class ConfigureActivity : ComponentActivity() {
     private suspend fun saved() {
         RefreshWorker.schedulePeriodic(this)
         LiveUpdateService.start(this)
-        runCatching { WidgetDrawer.draw(this, appWidgetId) }
+        WidgetDrawer.drawSoon(this, appWidgetId)
         setResult(Activity.RESULT_OK, resultIntent())
     }
 
@@ -430,6 +433,9 @@ private fun EntityEditor(
                 )
             }
             if (!searching) item(key = "tile_content") { TileContentRow(editor.tileContent) { editor.tileContent = it } }
+            if (!searching) item(key = "transparent_background") {
+                TransparentBackgroundRow(editor.transparentBackground) { editor.transparentBackground = it }
+            }
             if (!searching) item(key = "selected_header") { SectionHeader(stringResource(R.string.configure_selected)) }
             if (!searching && items.isEmpty()) {
                 item(key = "selected_empty") {
@@ -662,10 +668,23 @@ private fun TileContentRow(content: TileContent, onContent: (TileContent) -> Uni
     )
 }
 
+@Composable
+private fun TransparentBackgroundRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        // The whole row is the switch, so a screen reader reads it as one.
+        modifier = Modifier.toggleable(value = on, role = Role.Switch, onValueChange = onChange),
+        leadingContent = { MdiIcon("image-outline", null) },
+        headlineContent = { Text(stringResource(R.string.transparent_background)) },
+        supportingContent = { Text(stringResource(R.string.transparent_background_help)) },
+        trailingContent = { Switch(checked = on, onCheckedChange = null) },
+    )
+}
+
 private fun tileContentLabel(content: TileContent): Int = when (content) {
     TileContent.AUTO -> R.string.tile_content_auto
     TileContent.STATE -> R.string.tile_content_state
     TileContent.NAME -> R.string.tile_content_name
+    TileContent.APP -> R.string.tile_content_app
     TileContent.ICON -> R.string.tile_content_icon
 }
 

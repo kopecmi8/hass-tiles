@@ -17,6 +17,7 @@ import androidx.work.workDataOf
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
+import io.github.kopecmi8.hasstiles.widget.WidgetUpdater
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -28,6 +29,8 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
     override suspend fun doWork(): Result {
         val refreshed = refresh(applicationContext)
+        // Without live updates Android may end the app as soon as this returns.
+        WidgetUpdater.catchUp(applicationContext)
         val again = !refreshed && Reachability.offline.value && inputData.getBoolean(KEY_RETRY, false) && runAttemptCount < MAX_RETRIES
         return if (again) Result.retry() else Result.success()
     }

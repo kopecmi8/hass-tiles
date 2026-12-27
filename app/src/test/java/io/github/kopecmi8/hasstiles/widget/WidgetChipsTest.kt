@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.widget
 
 import android.app.Application
 import android.appwidget.AppWidgetHostView
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.Looper
 import android.view.View
@@ -34,6 +35,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -145,10 +147,24 @@ class WidgetChipsTest {
 
     @Test
     fun `a sensor with no room for its icon still says its name to a screen reader`() {
+        // Larger text leaves the icon no room above the reading.
+        RuntimeEnvironment.setFontScale(1.3f)
         StateRepository.upsertAll(listOf(EntityState("sensor.tile_0", "21")))
         val widget = widget(emptyList(), List(3) { "sensor.tile_$it" }, height = 40, width = 266)
 
         assertEquals(1, widget.described("sensor.tile_0, 21"))
+    }
+
+    @Test
+    fun `a sensor's icon is as large as the others and in line with them, with its reading`() {
+        StateRepository.upsertAll(listOf(EntityState("sensor.tile_0", "21"), EntityState("light.l_0", "on")))
+        val widget = widget(emptyList(), listOf("light.l_0", "sensor.tile_0"), height = 100, content = TileContent.ICON)
+
+        fun bounds(id: String) = Rect().also { checkNotNull(widget.describedView(id)).getGlobalVisibleRect(it) }
+        val (light, sensor) = bounds("light.l_0") to bounds("sensor.tile_0")
+        assertEquals(light.top to light.bottom, sensor.top to sensor.bottom)
+        assertEquals(light.width(), sensor.width())
+        assertEquals(listOf("21"), widget.texts())
     }
 
     @Test

@@ -130,6 +130,37 @@ class GridLayoutTest {
         assertEquals(gridLayout(40, 353.dp, 180.dp), scrolls)
     }
 
+    @Test
+    fun `tiles like apps have icons as large as apps' in the fewest columns, and scroll when their names don't fit`() {
+        val cell = shown(TileContent.APP, 1, width = 77.dp, height = 87.dp)
+        assertEquals(TileLook.APP, cell.look)
+        assertTrue(cell.tileHeight - appLabelHeight(1f) >= APP_ICON)
+        assertEquals(4, shown(TileContent.APP, 4).columns)
+        assertEquals(2, shown(TileContent.APP, 4, height = 180.dp).columns)
+        assertEquals(1, shown(TileContent.APP, 3, width = 49.dp, height = 300.dp).columns)
+        assertFalse(shown(TileContent.APP, 12).fits)
+        // One cell of a phone on its side keeps the name below a small icon.
+        assertTrue(shown(TileContent.APP, 1, width = 107.dp, height = 43.dp).fits)
+    }
+
+    @Test
+    fun `chips scroll with tiles like apps that wouldn't fit below them whole`() {
+        val tiles = shown(TileContent.APP, 8, height = 40.dp)
+        assertFalse(tiles.fits)
+        assertFalse(chipsStayInPlace(3, 8, 162.dp, tiles.tileHeight))
+        assertTrue(chipsStayInPlace(1, 8, 180.dp, tiles.tileHeight))
+    }
+
+    @Test
+    fun `tiles like apps that scroll are low enough to be seen whole`() {
+        for (fontScale in listOf(1f, 1.3f, 1.6f)) {
+            val tiles = tileLayout(4, 111.dp, 72.dp, TileContent.APP, fontScale)
+            assertFalse(tiles.fits)
+            assertTrue("${tiles.tileHeight} at $fontScale", tiles.tileHeight <= 72.dp && tiles.tileHeight >= 24.dp + appLabelHeight(fontScale))
+        }
+        assertEquals(APP_ICON + appLabelHeight(1f), shown(TileContent.APP, 12, height = 0.dp).tileHeight)
+    }
+
     private fun shown(content: TileContent, count: Int, width: Dp = 353.dp, height: Dp = 82.dp) =
         tileLayout(count, width, height, content, fontScale = 1f)
 

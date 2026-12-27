@@ -7,6 +7,8 @@ import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.util.SizeF
+import android.widget.RemoteViews
+import androidx.annotation.DimenRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -34,6 +36,7 @@ import androidx.glance.action.Action
 import androidx.glance.color.ColorProvider as DayNightColorProvider
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.LocalAppWidgetOptions
@@ -59,6 +62,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.layout.wrapContentHeight
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
@@ -73,6 +77,7 @@ import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.data.TileContent
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -147,6 +152,12 @@ private fun knownSize(): DpSize {
 /** What the widget is drawn from, see [WidgetStates]. */
 private val LocalWidgetStates = compositionLocalOf<WidgetStates> { error("No widget states") }
 
+/**
+ * Whether the widget has no background of its own, so whatever is on it has to bring one: the wallpaper
+ * behind can be any color.
+ */
+private val LocalTransparent = compositionLocalOf { false }
+
 @Composable
 private fun shownItem(item: WidgetItem): Presentation = LocalWidgetStates.current.present(LocalContext.current, item)
 
@@ -172,21 +183,29 @@ private fun WidgetContent(
     // a row of its own would push the tiles around each time the phone leaves home.
     val badge = LocalWidgetStates.current.offline && config.title.isNullOrBlank() &&
         server.isConfigured && !server.tokenRejected && config.items.isNotEmpty()
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_radius, R.drawable.widget_shape_r24),
-        contentAlignment = Alignment.BottomEnd,
-    ) {
-        WidgetBody(config, shown, server, states, configure)
-        if (badge) OfflineBadge()
+    // A widget with just a message (not connected, nothing to show) keeps its background, to be read and found.
+    val transparent = config.transparentBackground && server.isConfigured && !server.tokenRejected && shown.isNotEmpty()
+    val background = if (transparent) {
+        GlanceModifier
+    } else {
+        GlanceModifier.roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_radius, R.drawable.widget_shape_r24)
+    }
+    CompositionLocalProvider(LocalTransparent provides transparent) {
+        Box(
+            modifier = GlanceModifier.fillMaxSize().then(background),
+            // At the bottom the badge would be over the last icon's name.
+            contentAlignment = if (config.tileContent == TileContent.APP) Alignment.TopEnd else Alignment.BottomEnd,
+        ) {
+            WidgetBody(config, shown, server, states, configure)
+            if (badge) OfflineBadge(small = config.tileContent == TileContent.APP)
+        }
     }
 }
 
 @Composable
 private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: ServerSettings, states: Map<String, EntityState>, configure: Action) {
     val context = LocalContext.current
-    Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = sidePadding(), vertical = topPadding())) {
+    Column(modifier = GlanceModifier.fillMaxSize().padding(sidePadding(), topPadding(config), sidePadding(), bottomPadding(config))) {
         when {
             !server.isConfigured -> Message(context.getString(R.string.widget_not_connected), configure)
             server.tokenRejected -> TokenRejectedMessage()
@@ -206,7 +225,7 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 val width = LocalSize.current.width - sidePadding() * 2
                 val chipLines = wrapChips(chipViews, width)
                 // Widget height minus padding and title row.
-                val height = LocalSize.current.height - topPadding() * 2 -
+                val height = LocalSize.current.height - topPadding(config) - bottomPadding(config) -
                     (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp)
                 val chipsHeight = if (chipLines.isEmpty()) 0.dp else chipLinesHeight(chipLines.size) + TILE_GAP
                 fun layoutIn(room: Dp) = tileLayout(
@@ -216,7 +235,7 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 val fixedChips = if (layout.fits && tiles.isNotEmpty()) {
                     chipLines.size <= MAX_FIXED_ROWS
                 } else {
-                    chipsStayInPlace(chipLines.size, tiles.size, height)
+                    chipsStayInPlace(chipLines.size, tiles.size, height, layout.tileHeight)
                 }
                 if (fixedChips) {
                     if (chipLines.isNotEmpty()) {
@@ -240,68 +259,107 @@ private fun isOneCellWide() = LocalSize.current.width < 100.dp
 @Composable
 private fun sidePadding(): Dp = if (isOneCellWide()) 4.dp else 10.dp
 
+// Without a background around them, icons like apps' get its room, to be as large as the apps' in one cell.
+// The Pixel Launcher's sit a little below the middle of the cell.
 @Composable
-private fun topPadding(): Dp = if (LocalSize.current.height < 70.dp) 4.dp else 10.dp
+private fun topPadding(config: WidgetConfig): Dp = if (bareAppIcons(config)) 5.5.dp else verticalPadding()
+
+@Composable
+private fun bottomPadding(config: WidgetConfig): Dp = if (bareAppIcons(config)) 2.dp else verticalPadding()
+
+@Composable
+private fun verticalPadding(): Dp = if (LocalSize.current.height < 70.dp) 4.dp else 10.dp
+
+@Composable
+private fun bareAppIcons(config: WidgetConfig) = LocalTransparent.current && config.tileContent == TileContent.APP
 
 @Composable
 private fun Header(title: String, configure: Action) {
+    if (LocalTransparent.current) {
+        // The same height, on a strip of its own.
+        Box(modifier = GlanceModifier.fillMaxWidth().height(HEADER_HEIGHT).padding(bottom = 4.dp)) {
+            HeaderRow(
+                title, configure,
+                GlanceModifier.fillMaxSize()
+                    .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
+                    .let { if (isOneCellWide()) it.padding(start = 6.dp, end = 3.dp) else it.padding(start = 12.dp, end = 6.dp) },
+            )
+        }
+    } else {
+        HeaderRow(title, configure, GlanceModifier.fillMaxWidth().height(HEADER_HEIGHT).padding(start = 4.dp, end = 2.dp, bottom = 6.dp))
+    }
+}
+
+@Composable
+private fun HeaderRow(title: String, configure: Action, modifier: GlanceModifier) {
     val context = LocalContext.current
-    Row(
-        modifier = GlanceModifier.fillMaxWidth().height(HEADER_HEIGHT).padding(start = 4.dp, end = 2.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = title,
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight().clickable(configure),
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium),
         )
-        if (LocalWidgetStates.current.offline) {
-            val offline = context.getString(R.string.widget_offline)
-            // One cell has no room for the word: it would push the refresh icon out.
-            OfflineIcon(contentDescription = offline.takeIf { isOneCellWide() })
-            if (!isOneCellWide()) Text(
-                text = offline,
+        val offline = LocalWidgetStates.current.offline
+        if (offline && isOneCellWide()) {
+            // One cell has room for a single icon beside the title: this one tries again too, like the badge.
+            HeaderIcon("cloud-off-outline", context.getString(R.string.widget_offline_retry))
+            return@Row
+        }
+        if (offline) {
+            OfflineIcon(contentDescription = null)
+            Text(
+                text = context.getString(R.string.widget_offline),
                 maxLines = 1,
                 modifier = GlanceModifier.padding(start = 4.dp, end = 10.dp),
                 style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp),
             )
         }
-        Image(
-            provider = ImageProvider(MdiIcons.render(context, "refresh", AndroidColor.WHITE, dpToPx(context, 20), null)),
-            contentDescription = context.getString(R.string.refresh),
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
-            modifier = GlanceModifier.size(20.dp).clickable(actionRunCallback<RefreshAction>()),
-        )
+        HeaderIcon("refresh", context.getString(R.string.refresh))
     }
+}
+
+/** An icon at the end of the title row; a tap loads the states again. */
+@Composable
+private fun HeaderIcon(icon: String, description: String) {
+    val context = LocalContext.current
+    Image(
+        provider = ImageProvider(MdiIcons.render(context, icon, AndroidColor.WHITE, dpToPx(context, 20), null)),
+        contentDescription = description,
+        colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+        modifier = GlanceModifier.size(20.dp).clickable(actionRunCallback<RefreshAction>()),
+    )
 }
 
 private val HEADER_HEIGHT = 30.dp
 
 @Composable
-private fun OfflineIcon(contentDescription: String?) {
+private fun OfflineIcon(contentDescription: String?, size: Int = 16) {
     val context = LocalContext.current
     Image(
-        provider = ImageProvider(MdiIcons.render(context, "cloud-off-outline", AndroidColor.WHITE, dpToPx(context, 16), null)),
+        provider = ImageProvider(MdiIcons.render(context, "cloud-off-outline", AndroidColor.WHITE, dpToPx(context, size), null)),
         contentDescription = contentDescription,
         colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
-        modifier = GlanceModifier.size(16.dp),
+        modifier = GlanceModifier.size(size.dp),
     )
 }
 
-/** In the corner of a widget without a title; a tap tries again, like the title row's refresh icon. */
+/**
+ * In the corner of a widget without a title; a tap tries again, like the title row's refresh icon. A [small]
+ * one leaves the icon of a tile like an app in view, as the dot of a notification does.
+ */
 @Composable
-private fun OfflineBadge() {
+private fun OfflineBadge(small: Boolean) {
     val context = LocalContext.current
-    Box(modifier = GlanceModifier.padding(4.dp)) {
+    Box(modifier = GlanceModifier.padding(if (small) 2.dp else 4.dp)) {
         Box(
             modifier = GlanceModifier
-                .size(28.dp)
+                .size(if (small) 20.dp else 28.dp)
                 .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
                 .clickable(actionRunCallback<RefreshAction>(), roundedRipple(R.drawable.widget_ripple_r17)),
             contentAlignment = Alignment.Center,
         ) {
-            OfflineIcon(contentDescription = context.getString(R.string.widget_offline_retry))
+            OfflineIcon(contentDescription = context.getString(R.string.widget_offline_retry), size = if (small) 14 else 16)
         }
     }
 }
@@ -355,32 +413,38 @@ private fun ChipLines(lines: List<List<ChipView>>, states: Map<String, EntitySta
 
 @Composable
 private fun ChipLine(line: List<ChipView>, states: Map<String, EntityState>, modifier: GlanceModifier) {
-    val context = LocalContext.current
     Row(modifier = modifier.fillMaxWidth()) {
-        line.forEachIndexed { index, (item, p, text) ->
+        line.forEachIndexed { index, chip ->
             if (index > 0) Spacer(GlanceModifier.width(CHIP_GAP))
-            val action = itemAction(context, item, p, states, item.effectiveTapAction)
-            Row(
-                modifier = GlanceModifier
-                    .height(CHIP_HEIGHT)
-                    .roundedBackground(p.background(), R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
-                    .padding(horizontal = 12.dp)
-                    .let { if (action != null) it.clickable(action, roundedRipple(R.drawable.widget_ripple_r17)) else it },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(
-                    provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, 18), null)),
-                    contentDescription = null,
-                    modifier = GlanceModifier.size(18.dp),
-                )
-                Spacer(GlanceModifier.width(5.dp))
-                Text(
-                    text = text,
-                    maxLines = 1,
-                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                )
-            }
+            Backed(chip.p, R.dimen.widget_chip_radius) { Chip(chip, states) }
         }
+    }
+}
+
+@Composable
+private fun Chip(chip: ChipView, states: Map<String, EntityState>) {
+    val context = LocalContext.current
+    val (item, p, text) = chip
+    val action = itemAction(context, item, p, states, item.effectiveTapAction)
+    Row(
+        modifier = GlanceModifier
+            .height(CHIP_HEIGHT)
+            .roundedBackground(p.background(), R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
+            .padding(horizontal = 12.dp)
+            .let { if (action != null) it.clickable(action, roundedRipple(R.drawable.widget_ripple_r17)) else it },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, 18), null)),
+            contentDescription = null,
+            modifier = GlanceModifier.size(18.dp),
+        )
+        Spacer(GlanceModifier.width(5.dp))
+        Text(
+            text = text,
+            maxLines = 1,
+            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+        )
     }
 }
 
@@ -445,16 +509,22 @@ private fun TileRow(row: List<WidgetItem>, states: Map<String, EntityState>, lay
         for (column in 0 until layout.columns) {
             val gaps = GlanceModifier.padding(start = gapBefore(column, layout.columns), end = gapAfter(column, layout.columns))
             Box(modifier = gaps.defaultWeight().fillMaxHeight()) {
-                row.getOrNull(column)?.let { Tile(it, states, layout) }
+                row.getOrNull(column)?.let { item ->
+                    val p = shownItem(item)
+                    if (layout.look >= TileLook.ICON) {
+                        Tile(item, p, states, layout)
+                    } else {
+                        Backed(p, R.dimen.widget_tile_radius) { Tile(item, p, states, layout) }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: GridLayout) {
+private fun Tile(item: WidgetItem, p: Presentation, states: Map<String, EntityState>, layout: GridLayout) {
     val context = LocalContext.current
-    val p = shownItem(item)
     // The tile opens the entity's controls; its icon does the quick action (toggle, run, press),
     // like Mushroom cards. Things without a quick action (sensors, locks) open the controls too.
     // The user can make the whole tile do the quick action instead. A group's tile opens the group,
@@ -465,9 +535,14 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
     // An icon without an action of its own does what the tile does.
     val quick = itemAction(context, item, p, states, item.effectiveIconAction) ?: body
     // HA joins device and entity names with a double space now and then ("Kitchen  Table light").
-    val name = p.name.replace(Regex("\\s+"), " ")
+    // A space at the end would push a centered name aside.
+    val name = p.name.replace(Regex("\\s+"), " ").trim()
     if (layout.look == TileLook.ICON) {
         IconTile(item, p, name, quick, layout)
+        return
+    }
+    if (layout.look == TileLook.APP) {
+        AppIconTile(item, p, name, quick, layout)
         return
     }
     val modifier = GlanceModifier
@@ -575,44 +650,151 @@ private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Ac
 }
 
 /**
- * [TileLook.ICON]: just the icon on its circle, as large as fits, with no tile around it. With
- * nothing else to tap, all of its room does what the icon does.
+ * [TileLook.ICON]: just the icon on its circle, as large as fits, with no tile around it. A sensor's has
+ * its reading on a badge over the bottom of the circle, so all circles are as large and in one line.
+ * With nothing else to tap, all of its room does what the icon does.
  */
 @Composable
 private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
-    val context = LocalContext.current
-    val title = if (showsReading(item)) p.stateText else null
-    val textHeight = if (title != null) SMALL_NAME_LINE * context.resources.configuration.fontScale else 0.dp
-    val iconSize = minOf(minOf(layout.tileHeight - textHeight, layout.tileWidth).value, 64f).toInt()
-    Column(
+    val reading = if (showsReading(item)) p.stateText else null
+    val iconSize = minOf(minOf(layout.tileHeight, layout.tileWidth).value, 64f).toInt()
+    Box(
         modifier = GlanceModifier
             .fillMaxSize()
             // It rounds the ripple. With a reading at the bottom it would cut the corners off the text.
-            .let { if (title == null) it.cornerRadius(R.dimen.widget_tile_radius) else it }
+            .let { if (reading == null) it.cornerRadius(R.dimen.widget_tile_radius) else it }
+            .let { if (quick != null) it.clickable(quick, roundedRipple(R.drawable.widget_ripple_r20)) else it },
+        contentAlignment = Alignment.Center,
+    ) {
+        // Without the icon, which says the name to a screen reader, the reading says it.
+        IconWithReading(p, iconSize, reading, layout, hiddenText(p, name, reading, null), alone = "$name, $reading", (layout.tileHeight - iconSize.dp) / 2)
+    }
+}
+
+/**
+ * [TileLook.APP]: like the launcher's app icons, the icon's circle with the name below it, without a tile
+ * around them. The circle's color says that it is on, and all of it does what the icon does.
+ */
+@Composable
+private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
+    val context = LocalContext.current
+    val reading = if (showsReading(item)) p.stateText else null
+    val labelHeight = appLabelHeight(context.resources.configuration.fontScale)
+    val iconSize = minOf(layout.tileHeight - labelHeight, layout.tileWidth, APP_ICON).value.toInt()
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
             .let { if (quick != null) it.clickable(quick, roundedRipple(R.drawable.widget_ripple_r20)) else it },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (iconSize >= MIN_ICON || title == null) {
-            // The circle says that the entity is on, as the whole tile does in the larger looks.
-            val circle = if (p.highlight) MdiIcons.tileTint(p.color) else MdiIcons.softBackground(p.color, p.active)
-            Image(
-                provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), circle)),
-                contentDescription = hiddenText(p, name, title, null),
-                modifier = GlanceModifier.size(iconSize.dp),
+        IconWithReading(p, iconSize, reading, layout, hiddenText(p, name, name, reading), alone = null, overhang = 0.dp)
+        val gap = minOf(APP_GAP, layout.tileHeight - labelHeight - iconSize.dp + 2.dp)
+        if (LocalTransparent.current) {
+            // Glance's Text has no shadow, which keeps white readable over a light wallpaper.
+            AndroidRemoteViews(
+                RemoteViews(context.packageName, R.layout.widget_app_label).apply {
+                    setTextViewText(R.id.widget_app_label, name)
+                    setViewPadding(R.id.widget_app_label, dpToPx(context, 2), dpToPx(context, gap.value.toInt()), dpToPx(context, 2), 0)
+                },
+                GlanceModifier.fillMaxWidth().wrapContentHeight(),
+            )
+        } else {
+            Text(
+                text = name,
+                maxLines = 1,
+                modifier = GlanceModifier.padding(top = gap),
+                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = APP_NAME_SIZE.sp, textAlign = TextAlign.Center),
             )
         }
-        // Without the icon, which says the name to a screen reader, the reading says it.
-        if (title != null) SmallTitle(title, description = if (iconSize < MIN_ICON) "$name, $title" else null)
+    }
+}
+
+/**
+ * The icon of [p] on its circle, a sensor's with its [reading] on a badge over the circle's bottom. The
+ * badge hangs up to half out of the circle, if there is [overhang] room below it. With no room for an icon
+ * above the badge it is just the badge, which says [alone] to a screen reader.
+ */
+@Composable
+private fun IconWithReading(
+    p: Presentation, size: Int, reading: String?, layout: GridLayout, description: String?, alone: String?, overhang: Dp,
+) {
+    val app = layout.look == TileLook.APP
+    if (reading == null) {
+        IconCircle(p, size, 0.dp, description, app)
+        return
+    }
+    val badgeHeight = SMALL_STATE_LINE * LocalContext.current.resources.configuration.fontScale
+    val out = minOf(overhang, badgeHeight / 2)
+    val covered = badgeHeight - out
+    if (size.dp - covered < MIN_ICON.dp) {
+        Badge(reading, layout.tileWidth, description = alone)
+        return
+    }
+    Box(modifier = GlanceModifier.fillMaxWidth().height(size.dp + out * 2), contentAlignment = Alignment.Center) {
+        IconCircle(p, size, covered, description, app)
+        Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Badge(reading, layout.tileWidth)
+        }
+    }
+}
+
+/** The icon of [p] on its circle, in the part of it above the bottom [covered] by a badge. */
+@Composable
+private fun IconCircle(p: Presentation, size: Int, covered: Dp, description: String?, app: Boolean) {
+    val context = LocalContext.current
+    // The circle says that the entity is on, as the whole tile does in the larger looks. Among apps, whose
+    // circles are mostly white, a gray one would look disabled: there one that is off is just its backing,
+    // with a darker icon.
+    val plain = app && LocalTransparent.current && !p.active && !p.highlight
+    val circle = when {
+        p.highlight -> MdiIcons.tileTint(p.color)
+        plain -> AndroidColor.TRANSPARENT
+        else -> MdiIcons.softBackground(p.color, p.active)
+    }
+    Image(
+        provider = ImageProvider(
+            MdiIcons.render(
+                context, p.icon, p.color, dpToPx(context, size), circle, dpToPx(context, covered.value.roundToInt()),
+                // Apps' pictures fill more of their circles.
+                even = app,
+            )
+        ),
+        contentDescription = description,
+        colorFilter = if (plain) ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant) else null,
+        modifier = GlanceModifier.size(size.dp).let {
+            // The circle is see-through.
+            if (LocalTransparent.current) {
+                it.background(ImageProvider(R.drawable.widget_circle), colorFilter = ColorFilter.tint(GlanceTheme.colors.widgetBackground))
+            } else {
+                it
+            }
+        },
+    )
+}
+
+/** A sensor's reading over its icon's circle. On a narrow tile the room is the text's. */
+@Composable
+private fun Badge(text: String, tileWidth: Dp, description: String? = null) {
+    Box(
+        modifier = GlanceModifier
+            .roundedBackground(GlanceTheme.colors.surfaceVariant, R.dimen.widget_badge_radius, R.drawable.widget_shape_r8)
+            .padding(horizontal = if (tileWidth < 56.dp) 2.dp else 4.dp),
+    ) {
+        Text(
+            text = text,
+            maxLines = 1,
+            modifier = if (description != null) GlanceModifier.semantics { contentDescription = description } else GlanceModifier,
+            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+        )
     }
 }
 
 @Composable
-private fun SmallTitle(text: String, maxLines: Int = 1, description: String? = null) {
+private fun SmallTitle(text: String, maxLines: Int = 1) {
     Text(
         text = text,
         maxLines = maxLines,
-        modifier = if (description != null) GlanceModifier.semantics { contentDescription = description } else GlanceModifier,
         style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
     )
 }
@@ -733,6 +915,19 @@ private fun TapAction.toGlanceAction(context: Context, item: WidgetItem, name: S
 }
 
 private fun dpToPx(context: Context, dp: Int): Int = (dp * context.resources.displayMetrics.density).roundToInt()
+
+/**
+ * [content], the chip or tile of [p], on the widget's color when the widget has no background: the fill
+ * of one that is on is see-through ([background]) from Android 12 on.
+ */
+@Composable
+private fun Backed(p: Presentation, @DimenRes radius: Int, content: @Composable () -> Unit) {
+    if (LocalTransparent.current && p.highlight && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Box(modifier = GlanceModifier.background(GlanceTheme.colors.widgetBackground).cornerRadius(radius)) { content() }
+    } else {
+        content()
+    }
+}
 
 /** A chip's or tile's fill: the entity's color when it is on, otherwise the neutral surface. */
 @Composable

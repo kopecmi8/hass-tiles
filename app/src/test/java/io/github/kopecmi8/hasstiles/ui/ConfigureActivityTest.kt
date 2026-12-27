@@ -122,6 +122,18 @@ class ConfigureActivityTest {
     }
 
     @Test
+    fun `a transparent background is turned on in the list and saved with the widget`() {
+        launch(fromLauncher())
+        listShown()
+        compose.onNodeWithText(string(R.string.transparent_background)).performClick()
+
+        clickSave()
+
+        await { stored().transparentBackground }
+        assertEquals(listOf(KITCHEN, LAMP), stored().items)
+    }
+
+    @Test
     fun `a group's pencil opens just that group's editor, and saving it saves just the group`() {
         launch(pencil(KITCHEN))
         groupEditorShown("Kitchen")

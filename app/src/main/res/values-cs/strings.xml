@@ -26,8 +26,11 @@
     <string name="tile_content_auto">Automaticky podle velikosti</string>
     <string name="tile_content_state">Ikonu, název a stav</string>
     <string name="tile_content_name">Ikonu a název</string>
+    <string name="tile_content_app">Jen ikonu s názvem, jako aplikace</string>
     <string name="tile_content_icon">Jen ikonu</string>
-    <string name="tile_content_help">Dlaždice se zmenší, aby se vešly všechny. Co tu vybereš, na nich zůstane, a když na to není místo, widget se posouvá. Klepnutí na samotnou ikonu udělá to, co má nastavené ikona. Senzory vždy ukazují hodnotu.</string>
+    <string name="tile_content_help">Dlaždice se zmenší, aby se vešly všechny. Co tu vybereš, na nich zůstane, a když na to není místo, widget se posouvá. Klepnutí na samotnou ikonu, i s názvem, udělá to, co má nastavené ikona. Senzory vždy ukazují hodnotu.</string>
+    <string name="transparent_background">Průhledné pozadí</string>
+    <string name="transparent_background_help">Mezi dlaždicemi je vidět tapeta</string>
     <string name="configure_selected">Na widgetu</string>
     <string name="configure_selected_empty">Zatím nic. Přidej entity ze seznamu níže. Klepnutím na entitu ji můžeš přejmenovat nebo jí změnit ikonu.</string>
     <string name="configure_chip">Chip</string>

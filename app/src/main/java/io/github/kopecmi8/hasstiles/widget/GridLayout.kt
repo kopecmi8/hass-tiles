@@ -42,8 +42,11 @@ internal enum class TileLook {
      */
     LABELED,
 
-    /** Just the icon on its circle, without a tile around it; a sensor's reading below it if there is room. */
+    /** Just the icon on its circle, without a tile around it; a sensor's reading is on a badge over the circle. */
     ICON,
+
+    /** The icon on its circle with the name below it, like an app: only when the widget is set to it ([TileContent.APP]). */
+    APP,
 }
 
 internal val TILE_GAP = 8.dp
@@ -106,12 +109,12 @@ internal const val MAX_FIXED_ROWS = 10
 /** A Glance Row holds at most 10 children too. */
 private const val MAX_COLUMNS = 10
 
-/** The layout of [count] tiles that show [content], see [shrunkLayout] and [iconLayout]. */
+/** The layout of [count] tiles that show [content], see [shrunkLayout], [iconLayout] and [appLayout]. */
 internal fun tileLayout(count: Int, width: Dp, height: Dp, content: TileContent, fontScale: Float): GridLayout =
-    if (content == TileContent.ICON) {
-        iconLayout(count, width, height)
-    } else {
-        shrunkLayout(count, width, height, fontScale, content)
+    when (content) {
+        TileContent.ICON -> iconLayout(count, width, height)
+        TileContent.APP -> appLayout(count, width, height, fontScale)
+        else -> shrunkLayout(count, width, height, fontScale, content)
     }.let {
         when (content) {
             TileContent.STATE -> it.copy(states = true)
@@ -217,6 +220,48 @@ internal fun iconLayout(count: Int, width: Dp, height: Dp): GridLayout {
     )
 }
 
+/** The largest icon of the [TileLook.APP] look: about as large as the Pixel Launcher's. */
+internal val APP_ICON = 60.dp
+private val MIN_APP_ICON = 24.dp
+
+/** In a single row the icon may be this small to keep the name: a phone on its side has cells about 51dp high. */
+private val MIN_APP_ICON_ROW = 15.dp
+
+/** The gap between them and the name is the Pixel Launcher's too, and gets smaller before the icon does. */
+internal val APP_GAP = 8.dp
+private val MIN_APP_GAP = 2.dp
+
+/** The size of the name below the icon in sp, also in widget_app_label.xml, and the height of its line. */
+internal const val APP_NAME_SIZE = 14f
+private val APP_NAME_LINE = 19.3.dp
+
+/** What the name of a [TileLook.APP] tile takes from the icon's room at least. */
+internal fun appLabelHeight(fontScale: Float) = APP_NAME_LINE * fontScale + MIN_APP_GAP
+
+/**
+ * The layout of a widget whose tiles look like app icons: in as few columns as make the icons the
+ * largest, up to [APP_ICON]. More of them than fit scroll.
+ */
+internal fun appLayout(count: Int, width: Dp, height: Dp, fontScale: Float): GridLayout {
+    val label = appLabelHeight(fontScale)
+    fun layout(columns: Int, tileHeight: Dp, fits: Boolean): GridLayout {
+        val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
+        return GridLayout(columns, tileHeight, TileLook.APP, fits, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth, states = false)
+    }
+    // Names have room for a few letters at least, unless the widget itself is narrower.
+    val minWidth = minOf(MIN_LABEL_WIDTH, width)
+    return (1..count.coerceIn(1, MAX_COLUMNS)).mapNotNull { columns ->
+        val rows = (count + columns - 1) / columns
+        layout(columns, (height - TILE_GAP * (rows - 1)) / rows, fits = true)
+            .takeIf { rows <= MAX_FIXED_ROWS && it.tileWidth >= minWidth && it.tileHeight >= (if (rows == 1) MIN_APP_ICON_ROW else MIN_APP_ICON) + label }
+    }.maxByOrNull { minOf(it.tileWidth, it.tileHeight - label, APP_ICON).value } ?: layout(
+        columns = ((width + TILE_GAP) / (APP_ICON + 16.dp + TILE_GAP)).toInt().coerceIn(1, minOf(maxOf(count, 1), MAX_COLUMNS)),
+        // Low enough to see a whole tile at once, name included.
+        tileHeight = if (height >= MIN_APP_ICON + label) minOf(APP_ICON + label, height) else APP_ICON + label,
+        fits = false,
+    )
+}
+
 /** The look that shows the most in a tile of this size with none of its text cut off; null if not even an icon fits. */
 private fun largestLook(width: Dp, height: Dp, fontScale: Float, minIconHeight: Dp): TileLook? = when {
     width >= MIN_ROW_WIDTH && height >= ROW_TEXT * fontScale + 76.dp -> TileLook.TALL
@@ -236,10 +281,11 @@ internal fun chipLinesHeight(lines: Int): Dp =
  * of tiles fits below them. Otherwise the chips scroll together with the tiles, so that none is
  * left out and they don't push the tiles out of the widget.
  *
- * [height] is the room for chips and tiles, without the widget's padding and title.
+ * [height] is the room for chips and tiles, without the widget's padding and title, and [tileHeight] the
+ * height of a tile that scrolls.
  */
-internal fun chipsStayInPlace(lines: Int, tiles: Int, height: Dp): Boolean {
+internal fun chipsStayInPlace(lines: Int, tiles: Int, height: Dp, tileHeight: Dp = MIN_TILE_HEIGHT): Boolean {
     if (lines == 0) return true
-    val below = if (tiles > 0) TILE_GAP + MIN_TILE_HEIGHT else 0.dp
+    val below = if (tiles > 0) TILE_GAP + tileHeight else 0.dp
     return lines <= MAX_FIXED_ROWS && chipLinesHeight(lines) + below <= height
 }

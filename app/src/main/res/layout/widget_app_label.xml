@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The name below an icon on a widget without a background, like the launcher's below an app.
+     The widget sets the padding. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_app_label"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:gravity="center_horizontal"
+    android:maxLines="1"
+    android:shadowColor="#E0000000"
+    android:shadowDx="0"
+    android:shadowDy="1"
+    android:shadowRadius="7"
+    android:textColor="#FFFFFFFF"
+    android:textSize="14sp" />

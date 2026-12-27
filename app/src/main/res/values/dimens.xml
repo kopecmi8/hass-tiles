@@ -5,4 +5,5 @@
     <dimen name="widget_tile_radius">20dp</dimen>
     <!-- Half of CHIP_HEIGHT in HassTilesWidget.kt. -->
     <dimen name="widget_chip_radius">17dp</dimen>
+    <dimen name="widget_badge_radius">8dp</dimen>
 </resources>

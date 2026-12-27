@@ -23,6 +23,9 @@ import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -74,6 +77,38 @@ class WidgetDrawerTest {
         val glance = WorkManager.getInstance(app).getWorkInfos(WorkQuery.fromStates(WorkInfo.State.entries)).get()
             .filter { info -> info.tags.any { "SessionWorker" in it } }
         assertEquals(emptyList<WorkInfo>(), glance)
+    }
+
+    @Test
+    fun `a widget drawn again with other items shows just those`() {
+        WidgetDrawer.drawSoon(app, ID)
+        waitForText(on(3))
+
+        runBlocking { WidgetConfigStore.save(app, ID, WidgetConfig("Home", LIGHTS.map(::WidgetItem))) }
+        WidgetDrawer.drawSoon(app, ID)
+        waitForText("Home")
+        assertTrue("${texts()}", "Lights" !in texts())
+
+        runBlocking { WidgetConfigStore.save(app, ID, WidgetConfig(items = listOf(WidgetItem.group("Lights", null, LIGHTS)))) }
+        WidgetDrawer.drawSoon(app, ID)
+        waitForText(on(3))
+        assertTrue("${texts()}", "Home" !in texts())
+    }
+
+    @Test
+    fun `whoever asked for a drawing may go, and it is still drawn`() {
+        val asking = CoroutineScope(Dispatchers.Default).launch { WidgetDrawer.draw(app, ID) }
+        while (!asking.isActive) Thread.sleep(1)
+        Thread.sleep(50)
+        asking.cancel()
+        waitForText(on(3))
+    }
+
+    @Test
+    fun `one drawn meanwhile isn't drawn again`() {
+        val drawing = CoroutineScope(Dispatchers.Default).launch { WidgetDrawer.draw(app, ID) { false } }
+        while (drawing.isActive) Thread.sleep(5)
+        assertEquals(emptyList<String>(), texts())
     }
 
     private fun on(count: Int) = app.resources.getQuantityString(R.plurals.group_lights_on, count, count)

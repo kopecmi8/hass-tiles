@@ -65,7 +65,7 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
     internal fun updateAreas(areas: List<Area>) {
         if (areas.isEmpty()) return
         viewModelScope.launch {
-            if (WidgetConfigStore.updateAreas(getApplication(), areas)) WidgetDrawer.drawAll(getApplication())
+            if (WidgetConfigStore.updateAreas(getApplication(), areas)) WidgetDrawer.drawAllSoon(getApplication())
         }
     }
 

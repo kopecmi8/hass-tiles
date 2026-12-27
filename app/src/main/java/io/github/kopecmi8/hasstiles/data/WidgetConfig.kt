@@ -619,6 +619,9 @@ enum class TileContent {
     /** The icon and the name. Sensors have their reading too. */
     NAME,
 
+    /** The icon on its circle with the name below it, like the launcher's app icons; a sensor's with its reading too. */
+    APP,
+
     /** Just the icon on its circle, a sensor's with its reading. */
     ICON,
 }
@@ -628,6 +631,8 @@ data class WidgetConfig(
     val title: String? = null,
     val items: List<WidgetItem> = emptyList(),
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tileContent: TileContent = TileContent.AUTO,
+    /** The wallpaper shows between the tiles and chips, which stay filled so they can be read over any. */
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val transparentBackground: Boolean = false,
 ) {
     /**
      * This widget with the edits made to one of its items, from [base] to [edited], applied to it as
@@ -645,7 +650,7 @@ data class WidgetConfig(
      * - an item added in the editor comes after the item before it there; one added elsewhere stays;
      * - the order is the editor's if it reordered, otherwise the saved one;
      * - the title is the editor's if it changed it, otherwise the saved one,
-     *   and so is what its tiles show.
+     *   and so are what its tiles show and its background.
      */
     fun withEdits(base: WidgetConfig, edited: WidgetConfig): WidgetConfig {
         val before = base.items.associateBy { it.entityId }
@@ -681,6 +686,8 @@ data class WidgetConfig(
             title = if (edited.title != base.title) edited.title else title,
             items = result,
             tileContent = if (edited.tileContent != base.tileContent) edited.tileContent else tileContent,
+            transparentBackground =
+                if (edited.transparentBackground != base.transparentBackground) edited.transparentBackground else transparentBackground,
         )
     }
 
