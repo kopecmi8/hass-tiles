@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.widget
 
 import android.app.Application
 import android.appwidget.AppWidgetHostView
+import android.os.Bundle
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -122,6 +123,23 @@ class WidgetChipsTest {
 
         assertNull(shrunk.list())
         assertEquals(3, shrunk.tiles())
+    }
+
+    @Test
+    fun `a widget as low as a cell of a phone on its side fits icons`() {
+        val widget = widget(emptyList(), listOf("light.l_0", "light.l_1"), height = 51, width = 127)
+
+        assertNull(widget.list())
+        assertEquals(2, widget.described("light.l_"))
+    }
+
+    @Test
+    fun `a widget whose launcher doesn't tell its size is laid out for the default one`() = runBlocking {
+        val items = List(2) { WidgetItem("light.l_$it") }
+        WidgetConfigStore.save(app, ID, WidgetConfig(null, items))
+        val views = HassTilesWidget().compose(app, AppWidgetId(ID), options = Bundle())
+
+        assertEquals(listOf("light.l_0", "light.l_1"), views.apply(app, AppWidgetHostView(app)).texts().filter { it.startsWith("light.") })
     }
 
     @Test

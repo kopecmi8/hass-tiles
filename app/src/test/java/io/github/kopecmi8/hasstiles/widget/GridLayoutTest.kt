@@ -181,6 +181,29 @@ class GridLayoutTest {
     }
 
     @Test
+    fun `the narrowest widget shows what it is set to too`() {
+        // 57dp on a Pixel 4.
+        fun narrow(content: TileContent, count: Int) = shown(content, count, width = 49.dp, height = 447.dp)
+        assertEquals(TileLook.STACKED, narrow(TileContent.STATE, 3).look)
+        assertTrue(narrow(TileContent.STATE, 3).fits)
+        assertEquals(TileLook.STACKED, narrow(TileContent.STATE, 9).look)
+        assertFalse(narrow(TileContent.STATE, 9).fits)
+        assertEquals(TileLook.LABELED, narrow(TileContent.NAME, 9).look)
+        assertEquals(TileLook.ICON, narrow(TileContent.AUTO, 3).look)
+    }
+
+    @Test
+    fun `tiles that scroll are taller for larger text`() {
+        val row = tileLayout(4, 353.dp, 82.dp, TileContent.STATE, fontScale = 1.5f)
+        assertFalse(row.fits)
+        assertEquals(TileLook.ROW, row.look)
+        assertTrue(row.tileHeight >= 68.dp)
+        val stacked = tileLayout(6, 74.dp, 403.dp, TileContent.STATE, fontScale = 1.6f)
+        assertEquals(TileLook.STACKED, stacked.look)
+        assertTrue(stacked.tileHeight >= 86.dp)
+    }
+
+    @Test
     fun `larger text leaves the state out rather than cutting it off`() {
         assertEquals(TileLook.STACKED, shrunk(3, fontScale = 1.3f).look)
         assertEquals(TileLook.LABELED, shrunk(3, fontScale = 1.6f).look)

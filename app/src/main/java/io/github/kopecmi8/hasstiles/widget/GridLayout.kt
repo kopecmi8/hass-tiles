@@ -73,8 +73,15 @@ private val MIN_ICON_TILE = 40.dp
  */
 private val SMALL_STATE_WIDTH = 78.dp
 
-/** From here tiles too narrow for [TileLook.ROW] have two lines of text. */
-private val MIN_STACKED_HEIGHT = 72.dp
+/** From here tiles too narrow for [TileLook.ROW] have two lines of text; larger text needs more. */
+private fun minStackedHeight(fontScale: Float) = maxOf(72.dp, stackedHeight(fontScale))
+
+/** What the text and an icon of 28dp take in a [TileLook.STACKED] tile. */
+private fun stackedHeight(fontScale: Float) = SMALL_TILE_PADDING * 2 + 28.dp + (SMALL_NAME_LINE + SMALL_STATE_LINE) * fontScale
+
+private fun labeledHeight(fontScale: Float) = SMALL_TILE_PADDING * 2 + 24.dp + SMALL_NAME_LINE * fontScale
+
+private fun rowHeight(fontScale: Float) = ROW_TEXT * fontScale + 12.dp
 
 /** Padding of the [TileLook.STACKED] and [TileLook.LABELED] looks, on each side. */
 internal val SMALL_TILE_PADDING = 4.dp
@@ -113,15 +120,25 @@ internal fun tileLayout(count: Int, width: Dp, height: Dp, content: TileContent,
  * icon. When there are more tiles than fit, they keep a comfortable height and scroll.
  *
  * [width] and [height] are the room for the grid, without the widget's padding, title and chips.
+ * [fontScale] is the phone's font size: larger text needs taller tiles, or it would be cut off.
  */
-internal fun gridLayout(count: Int, width: Dp, height: Dp, content: TileContent = TileContent.AUTO): GridLayout {
+internal fun gridLayout(
+    count: Int, width: Dp, height: Dp, content: TileContent = TileContent.AUTO, fontScale: Float = 1f,
+): GridLayout {
     val maxColumns = ((width + TILE_GAP) / (MIN_TILE_WIDTH + TILE_GAP)).toInt().coerceIn(1, 4)
     val columns = minOf(maxColumns, count).coerceAtLeast(1)
     val rows = (count + columns - 1) / columns
     val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
-    // Narrow tiles set to show the state need more height for it.
-    val stacked = content == TileContent.STATE && tileWidth >= MIN_LABEL_WIDTH && tileWidth < MIN_ROW_WIDTH
-    val minHeight = if (stacked) MIN_STACKED_HEIGHT else MIN_TILE_HEIGHT
+    val minHeight = maxOf(
+        MIN_TILE_HEIGHT,
+        when {
+            tileWidth >= MIN_ROW_WIDTH -> rowHeight(fontScale)
+            // Narrow tiles set to show the state need more height for it.
+            content == TileContent.STATE -> minStackedHeight(fontScale)
+            content == TileContent.NAME -> labeledHeight(fontScale)
+            else -> MIN_ICON_TILE
+        },
+    )
     val fitted = (height - TILE_GAP * (rows - 1)) / rows
     val fits = fitted >= minHeight && rows <= MAX_FIXED_ROWS
     val tileHeight = if (fits) fitted else minHeight
@@ -129,14 +146,15 @@ internal fun gridLayout(count: Int, width: Dp, height: Dp, content: TileContent 
         columns = columns,
         tileHeight = tileHeight,
         look = when {
-            tileWidth < MIN_LABEL_WIDTH -> TileLook.ICON
+            // What the widget is set to show stays even on tiles this narrow.
+            tileWidth < MIN_LABEL_WIDTH && content == TileContent.AUTO -> TileLook.ICON
             // So narrow only in a widget one cell wide: there is always just one column.
             tileWidth < MIN_ROW_WIDTH -> when {
-                tileHeight >= MIN_STACKED_HEIGHT -> TileLook.STACKED
+                tileHeight >= minStackedHeight(fontScale) -> TileLook.STACKED
                 content == TileContent.NAME -> TileLook.LABELED
                 else -> TileLook.ICON
             }
-            tileHeight >= VERTICAL_FROM -> TileLook.TALL
+            tileHeight >= maxOf(VERTICAL_FROM, ROW_TEXT * fontScale + 66.5.dp) -> TileLook.TALL
             else -> TileLook.ROW
         },
         fits = fits,
@@ -149,14 +167,12 @@ internal fun gridLayout(count: Int, width: Dp, height: Dp, content: TileContent 
  * The layout that shows all tiles at once: the usual one while the tiles fit in it, otherwise the one
  * that leaves out the least, and of those the one with the largest tiles. It leaves out only what
  * [content] allows; tiles that wouldn't fit with it, or even as icons, scroll at their usual size.
- *
- * [fontScale] is the phone's font size: larger text needs taller tiles, or it would be cut off.
  */
 internal fun shrunkLayout(
     count: Int, width: Dp, height: Dp, fontScale: Float, content: TileContent = TileContent.AUTO,
 ): GridLayout {
-    val usual = gridLayout(count, width, height, content)
-    if (usual.fits && usual.look <= TileLook.ROW && usual.tileHeight >= ROW_TEXT * fontScale + 12.dp) return usual
+    val usual = gridLayout(count, width, height, content, fontScale)
+    if (usual.fits && (usual.look <= TileLook.ROW || usual.tileWidth < MIN_LABEL_WIDTH && content != TileContent.AUTO)) return usual
     val smallest = when (content) {
         TileContent.STATE -> TileLook.STACKED
         TileContent.NAME -> TileLook.LABELED
@@ -197,9 +213,9 @@ internal fun iconLayout(count: Int, width: Dp, height: Dp): GridLayout {
 /** The look that shows the most in a tile of this size with none of its text cut off; null if not even an icon fits. */
 private fun largestLook(width: Dp, height: Dp, fontScale: Float): TileLook? = when {
     width >= MIN_ROW_WIDTH && height >= ROW_TEXT * fontScale + 76.dp -> TileLook.TALL
-    width >= MIN_TILE_WIDTH && height >= ROW_TEXT * fontScale + 12.dp -> TileLook.ROW
-    width >= MIN_LABEL_WIDTH && height >= SMALL_TILE_PADDING * 2 + 28.dp + (SMALL_NAME_LINE + SMALL_STATE_LINE) * fontScale -> TileLook.STACKED
-    width >= MIN_LABEL_WIDTH && height >= SMALL_TILE_PADDING * 2 + 24.dp + SMALL_NAME_LINE * fontScale -> TileLook.LABELED
+    width >= MIN_TILE_WIDTH && height >= rowHeight(fontScale) -> TileLook.ROW
+    width >= MIN_LABEL_WIDTH && height >= stackedHeight(fontScale) -> TileLook.STACKED
+    width >= MIN_LABEL_WIDTH && height >= labeledHeight(fontScale) -> TileLook.LABELED
     width >= MIN_ICON_TILE && height >= MIN_ICON_TILE -> TileLook.ICON
     else -> null
 }

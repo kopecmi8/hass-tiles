@@ -4,8 +4,9 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.os.Build
 import android.graphics.Color as AndroidColor
+import android.os.Build
+import android.util.SizeF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
@@ -34,6 +36,7 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
@@ -112,12 +115,31 @@ class HassTilesWidget : GlanceAppWidget() {
             SideEffect { WidgetUpdater.drawn(appWidgetId, now.looks(context, config)) }
 
             GlanceTheme {
-                CompositionLocalProvider(LocalWidgetStates provides now) {
+                CompositionLocalProvider(LocalWidgetStates provides now, LocalSize provides knownSize()) {
                     WidgetContent(appWidgetId, config, server, now.states, now.home)
                 }
             }
         }
     }
+}
+
+/** The widget's default size, minWidth and minHeight in hass_tiles_widget_info.xml: keep them in step. */
+private val DEFAULT_SIZE = DpSize(250.dp, 110.dp)
+
+/**
+ * The widget's size. Of a launcher that doesn't tell it, Glance takes the smallest one the widget can be
+ * made, which would leave just icons in it; the default size is a better guess.
+ */
+@Composable
+private fun knownSize(): DpSize {
+    val options = LocalAppWidgetOptions.current
+    val listed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        !options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).isNullOrEmpty()
+    val known = listed || listOf(
+        AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
+        AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+    ).all { options.getInt(it) != 0 }
+    return if (known) LocalSize.current else DEFAULT_SIZE
 }
 
 /** What the widget is drawn from, see [WidgetStates]. */
@@ -162,7 +184,7 @@ private fun WidgetContent(
 @Composable
 private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: ServerSettings, states: Map<String, EntityState>, configure: Action) {
     val context = LocalContext.current
-    Column(modifier = GlanceModifier.fillMaxSize().padding(widgetPadding())) {
+    Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = sidePadding(), vertical = topPadding())) {
         when {
             !server.isConfigured -> Message(context.getString(R.string.widget_not_connected), configure)
             server.tokenRejected -> TokenRejectedMessage()
@@ -179,10 +201,10 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                     val named = item.entityId in LocalWidgetStates.current.missing
                     ChipView(item, p, if (named) p.name else chipText(p, item))
                 }
-                val width = LocalSize.current.width - widgetPadding() * 2
+                val width = LocalSize.current.width - sidePadding() * 2
                 val chipLines = wrapChips(chipViews, width)
                 // Widget height minus padding and title row.
-                val height = LocalSize.current.height - widgetPadding() * 2 -
+                val height = LocalSize.current.height - topPadding() * 2 -
                     (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp)
                 val chipsHeight = if (chipLines.isEmpty()) 0.dp else chipLinesHeight(chipLines.size) + TILE_GAP
                 fun layoutIn(room: Dp) = tileLayout(
@@ -209,9 +231,15 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
     }
 }
 
-/** A one-cell wide widget has little room to spare. */
 @Composable
-private fun widgetPadding(): Dp = if (LocalSize.current.width < 100.dp) 4.dp else 10.dp
+private fun isOneCellWide() = LocalSize.current.width < 100.dp
+
+/** A one-cell wide widget has little room to spare, and so has a low one: a phone on its side has cells about 51dp high. */
+@Composable
+private fun sidePadding(): Dp = if (isOneCellWide()) 4.dp else 10.dp
+
+@Composable
+private fun topPadding(): Dp = if (LocalSize.current.height < 70.dp) 4.dp else 10.dp
 
 @Composable
 private fun Header(title: String, configure: Action) {
@@ -227,9 +255,11 @@ private fun Header(title: String, configure: Action) {
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium),
         )
         if (LocalWidgetStates.current.offline) {
-            OfflineIcon(contentDescription = null)
-            Text(
-                text = context.getString(R.string.widget_offline),
+            val offline = context.getString(R.string.widget_offline)
+            // One cell has no room for the word: it would push the refresh icon out.
+            OfflineIcon(contentDescription = offline.takeIf { isOneCellWide() })
+            if (!isOneCellWide()) Text(
+                text = offline,
                 maxLines = 1,
                 modifier = GlanceModifier.padding(start = 4.dp, end = 10.dp),
                 style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp),
