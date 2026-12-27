@@ -5,6 +5,8 @@ import android.appwidget.AppWidgetHostView
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Outline
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -28,6 +30,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,6 +106,17 @@ class WidgetTransparentTest {
     }
 
     @Test
+    fun `the launcher leaves its corners alone, which would cut into the names`() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        // Launchers skip a widget with a single view marked as its background that clips to its own outline.
+        val background = render(config("light.on", TileContent.APP), 85, 95).withId(android.R.id.background).single()
+        assertTrue(background.clipToOutline)
+        val outline = Outline().also { background.outlineProvider.getOutline(background, it) }
+        assertEquals(0f, outline.radius)
+        assertEquals(85 to 95, background.width to background.height)
+    }
+
+    @Test
     fun `without the setting, or with just a message to show, the widget has its background`() {
         assertEquals(255, draw(WidgetConfig(items = TILES)).alphaAt(WIDTH / 2, 4))
         assertEquals(255, draw(WidgetConfig(transparentBackground = true)).alphaAt(WIDTH / 2, 4))
@@ -138,6 +152,9 @@ class WidgetTransparentTest {
         this is ViewGroup -> List(childCount) { getChildAt(it) }.flatMap { it.texts() }
         else -> emptyList()
     }
+
+    private fun View.withId(id: Int): List<View> =
+        listOf(this).filter { it.id == id } + if (this is ViewGroup) List(childCount) { getChildAt(it) }.flatMap { it.withId(id) } else emptyList()
 
     private companion object {
         // Below -1: an id of no widget on the home screen, which Glance composes without a launcher.

@@ -1,6 +1,6 @@
 # Security
 
-Hass Tiles holds a long-lived access token to your Home Assistant, so security problems matter. How the app handles the token is described in the README under [Your access token](README.md#your-access-token).
+Hass Tiles holds a long-lived access token to your Home Assistant, so security problems matter. How the app handles the token is described in [Your access token](docs/access-token.md).
 
 ## Reporting a vulnerability
 

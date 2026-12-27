@@ -1,0 +1,5 @@
+• Tiles get smaller so that all of them fit the widget instead of scrolling. In its settings you can pick what they show.
+• Tiles like app icons: a round icon with its name below.
+• Transparent background: your wallpaper shows between the tiles.
+• Widgets can be one cell wide.
+• Search for entities by area and type, such as "kitchen lights".
