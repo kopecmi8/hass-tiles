@@ -7,13 +7,14 @@ import io.github.kopecmi8.hasstiles.ha.RegistryInfo
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class EntitySearchTest {
 
-    private fun entry(entityId: String, name: String, area: String? = null) = SearchEntry(
-        EntityState(entityId, "on", JsonObject(mapOf("friendly_name" to JsonPrimitive(name)))),
+    private fun entry(entityId: String, name: String, area: String? = null, deviceClass: String? = null) = SearchEntry(
+        EntityState(entityId, "on", JsonObject(mapOf("friendly_name" to JsonPrimitive(name), "device_class" to JsonPrimitive(deviceClass)))),
         area,
     )
 
@@ -88,6 +89,62 @@ class EntitySearchTest {
         // Too short, or only starting like a type.
         assertNull(rank(spot, "sv"))
         assertNull(rank(entry("fan.f1", "Loznice"), "fantastic"))
+    }
+
+    @Test
+    fun `whole Czech words and their forms find a type, also as they are typed`() {
+        fun finds(domain: String, vararg words: String) = words.forEach { word ->
+            for (end in 3..word.length) assertNotNull("$domain: ${word.take(end)}", rank(entry("$domain.x", "Daikin"), word.take(end)))
+        }
+        finds("climate", "klimatizace", "klima", "klimatizací", "topení", "termostaty")
+        finds("light", "světel", "světlech", "lampička", "lampiček", "žárovek", "lamps")
+        finds("switch", "zásuvka", "zásuvek", "zásuvkami", "vypínače")
+        finds("media_player", "televize", "televizor", "reproduktory")
+        finds("lawn_mower", "sekaček")
+        finds("scene", "scény", "scénách")
+        finds("button", "tlačítko", "tlačítek")
+    }
+
+    @Test
+    fun `other words, numbers and ids aren't types`() {
+        assertNull(rank(entry("cover.x", "Left", deviceClass = "gate"), "gateway"))
+        assertNull(rank(entry("light.x", "Left"), "light12"))
+        assertNull(rank(entry("light.x", "Left"), "light.tv"))
+        assertNull(rank(entry("switch.x", "Left"), "switch.tv"))
+    }
+
+    @Test
+    fun `a cover is what its device class says`() {
+        val blind = entry("cover.x", "Left", area = "Ložnice", deviceClass = "blind")
+        val garage = entry("cover.y", "Right", deviceClass = "garage")
+        assertEquals(5, rank(blind, "ložnice žaluzie"))
+        assertNull(rank(blind, "garáž"))
+        assertNull(rank(blind, "garáž žaluzie"))
+        assertEquals(5, rank(garage, "garáž"))
+        assertEquals(5, rank(garage, "vrata"))
+        assertNull(rank(garage, "žaluzie"))
+        assertNull(rank(entry("cover.z", "Up"), "garage"))
+    }
+
+    @Test
+    fun `those named so come before those only in the area, in every list`() {
+        val lamp = EntityState("light.hue_1", "on", JsonObject(emptyMap()))
+        val contact = EntityState("binary_sensor.c1", "on", JsonObject(emptyMap()))
+        val named = EntityState("sensor.t1", "21", JsonObject(mapOf("friendly_name" to JsonPrimitive("Obývák teplota"))))
+        val rssi = EntityState("sensor.r1", "-60", JsonObject(mapOf("friendly_name" to JsonPrimitive("Obývák signál"))))
+        val all = listOf(lamp, contact, rssi, named)
+        val registry = Registry(
+            all.associate { it.entityId to RegistryInfo(if (it == rssi) "diagnostic" else null, false, areaId = if (it == named) null else "living") },
+            listOf(Area("living", "Obývák")),
+        )
+        val entries = searchEntries(all, registry)
+        assertEquals(
+            listOf("sensor.t1", "light.hue_1", "binary_sensor.c1", "sensor.r1"),
+            rankCandidates(entries, "obývák", registry).map { it.entityId },
+        )
+        assertEquals("sensor.t1", mainCandidates(entries, listOf("light.hue_1"), "living", registry, "obývák").first().entityId)
+        assertEquals("light.hue_1", mainCandidates(entries, listOf("light.hue_1"), "living", registry, "").first().entityId)
+        assertEquals(setOf("sensor.t1", "sensor.r1"), conditionCandidates(all, "obývák", registry).take(2).map { it.entityId }.toSet())
     }
 
     @Test

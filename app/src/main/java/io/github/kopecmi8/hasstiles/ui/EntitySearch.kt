@@ -47,7 +47,7 @@ internal fun matchRank(entry: SearchEntry, tokens: List<String>): Int? {
         name.contains(phrase) -> 2
         tokens.all { name.contains(it) } -> 3
         tokens.all(::inNameOrId) -> 4
-        tokens.all { inNameOrId(it) || entry.area.contains(it) || isTypeWord(it, entry.entity.domain) } -> 5
+        tokens.all { inNameOrId(it) || entry.area.contains(it) || isTypeWord(it, entry.entity) } -> AREA_OR_TYPE
         else -> null
     }
 }
@@ -55,42 +55,73 @@ internal fun matchRank(entry: SearchEntry, tokens: List<String>): Int? {
 /** "light.bed_light" -> "light bed light", the form [SearchEntry.id] is kept in, so a pasted id matches. */
 private fun String.asIdWords(): String = replace('_', ' ').replace('.', ' ')
 
-/**
- * Whether [word], folded, says what kind of entity those of [domain] are, in English or Czech.
- * Three letters are enough while typing ("svě" for "světla"), and an ending of up to three more
- * than the stem is fine ("světlech"): Czech has many.
- */
-private fun isTypeWord(word: String, domain: String): Boolean =
-    word.length >= 3 && TYPE_WORDS[domain].orEmpty().any { stem ->
-        stem.startsWith(word) || (word.startsWith(stem) && word.length <= stem.length + 3)
-    }
+/** Whether a [matchRank] is only by the entity's area or type: such matches come after those by name or id. */
+internal fun byAreaOrType(rank: Int): Boolean = rank == AREA_OR_TYPE
 
-/** The stems of everyday words for a domain's entities, folded. The domain itself matches as a part of the id. */
+private const val AREA_OR_TYPE = 5
+
+/**
+ * Whether [word], folded, says what kind of entity [entity] is, in English or Czech. Three letters
+ * are enough while typing ("sve" for "svetla"); past the stem only an ending may follow, or its
+ * beginning, so "gateway" is no gate. Covers differ too much for one set of words: what a cover is
+ * says its device class.
+ */
+private fun isTypeWord(word: String, entity: EntityState): Boolean {
+    if (word.length < 3) return false
+    val stems = TYPE_WORDS[entity.domain].orEmpty() +
+        if (entity.domain == "cover") COVER_WORDS[entity.deviceClass].orEmpty() else emptyList()
+    return stems.any { stem ->
+        stem.startsWith(word) || (word.startsWith(stem) && ENDINGS.any { it.startsWith(word.substring(stem.length)) })
+    }
+}
+
+/** English plurals and the endings of Czech nouns, folded. */
+private val ENDINGS = listOf(
+    "", "s", "es", "a", "e", "i", "o", "u", "y", "ou", "um", "em", "im", "am", "ech", "ich", "ach", "ami", "emi", "mi", "ch",
+)
+
+/**
+ * The stems of everyday words for a domain's entities, folded; those that change inside
+ * ("svetlo", "svetel") are there twice. The domain itself matches as a part of the id.
+ */
 private val TYPE_WORDS: Map<String, List<String>> = mapOf(
-    "light" to listOf("light", "lamp", "bulb", "svetl", "zarovk", "zarovek"),
-    "switch" to listOf("switch", "outlet", "socket", "plug", "zasuv", "zasuvk", "vypinac", "spinac"),
+    "light" to listOf("light", "lamp", "bulb", "svetl", "svetel", "lampick", "lampicek", "zarovk", "zarovek"),
+    "switch" to listOf("switch", "outlet", "socket", "plug", "zasuvk", "zasuvek", "vypinac", "spinac"),
     "input_boolean" to listOf("toggle", "helper", "prepinac", "pomocnik"),
     "fan" to listOf("fan", "ventilator", "vetrak"),
-    "climate" to listOf("climate", "thermostat", "heating", "klima", "klimatizac", "termostat", "topeni", "hlavic"),
+    "climate" to listOf("climate", "thermostat", "heating", "klim", "klimatizac", "termostat", "topeni", "hlavic"),
     "humidifier" to listOf("humidifier", "zvlhcovac", "odvlhcovac"),
     "water_heater" to listOf("boiler", "bojler", "ohrivac"),
-    "cover" to listOf("cover", "blind", "shutter", "curtain", "garage", "gate", "zaluzi", "rolet", "zaves", "garaz", "vrat", "bran"),
+    "cover" to listOf("cover"),
     "valve" to listOf("valve", "ventil"),
     "lock" to listOf("lock", "zamek", "zamk", "zamc"),
     "alarm_control_panel" to listOf("alarm", "zabezpecen"),
     "siren" to listOf("siren"),
-    "media_player" to listOf("player", "speaker", "televis", "televiz", "televizor", "prehravac", "reproduktor"),
+    "media_player" to listOf("player", "speaker", "television", "televiz", "televizor", "prehravac", "reproduktor"),
     "vacuum" to listOf("vacuum", "robot", "vysavac"),
     "lawn_mower" to listOf("mower", "robot", "sekack", "sekacek"),
     "scene" to listOf("scene", "scen"),
     "script" to listOf("script", "skript"),
     "automation" to listOf("automation", "automatizac"),
-    "button" to listOf("button", "tlacit", "tlacitk"),
-    "input_button" to listOf("button", "tlacit", "tlacitk"),
+    "button" to listOf("button", "tlacitk", "tlacitek"),
+    "input_button" to listOf("button", "tlacitk", "tlacitek"),
     "sensor" to listOf("sensor", "senzor", "cidl", "cidel"),
     "binary_sensor" to listOf("sensor", "senzor", "cidl", "cidel"),
     "person" to listOf("person", "people", "osob"),
     "camera" to listOf("camera", "kamer"),
     "weather" to listOf("weather", "pocasi"),
     "update" to listOf("update", "aktualizac"),
+)
+
+/** As [TYPE_WORDS], for a cover by its device class. */
+private val COVER_WORDS: Map<String, List<String>> = mapOf(
+    "awning" to listOf("awning", "markyz"),
+    "blind" to listOf("blind", "zaluzi"),
+    "curtain" to listOf("curtain", "zaves"),
+    "door" to listOf("door", "dver"),
+    "garage" to listOf("garage", "garaz", "vrat"),
+    "gate" to listOf("gate", "bran", "vrat"),
+    "shade" to listOf("shade", "rolet"),
+    "shutter" to listOf("shutter", "rolet"),
+    "window" to listOf("window", "okn"),
 )
