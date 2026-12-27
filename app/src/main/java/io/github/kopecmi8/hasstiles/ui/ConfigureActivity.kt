@@ -365,7 +365,8 @@ private fun EntityEditor(
     val selectedIds = items.map { it.entityId }.toSet()
     // Stays on after adding an entity, to add more of a room's or a kind; a search doesn't.
     var picked by rememberSaveable(stateSaver = EntityFilter.Saver) { mutableStateOf(EntityFilter()) }
-    val filter = picked.knownIn(registry)
+    // Only once there is something to filter: until then the list, and its filters, would be hidden for nothing.
+    val filter = if (all == null) EntityFilter() else picked.knownIn(registry)
     // Folded names are computed once per load, not on every keystroke.
     val searchable = remember(all, registry) { searchEntries(all.orEmpty(), registry) }
     // Entities already on the widget stay in the results, marked, so a search never seems to miss them.

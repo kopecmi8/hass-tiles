@@ -3,6 +3,9 @@
 ## Unreleased
 
 - **Filters when adding entities.** Tap the search in the widget's and a group's settings and pick an area, a type (lights, scenes, sensors, ...) or both, and the list shows only those. The filters stay on after you add an entity, so you can add several from one room in a row; the crossed-out funnel or Back takes them off. **No area** finds what isn't in any.
+
+## v0.8.0
+
 - **All tiles in view.** A widget's tiles get smaller so that all of them show at once instead of scrolling: three of them fit a 4x1 widget with their names and states. With more tiles, or larger text set on the phone, the state goes first, then the name, down to just an icon on its circle, where a tap does what the icon does; sensors keep their reading, there on a badge over the circle. Tiles too narrow for a state have a longer name in its place. Only tiles that wouldn't fit even so scroll. This changes widgets that scrolled before.
 - **Tiles show** in a widget's settings says how much stays on them: the icon, the name and the state, the icon and the name, just the icon with its name like an app, or just the icon. What you pick isn't left out, and the widget scrolls when there is no room for it. **Automatic** is the default.
 - **Transparent background.** A switch in a widget's settings takes its background away, so the wallpaper shows between the tiles. The tiles, chips and the title keep a fill of their own, so they stay readable over any wallpaper. It is off by default.

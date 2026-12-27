@@ -88,7 +88,7 @@ internal data class EntityFilter(val type: EntityType? = null, val area: String?
 
 /**
  * The search field of a list for adding entities, with the filters under it only while they are of
- * use: while the field has the focus or some text, or a filter is on. The rest of the time the
+ * use: while it has the focus or some text, or a filter is on. The rest of the time the
  * list keeps their room. Back ends the filtering before it leaves the screen.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -105,18 +105,20 @@ internal fun EntitySearchBar(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by remember { mutableStateOf(false) }
+    var fieldFocused by remember { mutableStateOf(false) }
     var areasOpen by remember { mutableStateOf(false) }
     val idle = query.isBlank() && !filter.isActive
     // The field keeps the focus when its keyboard is closed; with nothing searched, that ends the search.
     val keyboardOpen = WindowInsets.isImeVisible
     LaunchedEffect(keyboardOpen, areasOpen) {
-        if (focused && !keyboardOpen && !areasOpen && idle) focusManager.clearFocus()
+        if (fieldFocused && !keyboardOpen && !areasOpen && idle) focusManager.clearFocus()
     }
     BackHandler(enabled = filter.isActive) {
         onFilter(EntityFilter())
         focusManager.clearFocus()
     }
-    Column {
+    // The focus of a filter counts too: from a keyboard it moves there from the field.
+    Column(Modifier.onFocusChanged { focused = it.hasFocus }) {
         OutlinedTextField(
             value = query,
             onValueChange = onQuery,
@@ -131,7 +133,7 @@ internal fun EntitySearchBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                .onFocusChanged { focused = it.isFocused },
+                .onFocusChanged { fieldFocused = it.isFocused },
         )
         AnimatedVisibility(visible = all != null && (focused || !idle)) {
             EntityFilterRow(

@@ -36,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +67,7 @@ import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import io.github.kopecmi8.hasstiles.widget.hasQuickAction
+import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -118,12 +120,14 @@ internal fun GroupEditor(
 
     // Stays on after adding an entity, to add more of a room's or a kind; a search doesn't.
     var picked by rememberSaveable(stateSaver = EntityFilter.Saver) { mutableStateOf(EntityFilter()) }
-    val filter = picked.knownIn(registry)
+    // Only once there is something to filter: until then the list, and its filters, would be hidden for nothing.
+    val filter = if (all == null) EntityFilter() else picked.knownIn(registry)
     val searchable = remember(all, registry) { searchEntries(all.orEmpty(), registry) }
     val candidates = remember(searchable, query, registry, filter) { rankCandidates(searchable, query, registry, filter) }
     val searching = query.isNotBlank()
     val narrowed = searching || filter.isActive
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val haptics = LocalHapticFeedback.current
@@ -397,7 +401,14 @@ internal fun GroupEditor(
                 enabled = iconValid && members.isNotEmpty(),
                 onClick = {
                     triedToSave = true
-                    if (name.isBlank()) return@Button
+                    if (name.isBlank()) {
+                        // The name's field says what is missing: back to it from the results or from further down.
+                        query = ""
+                        picked = EntityFilter()
+                        focusManager.clearFocus()
+                        scope.launch { listState.scrollToItem(0) }
+                        return@Button
+                    }
                     onSave()
                 },
             ) { Text(stringResource(if (savesNow) R.string.save else R.string.done)) }
