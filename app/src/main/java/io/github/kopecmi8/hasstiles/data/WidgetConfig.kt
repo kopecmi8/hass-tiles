@@ -608,8 +608,8 @@ data class MemberSettings(
 @Serializable
 enum class TileContent {
     /**
-     * As much as fits with all tiles seen at once, down to just icons. A widget one cell wide has no
-     * states, and just icons in lower tiles.
+     * As much as fits with all tiles seen at once, down to just icons. Narrow tiles have no states,
+     * and lower ones in a widget one cell wide are just icons.
      */
     AUTO,
 

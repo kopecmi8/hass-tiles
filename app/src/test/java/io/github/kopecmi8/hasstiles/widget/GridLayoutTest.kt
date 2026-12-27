@@ -77,13 +77,30 @@ class GridLayoutTest {
         shrunkLayout(count, width, height, fontScale)
 
     @Test
-    fun `three tiles shrink to fit one row of cells with their names and states`() {
-        listOf(353.dp, 256.dp).forEach { width ->
+    fun `three tiles shrink to fit one row of cells, with their states where they fit`() {
+        listOf(353.dp to true, 256.dp to false).forEach { (width, states) ->
             val layout = shrunk(3, width)
             assertTrue(layout.fits)
             assertEquals(3, layout.columns)
             assertEquals(TileLook.STACKED, layout.look)
+            assertEquals(states, layout.states)
         }
+    }
+
+    @Test
+    fun `tiles too narrow for a state show just the name, unless set to show the state`() {
+        // Four in a row on a Pixel 11: "Zapnuto · 100 %" was cut off.
+        val four = shown(TileContent.AUTO, 4)
+        assertEquals(4, four.columns)
+        assertEquals(TileLook.STACKED, four.look)
+        assertFalse(four.states)
+        assertTrue(shown(TileContent.STATE, 4).states)
+        // Twelve have the states in wider tiles, but those set to show names are as large as fits.
+        assertEquals(3, shown(TileContent.AUTO, 12, height = 300.dp).columns)
+        assertEquals(4, shown(TileContent.NAME, 12, height = 300.dp).columns)
+        // Larger text needs wider tiles.
+        assertTrue(shrunk(3, fontScale = 1.3f).states)
+        assertFalse(shrunk(3, fontScale = 1.4f).states)
     }
 
     @Test

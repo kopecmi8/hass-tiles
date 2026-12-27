@@ -17,7 +17,7 @@ internal data class GridLayout(
      * Whether tiles show their state; sensors always do. In a widget one cell wide a line for the name
      * and one for the state in each tile would be too much text.
      */
-    val states: Boolean = !isOneCellWide(columns, tileWidth),
+    val states: Boolean = tileWidth >= MIN_ROW_WIDTH,
 )
 
 private fun isOneCellWide(columns: Int, tileWidth: Dp) = columns == 1 && tileWidth < MIN_ROW_WIDTH
@@ -66,6 +66,12 @@ private val VERTICAL_FROM = 104.dp
 private val MIN_ROW_WIDTH = 90.dp
 private val MIN_LABEL_WIDTH = 60.dp
 private val MIN_ICON_TILE = 40.dp
+
+/**
+ * The width of a longer state, such as "Zapnuto · 100 %", in the small text of [TileLook.STACKED] at the
+ * default font size. Tiles without room for it show more of the name instead.
+ */
+private val SMALL_STATE_WIDTH = 78.dp
 
 /** From here tiles too narrow for [TileLook.ROW] have two lines of text. */
 private val MIN_STACKED_HEIGHT = 72.dp
@@ -163,8 +169,9 @@ internal fun shrunkLayout(
         val look = largestLook(tileWidth, tileHeight, fontScale)
             .let { if (it == TileLook.LABELED && content == TileContent.AUTO && isOneCellWide(columns, tileWidth)) TileLook.ICON else it }
         if (look == null || look > smallest || rows > MAX_FIXED_ROWS) return@mapNotNull null
-        GridLayout(columns, tileHeight, look, fits = true, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth)
-    }.minWithOrNull(compareBy({ it.look }, { -minOf(it.tileWidth, it.tileHeight).value })) ?: usual
+        val states = tileWidth >= maxOf(MIN_ROW_WIDTH, SMALL_STATE_WIDTH * fontScale + SMALL_TILE_PADDING * 2) || look <= TileLook.ROW
+        GridLayout(columns, tileHeight, look, fits = true, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth, states)
+    }.minWithOrNull(compareBy({ it.look }, { content != TileContent.NAME && !it.states }, { -minOf(it.tileWidth, it.tileHeight).value })) ?: usual
 }
 
 /**
