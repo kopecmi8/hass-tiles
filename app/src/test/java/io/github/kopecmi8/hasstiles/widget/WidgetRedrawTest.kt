@@ -1,6 +1,8 @@
 package io.github.kopecmi8.hasstiles.widget
 
 import android.app.Application
+import android.content.Context
+import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.data.ActionType
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -49,6 +52,17 @@ class WidgetRedrawTest {
         assertNotEquals(looks(before), looks(WidgetStates(mapOf(state("sensor.power", "125", "unit_of_measurement" to "W"), light))))
         assertNotEquals(looks(before), looks(WidgetStates(before.states, offline = true)))
         assertNotEquals(looks(WidgetStates(mapOf(light))), looks(WidgetStates(mapOf(light), missing = setOf("sensor.power"))))
+    }
+
+    @Test
+    fun `another font size on the phone redraws the widgets`() = runBlocking {
+        val larger = Configuration(app.resources.configuration).apply { fontScale = 1.3f }
+        assertNotEquals(looks(before), before.looks(app.createConfigurationContext(larger), config))
+
+        // The app keeps what the widgets were last drawn with, once they are.
+        app.onConfigurationChanged(larger)
+        val drawn = app.getSharedPreferences("widget_drawing", Context.MODE_PRIVATE)
+        withTimeout(10_000) { while (drawn.getFloat("font_scale", 0f) != 1.3f) delay(20) }
     }
 
     @Test

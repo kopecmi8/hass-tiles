@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
@@ -162,13 +163,16 @@ class WidgetChipsTest {
     @Test
     fun `a tile shrunk to its icon does what the icon does wherever it is tapped`() {
         StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
-        val widget = widget(emptyList(), listOf("light.l_0", "light.l_1", "light.l_2"), height = 48 * 3 + 24, width = 57)
+        val widget = widget(emptyList(), listOf("light.l_0", "light.l_1", "light.l_2"), height = 48 * 3 + 24, width = 57) {
+            // The other way round than by default, so the tap asks nothing of Home Assistant.
+            WidgetItem(it, tapAction = ItemAction.QUICK_ACTION, iconAction = ItemAction.MORE_INFO)
+        }
 
         val icon = checkNotNull(widget.describedView("light.l_0"))
         assertEquals(1, generateSequence(icon) { it.parent as? View }.count { it.hasOnClickListeners() })
         generateSequence(icon) { it.parent as? View }.first { it.hasOnClickListeners() }.performClick()
         shadowOf(Looper.getMainLooper()).idle()
-        assertNull(shadowOf(app).nextStartedActivity)
+        assertEquals("hasstiles://entity/light.l_0", shadowOf(app).nextStartedActivity?.dataString)
     }
 
     @Test
@@ -217,21 +221,21 @@ class WidgetChipsTest {
 
     private fun widget(
         chips: List<String>, tiles: List<String>, height: Int, title: String? = null, width: Int = WIDTH,
-        content: TileContent = TileContent.AUTO,
+        content: TileContent = TileContent.AUTO, tile: (String) -> WidgetItem = { WidgetItem(it) },
     ): View = runBlocking {
-        val items = chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map { WidgetItem(it) }
+        val items = chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map(tile)
         WidgetConfigStore.save(app, ID, WidgetConfig(title, items, content))
         val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(width.dp, height.dp))
         // Android fills a widget's list only inside the launcher's host view.
         val parent = AppWidgetHostView(app)
         parent.addView(views.apply(app, parent))
-        parent.layOut(height)
+        parent.layOut(height, width)
         parent
     }
 
-    private fun View.layOut(height: Int) {
+    private fun View.layOut(height: Int, width: Int) {
         val density = app.resources.displayMetrics.density
-        val (w, h) = (WIDTH * density).toInt() to (height * density).toInt()
+        val (w, h) = (width * density).toInt() to (height * density).toInt()
         measure(
             View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
@@ -243,7 +247,8 @@ class WidgetChipsTest {
     private fun View.tap(text: String): String? {
         list()?.let { list ->
             list.setSelection((0 until list.adapter.count).first { text in list.adapter.getView(it, null, list).texts() })
-            layOut((height / app.resources.displayMetrics.density).toInt())
+            val density = app.resources.displayMetrics.density
+            layOut((height / density).toInt(), (width / density).toInt())
         }
         val label = checkNotNull(find(text)) { "$text is not on screen" }
         generateSequence(label) { it.parent as? View }.first { it.hasOnClickListeners() }.performClick()
