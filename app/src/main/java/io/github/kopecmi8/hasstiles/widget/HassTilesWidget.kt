@@ -678,14 +678,23 @@ private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconWithReading(p, iconSize, reading, layout, hiddenText(p, name, name, reading), alone = null, overhang = 0.dp)
+        val gap = minOf(APP_GAP, layout.tileHeight - labelHeight - iconSize.dp + 2.dp)
         if (LocalTransparent.current) {
             // Glance's Text has no shadow, which keeps white readable over a light wallpaper.
             AndroidRemoteViews(
-                RemoteViews(context.packageName, R.layout.widget_app_label).apply { setTextViewText(R.id.widget_app_label, name) },
+                RemoteViews(context.packageName, R.layout.widget_app_label).apply {
+                    setTextViewText(R.id.widget_app_label, name)
+                    setViewPadding(R.id.widget_app_label, dpToPx(context, 2), dpToPx(context, gap.value.toInt()), dpToPx(context, 2), 0)
+                },
                 GlanceModifier.fillMaxWidth().wrapContentHeight(),
             )
         } else {
-            Box(modifier = GlanceModifier.padding(2.dp)) { SmallTitle(name) }
+            Text(
+                text = name,
+                maxLines = 1,
+                modifier = GlanceModifier.padding(top = gap),
+                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = APP_NAME_SIZE.sp, textAlign = TextAlign.Center),
+            )
         }
     }
 }
@@ -699,8 +708,9 @@ private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: 
 private fun IconWithReading(
     p: Presentation, size: Int, reading: String?, layout: GridLayout, description: String?, alone: String?, overhang: Dp,
 ) {
+    val app = layout.look == TileLook.APP
     if (reading == null) {
-        IconCircle(p, size, 0.dp, description)
+        IconCircle(p, size, 0.dp, description, app)
         return
     }
     val badgeHeight = SMALL_STATE_LINE * LocalContext.current.resources.configuration.fontScale
@@ -711,7 +721,7 @@ private fun IconWithReading(
         return
     }
     Box(modifier = GlanceModifier.fillMaxWidth().height(size.dp + out * 2), contentAlignment = Alignment.Center) {
-        IconCircle(p, size, covered, description)
+        IconCircle(p, size, covered, description, app)
         Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Badge(reading, layout.tileWidth)
         }
@@ -720,15 +730,27 @@ private fun IconWithReading(
 
 /** The icon of [p] on its circle, in the part of it above the bottom [covered] by a badge. */
 @Composable
-private fun IconCircle(p: Presentation, size: Int, covered: Dp, description: String?) {
+private fun IconCircle(p: Presentation, size: Int, covered: Dp, description: String?, app: Boolean) {
     val context = LocalContext.current
-    // The circle says that the entity is on, as the whole tile does in the larger looks.
-    val circle = if (p.highlight) MdiIcons.tileTint(p.color) else MdiIcons.softBackground(p.color, p.active)
+    // The circle says that the entity is on, as the whole tile does in the larger looks. Among apps, whose
+    // circles are mostly white, a gray one would look disabled: there one that is off is just its backing,
+    // with a darker icon.
+    val plain = app && LocalTransparent.current && !p.active && !p.highlight
+    val circle = when {
+        p.highlight -> MdiIcons.tileTint(p.color)
+        plain -> AndroidColor.TRANSPARENT
+        else -> MdiIcons.softBackground(p.color, p.active)
+    }
     Image(
         provider = ImageProvider(
-            MdiIcons.render(context, p.icon, p.color, dpToPx(context, size), circle, dpToPx(context, covered.value.roundToInt()))
+            MdiIcons.render(
+                context, p.icon, p.color, dpToPx(context, size), circle, dpToPx(context, covered.value.roundToInt()),
+                // Apps' pictures fill more of their circles.
+                glyph = if (app) 0.72f else 0.55f,
+            )
         ),
         contentDescription = description,
+        colorFilter = if (plain) ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant) else null,
         modifier = GlanceModifier.size(size.dp).let {
             // The circle is see-through.
             if (LocalTransparent.current) {

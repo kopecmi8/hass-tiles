@@ -79,10 +79,13 @@ object MdiIcons {
     /**
      * @param background circle color behind the glyph, or null for a bare glyph (chips, buttons).
      * @param coveredPx how much of the circle's bottom is covered: the glyph fits above it.
+     * @param glyph how large the glyph is on its circle.
      */
-    fun render(context: Context, name: String, color: Int, sizePx: Int, background: Int?, coveredPx: Int = 0): Bitmap {
+    fun render(
+        context: Context, name: String, color: Int, sizePx: Int, background: Int?, coveredPx: Int = 0, glyph: Float = 0.55f,
+    ): Bitmap {
         ensureLoaded(context)
-        val key = "$name|$color|$sizePx|$background|$coveredPx"
+        val key = "$name|$color|$sizePx|$background|$coveredPx|$glyph"
         cache.get(key)?.let { return it }
 
         val codepoint = codepoints[name.removePrefix("mdi:")] ?: codepoints[FALLBACK] ?: '?'.code
@@ -95,7 +98,7 @@ object MdiIcons {
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = this@MdiIcons.typeface
-            textSize = if (background != null) minOf(sizePx * 0.55f, (sizePx - coveredPx) * 0.75f) else sizePx.toFloat()
+            textSize = if (background != null) minOf(sizePx * glyph, (sizePx - coveredPx) * 0.75f) else sizePx.toFloat()
             textAlign = Paint.Align.CENTER
             this.color = color
         }

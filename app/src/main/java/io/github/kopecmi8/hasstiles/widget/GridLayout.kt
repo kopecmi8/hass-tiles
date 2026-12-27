@@ -224,8 +224,16 @@ internal fun iconLayout(count: Int, width: Dp, height: Dp): GridLayout {
 internal val APP_ICON = 60.dp
 private val MIN_APP_ICON = 24.dp
 
-/** The name below the icon of a [TileLook.APP] tile, with the padding in widget_app_label.xml. */
-internal fun appLabelHeight(fontScale: Float) = SMALL_NAME_LINE * fontScale + 4.dp
+/** The gap between them and the name is the Pixel Launcher's too, and gets smaller before the icon does. */
+internal val APP_GAP = 8.dp
+private val MIN_APP_GAP = 2.dp
+
+/** The size of the name below the icon in sp, also in widget_app_label.xml, and the height of its line. */
+internal const val APP_NAME_SIZE = 13.5f
+private val APP_NAME_LINE = 18.6.dp
+
+/** What the name of a [TileLook.APP] tile takes from the icon's room at least. */
+internal fun appLabelHeight(fontScale: Float) = APP_NAME_LINE * fontScale + MIN_APP_GAP
 
 /**
  * The layout of a widget whose tiles look like app icons: in as few columns as make the icons the
