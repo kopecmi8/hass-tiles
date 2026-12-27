@@ -1,0 +1,41 @@
+# Development
+
+Back to the [README](../README.md)
+
+## Building
+
+Requirements: Android Studio (latest stable), which brings its own JDK and Android SDK.
+
+1. Clone `https://github.com/kopecmi8/hass-tiles`, open the folder in Android Studio and let Gradle sync.
+2. Connect a phone with USB debugging on (or start an emulator) and press **Run**.
+
+The build needs no network beyond Gradle dependencies: the Material Design Icons font and its codepoints are committed in `app/src/main/assets/mdi`. To move to a newer MDI version, change `mdiFont` in `gradle/libs.versions.toml` and run `./gradlew :app:updateMdi`.
+
+From the command line: `./gradlew :app:assembleDebug` (uses Android Studio's JDK if you set `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` on macOS).
+
+To try the app without a Home Assistant of your own, run it on an emulator against the fake one in [tools/fake-ha](../tools/fake-ha/README.md).
+
+## Releases
+
+Pushing a tag like `v0.1.1` builds a signed APK with a build provenance attestation and publishes a GitHub release; the same tag builds the Google Play bundle and can upload it to a testing track. Secrets and setup: [Releasing](releasing.md).
+
+## Where things are
+
+Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`.
+
+| Part | File |
+| --- | --- |
+| Widget layout (Jetpack Glance) | `widget/HassTilesWidget.kt` |
+| Icons, colors and state texts per domain | `widget/EntityPresenter.kt` |
+| Control sheet (thermostat dial, light, cover, ... controls) | `ui/EntityControlActivity.kt`, `ui/Controls.kt` |
+| Sensor history graph (history and long-term statistics) | `ui/SensorHistory.kt`, `ha/HaHistory.kt` |
+| Live connection (`subscribe_entities`) | `ha/HaLiveConnection.kt`, `ha/LiveUpdateService.kt` |
+| Home or away address, finding Home Assistant via mDNS | `ha/HaEndpoint.kt`, `ha/HaDiscovery.kt` |
+| REST calls and 15-minute fallback refresh | `ha/HaRestClient.kt`, `ha/RefreshWorker.kt` |
+| Group tile and its panel | `widget/GroupPresenter.kt`, `ui/GroupControlActivity.kt` |
+| Entity picker and its ordering (entity registry for config / diagnostic entities) | `ui/ConfigureActivity.kt`, `ui/ConfigureViewModel.kt`, `ha/HaRegistry.kt` |
+| Icon picker | `ui/IconPicker.kt`, `ui/IconCatalog.kt` |
+| Asking before triggering | `ui/ConfirmTrigger.kt` |
+| Tap actions (run another entity, do nothing) | `data/WidgetConfig.kt` (`ItemAction`), `widget/HassTilesWidget.kt`, `ui/EditItemDialog.kt` |
+| Show only when (visibility conditions) | `data/Visibility.kt`, `ui/VisibilityEditor.kt`, `ha/ConnectionPlace.kt` |
+| Token encryption (Android Keystore) | `data/TokenCipher.kt`, `data/Settings.kt` |

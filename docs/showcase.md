@@ -65,4 +65,4 @@ Live Android home-screen widgets for Home Assistant: many entities in one widget
 
 The screenshots show the app connected to Home Assistant's demo integration or a made-up home, not a real one.
 
-[Install Hass Tiles](../README.md#install) · [Setup](../README.md#setup) · [Conditions](conditions.md) · [Privacy policy](../PRIVACY.md)
+[Install Hass Tiles](../README.md#install) · [Setup](../README.md#setup) · [Guide](guide.md) · [Conditions](conditions.md) · [Privacy policy](../PRIVACY.md)
