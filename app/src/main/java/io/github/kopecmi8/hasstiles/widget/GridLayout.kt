@@ -224,6 +224,9 @@ internal fun iconLayout(count: Int, width: Dp, height: Dp): GridLayout {
 internal val APP_ICON = 60.dp
 private val MIN_APP_ICON = 24.dp
 
+/** In a single row the icon may be this small to keep the name: a phone on its side has cells about 51dp high. */
+private val MIN_APP_ICON_ROW = 15.dp
+
 /** The gap between them and the name is the Pixel Launcher's too, and gets smaller before the icon does. */
 internal val APP_GAP = 8.dp
 private val MIN_APP_GAP = 2.dp
@@ -250,7 +253,7 @@ internal fun appLayout(count: Int, width: Dp, height: Dp, fontScale: Float): Gri
     return (1..count.coerceIn(1, MAX_COLUMNS)).mapNotNull { columns ->
         val rows = (count + columns - 1) / columns
         layout(columns, (height - TILE_GAP * (rows - 1)) / rows, fits = true)
-            .takeIf { rows <= MAX_FIXED_ROWS && it.tileWidth >= minWidth && it.tileHeight >= MIN_APP_ICON + label }
+            .takeIf { rows <= MAX_FIXED_ROWS && it.tileWidth >= minWidth && it.tileHeight >= (if (rows == 1) MIN_APP_ICON_ROW else MIN_APP_ICON) + label }
     }.maxByOrNull { minOf(it.tileWidth, it.tileHeight - label, APP_ICON).value } ?: layout(
         columns = ((width + TILE_GAP) / (APP_ICON + 16.dp + TILE_GAP)).toInt().coerceIn(1, minOf(maxOf(count, 1), MAX_COLUMNS)),
         tileHeight = APP_ICON + label,
@@ -277,10 +280,11 @@ internal fun chipLinesHeight(lines: Int): Dp =
  * of tiles fits below them. Otherwise the chips scroll together with the tiles, so that none is
  * left out and they don't push the tiles out of the widget.
  *
- * [height] is the room for chips and tiles, without the widget's padding and title.
+ * [height] is the room for chips and tiles, without the widget's padding and title, and [tileHeight] the
+ * height of a tile that scrolls.
  */
-internal fun chipsStayInPlace(lines: Int, tiles: Int, height: Dp): Boolean {
+internal fun chipsStayInPlace(lines: Int, tiles: Int, height: Dp, tileHeight: Dp = MIN_TILE_HEIGHT): Boolean {
     if (lines == 0) return true
-    val below = if (tiles > 0) TILE_GAP + MIN_TILE_HEIGHT else 0.dp
+    val below = if (tiles > 0) TILE_GAP + tileHeight else 0.dp
     return lines <= MAX_FIXED_ROWS && chipLinesHeight(lines) + below <= height
 }

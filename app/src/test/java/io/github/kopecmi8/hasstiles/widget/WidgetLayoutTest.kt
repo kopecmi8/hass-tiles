@@ -164,7 +164,7 @@ class WidgetLayoutTest {
 
         /** In dp: one cell to 4x3 upright, and the low ones of a phone on its side. */
         val SIZES = listOf(
-            57 to 455, 82 to 411, 115 to 204, 115 to 440, 180 to 200, 266 to 45, 373 to 102, 373 to 200, 373 to 310, 560 to 110,
+            57 to 455, 82 to 411, 127 to 51, 115 to 204, 115 to 440, 180 to 200, 266 to 45, 373 to 102, 373 to 200, 373 to 310, 560 to 110,
         ).map { (width, height) -> DpSize(width.dp, height.dp) }
 
         val ITEMS = listOf(

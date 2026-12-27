@@ -139,6 +139,16 @@ class GridLayoutTest {
         assertEquals(2, shown(TileContent.APP, 4, height = 180.dp).columns)
         assertEquals(1, shown(TileContent.APP, 3, width = 49.dp, height = 300.dp).columns)
         assertFalse(shown(TileContent.APP, 12).fits)
+        // One cell of a phone on its side keeps the name below a small icon.
+        assertTrue(shown(TileContent.APP, 1, width = 107.dp, height = 43.dp).fits)
+    }
+
+    @Test
+    fun `chips scroll with tiles like apps that wouldn't fit below them whole`() {
+        val tiles = shown(TileContent.APP, 8, height = 58.dp)
+        assertFalse(tiles.fits)
+        assertFalse(chipsStayInPlace(3, 8, 180.dp, tiles.tileHeight))
+        assertTrue(chipsStayInPlace(1, 8, 180.dp, tiles.tileHeight))
     }
 
     private fun shown(content: TileContent, count: Int, width: Dp = 353.dp, height: Dp = 82.dp) =

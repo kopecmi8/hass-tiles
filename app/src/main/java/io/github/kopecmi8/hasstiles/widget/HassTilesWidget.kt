@@ -197,7 +197,7 @@ private fun WidgetContent(
             contentAlignment = if (config.tileContent == TileContent.APP) Alignment.TopEnd else Alignment.BottomEnd,
         ) {
             WidgetBody(config, shown, server, states, configure)
-            if (badge) OfflineBadge()
+            if (badge) OfflineBadge(small = config.tileContent == TileContent.APP)
         }
     }
 }
@@ -235,7 +235,7 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 val fixedChips = if (layout.fits && tiles.isNotEmpty()) {
                     chipLines.size <= MAX_FIXED_ROWS
                 } else {
-                    chipsStayInPlace(chipLines.size, tiles.size, height)
+                    chipsStayInPlace(chipLines.size, tiles.size, height, layout.tileHeight)
                 }
                 if (fixedChips) {
                     if (chipLines.isNotEmpty()) {
@@ -334,29 +334,32 @@ private fun HeaderIcon(icon: String, description: String) {
 private val HEADER_HEIGHT = 30.dp
 
 @Composable
-private fun OfflineIcon(contentDescription: String?) {
+private fun OfflineIcon(contentDescription: String?, size: Int = 16) {
     val context = LocalContext.current
     Image(
-        provider = ImageProvider(MdiIcons.render(context, "cloud-off-outline", AndroidColor.WHITE, dpToPx(context, 16), null)),
+        provider = ImageProvider(MdiIcons.render(context, "cloud-off-outline", AndroidColor.WHITE, dpToPx(context, size), null)),
         contentDescription = contentDescription,
         colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
-        modifier = GlanceModifier.size(16.dp),
+        modifier = GlanceModifier.size(size.dp),
     )
 }
 
-/** In the corner of a widget without a title; a tap tries again, like the title row's refresh icon. */
+/**
+ * In the corner of a widget without a title; a tap tries again, like the title row's refresh icon. A [small]
+ * one leaves the icon of a tile like an app in view, as the dot of a notification does.
+ */
 @Composable
-private fun OfflineBadge() {
+private fun OfflineBadge(small: Boolean) {
     val context = LocalContext.current
-    Box(modifier = GlanceModifier.padding(4.dp)) {
+    Box(modifier = GlanceModifier.padding(if (small) 2.dp else 4.dp)) {
         Box(
             modifier = GlanceModifier
-                .size(28.dp)
+                .size(if (small) 20.dp else 28.dp)
                 .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
                 .clickable(actionRunCallback<RefreshAction>(), roundedRipple(R.drawable.widget_ripple_r17)),
             contentAlignment = Alignment.Center,
         ) {
-            OfflineIcon(contentDescription = context.getString(R.string.widget_offline_retry))
+            OfflineIcon(contentDescription = context.getString(R.string.widget_offline_retry), size = if (small) 14 else 16)
         }
     }
 }

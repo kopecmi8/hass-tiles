@@ -14,11 +14,12 @@ import io.github.kopecmi8.hasstiles.ha.Reachability
 import io.github.kopecmi8.hasstiles.ha.TokenRejection
 import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
 import io.github.kopecmi8.hasstiles.widget.WidgetUpdater
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 class HassTilesApp : Application() {
@@ -71,9 +72,9 @@ class HassTilesApp : Application() {
             HassTilesWidget().updateAll(this)
             // Only once drawn, so a redraw that fails or is cut short is tried again next time.
             prefs.edit { putInt(KEY_NIGHT_MODE, night).putFloat(KEY_FONT_SCALE, font) }
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
+            // Drawing cut short is no reason to stop waiting for the next change.
+            currentCoroutineContext().ensureActive()
             Log.w(TAG, "Redrawing widgets after a night mode or font size change failed", e)
         }
     }
