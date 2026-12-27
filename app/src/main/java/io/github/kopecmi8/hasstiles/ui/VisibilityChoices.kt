@@ -112,6 +112,7 @@ internal fun conditionCandidates(
         .mapNotNull { entry -> matchRank(entry, tokens)?.let { entry.entity to it } }
         .sortedWith(
             compareBy(
+                { (_, rank) -> byAreaOrType(rank) },
                 { (entity, _) -> if (entity.domain in PREFERRED_CONDITION_DOMAINS) 0 else 1 },
                 { (_, rank) -> rank },
                 { (entity, _) -> entity.friendlyName.lowercase() },
