@@ -275,7 +275,7 @@ private fun Header(title: String, configure: Action) {
                 title, configure,
                 GlanceModifier.fillMaxSize()
                     .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
-                    .padding(start = 12.dp, end = 6.dp),
+                    .let { if (isOneCellWide()) it.padding(start = 6.dp, end = 3.dp) else it.padding(start = 12.dp, end = 6.dp) },
             )
         }
     } else {
@@ -293,24 +293,35 @@ private fun HeaderRow(title: String, configure: Action, modifier: GlanceModifier
             modifier = GlanceModifier.defaultWeight().clickable(configure),
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium),
         )
-        if (LocalWidgetStates.current.offline) {
-            val offline = context.getString(R.string.widget_offline)
-            // One cell has no room for the word: it would push the refresh icon out.
-            OfflineIcon(contentDescription = offline.takeIf { isOneCellWide() })
-            if (!isOneCellWide()) Text(
-                text = offline,
+        val offline = LocalWidgetStates.current.offline
+        if (offline && isOneCellWide()) {
+            // One cell has room for a single icon beside the title: this one tries again too, like the badge.
+            HeaderIcon("cloud-off-outline", context.getString(R.string.widget_offline_retry))
+            return@Row
+        }
+        if (offline) {
+            OfflineIcon(contentDescription = null)
+            Text(
+                text = context.getString(R.string.widget_offline),
                 maxLines = 1,
                 modifier = GlanceModifier.padding(start = 4.dp, end = 10.dp),
                 style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp),
             )
         }
-        Image(
-            provider = ImageProvider(MdiIcons.render(context, "refresh", AndroidColor.WHITE, dpToPx(context, 20), null)),
-            contentDescription = context.getString(R.string.refresh),
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
-            modifier = GlanceModifier.size(20.dp).clickable(actionRunCallback<RefreshAction>()),
-        )
+        HeaderIcon("refresh", context.getString(R.string.refresh))
     }
+}
+
+/** An icon at the end of the title row; a tap loads the states again. */
+@Composable
+private fun HeaderIcon(icon: String, description: String) {
+    val context = LocalContext.current
+    Image(
+        provider = ImageProvider(MdiIcons.render(context, icon, AndroidColor.WHITE, dpToPx(context, 20), null)),
+        contentDescription = description,
+        colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+        modifier = GlanceModifier.size(20.dp).clickable(actionRunCallback<RefreshAction>()),
+    )
 }
 
 private val HEADER_HEIGHT = 30.dp
