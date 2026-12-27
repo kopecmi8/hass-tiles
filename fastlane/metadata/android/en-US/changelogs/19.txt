@@ -1,0 +1,4 @@
+• A group's main entity: its tile can show the state of, say, the garage door or the main light, and a tap on the icon switches or runs it, if it can be.
+• Chips in groups: sensor readings and scenes at the top of a group's panel, with the readings on its tile too.
+• Thermostats show °C or °F.
+• Entities that change all the time, such as a power meter, are easier on the phone and no longer freeze the widget.
