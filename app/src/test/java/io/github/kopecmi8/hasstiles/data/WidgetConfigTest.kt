@@ -13,6 +13,17 @@ class WidgetConfigTest {
     private val decode = WidgetConfigStore::decode
 
     @Test
+    fun `what tiles show is saved only when set, an unknown value is automatic, and an edit elsewhere keeps it`() {
+        val plain = WidgetConfig(items = listOf(WidgetItem("light.x")))
+        assertEquals(false, "tileContent" in WidgetConfigStore.encode(plain))
+        val icons = plain.copy(tileContent = TileContent.ICON)
+        assertEquals(icons, decode(WidgetConfigStore.encode(icons)))
+        assertEquals(plain, decode(WidgetConfigStore.encode(icons).replace("ICON", "HOLOGRAM")))
+        assertEquals(icons, plain.withEdits(plain, icons))
+        assertEquals(icons.copy(title = "A"), icons.withEdits(plain, plain.copy(title = "A")))
+    }
+
+    @Test
     fun `shrinking tiles is saved only when on, and an edit elsewhere keeps it`() {
         val plain = WidgetConfig(items = listOf(WidgetItem("light.x")))
         assertEquals(false, "shrinkTiles" in WidgetConfigStore.encode(plain))

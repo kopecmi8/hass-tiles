@@ -19,6 +19,7 @@ import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.TileContent
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -157,6 +158,25 @@ class WidgetChipsTest {
         assertEquals(3, texts.size)
     }
 
+    @Test
+    fun `a widget set to show names leaves the states out, but not a sensor's`() {
+        StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
+        val widget = widget(emptyList(), listOf("light.l_0", "sensor.tile_0"), HEIGHT_4X2, content = TileContent.NAME)
+
+        val texts = widget.texts()
+        assertEquals(listOf("light.l_0", "sensor.tile_0"), texts.take(2))
+        assertEquals(3, texts.size)
+    }
+
+    @Test
+    fun `icons that don't fit scroll with chips that leave no room`() {
+        val lights = List(12) { "light.l_$it" }
+        val widget = widget(CHIPS.take(12), lights, HEIGHT_4X2, content = TileContent.ICON)
+
+        assertNotNull(widget.list())
+        assertEquals(READINGS.take(12), widget.texts())
+    }
+
     private fun View.describedView(prefix: String): View? =
         takeIf { contentDescription?.startsWith(prefix) == true } ?: children().firstNotNullOfOrNull { it.describedView(prefix) }
 
@@ -165,9 +185,10 @@ class WidgetChipsTest {
 
     private fun widget(
         chips: List<String>, tiles: List<String>, height: Int, title: String? = null, shrink: Boolean = false, width: Int = WIDTH,
+        content: TileContent = TileContent.AUTO,
     ): View = runBlocking {
         val items = chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map { WidgetItem(it) }
-        WidgetConfigStore.save(app, ID, WidgetConfig(title, items, shrink))
+        WidgetConfigStore.save(app, ID, WidgetConfig(title, items, shrink, content))
         val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(width.dp, height.dp))
         // Android fills a widget's list only inside the launcher's host view.
         val parent = AppWidgetHostView(app)

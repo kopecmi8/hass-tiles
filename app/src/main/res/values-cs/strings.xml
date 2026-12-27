@@ -22,6 +22,15 @@
 
     <string name="configure_title">Widget</string>
     <string name="configure_widget_title">Nadpis (nepovinný)</string>
+    <string name="look">Vzhled</string>
+    <string name="look_open">Zobrazit nastavení</string>
+    <string name="look_close">Skrýt nastavení</string>
+    <string name="look_shrinks">zmenšit, aby se vešly</string>
+    <string name="look_content">Dlaždice ukazují</string>
+    <string name="look_content_auto">Automaticky</string>
+    <string name="look_content_name">Ikonu a název</string>
+    <string name="look_content_icon">Jen ikonu</string>
+    <string name="look_content_icon_help">Klepnutí udělá to, co má nastavené ikona. Senzory dál ukazují hodnotu.</string>
     <string name="configure_shrink">Zmenšit dlaždice, aby se vešly</string>
     <string name="configure_shrink_help">Všechny dlaždice jsou vidět najednou, bez posouvání. Nejmenší ukazují jen ikonu, senzory hodnotu.</string>
     <string name="configure_selected">Na widgetu</string>

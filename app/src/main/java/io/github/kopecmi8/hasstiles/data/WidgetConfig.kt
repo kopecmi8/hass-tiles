@@ -604,12 +604,26 @@ data class MemberSettings(
     val isDefault: Boolean get() = this == MemberSettings()
 }
 
+/** What a widget's tiles show at most; when shrinking leaves no room for it, they show less. */
+@Serializable
+enum class TileContent {
+    /** As much as looks good in the widget's size: the icon, the name and the state where there is room. */
+    AUTO,
+
+    /** The icon and the name. Sensors have their reading too. */
+    NAME,
+
+    /** Just the icon on its circle, a sensor's with its reading. */
+    ICON,
+}
+
 @Serializable
 data class WidgetConfig(
     val title: String? = null,
     val items: List<WidgetItem> = emptyList(),
     /** Whether tiles that don't fit get smaller until they all do, instead of scrolling. */
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val shrinkTiles: Boolean = false,
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tileContent: TileContent = TileContent.AUTO,
 ) {
     /**
      * This widget with the edits made to one of its items, from [base] to [edited], applied to it as
@@ -627,7 +641,7 @@ data class WidgetConfig(
      * - an item added in the editor comes after the item before it there; one added elsewhere stays;
      * - the order is the editor's if it reordered, otherwise the saved one;
      * - the title is the editor's if it changed it, otherwise the saved one,
-     *   and so is whether its tiles shrink.
+     *   and so are whether its tiles shrink and what they show.
      */
     fun withEdits(base: WidgetConfig, edited: WidgetConfig): WidgetConfig {
         val before = base.items.associateBy { it.entityId }
@@ -663,6 +677,7 @@ data class WidgetConfig(
             title = if (edited.title != base.title) edited.title else title,
             items = result,
             shrinkTiles = if (edited.shrinkTiles != base.shrinkTiles) edited.shrinkTiles else shrinkTiles,
+            tileContent = if (edited.tileContent != base.tileContent) edited.tileContent else tileContent,
         )
     }
 

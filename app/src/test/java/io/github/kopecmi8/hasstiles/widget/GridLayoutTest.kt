@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.widget
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.kopecmi8.hasstiles.data.TileContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -110,6 +111,32 @@ class GridLayoutTest {
         val scrolls = shrunk(40, height = 180.dp)
         assertFalse(scrolls.fits)
         assertEquals(gridLayout(40, 353.dp, 180.dp), scrolls)
+    }
+
+    private fun shown(content: TileContent, count: Int, width: Dp = 353.dp, height: Dp = 82.dp, shrink: Boolean = false) =
+        tileLayout(count, width, height, content, shrink, fontScale = 1f)
+
+    @Test
+    fun `a widget set to show names has no states and keeps the usual grid`() {
+        assertEquals(gridLayout(4, 353.dp, 180.dp).copy(states = false), shown(TileContent.NAME, 4, height = 180.dp))
+        // One cell wide too, where it would go straight to icons by itself.
+        assertEquals(TileLook.LABELED, shown(TileContent.NAME, 6, width = 74.dp, height = 403.dp, shrink = true).look)
+        assertEquals(TileLook.LABELED, shown(TileContent.NAME, 12, width = 74.dp, height = 403.dp).look)
+        assertEquals(TileLook.ICON, shown(TileContent.AUTO, 6, width = 74.dp, height = 403.dp, shrink = true).look)
+    }
+
+    @Test
+    fun `a widget set to show icons makes them as large as fits`() {
+        assertEquals(6, shown(TileContent.ICON, 6).columns)
+        assertEquals(2, shown(TileContent.ICON, 4, height = 180.dp).columns)
+        assertEquals(1, shown(TileContent.ICON, 6, width = 74.dp, height = 403.dp).columns)
+        // Seven are 43dp wide in a row: too small without shrinking, so they scroll at a comfortable size.
+        val scrolls = shown(TileContent.ICON, 7)
+        assertFalse(scrolls.fits)
+        assertEquals(TileLook.ICON, scrolls.look)
+        assertEquals(56.dp, scrolls.tileHeight)
+        assertEquals(5, scrolls.columns)
+        assertTrue(shown(TileContent.ICON, 7, shrink = true).fits)
     }
 
     @Test

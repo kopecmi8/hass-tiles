@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.widget
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.kopecmi8.hasstiles.data.TileContent
 
 /** How the tiles are laid out for the current widget size and number of tiles. */
 internal data class GridLayout(
@@ -12,10 +13,12 @@ internal data class GridLayout(
     /** Tiles narrower than [ROOMY_TILE_WIDTH] get less padding around the icon, so names keep their room. */
     val narrow: Boolean,
     val tileWidth: Dp,
-) {
-    /** A widget one cell wide: a line for the name and one for the state in each tile would be too much text. */
-    val oneCellWide: Boolean get() = isOneCellWide(columns, tileWidth)
-}
+    /**
+     * Whether tiles show their state; sensors always do. In a widget one cell wide a line for the name
+     * and one for the state in each tile would be too much text.
+     */
+    val states: Boolean = !isOneCellWide(columns, tileWidth),
+)
 
 private fun isOneCellWide(columns: Int, tileWidth: Dp) = columns == 1 && tileWidth < MIN_ROW_WIDTH
 
@@ -28,15 +31,14 @@ internal enum class TileLook {
     ROW,
 
     /**
-     * The icon with the name and the state below it in small text, for tiles too narrow for [ROW]. In a
-     * widget one cell wide ([GridLayout.oneCellWide]) only sensors have the state, others up to two
-     * lines of the name.
+     * The icon with the name and the state below it in small text, for tiles too narrow for [ROW]. Without
+     * states ([GridLayout.states]) there are up to two lines of the name instead.
      */
     STACKED,
 
     /**
      * The icon and one line of text: the name, or a sensor's reading. A widget one cell wide goes
-     * straight to [ICON]: names there are mostly cut off, and the icons alone are larger.
+     * straight to [ICON], unless it is set to show names: names there are mostly cut off, and the icons alone are larger.
      */
     LABELED,
 
@@ -81,6 +83,14 @@ internal const val MAX_FIXED_ROWS = 10
 /** A Glance Row holds at most 10 children too. */
 private const val MAX_COLUMNS = 10
 
+/** The layout of [count] tiles that show [content], see [gridLayout], [shrunkLayout] and [iconLayout]. */
+internal fun tileLayout(count: Int, width: Dp, height: Dp, content: TileContent, shrink: Boolean, fontScale: Float): GridLayout =
+    when {
+        content == TileContent.ICON -> iconLayout(count, width, height, shrink)
+        shrink -> shrunkLayout(count, width, height, fontScale, content)
+        else -> gridLayout(count, width, height, content)
+    }.let { if (content == TileContent.NAME) it.copy(states = false) else it }
+
 /**
  * Columns are at least [MIN_TILE_WIDTH] wide, so names don't get cut off. When all rows fit, they
  * share the widget's height exactly; tall tiles switch to Mushroom's vertical layout with a big
@@ -88,7 +98,7 @@ private const val MAX_COLUMNS = 10
  *
  * [width] and [height] are the room for the grid, without the widget's padding, title and chips.
  */
-internal fun gridLayout(count: Int, width: Dp, height: Dp): GridLayout {
+internal fun gridLayout(count: Int, width: Dp, height: Dp, content: TileContent = TileContent.AUTO): GridLayout {
     val maxColumns = ((width + TILE_GAP) / (MIN_TILE_WIDTH + TILE_GAP)).toInt().coerceIn(1, 4)
     val columns = minOf(maxColumns, count).coerceAtLeast(1)
     val rows = (count + columns - 1) / columns
@@ -102,7 +112,11 @@ internal fun gridLayout(count: Int, width: Dp, height: Dp): GridLayout {
         look = when {
             tileWidth < MIN_LABEL_WIDTH -> TileLook.ICON
             // So narrow only in a widget one cell wide: there is always just one column.
-            tileWidth < MIN_ROW_WIDTH -> if (tileHeight >= 72.dp) TileLook.STACKED else TileLook.ICON
+            tileWidth < MIN_ROW_WIDTH -> when {
+                tileHeight >= 72.dp -> TileLook.STACKED
+                content == TileContent.NAME -> TileLook.LABELED
+                else -> TileLook.ICON
+            }
             tileHeight >= VERTICAL_FROM -> TileLook.TALL
             else -> TileLook.ROW
         },
@@ -119,18 +133,41 @@ internal fun gridLayout(count: Int, width: Dp, height: Dp): GridLayout {
  *
  * [fontScale] is the phone's font size: larger text needs taller tiles, or it would be cut off.
  */
-internal fun shrunkLayout(count: Int, width: Dp, height: Dp, fontScale: Float): GridLayout {
-    val usual = gridLayout(count, width, height)
+internal fun shrunkLayout(
+    count: Int, width: Dp, height: Dp, fontScale: Float, content: TileContent = TileContent.AUTO,
+): GridLayout {
+    val usual = gridLayout(count, width, height, content)
     if (usual.fits && usual.look <= TileLook.ROW && usual.tileHeight >= ROW_TEXT * fontScale + 12.dp) return usual
     return (1..minOf(count, MAX_COLUMNS)).mapNotNull { columns ->
         val rows = (count + columns - 1) / columns
         val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
         val tileHeight = (height - TILE_GAP * (rows - 1)) / rows
         val look = largestLook(tileWidth, tileHeight, fontScale)
-            .let { if (it == TileLook.LABELED && isOneCellWide(columns, tileWidth)) TileLook.ICON else it }
+            .let { if (it == TileLook.LABELED && content == TileContent.AUTO && isOneCellWide(columns, tileWidth)) TileLook.ICON else it }
         if (look == null || rows > MAX_FIXED_ROWS) return@mapNotNull null
         GridLayout(columns, tileHeight, look, fits = true, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth)
     }.minWithOrNull(compareBy({ it.look }, { -minOf(it.tileWidth, it.tileHeight).value })) ?: usual
+}
+
+/**
+ * The layout of a widget set to show just icons: in as many columns as make them the largest. More
+ * icons than fit scroll; with [shrink] they get a little smaller first.
+ */
+internal fun iconLayout(count: Int, width: Dp, height: Dp, shrink: Boolean): GridLayout {
+    val smallest = if (shrink) MIN_ICON_TILE else 48.dp
+    fun layout(columns: Int, tileHeight: Dp, fits: Boolean): GridLayout {
+        val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
+        return GridLayout(columns, tileHeight, TileLook.ICON, fits, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth)
+    }
+    return (1..count.coerceIn(1, MAX_COLUMNS)).mapNotNull { columns ->
+        val rows = (count + columns - 1) / columns
+        layout(columns, (height - TILE_GAP * (rows - 1)) / rows, fits = true)
+            .takeIf { rows <= MAX_FIXED_ROWS && it.tileWidth >= smallest && it.tileHeight >= smallest }
+    }.maxByOrNull { minOf(it.tileWidth, it.tileHeight).value } ?: layout(
+        columns = ((width + TILE_GAP) / (MIN_TILE_HEIGHT + TILE_GAP)).toInt().coerceIn(1, minOf(maxOf(count, 1), MAX_COLUMNS)),
+        tileHeight = MIN_TILE_HEIGHT,
+        fits = false,
+    )
 }
 
 /** The look that shows the most in a tile of this size with none of its text cut off; null if not even an icon fits. */

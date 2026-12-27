@@ -68,6 +68,7 @@ import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.data.TileContent
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -185,21 +186,26 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 val height = LocalSize.current.height - widgetPadding() * 2 -
                     (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp)
                 val chipsHeight = if (chipLines.isEmpty()) 0.dp else chipLinesHeight(chipLines.size) + TILE_GAP
-                // Shrunk tiles may fit below chips that would otherwise scroll with them.
-                val shrunk = if (config.shrinkTiles && tiles.isNotEmpty()) {
-                    shrunkLayout(tiles.size, width, height - chipsHeight, context.resources.configuration.fontScale).takeIf { it.fits }
+                fun layoutIn(room: Dp) = tileLayout(
+                    tiles.size, width, room, config.tileContent, config.shrinkTiles, context.resources.configuration.fontScale,
+                )
+                val layout = layoutIn(height - chipsHeight)
+                // Small tiles may fit below chips that would otherwise scroll with them.
+                val small = config.shrinkTiles || config.tileContent == TileContent.ICON
+                val fixedChips = if (small && layout.fits && tiles.isNotEmpty()) {
+                    chipLines.size <= MAX_FIXED_ROWS
                 } else {
-                    null
+                    chipsStayInPlace(chipLines.size, tiles.size, height)
                 }
-                val fixedChips = if (shrunk != null) chipLines.size <= MAX_FIXED_ROWS else chipsStayInPlace(chipLines.size, tiles.size, height)
                 if (fixedChips) {
                     if (chipLines.isNotEmpty()) {
                         ChipLines(chipLines, states)
                         Spacer(GlanceModifier.height(TILE_GAP))
                     }
-                    if (tiles.isNotEmpty()) TileGrid(tiles, states, shrunk ?: gridLayout(tiles.size, width, height - chipsHeight))
+                    if (tiles.isNotEmpty()) TileGrid(tiles, states, layout)
                 } else {
-                    ScrollingChipsAndTiles(chipLines, tiles, states)
+                    // No height to share between the rows, so they get the height of scrolling tiles.
+                    ScrollingChipsAndTiles(chipLines, tiles, states, layoutIn(0.dp))
                 }
             }
         }
@@ -375,9 +381,8 @@ private fun ScrollingChipsAndTiles(
     chipLines: List<List<ChipView>>,
     tiles: List<WidgetItem>,
     states: Map<String, EntityState>,
+    layout: GridLayout,
 ) {
-    // No height to share between the rows, so they get the height of scrolling tiles.
-    val layout = gridLayout(tiles.size, LocalSize.current.width - widgetPadding() * 2, 0.dp)
     LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
         itemsIndexed(chipLines) { index, line ->
             val gap = if (index < chipLines.lastIndex) CHIP_GAP else if (tiles.isNotEmpty()) TILE_GAP else 0.dp
@@ -443,6 +448,9 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
     val nameStyle = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     val stateStyle = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp)
 
+    // A group whose summary is turned off has none.
+    val state = p.stateText.takeIf { it.isNotEmpty() && (layout.states || showsReading(item)) }
+
     if (layout.look > TileLook.ROW) {
         SmallTile(item, p, name, quick, layout, modifier)
     } else if (layout.look == TileLook.TALL) {
@@ -457,13 +465,12 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
                 provider = ImageProvider(
                     MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
                 ),
-                contentDescription = null,
+                contentDescription = p.stateText.takeIf { state == null && it.isNotEmpty() },
                 modifier = GlanceModifier.size(iconSize.dp).let { if (quick != null) it.clickable(quick) else it },
             )
             Spacer(GlanceModifier.height(8.dp))
             Text(text = name, maxLines = 1, style = nameStyle.copy(textAlign = TextAlign.Center))
-            // A group whose summary is turned off has none.
-            if (p.stateText.isNotEmpty()) Text(text = p.stateText, maxLines = 1, style = stateStyle.copy(textAlign = TextAlign.Center))
+            if (state != null) Text(text = state, maxLines = 1, style = stateStyle.copy(textAlign = TextAlign.Center))
         }
     } else {
         // Low tiles (a title above, two rows in a 4x2 widget) get a smaller icon and a one-line
@@ -479,14 +486,17 @@ private fun Tile(item: WidgetItem, states: Map<String, EntityState>, layout: Gri
                 provider = ImageProvider(
                     MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
                 ),
-                contentDescription = null,
+                contentDescription = p.stateText.takeIf { state == null && it.isNotEmpty() },
                 modifier = GlanceModifier.size(iconSize.dp).let { if (quick != null) it.clickable(quick) else it },
             )
             Spacer(GlanceModifier.width(if (layout.narrow) 8.dp else if (compact) 10.dp else 12.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
                 // Two lines of name plus the state need about 70dp with the compact padding.
-                Text(text = name, maxLines = if (layout.tileHeight >= 70.dp) 2 else 1, style = nameStyle)
-                if (p.stateText.isNotEmpty()) Text(text = p.stateText, maxLines = 1, style = stateStyle)
+                // Without the state its room is the name's, if two lines fit at the phone's font size.
+                val twoLines = 40.dp * context.resources.configuration.fontScale + 12.dp
+                val lines = if (layout.tileHeight >= if (state != null) 70.dp else minOf(twoLines, 70.dp)) 2 else 1
+                Text(text = name, maxLines = lines, style = nameStyle)
+                if (state != null) Text(text = state, maxLines = 1, style = stateStyle)
             }
         }
     }
@@ -499,7 +509,7 @@ private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Ac
     val stacked = layout.look == TileLook.STACKED
     val reading = showsReading(item)
     val title = if (!stacked && reading) p.stateText else name
-    val nameOnly = stacked && layout.oneCellWide && !reading
+    val nameOnly = stacked && !layout.states && !reading
     val state = p.stateText.takeIf { stacked && !nameOnly && it.isNotEmpty() }
     // The room for a second line is kept for short names too, so the icons are all as large.
     val secondLine = if (nameOnly) SMALL_NAME_LINE else if (state != null) SMALL_STATE_LINE else 0.dp
@@ -532,15 +542,15 @@ private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Ac
 }
 
 /**
- * The smallest look, [TileLook.ICON]: just the icon on its circle, as large as fits, with no tile
- * around it. There is no room to tap beside the icon, so all of it does what the icon does.
+ * [TileLook.ICON]: just the icon on its circle, as large as fits, with no tile around it. With
+ * nothing else to tap, all of its room does what the icon does.
  */
 @Composable
 private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
     val context = LocalContext.current
     val title = if (showsReading(item)) p.stateText else null
     val textHeight = if (title != null) SMALL_NAME_LINE * context.resources.configuration.fontScale else 0.dp
-    val iconSize = minOf(minOf(layout.tileHeight - textHeight, layout.tileWidth).value, 56f).toInt()
+    val iconSize = minOf(minOf(layout.tileHeight - textHeight, layout.tileWidth).value, 64f).toInt()
     Column(
         modifier = GlanceModifier
             .fillMaxSize()

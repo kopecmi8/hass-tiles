@@ -79,6 +79,7 @@ import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.TileContent
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
@@ -317,6 +318,8 @@ private fun EntityEditor(
     // The entity whose dialog is open.
     // Saved, so an item's dialog stays open when the screen is rotated.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    // Folded: a widget looks good without any of it.
+    var lookOpen by rememberSaveable { mutableStateOf(false) }
     val states by StateRepository.states.collectAsState()
     // Home or away as the widget has it, for the conditions that ask.
     val home by ConnectionPlace.home.collectAsState()
@@ -429,11 +432,7 @@ private fun EntityEditor(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
             }
-            if (!searching) item(key = "shrink_tiles") {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    SettingSwitch(R.string.configure_shrink, R.string.configure_shrink_help, editor.shrinkTiles) { editor.shrinkTiles = it }
-                }
-            }
+            if (!searching) item(key = "look") { LookSection(editor, lookOpen) { lookOpen = it } }
             if (!searching) item(key = "selected_header") { SectionHeader(stringResource(R.string.configure_selected)) }
             if (!searching && items.isEmpty()) {
                 item(key = "selected_empty") {
@@ -626,6 +625,48 @@ internal fun LeaveDialog(onDiscard: () -> Unit, onStay: () -> Unit) {
         confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.leave_discard)) } },
         dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.leave_stay)) } },
     )
+}
+
+/** How the widget's tiles look: one row with what is set, which opens to the settings. */
+@Composable
+private fun LookSection(editor: EditorDraft, open: Boolean, onOpen: (Boolean) -> Unit) {
+    val contents = listOf(
+        TileContent.AUTO to stringResource(R.string.look_content_auto),
+        TileContent.NAME to stringResource(R.string.look_content_name),
+        TileContent.ICON to stringResource(R.string.look_content_icon),
+    )
+    val toggle = stringResource(if (open) R.string.look_close else R.string.look_open)
+    Column(Modifier.padding(top = 8.dp)) {
+        ListItem(
+            modifier = Modifier.clickable(onClickLabel = toggle) { onOpen(!open) },
+            leadingContent = { MdiIcon("palette-outline", null) },
+            headlineContent = { Text(stringResource(R.string.look)) },
+            supportingContent = if (open) null else {
+                {
+                    Text(
+                        listOfNotNull(
+                            contents.first { it.first == editor.tileContent }.second,
+                            if (editor.shrinkTiles) stringResource(R.string.look_shrinks) else null,
+                        ).joinToString(" · ")
+                    )
+                }
+            },
+            trailingContent = { MdiIcon(if (open) "chevron-up" else "chevron-down", null) },
+        )
+        if (open) {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceField(stringResource(R.string.look_content), contents, editor.tileContent) { editor.tileContent = it }
+                if (editor.tileContent == TileContent.ICON) {
+                    Text(
+                        stringResource(R.string.look_content_icon_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                SettingSwitch(R.string.configure_shrink, R.string.configure_shrink_help, editor.shrinkTiles) { editor.shrinkTiles = it }
+            }
+        }
+    }
 }
 
 @Composable

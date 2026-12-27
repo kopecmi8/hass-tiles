@@ -36,6 +36,7 @@ import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateCondition
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TapMode
+import io.github.kopecmi8.hasstiles.data.TileContent
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -108,14 +109,19 @@ class ConfigureActivityTest {
     // --- Opened from a group's sheet (the pencil) ---
 
     @Test
-    fun `turning on shrinking is saved with the widget`() {
+    fun `the look is folded, and what is set in it is saved with the widget`() {
         launch(fromLauncher())
         listShown()
+        assertEquals(false, exists(hasText(string(R.string.configure_shrink))))
+        compose.onNodeWithText(string(R.string.look)).performClick()
+        compose.onNodeWithText(string(R.string.look_content_auto)).performClick()
+        compose.onNodeWithText(string(R.string.look_content_icon)).performClick()
         compose.onNodeWithText(string(R.string.configure_shrink)).performClick()
 
         clickSave()
 
         await { stored().shrinkTiles }
+        assertEquals(TileContent.ICON, stored().tileContent)
         assertEquals(listOf(KITCHEN, LAMP), stored().items)
     }
 
