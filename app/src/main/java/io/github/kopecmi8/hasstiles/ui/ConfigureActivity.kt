@@ -645,7 +645,8 @@ internal fun SectionHeader(text: String) {
 
 /**
  * The entities matching [query] and [filter], best first: things to control before sensors before config,
- * diagnostic and hidden ones; then how well they match; then by name. All of them: the lists
+ * diagnostic and hidden ones, though those only in a searched area or of a searched type come after
+ * all named so; then how well they match; then by name. All of them: the lists
  * showing them are lazy, and a cut would hide entities without a word.
  */
 internal fun rankCandidates(
@@ -660,6 +661,9 @@ internal fun rankCandidates(
         .mapNotNull { entry -> matchRank(entry, tokens)?.let { entry.entity to it } }
         .sortedWith(
             compareBy(
+                // Config, diagnostic and hidden ones are last even when named so.
+                { (entity, _) -> registry.entities[entity.entityId]?.secondary == true },
+                { (_, rank) -> byAreaOrType(rank) },
                 { (entity, _) -> entityTier(entity, registry.entities[entity.entityId]) },
                 { (_, rank) -> rank },
                 { (entity, _) -> entity.friendlyName.lowercase() },

@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Filters when adding entities.** Under the search in the widget's and a group's settings, pick an area, a type (lights, scenes, sensors, ...) or both, and the list shows only those. The filters stay on after you add an entity, so you can add several from one room in a row; the crossed-out funnel or Back takes them off. **No area** finds what isn't in any.
-- **Search by area and type.** Wherever you pick an entity, the search also knows its Home Assistant area and what it is, in English and Czech: "kitchen lights" or "obývák světla" finds the lights there whatever they are called. Among entities of the same kind, those with the words in their name still come first.
+- **Search by area and type.** Wherever you pick an entity, the search also knows its Home Assistant area and what it is, in English and Czech: "kitchen lights" or "obývák světla" finds the lights there whatever they are called. Entities with the words in their name come first.
 - An entity of a part of a device (Home Assistant 2026.9 and later) that has no area of its own is now in the whole device's area, also when a group is filled in from an area.
 
 ## v0.7.0
