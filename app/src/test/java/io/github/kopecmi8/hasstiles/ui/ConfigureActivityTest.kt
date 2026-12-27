@@ -109,19 +109,15 @@ class ConfigureActivityTest {
     // --- Opened from a group's sheet (the pencil) ---
 
     @Test
-    fun `the look is folded, and what is set in it is saved with the widget`() {
+    fun `what the tiles show is picked in a dialog and saved with the widget`() {
         launch(fromLauncher())
         listShown()
-        assertEquals(false, exists(hasText(string(R.string.configure_shrink))))
-        compose.onNodeWithText(string(R.string.look)).performClick()
-        compose.onNodeWithText(string(R.string.look_content_auto)).performClick()
-        compose.onNodeWithText(string(R.string.look_content_icon)).performClick()
-        compose.onNodeWithText(string(R.string.configure_shrink)).performClick()
+        compose.onNodeWithText(string(R.string.tile_content)).performClick()
+        compose.onNodeWithText(string(R.string.tile_content_icon)).performClick()
 
         clickSave()
 
-        await { stored().shrinkTiles }
-        assertEquals(TileContent.ICON, stored().tileContent)
+        await { stored().tileContent == TileContent.ICON }
         assertEquals(listOf(KITCHEN, LAMP), stored().items)
     }
 

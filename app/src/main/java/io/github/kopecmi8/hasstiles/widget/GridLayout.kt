@@ -86,12 +86,12 @@ internal const val MAX_FIXED_ROWS = 10
 /** A Glance Row holds at most 10 children too. */
 private const val MAX_COLUMNS = 10
 
-/** The layout of [count] tiles that show [content], see [gridLayout], [shrunkLayout] and [iconLayout]. */
-internal fun tileLayout(count: Int, width: Dp, height: Dp, content: TileContent, shrink: Boolean, fontScale: Float): GridLayout =
-    when {
-        content == TileContent.ICON -> iconLayout(count, width, height, shrink)
-        shrink -> shrunkLayout(count, width, height, fontScale, content)
-        else -> gridLayout(count, width, height, content)
+/** The layout of [count] tiles that show [content], see [shrunkLayout] and [iconLayout]. */
+internal fun tileLayout(count: Int, width: Dp, height: Dp, content: TileContent, fontScale: Float): GridLayout =
+    if (content == TileContent.ICON) {
+        iconLayout(count, width, height)
+    } else {
+        shrunkLayout(count, width, height, fontScale, content)
     }.let {
         when (content) {
             TileContent.STATE -> it.copy(states = true)
@@ -101,6 +101,7 @@ internal fun tileLayout(count: Int, width: Dp, height: Dp, content: TileContent,
     }
 
 /**
+ * The usual layout, for tiles that fit at a comfortable size, and for those that scroll.
  * Columns are at least [MIN_TILE_WIDTH] wide, so names don't get cut off. When all rows fit, they
  * share the widget's height exactly; tall tiles switch to Mushroom's vertical layout with a big
  * icon. When there are more tiles than fit, they keep a comfortable height and scroll.
@@ -139,9 +140,9 @@ internal fun gridLayout(count: Int, width: Dp, height: Dp, content: TileContent 
 }
 
 /**
- * The layout of a widget whose tiles shrink so that all of them are seen at once: the usual one while
- * the tiles fit in it, otherwise the one that leaves out the least, and of those the one with the
- * largest tiles. Tiles that wouldn't fit even as icons scroll at their usual size.
+ * The layout that shows all tiles at once: the usual one while the tiles fit in it, otherwise the one
+ * that leaves out the least, and of those the one with the largest tiles. It leaves out only what
+ * [content] allows; tiles that wouldn't fit with it, or even as icons, scroll at their usual size.
  *
  * [fontScale] is the phone's font size: larger text needs taller tiles, or it would be cut off.
  */
@@ -150,23 +151,27 @@ internal fun shrunkLayout(
 ): GridLayout {
     val usual = gridLayout(count, width, height, content)
     if (usual.fits && usual.look <= TileLook.ROW && usual.tileHeight >= ROW_TEXT * fontScale + 12.dp) return usual
+    val smallest = when (content) {
+        TileContent.STATE -> TileLook.STACKED
+        TileContent.NAME -> TileLook.LABELED
+        else -> TileLook.ICON
+    }
     return (1..minOf(count, MAX_COLUMNS)).mapNotNull { columns ->
         val rows = (count + columns - 1) / columns
         val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
         val tileHeight = (height - TILE_GAP * (rows - 1)) / rows
         val look = largestLook(tileWidth, tileHeight, fontScale)
             .let { if (it == TileLook.LABELED && content == TileContent.AUTO && isOneCellWide(columns, tileWidth)) TileLook.ICON else it }
-        if (look == null || rows > MAX_FIXED_ROWS) return@mapNotNull null
+        if (look == null || look > smallest || rows > MAX_FIXED_ROWS) return@mapNotNull null
         GridLayout(columns, tileHeight, look, fits = true, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth)
     }.minWithOrNull(compareBy({ it.look }, { -minOf(it.tileWidth, it.tileHeight).value })) ?: usual
 }
 
 /**
  * The layout of a widget set to show just icons: in as many columns as make them the largest. More
- * icons than fit scroll; with [shrink] they get a little smaller first.
+ * icons than fit scroll.
  */
-internal fun iconLayout(count: Int, width: Dp, height: Dp, shrink: Boolean): GridLayout {
-    val smallest = if (shrink) MIN_ICON_TILE else 48.dp
+internal fun iconLayout(count: Int, width: Dp, height: Dp): GridLayout {
     fun layout(columns: Int, tileHeight: Dp, fits: Boolean): GridLayout {
         val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
         return GridLayout(columns, tileHeight, TileLook.ICON, fits, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth)
@@ -174,7 +179,7 @@ internal fun iconLayout(count: Int, width: Dp, height: Dp, shrink: Boolean): Gri
     return (1..count.coerceIn(1, MAX_COLUMNS)).mapNotNull { columns ->
         val rows = (count + columns - 1) / columns
         layout(columns, (height - TILE_GAP * (rows - 1)) / rows, fits = true)
-            .takeIf { rows <= MAX_FIXED_ROWS && it.tileWidth >= smallest && it.tileHeight >= smallest }
+            .takeIf { rows <= MAX_FIXED_ROWS && it.tileWidth >= MIN_ICON_TILE && it.tileHeight >= MIN_ICON_TILE }
     }.maxByOrNull { minOf(it.tileWidth, it.tileHeight).value } ?: layout(
         columns = ((width + TILE_GAP) / (MIN_TILE_HEIGHT + TILE_GAP)).toInt().coerceIn(1, minOf(maxOf(count, 1), MAX_COLUMNS)),
         tileHeight = MIN_TILE_HEIGHT,

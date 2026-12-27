@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -318,8 +321,6 @@ private fun EntityEditor(
     // The entity whose dialog is open.
     // Saved, so an item's dialog stays open when the screen is rotated.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    // Folded: a widget looks good without any of it.
-    var lookOpen by rememberSaveable { mutableStateOf(false) }
     val states by StateRepository.states.collectAsState()
     // Home or away as the widget has it, for the conditions that ask.
     val home by ConnectionPlace.home.collectAsState()
@@ -432,7 +433,7 @@ private fun EntityEditor(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
             }
-            if (!searching) item(key = "look") { LookSection(editor, lookOpen) { lookOpen = it } }
+            if (!searching) item(key = "tile_content") { TileContentRow(editor.tileContent) { editor.tileContent = it } }
             if (!searching) item(key = "selected_header") { SectionHeader(stringResource(R.string.configure_selected)) }
             if (!searching && items.isEmpty()) {
                 item(key = "selected_empty") {
@@ -627,47 +628,48 @@ internal fun LeaveDialog(onDiscard: () -> Unit, onStay: () -> Unit) {
     )
 }
 
-/** How the widget's tiles look: one row with what is set, which opens to the settings. */
+/** How much the widget's tiles show: a row with the choice, which opens a dialog to change it. */
 @Composable
-private fun LookSection(editor: EditorDraft, open: Boolean, onOpen: (Boolean) -> Unit) {
-    val contents = listOf(
-        TileContent.AUTO to stringResource(R.string.look_content_auto),
-        TileContent.STATE to stringResource(R.string.look_content_state),
-        TileContent.NAME to stringResource(R.string.look_content_name),
-        TileContent.ICON to stringResource(R.string.look_content_icon),
+private fun TileContentRow(content: TileContent, onContent: (TileContent) -> Unit) {
+    // Saved, so the dialog stays when the screen is rotated.
+    var picking by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        modifier = Modifier.padding(top = 8.dp).clickable { picking = true },
+        leadingContent = { MdiIcon("view-grid-outline", null) },
+        headlineContent = { Text(stringResource(R.string.tile_content)) },
+        supportingContent = { Text(stringResource(tileContentLabel(content))) },
     )
-    val toggle = stringResource(if (open) R.string.look_close else R.string.look_open)
-    Column(Modifier.padding(top = 8.dp)) {
-        ListItem(
-            modifier = Modifier.clickable(onClickLabel = toggle) { onOpen(!open) },
-            leadingContent = { MdiIcon("palette-outline", null) },
-            headlineContent = { Text(stringResource(R.string.look)) },
-            supportingContent = if (open) null else {
-                {
-                    Text(
-                        listOfNotNull(
-                            contents.first { it.first == editor.tileContent }.second,
-                            if (editor.shrinkTiles) stringResource(R.string.look_shrinks) else null,
-                        ).joinToString(" · ")
-                    )
+    if (picking) AlertDialog(
+        onDismissRequest = { picking = false },
+        title = { Text(stringResource(R.string.tile_content)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.selectableGroup()) {
+                    TileContent.entries.forEach { choice ->
+                        RadioRow(stringResource(tileContentLabel(choice)), selected = choice == content) {
+                            onContent(choice)
+                            picking = false
+                        }
+                    }
                 }
-            },
-            trailingContent = { MdiIcon(if (open) "chevron-up" else "chevron-down", null) },
-        )
-        if (open) {
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceField(stringResource(R.string.look_content), contents, editor.tileContent) { editor.tileContent = it }
-                if (editor.tileContent == TileContent.ICON) {
-                    Text(
-                        stringResource(R.string.look_content_icon_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                SettingSwitch(R.string.configure_shrink, R.string.configure_shrink_help, editor.shrinkTiles) { editor.shrinkTiles = it }
+                Text(
+                    stringResource(R.string.tile_content_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
-        }
-    }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private fun tileContentLabel(content: TileContent): Int = when (content) {
+    TileContent.AUTO -> R.string.tile_content_auto
+    TileContent.STATE -> R.string.tile_content_state
+    TileContent.NAME -> R.string.tile_content_name
+    TileContent.ICON -> R.string.tile_content_icon
 }
 
 @Composable

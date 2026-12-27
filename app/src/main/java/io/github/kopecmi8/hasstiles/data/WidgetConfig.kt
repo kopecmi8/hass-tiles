@@ -604,10 +604,13 @@ data class MemberSettings(
     val isDefault: Boolean get() = this == MemberSettings()
 }
 
-/** What a widget's tiles show at most; when shrinking leaves no room for it, they show less. */
+/** What a widget's tiles show. They get smaller to all fit as long as there is room for it, and scroll otherwise. */
 @Serializable
 enum class TileContent {
-    /** As much as looks good in the widget's size: a widget one cell wide has no states, and just icons in lower tiles. */
+    /**
+     * As much as fits with all tiles seen at once, down to just icons. A widget one cell wide has no
+     * states, and just icons in lower tiles.
+     */
     AUTO,
 
     /** The icon, the name and the state, in a widget one cell wide too. */
@@ -624,8 +627,6 @@ enum class TileContent {
 data class WidgetConfig(
     val title: String? = null,
     val items: List<WidgetItem> = emptyList(),
-    /** Whether tiles that don't fit get smaller until they all do, instead of scrolling. */
-    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val shrinkTiles: Boolean = false,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tileContent: TileContent = TileContent.AUTO,
 ) {
     /**
@@ -644,7 +645,7 @@ data class WidgetConfig(
      * - an item added in the editor comes after the item before it there; one added elsewhere stays;
      * - the order is the editor's if it reordered, otherwise the saved one;
      * - the title is the editor's if it changed it, otherwise the saved one,
-     *   and so are whether its tiles shrink and what they show.
+     *   and so is what its tiles show.
      */
     fun withEdits(base: WidgetConfig, edited: WidgetConfig): WidgetConfig {
         val before = base.items.associateBy { it.entityId }
@@ -679,7 +680,6 @@ data class WidgetConfig(
         return WidgetConfig(
             title = if (edited.title != base.title) edited.title else title,
             items = result,
-            shrinkTiles = if (edited.shrinkTiles != base.shrinkTiles) edited.shrinkTiles else shrinkTiles,
             tileContent = if (edited.tileContent != base.tileContent) edited.tileContent else tileContent,
         )
     }

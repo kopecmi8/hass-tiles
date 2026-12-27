@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- **What tiles show.** Under **Look** in a widget's settings you choose how much its tiles show: the icon, the name and the state, the icon and the name, or just the icon on its circle, where a tap does what the icon does. Sensors keep their reading. Set to **Automatic**, as they are, they show what suits the size of the widget.
-- **Tiles that shrink to fit.** Turn on **Shrink tiles to fit** under **Look** and all its tiles show at once instead of scrolling: three of them fit a 4x1 widget with their names and states. With more tiles, or larger text set on the phone, the state goes first, then the name, down to just an icon on its circle, where a tap does what the icon does; sensors keep their reading. Tiles that wouldn't fit even so still scroll.
-- A widget can be made one cell wide, and its tiles then show the icon with the name below it, sensors with their reading too. Lower tiles there are just icons.
+- **All tiles in view.** A widget's tiles get smaller so that all of them show at once instead of scrolling: three of them fit a 4x1 widget with their names and states. With more tiles, or larger text set on the phone, the state goes first, then the name, down to just an icon on its circle, where a tap does what the icon does; sensors keep their reading. Only tiles that wouldn't fit even so scroll. This changes widgets that scrolled before.
+- **Tiles show** in a widget's settings says how much stays on them: the icon, the name and the state, the icon and the name, or just the icon. What you pick isn't left out, and the widget scrolls when there is no room for it. **Automatic** is the default.
+- A widget can be made one cell wide, and its tiles then show the icon with the name below it, sensors with their reading too. Lower tiles there are just icons. Pick what **Tiles show** to have the states there, or keep the names.
 
 ## v0.7.0
 

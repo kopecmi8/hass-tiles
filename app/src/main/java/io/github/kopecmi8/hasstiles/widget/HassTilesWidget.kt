@@ -68,7 +68,6 @@ import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
-import io.github.kopecmi8.hasstiles.data.TileContent
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -81,8 +80,8 @@ import kotlin.math.roundToInt
 
 /**
  * One home-screen widget: an optional title, a row of chips and a grid of Mushroom-style tiles.
- * The grid scrolls when there are more tiles than fit, unless the widget is set to shrink them, and
- * the chips scroll with it when they would leave no room for it.
+ * The tiles get smaller so that all of them fit; the grid scrolls when they can't, and the chips
+ * scroll with it when they would leave no room for it.
  */
 class HassTilesWidget : GlanceAppWidget() {
 
@@ -187,12 +186,10 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                     (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp)
                 val chipsHeight = if (chipLines.isEmpty()) 0.dp else chipLinesHeight(chipLines.size) + TILE_GAP
                 fun layoutIn(room: Dp) = tileLayout(
-                    tiles.size, width, room, config.tileContent, config.shrinkTiles, context.resources.configuration.fontScale,
+                    tiles.size, width, room, config.tileContent, context.resources.configuration.fontScale,
                 )
                 val layout = layoutIn(height - chipsHeight)
-                // Small tiles may fit below chips that would otherwise scroll with them.
-                val small = config.shrinkTiles || config.tileContent == TileContent.ICON
-                val fixedChips = if (small && layout.fits && tiles.isNotEmpty()) {
+                val fixedChips = if (layout.fits && tiles.isNotEmpty()) {
                     chipLines.size <= MAX_FIXED_ROWS
                 } else {
                     chipsStayInPlace(chipLines.size, tiles.size, height)
