@@ -91,6 +91,19 @@ class EntitySearchTest {
     }
 
     @Test
+    fun `Czech types are found in the forms that change or lengthen the stem`() {
+        val forms = mapOf(
+            "light.a" to listOf("žárovka", "žárovek", "žárovkách", "světlech"),
+            "switch.a" to listOf("zásuvka", "zásuvek", "zásuvkách", "vypínače"),
+            "climate.a" to listOf("klima", "klimatizace", "klimatizaci", "topením"),
+            "button.a" to listOf("tlačítko", "tlačítek", "tlačítkách"),
+            "lawn_mower.a" to listOf("sekačka", "sekaček", "sekačkách"),
+            "media_player.a" to listOf("televize", "televizor", "televizorech"),
+        )
+        for ((id, words) in forms) for (word in words) assertEquals("$word for $id", 5, rank(entry(id, "X"), word))
+    }
+
+    @Test
     fun `the areas' names come from the registry`() {
         val spot = EntityState("light.hue_1", "on", JsonObject(emptyMap()))
         val registry = Registry(
