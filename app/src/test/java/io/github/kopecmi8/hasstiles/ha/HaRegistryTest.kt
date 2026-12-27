@@ -37,6 +37,21 @@ class HaRegistryTest {
     }
 
     @Test
+    fun `an entity of a part of a device is in the part's area, or else in the whole device's`() {
+        val parts = arr(
+            """[{"id":"strip","area_id":"living"},
+                {"id":"d1","area_id":null,"parent_device_id":"strip"},
+                {"id":"d2","area_id":"kitchen","parent_device_id":"strip"},
+                {"id":"d3","area_id":null,"parent_device_id":"gone"}]"""
+        )
+        val sockets = obj("""{"entities":[{"ei":"switch.a","di":"d1"},{"ei":"switch.b","di":"d2"},{"ei":"switch.c","di":"d3"}]}""")
+        assertEquals(
+            listOf("living", "kitchen", null),
+            HaRegistry.parse(sockets, parts, areas).entities.values.map { it.areaId },
+        )
+    }
+
+    @Test
     fun `the same device's other entities, diagnostic and in another area too`() {
         val registry = HaRegistry.parse(entities, devices, areas)
         assertEquals(setOf("sensor.t", "sensor.rssi"), registry.sameDevice("light.lamp").toSet())

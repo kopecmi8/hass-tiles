@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Search by area and type.** Wherever you pick an entity, the search also knows its Home Assistant area and what it is, in English and Czech: "kitchen lights" or "obývák světla" finds the lights there whatever they are called. Among entities of the same kind, those with the words in their name still come first.
+- An entity of a part of a device (Home Assistant 2026.9 and later) that has no area of its own is now in the whole device's area, also when a group is filled in from an area.
+
 ## v0.7.0
 
 - **A group's main entity.** Pick the entity a group stands for, such as the garage door, the main light or the motion sensor: the group's tile shows its state and color, with its icon unless the group has one, and a tap on the icon switches or runs it, if it can be. It needn't be in the group, so a helper made in Home Assistant, like "any window open", works too. Without one the tile sums the group up as before.
