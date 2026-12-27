@@ -78,10 +78,17 @@ object WidgetDrawer {
             HassTilesWidget().update(context, glanceId)
             return
         }
+        // Again if the running session failed meanwhile: it may have ended without reading this.
+        if (!ask(context, glanceId, appWidgetId, newOptions)) ask(context, glanceId, appWidgetId, newOptions)
+    }
+
+    /** Has a session draw the widget and waits for it. False if that one was running already, and ended instead. */
+    private suspend fun ask(context: Context, glanceId: GlanceId, appWidgetId: Int, newOptions: Bundle?): Boolean {
         val (session, drawnBefore) = lock.withLock {
-            val running = sessions[appWidgetId]
+            // One that failed stays here a moment longer.
+            val running = sessions[appWidgetId]?.takeIf { it.job?.isActive == true }
             if (running == null) {
-                start(context, glanceId, appWidgetId, newOptions) to 0
+                start(context, glanceId, appWidgetId, newOptions) to null
             } else {
                 running.askedAt = System.nanoTime()
                 val before = running.drawings.value
@@ -90,8 +97,9 @@ object WidgetDrawer {
                 running to before
             }
         }
-        withTimeoutOrNull(TIMEOUT_MS) { session.drawings.first { it > drawnBefore } }
-            ?: Log.w(TAG, "Widget $appWidgetId takes long to draw")
+        val drawings = withTimeoutOrNull(TIMEOUT_MS) { session.drawings.first { it > (drawnBefore ?: 0) || it == ENDED } }
+        if (drawings == null) Log.w(TAG, "Widget $appWidgetId takes long to draw")
+        return drawnBefore == null || drawings != ENDED
     }
 
     private fun start(context: Context, glanceId: GlanceId, appWidgetId: Int, newOptions: Bundle?): DrawingSession {

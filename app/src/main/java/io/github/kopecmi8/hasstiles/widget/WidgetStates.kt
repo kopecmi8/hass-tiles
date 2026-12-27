@@ -5,7 +5,6 @@ import androidx.datastore.core.DataStore
 import androidx.glance.state.GlanceStateDefinition
 import io.github.kopecmi8.hasstiles.data.ActionType
 import io.github.kopecmi8.hasstiles.data.EntityState
-import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -35,14 +34,14 @@ class WidgetStates(
     }
 
     /**
-     * Everything about a widget with [config] and [server] that depends on them and the states: two of these that are equal
+     * Everything about a widget with [config] that depends on the states, or on whether the token is rejected: two of these that are equal
      * draw the same widget, with the same taps, in the language the phone has
      * at the time. Has to cover whatever [HassTilesWidget] reads from them.
      */
-    fun looks(context: Context, config: WidgetConfig, server: ServerSettings? = null): Any = listOf(
+    fun looks(context: Context, config: WidgetConfig, tokenRejected: Boolean = false): Any = listOf(
         config,
-        // Without one, or with its token rejected, the widget says so instead of showing its items.
-        (server?.isConfigured == true) to (server?.tokenRejected == true),
+        // The widget says so instead of showing its items.
+        tokenRejected,
         offline,
         // How much text fits a small tile depends on it, see [shrunkLayout].
         context.resources.configuration.fontScale,

@@ -99,7 +99,7 @@ object WidgetUpdater {
         // None since the process started: what is on the screen may be older than any state here.
         val last = drawn[appWidgetId]
         if (last is Failed && last.states === now.states) return false
-        return last != now.looks(context, WidgetConfigStore.get(context, appWidgetId), Settings.server(context))
+        return last != now.looks(context, WidgetConfigStore.get(context, appWidgetId), Settings.tokenRejected(context))
     }
 
     /**
