@@ -3,6 +3,10 @@ package io.github.kopecmi8.hasstiles.ui
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -10,6 +14,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
@@ -222,11 +227,102 @@ class GroupEditorTest {
         assertEquals(listOf("sensor.t"), own.edited().chipMembers)
     }
 
-    private fun show(draft: GroupDraft, registry: Registry = Registry(emptyMap())) {
+    @Test
+    fun `filters show once the search is tapped, stay on while entities are added, and Back takes them off before leaving`() {
+        val registry = Registry(
+            states.associate { it.entityId to RegistryInfo(null, false, areaId = if (it.entityId == "sensor.h") null else "hall") },
+            listOf(Area("hall", "Hall")),
+        )
+        val draft = GroupDraft(null)
+        show(draft, registry)
+        val nameField = compose.onNodeWithText(app.getString(R.string.item_name))
+
+        val sensors = compose.onNodeWithText(app.getString(R.string.type_sensors))
+
+        sensors.assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.group_search)).performClick()
+        compose.waitForIdle()
+        nameField.assertExists()
+        sensors.performClick().assertIsSelected()
+        compose.onNodeWithText("Lamp").assertDoesNotExist()
+        nameField.assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.filter_area)).performClick()
+        compose.onNodeWithText("Hall").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Humidity").assertDoesNotExist()
+        compose.onNodeWithText("Temperature").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("sensor.t"), draft.members.toList())
+        nameField.assertDoesNotExist()
+
+        controller!!.get().let { a -> a.runOnUiThread { a.onBackPressedDispatcher.onBackPressed() } }
+        compose.waitForIdle()
+        nameField.assertExists()
+        compose.onNodeWithText(app.getString(R.string.leave_title)).assertDoesNotExist()
+        sensors.assertDoesNotExist()
+    }
+
+    @Test
+    fun `Done without a name leads from the filtered list to the name that is missing`() {
+        val draft = GroupDraft(null)
+        show(draft)
+        compose.onNodeWithText(app.getString(R.string.group_search)).performClick()
+        compose.onNodeWithText(app.getString(R.string.type_lights)).performClick()
+        compose.onNodeWithText("Lamp").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.done)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.group_name_required)).assertExists()
+        compose.onNodeWithText(app.getString(R.string.type_lights)).assertDoesNotExist()
+        assertEquals(listOf("light.a"), draft.members.toList())
+    }
+
+    @Test
+    fun `a filter waits for the entities, as after a rotation, and hides nothing until then`() {
+        var all by mutableStateOf<List<EntityState>?>(states)
+        show(GroupDraft(null)) { all }
+        val nameField = compose.onNodeWithText(app.getString(R.string.item_name))
+        compose.onNodeWithText(app.getString(R.string.group_search)).performClick()
+        compose.onNodeWithText(app.getString(R.string.type_lights)).performClick()
+        compose.waitForIdle()
+        nameField.assertDoesNotExist()
+        all = null
+        compose.waitForIdle()
+        nameField.assertExists()
+        all = states
+        compose.waitForIdle()
+        nameField.assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.type_lights)).assertIsSelected()
+    }
+
+    @Test
+    fun `filters stay when the focus moves to them from the search`() {
+        show(GroupDraft(null))
+        compose.onNodeWithText(app.getString(R.string.group_search)).performClick()
+        val lights = compose.onNodeWithText(app.getString(R.string.type_lights))
+        lights.requestFocus()
+        compose.waitForIdle()
+        lights.assertExists().assertIsFocused()
+    }
+
+    @Test
+    fun `filters go away with the last one taken off`() {
+        show(GroupDraft(null))
+        val sensors = compose.onNodeWithText(app.getString(R.string.type_sensors))
+        compose.onNodeWithText(app.getString(R.string.group_search)).performClick()
+        sensors.performClick()
+        compose.waitForIdle()
+        sensors.performClick()
+        compose.waitForIdle()
+        sensors.assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.item_name)).assertExists()
+    }
+
+    private fun show(draft: GroupDraft, registry: Registry = Registry(emptyMap()), all: () -> List<EntityState>? = { states }) {
         controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().also {
             it.get().setContent {
                 HassTilesTheme {
-                    GroupEditor(draft, all = states, registry = registry, onCancel = {}, onSave = {}, savesNow = false)
+                    GroupEditor(draft, all = all(), registry = registry, onCancel = {}, onSave = {}, savesNow = false)
                 }
             }
         }
