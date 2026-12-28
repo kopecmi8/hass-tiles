@@ -71,6 +71,7 @@ import io.github.kopecmi8.hasstiles.widget.Presentation
 import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import io.github.kopecmi8.hasstiles.widget.TapAction
 import io.github.kopecmi8.hasstiles.widget.chipText
+import io.github.kopecmi8.hasstiles.widget.withOwnName
 import kotlinx.coroutines.launch
 
 /**
@@ -245,7 +246,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                 ) {
                     chips.forEach { entityId ->
                         val state = states[entityId]
-                        MemberChip(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, entityId in missing, onOpen = { onOpen(entityId) })
+                        MemberChip(GroupPresenter.shownMember(group.name, group.member(entityId), state), group.member(entityId).name, state, states, entityId in missing, onOpen = { onOpen(entityId) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -303,14 +304,15 @@ private class MemberTaps(
 /**
  * One of the group's entities as a chip at the top of its sheet, like the widget's: a sensor's
  * reading, or the name of what a tap switches or runs. Tapping it does what it is set to: by default
- * the quick action, or for a sensor and the like opens its controls and history.
+ * the quick action, or for a sensor and the like opens its controls and history. [ownName] is the
+ * name the user gave it, if any; [member]'s can also be Home Assistant's without the group's name.
  */
 @Composable
-private fun MemberChip(member: WidgetItem, state: EntityState?, states: Map<String, EntityState>, missing: Boolean, onOpen: () -> Unit) {
+private fun MemberChip(member: WidgetItem, ownName: String?, state: EntityState?, states: Map<String, EntityState>, missing: Boolean, onOpen: () -> Unit) {
     val context = LocalContext.current
     val p = EntityPresenter.present(context, member, state, missing)
     val taps = MemberTaps(member, p, states, LocalConfirmations.current, onOpen)
-    val text = groupChipText(p, member, GroupPresenter.chipReading(context, state, member.shownContent), missing)
+    val text = groupChipText(p, member, GroupPresenter.chipReading(context, state, member.shownContent), missing, ownName)
     // A button pressed as its row's Press button does: once for a double tap, then a check mark.
     val press = rememberPressState()
     val presses = state?.domain in PRESS_DOMAINS && taps.quick != null && member.effectiveTapAction.action == ActionType.QUICK_ACTION
@@ -318,9 +320,12 @@ private fun MemberChip(member: WidgetItem, state: EntityState?, states: Map<Stri
     GroupChip(p, text, done = press.done, onClick)
 }
 
-/** What a member's chip says: its [reading], else as the widget's chip; its name when that is nothing, or it is [missing]. */
-internal fun groupChipText(p: Presentation, member: WidgetItem, reading: String?, missing: Boolean): String =
-    if (missing) p.name else reading ?: chipText(p, member).ifBlank { p.name }
+/**
+ * What a member's chip says: its [reading], else as the widget's chip, after its [ownName] if it has
+ * one; its name when that is nothing, or it is [missing].
+ */
+internal fun groupChipText(p: Presentation, member: WidgetItem, reading: String?, missing: Boolean, ownName: String? = null): String =
+    if (missing) p.name else withOwnName(reading ?: chipText(p, member), ownName).ifBlank { p.name }
 
 /**
  * A chip that looks like the widget's: the icon of [p] and [text], tinted while it is on; a check
@@ -338,13 +343,14 @@ private fun GroupChip(p: Presentation, text: String, done: Boolean, onClick: (()
             // A reading doesn't say what of, nor a name whether it is on: TalkBack reads both.
             // The text has its spaces collapsed, as on the widget.
             val name = p.name.replace(Regex("\\s+"), " ")
-            val label = listOf(name, if (text == name) p.stateText else text).filter { it.isNotBlank() }.joinToString(": ")
+            val label = listOf(name, if (text == name) p.stateText else text.removePrefix("$name · ")).filter { it.isNotBlank() }.joinToString(": ")
             Text(
                 text,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                // The reading behind a long name stays in view.
+                overflow = if (text.startsWith("$name · ")) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
                 modifier = Modifier.clearAndSetSemantics {
                     contentDescription = label
                     if (done) stateDescription = pressed
