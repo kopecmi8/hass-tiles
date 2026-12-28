@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Widgets keep up with changes.** After many changes within an hour a widget could keep old states for a while, such as how many of a group's lights are on, although live updates were running: Android had stopped the background job that drew it. On Android 16 and later, which limit such jobs also during live updates, widgets are now drawn without one.
+- **Filters when adding entities.** Tap the search in the widget's and a group's settings and pick an area, a type (lights, scenes, sensors, ...) or both, and the list shows only those. The filters stay on after you add an entity, so you can add several from one room in a row; the crossed-out funnel or Back takes them off. **No area** finds what isn't in any.
 
 ## v0.8.0
 

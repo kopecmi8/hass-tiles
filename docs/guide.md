@@ -10,7 +10,7 @@ Entities that are on (a light shining, a door open) get a tile tinted in their c
 
 To change a widget, open the Hass Tiles app and pick it under **Your widgets**. On Android 12 and newer you can also long-press the widget and choose **Reconfigure**. There you can:
 
-- add entities: things you control (lights, switches, covers, scenes, ...) come first in the list. The search takes words in any order and knows areas and types too: "kitchen lights",
+- add entities: things you control (lights, switches, covers, scenes, ...) come first in the list. The search takes words in any order and knows areas and types too: "kitchen lights". Tap it for filters by area and type, which stay on while you add more,
 - set the order: drag an entity by its handle, or hold its row,
 - tap an entity to rename it, pick another icon (any `mdi:` one, found by its name or by everyday words in English or Czech), choose what a tap does, or show it [only when conditions hold](conditions.md).
 

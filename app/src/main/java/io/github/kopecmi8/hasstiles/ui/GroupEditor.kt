@@ -36,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +67,7 @@ import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import io.github.kopecmi8.hasstiles.widget.hasQuickAction
+import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -116,10 +118,16 @@ internal fun GroupEditor(
     val linkedArea = registry.areas.firstOrNull { it.id == draft.areaId }
     val areaIcon = if (linkedArea != null) linkedArea.icon else draft.areaIcon.takeIf { draft.areaId != null }
 
+    // Stays on after adding an entity, to add more of a room's or a kind; a search doesn't.
+    var picked by rememberSaveable(stateSaver = EntityFilter.Saver) { mutableStateOf(EntityFilter()) }
+    // Only once there is something to filter: until then the list, and its filters, would be hidden for nothing.
+    val filter = if (all == null) EntityFilter() else picked.knownIn(registry)
     val searchable = remember(all, registry) { searchEntries(all.orEmpty(), registry) }
-    val candidates = remember(searchable, query, registry) { rankCandidates(searchable, query, registry) }
+    val candidates = remember(searchable, query, registry, filter) { rankCandidates(searchable, query, registry, filter) }
     val searching = query.isNotBlank()
+    val narrowed = searching || filter.isActive
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val haptics = LocalHapticFeedback.current
@@ -132,7 +140,7 @@ internal fun GroupEditor(
             haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         }
     }
-    LaunchedEffect(query) { listState.scrollToItem(0) }
+    LaunchedEffect(query, filter) { listState.scrollToItem(0) }
     // Saved, so the question stays when the screen is rotated. Cancel discards without asking.
     var leaving by rememberSaveable { mutableStateOf(false) }
     fun leave() { if (draft.hasEdits) leaving = true else onCancel() }
@@ -179,21 +187,9 @@ internal fun GroupEditor(
                 style = MaterialTheme.typography.titleLarge,
             )
         }
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text(stringResource(R.string.group_search)) },
-            leadingIcon = { MdiIcon("magnify", null) },
-            trailingIcon = if (query.isNotEmpty()) {
-                { IconButton(onClick = { query = "" }) { MdiIcon("close", stringResource(R.string.cancel)) } }
-            } else {
-                null
-            },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        EntitySearchBar(stringResource(R.string.group_search), query, { query = it }, filter, { picked = it }, all, registry)
         EntityList(listState, Modifier.weight(1f)) {
-            if (!searching) item(key = "name") {
+            if (!narrowed) item(key = "name") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = name,
@@ -217,7 +213,7 @@ internal fun GroupEditor(
                     )
                 }
             }
-            if (!searching && registry.areas.isNotEmpty()) item(key = "areas") {
+            if (!narrowed && registry.areas.isNotEmpty()) item(key = "areas") {
                 Column {
                     SectionHeader(stringResource(R.string.group_from_area))
                     FlowRow(
@@ -254,7 +250,7 @@ internal fun GroupEditor(
                     }
                 }
             }
-            if (!searching) item(key = "tile") {
+            if (!narrowed) item(key = "tile") {
                 GroupTileSection(
                     tile = tile,
                     onTile = { tile = it },
@@ -267,8 +263,8 @@ internal fun GroupEditor(
                     onPick = { tilePick = it },
                 )
             }
-            if (!searching) item(key = "visibility_header") { SectionHeader(stringResource(R.string.item_section_visibility)) }
-            if (!searching) item(key = "visibility") {
+            if (!narrowed) item(key = "visibility_header") { SectionHeader(stringResource(R.string.item_section_visibility)) }
+            if (!narrowed) item(key = "visibility") {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
                     VisibilitySection(
                         draft.visibility, { draft.visibility = it }, all ?: states.values,
@@ -276,8 +272,8 @@ internal fun GroupEditor(
                     )
                 }
             }
-            if (!searching) item(key = "members_header") { SectionHeader(stringResource(R.string.group_members)) }
-            if (!searching && members.isEmpty()) item(key = "members_empty") {
+            if (!narrowed) item(key = "members_header") { SectionHeader(stringResource(R.string.group_members)) }
+            if (!narrowed && members.isEmpty()) item(key = "members_empty") {
                 Text(
                     stringResource(R.string.group_members_empty),
                     style = MaterialTheme.typography.bodyMedium,
@@ -285,7 +281,7 @@ internal fun GroupEditor(
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-            if (!searching) itemsIndexed(members, key = { _, it -> "member_$it" }) { index, entityId ->
+            if (!narrowed) itemsIndexed(members, key = { _, it -> "member_$it" }) { index, entityId ->
                 ReorderableItem(reorderState, key = "member_$entityId") { isDragging ->
                     val missing = isMissing(entityId)
                     val state = states[entityId]
@@ -356,18 +352,20 @@ internal fun GroupEditor(
                     }
                 }
             }
-            if (!searching) item(key = "all_header") { SectionHeader(stringResource(R.string.configure_add)) }
+            if (!narrowed) item(key = "all_header") { SectionHeader(stringResource(R.string.configure_add)) }
             when {
                 all == null -> item(key = "loading") {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
                 candidates.isEmpty() -> item(key = "no_results") {
-                    Text(
-                        stringResource(R.string.configure_no_results, query.trim()),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            noResults(query, filter),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (filter.isActive) TextButton(onClick = { picked = EntityFilter() }) { Text(stringResource(R.string.filter_clear)) }
+                    }
                 }
                 else -> items(candidates, key = { "all_" + it.entityId }) { entity ->
                     val p = EntityPresenter.present(context, WidgetItem(entity.entityId), entity)
@@ -403,7 +401,14 @@ internal fun GroupEditor(
                 enabled = iconValid && members.isNotEmpty(),
                 onClick = {
                     triedToSave = true
-                    if (name.isBlank()) return@Button
+                    if (name.isBlank()) {
+                        // The name's field says what is missing: back to it from the results or from further down.
+                        query = ""
+                        picked = EntityFilter()
+                        focusManager.clearFocus()
+                        scope.launch { listState.scrollToItem(0) }
+                        return@Button
+                    }
                     onSave()
                 },
             ) { Text(stringResource(if (savesNow) R.string.save else R.string.done)) }
