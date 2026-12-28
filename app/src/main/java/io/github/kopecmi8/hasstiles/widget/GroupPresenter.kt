@@ -109,11 +109,12 @@ object GroupPresenter {
      */
     private fun readings(item: WidgetItem, states: Map<String, EntityState>, home: Boolean?, str: (Int) -> String): List<String> {
         val rows = (item.members - item.chipMembers.toSet()).mapNotNull { states[it] }
-        val chips = shownChips(item, states, home).filter {
-            val content = item.member(it.entityId).shownContent
-            // One set to show an attribute doesn't say what it measures, unless that is what it shows.
-            val measured = if (it.domain == "climate") "current_temperature" else WidgetItem.STATE
-            chipReading(it, content, str) != null && (content == null || measured in content)
+        val chips = shownChips(item, states, home).filter { chipReading(it, item.member(it.entityId).shownContent, str) != null }
+        /** Whether a chip reads what [measures] says its entity measures: by default, or as what it is set to show. */
+        fun reads(chip: EntityState, climateAttribute: String, measures: (EntityState) -> Boolean): Boolean {
+            val content = item.member(chip.entityId).shownContent ?: return measures(chip)
+            return if (chip.domain == "climate") climateAttribute in content && AttributeText.text(chip, climateAttribute, str) != null
+            else WidgetItem.STATE in content && measures(chip)
         }
         fun reading(choice: String?, onChip: (EntityState) -> Boolean, first: () -> String?): String? = when (choice) {
             null -> if (chips.any(onChip)) null else first()
@@ -121,8 +122,8 @@ object GroupPresenter {
             else -> if (choice in item.chipMembers) null else chosenReading(states[choice], str)
         }
         return listOfNotNull(
-            reading(item.tile.temperature, ::readsTemperature) { reading(rows, "temperature", str) ?: climateTemperature(rows) },
-            reading(item.tile.humidity, { measures(it, "humidity") }) { reading(rows, "humidity", str) },
+            reading(item.tile.temperature, { reads(it, "current_temperature", ::readsTemperature) }) { reading(rows, "temperature", str) ?: climateTemperature(rows) },
+            reading(item.tile.humidity, { chip -> reads(chip, "current_humidity") { measures(it, "humidity") } }) { reading(rows, "humidity", str) },
         )
     }
 
@@ -130,14 +131,16 @@ object GroupPresenter {
      * What a chip in the group reads, for the group's tile and the chip: a thermostat's current
      * temperature, or the state of what the widget's own chips show by its state ([chipText]). None
      * for what they show by its name (a light, a scene), nor while there is nothing to read. One set
-     * to show an attribute ([content], its [WidgetItem.shownContent]) reads that while it has a value.
+     * to show something else ([content], its [WidgetItem.shownContent]) reads just that, or nothing
+     * while the attributes it is set to have no value.
      */
     fun chipReading(context: Context, state: EntityState?, content: List<String>?): String? = chipReading(state, content, context::getString)
 
     internal fun chipReading(state: EntityState?, content: List<String>?, str: (Int) -> String): String? = when {
         state == null || state.state == "unavailable" -> null
-        content.orEmpty().any { it != WidgetItem.STATE && AttributeText.text(state, it, str) != null } ->
-            EntityPresenter.contentText(state, content, str)
+        content != null -> content
+            .filter { if (it == WidgetItem.STATE) state.state != "unknown" else AttributeText.text(state, it, str) != null }
+            .takeIf { it.isNotEmpty() }?.let { EntityPresenter.contentText(state, it, str) }?.takeIf { it.isNotBlank() }
         state.state == "unknown" -> null
         state.domain == "climate" -> currentTemperature(state)
         state.domain in NAMED_CHIP_DOMAINS -> null

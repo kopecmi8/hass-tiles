@@ -310,17 +310,7 @@ data class WidgetItem(
      * confirmation, content and visibility. The main entity its sheet opens without being a member has none of
      * those: [GroupTile.confirm] is against a tap on the widget by mistake, not in an open sheet.
      */
-    fun member(entityId: String): WidgetItem {
-        val settings = memberSettings[entityId]
-        return WidgetItem(
-            entityId, style = settings?.style ?: ItemStyle.TILE,
-            name = settings?.name, icon = settings?.icon, tap = settings?.tap,
-            confirm = settings?.confirm ?: ConfirmMode.NONE,
-            tapAction = settings?.tapAction, iconAction = settings?.iconAction,
-            stateContent = settings?.stateContent,
-            visibility = settings?.visibility.orEmpty(),
-        )
-    }
+    fun member(entityId: String): WidgetItem = (memberSettings[entityId] ?: MemberSettings()).toItem(entityId)
 
     /**
      * This item asking before it is triggered, or not, as an editor's switch says: on keeps a mode
@@ -615,6 +605,12 @@ data class MemberSettings(
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val style: ItemStyle = ItemStyle.TILE,
 ) {
     val isDefault: Boolean get() = this == MemberSettings()
+
+    /** [entityId] with these settings as an item of its own, for everything that shows or edits a member. */
+    fun toItem(entityId: String) = WidgetItem(
+        entityId, style = style, name = name, icon = icon, tap = tap, confirm = confirm,
+        tapAction = tapAction, iconAction = iconAction, stateContent = stateContent, visibility = visibility,
+    )
 }
 
 /** What a widget's tiles show. They get smaller to all fit as long as there is room for it, and scroll otherwise. */

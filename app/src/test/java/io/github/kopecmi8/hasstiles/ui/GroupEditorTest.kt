@@ -93,6 +93,15 @@ class GroupEditorTest {
     }
 
     @Test
+    fun `the list of members shows what each is set to show`() {
+        val lamp = EntityState("light.a", "on", buildJsonObject { put("friendly_name", JsonPrimitive("Lamp")); put("brightness", JsonPrimitive(200)) })
+        StateRepository.upsertAll(listOf(lamp))
+        show(GroupDraft(WidgetItem.group("Hall", null, listOf("light.a")).withMembers(listOf("light.a"), mapOf("light.a" to MemberSettings(stateContent = listOf("brightness"))))))
+
+        compose.onNodeWithText("78 %").assertExists()
+    }
+
+    @Test
     fun `the Chip button makes a member a chip, and a row again`() {
         val draft = GroupDraft(WidgetItem.group("Hall", null, listOf("sensor.t")))
         show(draft)

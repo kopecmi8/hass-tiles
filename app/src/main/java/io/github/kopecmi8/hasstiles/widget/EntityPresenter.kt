@@ -308,28 +308,18 @@ object EntityPresenter {
         if (content == null || s.state == "unavailable") return stateText(s, str)
         return content.distinct()
             .mapNotNull {
-                when {
-                    it != WidgetItem.STATE -> AttributeText.text(s, it, str)
-                    // A thermostat that is off does nothing else either: "Off" once is enough.
-                    s.domain == "climate" && "hvac_action" in content && s.attributes.string("hvac_action") == s.state -> null
-                    else -> stateText(s, str, alone = true)
-                }
+                if (it != WidgetItem.STATE) return@mapNotNull AttributeText.text(s, it, str)
+                // A thermostat's mode and what it does can be the same words ("Off", "Dry"): once is enough.
+                val action = if (s.domain == "climate" && "hvac_action" in content) AttributeText.text(s, "hvac_action", str) else null
+                stateText(s, str, alone = true).takeIf { state -> state != action }
             }
             .joinToString(" · ")
             .ifEmpty { stateText(s, str) }
     }
 
     /**
-     * Whether what an entity of [domain] shows by default isn't just its state: it has an attribute
-     * with it or for it (a light's brightness, what a thermostat does now, the temperature outside).
-     */
-    fun showsMoreThanState(domain: String): Boolean = domain in MORE_THAN_STATE
-
-    private val MORE_THAN_STATE = setOf("light", "fan", "climate", "cover", "valve", "media_player", "weather")
-
-    /**
-     * [s]'s state in words, with the attributes that go with it by default ([showsMoreThanState]), or
-     * [alone]: then it says nothing that one of the attributes does.
+     * [s]'s state in words, with the attributes that go with it by default (a light's
+     * brightness, what a thermostat does now), or [alone]: then it says nothing that one of the attributes does.
      */
     internal fun stateText(s: EntityState, str: (Int) -> String, alone: Boolean = false): String {
         fun translate(state: String) = translate(state, str)

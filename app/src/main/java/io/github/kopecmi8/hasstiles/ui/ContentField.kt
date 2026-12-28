@@ -35,15 +35,9 @@ import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 /** What [item] shows for its state, as the dialog sets it; nothing for the default. */
 internal fun contentOf(item: WidgetItem): List<String> = item.shownContent.orEmpty()
 
-/**
- * This item showing [content] for its state, or the default if that is empty. The default isn't
- * saved, nor is just the state where that is what the default says ([EntityPresenter.showsMoreThanState]).
- */
-internal fun WidgetItem.withContent(content: List<String>): WidgetItem {
-    val default = content.isEmpty() ||
-        (content == listOf(WidgetItem.STATE) && !EntityPresenter.showsMoreThanState(entityId.substringBefore('.')))
-    return if (content == contentOf(this)) this else copy(stateContent = content.takeUnless { default })
-}
+/** This item showing [content] for its state, or the default if that is empty. */
+internal fun WidgetItem.withContent(content: List<String>): WidgetItem =
+    if (content == contentOf(this)) this else copy(stateContent = content.takeUnless { it.isEmpty() })
 
 /** What one of an item's [content] is called: "State", or the attribute's name. */
 @Composable
@@ -97,18 +91,23 @@ internal fun ContentPickerDialog(
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
-                Column(Modifier.selectableGroup()) {
-                    RadioRow(stringResource(R.string.item_content_default), !custom) { custom = false }
-                    RadioRow(stringResource(R.string.item_content_custom), custom) { custom = true }
-                }
-                if (custom) {
-                    Text(
-                        stringResource(R.string.item_content_order),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                        items(listOf(WidgetItem.STATE) + attributes, key = { it }) { one ->
+                // All of it scrolls: on a phone on its side the list alone would have no room left.
+                LazyColumn(Modifier.heightIn(max = 440.dp)) {
+                    item(key = "choice ") {
+                        Column(Modifier.selectableGroup()) {
+                            RadioRow(stringResource(R.string.item_content_default), !custom) { custom = false }
+                            RadioRow(stringResource(R.string.item_content_custom), custom) { custom = true }
+                        }
+                    }
+                    if (custom) {
+                        item(key = "order ") {
+                            Text(
+                                stringResource(R.string.item_content_order),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                        items((listOf(WidgetItem.STATE) + attributes).distinct(), key = { it }) { one ->
                             val value = when {
                                 state == null -> null
                                 one == WidgetItem.STATE -> EntityPresenter.contentText(state, listOf(one), context::getString)

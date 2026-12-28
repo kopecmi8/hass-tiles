@@ -7,14 +7,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
@@ -93,6 +97,19 @@ class ContentFieldTest {
     }
 
     @Test
+    @Config(qualifiers = "w914dp-h360dp-land")
+    fun `the list can be reached on a phone on its side`() {
+        show()
+        field(default()).performClick()
+        compose.onNodeWithText(string(R.string.item_content_custom)).performScrollTo().performClick()
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("fan_mode")
+        compose.onNodeWithText("fan_mode", substring = true).assertIsDisplayed().performClick()
+        compose.onNodeWithText(string(R.string.done)).performClick()
+
+        assertEquals(listOf("state", "fan_mode"), content)
+    }
+
+    @Test
     fun `the default takes the place of what was ticked`() {
         content = listOf("temperature")
         show()
@@ -129,9 +146,8 @@ class ContentFieldTest {
         assertEquals(item, both.withContent(emptyList()))
         // Just the mode, without what it does and the temperature.
         assertEquals(listOf("state"), item.withContent(listOf("state")).stateContent)
-        // A sensor's default is just its state.
-        val sensor = WidgetItem("sensor.x")
-        assertEquals(sensor, sensor.withContent(listOf("state", "battery")).withContent(listOf("state")))
+        // A vacuum's chip shows its name by default, so its state is a choice too.
+        assertEquals(listOf("state"), WidgetItem("vacuum.x").withContent(listOf("state")).stateContent)
     }
 
     private fun string(id: Int) = app.getString(id)

@@ -332,6 +332,26 @@ class GroupPresenterTest {
     }
 
     @Test
+    fun `a chip set to show something reads just that, and the group doesn't repeat it`() {
+        fun tile(content: List<String>, climate: EntityState, vararg rows: EntityState): String {
+            val members = listOf("climate.t") + rows.map { it.entityId }
+            val group = group(*members.toTypedArray()).withMembers(members, mapOf("climate.t" to MemberSettings(style = ItemStyle.CHIP, stateContent = content)))
+            return present(group, climate.copy(temperatureUnit = "°C"), *rows).stateText
+        }
+        val on = entity("climate.t", "heat", """{"temperature":22,"current_temperature":20,"current_humidity":45}""")
+        val off = entity("climate.t", "off", """{"temperature":null,"current_temperature":20}""")
+        val t = entity("sensor.t", "21", temperature)
+        val h = entity("sensor.h", "47", humidity)
+
+        assertEquals("state_heat · 21 °C", tile(listOf("state"), on, t))
+        assertEquals("20 °C · 45 %", tile(listOf("current_temperature", "current_humidity"), on, t, h))
+        assertEquals("20 °C · 47 %", tile(listOf("current_temperature"), on, t, h))
+        // Without a target it doesn't pass what it measures off as one.
+        assertEquals("21 °C", tile(listOf("temperature"), off, t))
+        assertEquals("state_off · 21 °C", tile(listOf("state", "temperature"), off, t))
+    }
+
+    @Test
     fun `with the readings turned off, the tile leaves out those of all chips, too`() {
         val group = group("sensor.t", "sensor.h", "climate.c", "sensor.co2").chips("sensor.t", "sensor.h", "climate.c", "sensor.co2")
         val states = arrayOf(

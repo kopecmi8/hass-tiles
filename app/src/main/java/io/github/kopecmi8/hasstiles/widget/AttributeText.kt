@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.widget
 
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.data.string
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -126,10 +127,13 @@ object AttributeText {
         "sun" to listOf("next_rising", "next_setting", "elevation"),
     )
 
-    /** What the entity is or can do, how it looks in Home Assistant, or what is of no use on a widget. */
+    /**
+     * What the entity is or can do, how it looks in Home Assistant, or what is of no use on a widget;
+     * and one called "state", which in [WidgetItem.stateContent] is the state itself.
+     */
     private val HIDDEN = setOf(
         "access_token", "token", "assumed_state", "attribution", "code_arm_required", "code_format", "color_mode", "device_class",
-        "editable", "entity_id", "entity_picture", "entity_picture_local", "friendly_name", "frontend_stream_type",
+        "editable", "entity_id", WidgetItem.STATE, "entity_picture", "entity_picture_local", "friendly_name", "frontend_stream_type",
         "gps_accuracy", "has_date", "has_time", "icon", "battery_icon", "id", "last_reset", "latitude", "longitude",
         "media_content_id", "media_content_type", "media_duration", "media_position", "media_position_updated_at",
         "mode", "reports_position", "restored", "state_class", "supported_features", "unit_of_measurement", "user_id",

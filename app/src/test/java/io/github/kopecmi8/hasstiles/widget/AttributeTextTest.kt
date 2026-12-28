@@ -11,7 +11,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.Locale
@@ -65,6 +64,8 @@ class AttributeTextTest {
         assertEquals("state_heat · state_heating", shown(heating, "state", "hvac_action"))
         assertEquals("state_heat · state_heating · 21° · 20.5°", shown(heating, "state", "hvac_action", "temperature", "current_temperature"))
         assertEquals("state_off", shown(entity("climate.x", "off", """{"hvac_action": "off"}"""), "state", "hvac_action"))
+        // Different in Home Assistant, the same in words.
+        assertEquals("state_dry", shown(entity("climate.x", "dry", """{"hvac_action": "drying"}"""), "state", "hvac_action"))
         // Two attributes that happen to be equal are still two.
         assertEquals("20° · 20°", shown(entity("climate.x", "heat", """{"temperature": 20, "current_temperature": 20}"""), "temperature", "current_temperature"))
     }
@@ -93,11 +94,15 @@ class AttributeTextTest {
         listOf("light" to "on", "fan" to "on", "climate" to "heat", "cover" to "open", "valve" to "open", "media_player" to "playing", "weather" to "rainy")
             .forEach { (domain, state) ->
                 val s = entity("$domain.x", state, attributes)
-                assertTrue(domain, EntityPresenter.showsMoreThanState(domain))
                 val alone = shown(s, "state")
                 assertNotEquals(domain, EntityPresenter.stateText(s, str), alone)
                 AttributeText.choices(s.entityId, s).forEach { assertNotEquals("$domain $it", AttributeText.text(s, it, str), alone) }
             }
+    }
+
+    @Test
+    fun `an attribute called state is not to pick, it would be taken for the state`() {
+        assertEquals(listOf("battery"), AttributeText.choices("sensor.x", entity("sensor.x", "on", """{"state": "ok", "battery": 80}""")))
     }
 
     @Test
