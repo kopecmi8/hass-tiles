@@ -32,8 +32,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -144,6 +146,25 @@ class WidgetChipsTest {
         // Not twice where the chip is its name anyway, and not where only the name would fit.
         assertEquals(listOf("Lamp"), show(listOf(WidgetItem("light.l_0", name = "Lamp", style = ItemStyle.CHIP))).texts())
         assertEquals(listOf(reading), show(listOf(chip.copy(name = "Solar panels")), width = 85).texts())
+    }
+
+    @Test
+    fun `a chip's name is left out when a larger font leaves no room for its reading`() {
+        val solar = EntityState("sensor.solar", "3.2", buildJsonObject { put("unit_of_measurement", JsonPrimitive("kW")) })
+        StateRepository.upsertAll(listOf(solar))
+        val chip = WidgetItem("sensor.solar", name = "Solar panels", style = ItemStyle.CHIP)
+        fun text() = show(listOf(chip), width = 225).texts().single()
+
+        assertTrue(text(), text().startsWith("Solar panels · "))
+        RuntimeEnvironment.setFontScale(1.5f)
+        assertFalse(text(), text().startsWith("Solar"))
+    }
+
+    @Test
+    fun `a missing entity's chip says its name once`() {
+        StateRepository.remove("sensor.gone")
+        val chip = WidgetItem("sensor.gone", name = "Solar  roof", style = ItemStyle.CHIP)
+        assertEquals(1, Regex("roof").findAll(show(listOf(chip)).texts().single()).count())
     }
 
     @Test

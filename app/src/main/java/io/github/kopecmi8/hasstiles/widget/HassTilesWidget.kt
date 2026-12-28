@@ -226,9 +226,10 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                     val named = item.entityId in LocalWidgetStates.current.missing
                     val text = if (named) p.name else chipText(p, item)
                     // A name too long for the widget would leave no room for the reading behind it.
-                    ChipView(item, p, withOwnName(text, item.name).takeIf { chipWidth(it) <= width } ?: text)
+                    val withName = if (named) text else withOwnName(text, item.name)
+                    ChipView(item, p, withName.takeIf { chipWidth(context, it) <= width } ?: text)
                 }
-                val chipLines = wrapChips(chipViews, width)
+                val chipLines = wrapChips(context, chipViews, width)
                 // Widget height minus padding and title row.
                 val height = LocalSize.current.height - topPadding(config) - bottomPadding(config) -
                     (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp)
@@ -394,18 +395,19 @@ internal fun withOwnName(text: String, ownName: String?): String {
     return if (text == name) text else listOf(name, text).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
-/** Rough width of a chip: padding, icon, gap, and about 6.7dp per character at 13sp. */
-private fun chipWidth(text: String): Dp = (12 + 18 + 5 + 12).dp + (text.length * 6.7f).dp
+/** Rough width of a chip: padding, icon, gap, and about 6.7dp per character at 13sp, more with a larger font. */
+private fun chipWidth(context: Context, text: String): Dp =
+    (12 + 18 + 5 + 12).dp + (text.length * 6.7f * context.resources.configuration.fontScale).dp
 
 /**
  * Wraps chips into lines that fit [width] instead of squeezing them into one. Widgets allow at
  * most 10 children per row, so a line holds up to 5 chips with their gaps.
  */
-private fun wrapChips(chips: List<ChipView>, width: Dp): List<List<ChipView>> {
+private fun wrapChips(context: Context, chips: List<ChipView>, width: Dp): List<List<ChipView>> {
     val lines = mutableListOf<MutableList<ChipView>>()
     var used = 0.dp
     for (chip in chips) {
-        val w = minOf(chipWidth(chip.text), width)
+        val w = minOf(chipWidth(context, chip.text), width)
         val line = lines.lastOrNull()
         if (line == null || line.size == 5 || used + CHIP_GAP + w > width) {
             lines += mutableListOf(chip)

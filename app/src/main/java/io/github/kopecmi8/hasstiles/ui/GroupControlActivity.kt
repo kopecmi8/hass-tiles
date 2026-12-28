@@ -349,7 +349,8 @@ private fun GroupChip(p: Presentation, text: String, done: Boolean, onClick: (()
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                // The reading behind a long name stays in view.
+                overflow = if (text.startsWith("$name · ")) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
                 modifier = Modifier.clearAndSetSemantics {
                     contentDescription = label
                     if (done) stateDescription = pressed
