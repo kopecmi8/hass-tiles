@@ -141,6 +141,18 @@ class GroupChipsTest {
     }
 
     @Test
+    fun `a chip has the name the user gave it in front of its reading, read out once`() {
+        open(mapOf("sensor.co2" to MemberSettings(name = "CO2", style = ItemStyle.CHIP)) + chips("sensor.t"))
+
+        compose.onNodeWithContentDescription("CO2: 640 ppm").assertExists()
+        // Home Assistant's name, also without the group's in it, is not in front.
+        compose.onNodeWithContentDescription("Living temperature: 21.4 °C").assertExists()
+        val p = EntityPresenter.present(app, WidgetItem("sensor.co2", name = "CO2"), states.first { it.entityId == "sensor.co2" })
+        assertEquals("CO2 · 640 ppm", groupChipText(p, WidgetItem("sensor.co2"), "640 ppm", missing = false, ownName = "CO2"))
+        assertEquals("640 ppm", groupChipText(p, WidgetItem("sensor.co2"), "640 ppm", missing = false))
+    }
+
+    @Test
     fun `a chip with nothing to read says what it is`() {
         open(chips("input_text.note"))
         compose.onNodeWithContentDescription("Note").assertExists()
