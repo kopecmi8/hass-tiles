@@ -219,13 +219,15 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
 
                 if (!config.title.isNullOrBlank()) Header(config.title, configure)
                 if (shown.isEmpty()) Message(context.getString(R.string.widget_all_hidden), configure)
+                val width = LocalSize.current.width - sidePadding() * 2
                 val chipViews = chips.map { item ->
                     val p = shownItem(item)
                     // Without a reading to show, a missing sensor's chip says which one it is.
                     val named = item.entityId in LocalWidgetStates.current.missing
-                    ChipView(item, p, if (named) p.name else chipText(p, item))
+                    val text = if (named) p.name else chipText(p, item)
+                    // A name too long for the widget would leave no room for the reading behind it.
+                    ChipView(item, p, withOwnName(text, item.name).takeIf { chipWidth(it) <= width } ?: text)
                 }
-                val width = LocalSize.current.width - sidePadding() * 2
                 val chipLines = wrapChips(chipViews, width)
                 // Widget height minus padding and title row.
                 val height = LocalSize.current.height - topPadding(config) - bottomPadding(config) -
@@ -382,6 +384,15 @@ internal val NAMED_CHIP_DOMAINS = setOf(
 internal fun chipText(p: Presentation, item: WidgetItem): String =
     (if (item.isGroup || (item.shownContent == null && item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS)) p.name else p.stateText)
         .replace(Regex("\\s+"), " ")
+
+/**
+ * What a chip says with the name the user gave it, [ownName], in front: "Solar · 3.2 kW". Only that one, as
+ * it is there to tell chips apart: names from Home Assistant are often long, and the icon says enough.
+ */
+internal fun withOwnName(text: String, ownName: String?): String {
+    val name = ownName.orEmpty().trim().replace(Regex("\\s+"), " ")
+    return if (text == name) text else listOf(name, text).filter { it.isNotBlank() }.joinToString(" · ")
+}
 
 /** Rough width of a chip: padding, icon, gap, and about 6.7dp per character at 13sp. */
 private fun chipWidth(text: String): Dp = (12 + 18 + 5 + 12).dp + (text.length * 6.7f).dp

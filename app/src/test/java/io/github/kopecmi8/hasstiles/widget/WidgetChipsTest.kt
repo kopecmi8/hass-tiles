@@ -134,6 +134,19 @@ class WidgetChipsTest {
     }
 
     @Test
+    fun `a chip has the name the user gave it in front of its reading`() {
+        val solar = EntityState("sensor.solar", "3.2", buildJsonObject { put("friendly_name", JsonPrimitive("Inverter power")); put("unit_of_measurement", JsonPrimitive("kW")) })
+        StateRepository.upsertAll(listOf(solar, EntityState("light.l_0", "on")))
+        val chip = WidgetItem("sensor.solar", style = ItemStyle.CHIP)
+
+        val reading = show(listOf(chip)).texts().single()
+        assertEquals("Solar · $reading", show(listOf(chip.copy(name = "Solar"))).texts().single())
+        // Not twice where the chip is its name anyway, and not where only the name would fit.
+        assertEquals(listOf("Lamp"), show(listOf(WidgetItem("light.l_0", name = "Lamp", style = ItemStyle.CHIP))).texts())
+        assertEquals(listOf(reading), show(listOf(chip.copy(name = "Solar panels")), width = 85).texts())
+    }
+
+    @Test
     fun `three tiles in a low widget all show without scrolling`() {
         val tiles = List(3) { "sensor.tile_$it" }
         val shrunk = widget(emptyList(), tiles, height = 102)

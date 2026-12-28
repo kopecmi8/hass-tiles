@@ -5,6 +5,7 @@
 - **Widgets keep up with changes.** After many changes within an hour a widget could keep old states for a while, such as how many of a group's lights are on, although live updates were running: Android had stopped the background job that drew it. On Android 16 and later, which limit such jobs also during live updates, widgets are now drawn without one.
 - **Filters when adding entities.** Tap the search in the widget's and a group's settings and pick an area, a type (lights, scenes, sensors, ...) or both, and the list shows only those. The filters stay on after you add an entity, so you can add several from one room in a row; the crossed-out funnel or Back takes them off. **No area** finds what isn't in any.
 - **An attribute instead of the state.** A tile, chip or an entity in a group's panel can show its attributes, alone or with the state ("Heating · 21 °C"): a thermostat's target temperature, a player's volume, a vacuum's battery. Pick **Custom** in the entity's settings under **What it shows** and tick them, as many as you like, from a list with each one's value now. A chip then shows the value instead of the name.
+- **Names on chips.** A sensor's chip shows the name you give it in front of its reading, "Solar · 3.2 kW", so you can tell similar sensors apart. Set it as **Name** in the entity's settings; without one the chip shows just the reading, as before.
 
 ## v0.8.0
 
