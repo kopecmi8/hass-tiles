@@ -359,17 +359,17 @@ private fun EntityEditor(
     LaunchedEffect(server) { load() }
 
     val selectedIds = items.map { it.entityId }.toSet()
-    // Stays on after adding an entity, to add more of a room's or a kind; a search doesn't.
+    // Kept when the search closes, for the next one: to add more of a room's or a kind.
     var picked by rememberSaveable(stateSaver = EntityFilter.Saver) { mutableStateOf(EntityFilter()) }
+    var filtering by rememberSaveable { mutableStateOf(false) }
     // Only once there is something to filter: until then the list, and its filters, would be hidden for nothing.
-    val filter = if (all == null) EntityFilter() else picked.knownIn(registry)
+    val filter = if (all == null || !filtering) EntityFilter() else picked.knownIn(registry)
     // Folded names are computed once per load, not on every keystroke.
     val searchable = remember(all, registry) { searchEntries(all.orEmpty(), registry) }
     // Entities already on the widget stay in the results, marked, so a search never seems to miss them.
     val candidates = remember(searchable, query, registry, filter) { rankCandidates(searchable, query, registry, filter) }
     // While searching or filtering, the list shows only the results.
-    val searching = query.isNotBlank()
-    val narrowed = searching || filter.isActive
+    val narrowed = query.isNotBlank() || filter.isActive
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
     // Indices here count every row of the list (title, headers, ...); go by keys instead.
@@ -383,6 +383,14 @@ private fun EntityEditor(
     }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+
+    /** Ends the search: the list shows everything again, and the filter waits for the next one. */
+    fun closeSearch() {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        query = ""
+        filtering = false
+    }
     // The list keeps the item that was on top in place when the results change, which leaves new,
     // better matches scrolled out of view above it; start at the top on every change instead.
     LaunchedEffect(query, filter) { listState.scrollToItem(0) }
@@ -412,7 +420,10 @@ private fun EntityEditor(
     Column(Modifier.fillMaxSize().imePadding()) {
         // Fixed above the list: it never moves while you type, so it keeps the focus, and the
         // results below it always fit above the keyboard.
-        EntitySearchBar(stringResource(R.string.configure_search), query, { query = it }, filter, { picked = it }, all, registry)
+        EntitySearchBar(
+            stringResource(R.string.configure_search), query, { query = it }, filter, { picked = it; filtering = true },
+            onOpen = { filtering = true }, onClose = ::closeSearch, all, registry,
+        )
         EntityList(listState, Modifier.weight(1f)) {
             if (!narrowed) item(key = "title") {
                 OutlinedTextField(
@@ -553,15 +564,11 @@ private fun EntityEditor(
                     val added = entity.entityId in selectedIds
                     ListItem(
                         // Tap adds; tapping one that is already on the widget takes it off again.
-                        // A search has done its job then: clear it and put the keyboard away, so
+                        // A search or a filter has done its job then: it closes, so
                         // the widget's list, with the change, is back in view.
                         modifier = Modifier.clickable {
                             if (added) items.removeAll { it.entityId == entity.entityId } else items.add(WidgetItem(entity.entityId))
-                            if (searching) {
-                                query = ""
-                                focusManager.clearFocus()
-                                keyboard?.hide()
-                            }
+                            if (narrowed) closeSearch()
                         },
                         leadingContent = { TileIcon(p) },
                         headlineContent = { Text(p.name, maxLines = 2) },
