@@ -37,5 +37,6 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`.
 | Icon picker | `ui/IconPicker.kt`, `ui/IconCatalog.kt` |
 | Asking before triggering | `ui/ConfirmTrigger.kt` |
 | Tap actions (run another entity, do nothing) | `data/WidgetConfig.kt` (`ItemAction`), `widget/HassTilesWidget.kt`, `ui/EditItemDialog.kt` |
+| Attribute shown instead of the state (values, units, names) | `widget/AttributeText.kt`, `ui/ContentField.kt` |
 | Show only when (visibility conditions) | `data/Visibility.kt`, `ui/VisibilityEditor.kt`, `ha/ConnectionPlace.kt` |
 | Token encryption (Android Keystore) | `data/TokenCipher.kt`, `data/Settings.kt` |

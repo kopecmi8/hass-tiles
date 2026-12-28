@@ -264,6 +264,7 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
             confirm = pick(MemberSettings::confirm, now),
             tapAction = pick(MemberSettings::tapAction, now),
             iconAction = pick(MemberSettings::iconAction, now),
+            stateContent = pick(MemberSettings::stateContent, now),
             visibility = pick(MemberSettings::visibility, now),
             style = pick(MemberSettings::style, now),
         )

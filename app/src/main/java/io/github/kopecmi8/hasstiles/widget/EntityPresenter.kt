@@ -12,7 +12,6 @@ import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** What a tap on a tile does. */
 sealed interface TapAction {
@@ -109,7 +108,7 @@ object EntityPresenter {
             ?: defaultIcon(s)
         return Presentation(
             name = name,
-            stateText = stateText(s, str),
+            stateText = contentText(s, item.shownContent, str),
             icon = icon,
             color = if (active) activeColor(s) else GRAY,
             active = active,
@@ -299,7 +298,30 @@ object EntityPresenter {
 
     // ---- state text ----
 
-    internal fun stateText(s: EntityState, str: (Int) -> String): String {
+    /**
+     * What [s] shows for its state: [content] ([WidgetItem.stateContent]), joined as Home Assistant's
+     * tile card does. An attribute it doesn't have now is left out, and with nothing left it shows
+     * its state (a light that is off has no brightness: "Off"). Unavailable always shows as such,
+     * even if some attributes are still there.
+     */
+    internal fun contentText(s: EntityState, content: List<String>?, str: (Int) -> String): String {
+        if (content == null || s.state == "unavailable") return stateText(s, str)
+        return content.distinct()
+            .mapNotNull {
+                if (it != WidgetItem.STATE) return@mapNotNull AttributeText.text(s, it, str)
+                // A thermostat's mode and what it does can be the same words ("Off", "Dry"): once is enough.
+                val action = if (s.domain == "climate" && "hvac_action" in content) AttributeText.text(s, "hvac_action", str) else null
+                stateText(s, str, alone = true).takeIf { state -> state != action }
+            }
+            .joinToString(" · ")
+            .ifEmpty { stateText(s, str) }
+    }
+
+    /**
+     * [s]'s state in words, with the attributes that go with it by default (a light's
+     * brightness, what a thermostat does now), or [alone]: then it says nothing that one of the attributes does.
+     */
+    internal fun stateText(s: EntityState, str: (Int) -> String, alone: Boolean = false): String {
         fun translate(state: String) = translate(state, str)
         val st = s.state
         if (st == "unavailable") return str(R.string.state_unavailable)
@@ -307,37 +329,60 @@ object EntityPresenter {
         val a = s.attributes
         return when (s.domain) {
             "light" -> {
-                val brightness = a.int("brightness")
-                if (st == "on" && brightness != null) "${str(R.string.state_on)} · ${(brightness / 2.55).roundToInt()} %"
+                val brightness = a.double("brightness")
+                if (st == "on" && brightness != null && !alone) "${str(R.string.state_on)} · ${AttributeText.brightnessPercent(brightness)} %"
                 else translate(st)
             }
             "fan" -> {
                 val pct = a.int("percentage")
-                if (st == "on" && pct != null) "${str(R.string.state_on)} · $pct %" else translate(st)
+                if (st == "on" && pct != null && !alone) "${str(R.string.state_on)} · $pct %" else translate(st)
             }
-            "climate" -> listOfNotNull(
+            "climate" -> if (alone) translate(st) else listOfNotNull(
                 translate(a.string("hvac_action") ?: st),
                 a.double("current_temperature")?.let { temperature(it, s) },
             ).joinToString(" · ")
             "cover", "valve" -> {
                 val pos = a.int("current_position")
-                if (st == "open" && pos != null && pos in 1..99) "${translate(st)} · $pos %" else translate(st)
+                if (st == "open" && !alone && pos != null && pos in 1..99) "${translate(st)} · $pos %" else translate(st)
             }
             "binary_sensor" -> binarySensorText(s, str)
             "person", "device_tracker" -> translate(st)
             "media_player" -> when (st) {
-                "playing" -> a.string("media_title") ?: str(R.string.state_playing)
+                "playing" -> a.string("media_title").takeUnless { alone } ?: str(R.string.state_playing)
                 else -> translate(st)
             }
             "sensor", "number", "input_number", "counter" -> withUnit(st, a.string("unit_of_measurement"))
-            "weather" -> a.double("temperature")?.let { "${formatNumber(it)} ${a.string("temperature_unit").orEmpty()}".trim() }
-                ?: st
+            "weather" -> a.double("temperature")?.takeUnless { alone }?.let { "${formatNumber(it)} ${a.string("temperature_unit").orEmpty()}".trim() }
+                ?: weather(st, str)
             "scene" -> str(R.string.state_scene)
             "script" -> if (st == "on") str(R.string.state_running) else str(R.string.state_script)
             "button", "input_button" -> str(R.string.state_press)
             "alarm_control_panel" -> if (st.startsWith("armed")) str(R.string.state_armed) else translate(st)
             else -> translate(st)
         }
+    }
+
+    /** The weather in words; as Home Assistant has it when it isn't one of its conditions. */
+    private fun weather(condition: String, str: (Int) -> String): String {
+        val id = when (condition) {
+            "clear-night" -> R.string.weather_clear_night
+            "cloudy" -> R.string.weather_cloudy
+            "exceptional" -> R.string.weather_exceptional
+            "fog" -> R.string.weather_fog
+            "hail" -> R.string.weather_hail
+            "lightning" -> R.string.weather_lightning
+            "lightning-rainy" -> R.string.weather_lightning_rainy
+            "partlycloudy" -> R.string.weather_partly_cloudy
+            "pouring" -> R.string.weather_pouring
+            "rainy" -> R.string.weather_rainy
+            "snowy" -> R.string.weather_snowy
+            "snowy-rainy" -> R.string.weather_snowy_rainy
+            "sunny" -> R.string.weather_sunny
+            "windy" -> R.string.weather_windy
+            "windy-variant" -> R.string.weather_windy_cloudy
+            else -> return condition
+        }
+        return str(id)
     }
 
     internal fun binarySensorText(s: EntityState, str: (Int) -> String): String {

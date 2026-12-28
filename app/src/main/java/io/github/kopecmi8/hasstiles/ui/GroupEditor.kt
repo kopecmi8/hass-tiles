@@ -147,10 +147,7 @@ internal fun GroupEditor(
     BackHandler(onBack = ::leave)
     if (leaving) LeaveDialog(onDiscard = { leaving = false; onCancel() }, onStay = { leaving = false })
 
-    fun memberItem(entityId: String): WidgetItem {
-        val s = settings[entityId]
-        return WidgetItem(entityId, style = s?.style ?: ItemStyle.TILE, name = s?.name, icon = s?.icon, tap = s?.tap, tapAction = s?.tapAction, iconAction = s?.iconAction)
-    }
+    fun memberItem(entityId: String): WidgetItem = (settings[entityId] ?: MemberSettings()).toItem(entityId)
 
     /** Whether the group's switch turns [entityId] on and off, as set or by default. */
     fun inGroupSwitch(entityId: String): Boolean =
@@ -333,7 +330,7 @@ internal fun GroupEditor(
                                     listOfNotNull(note, p.stateText.ifEmpty { null }).joinToString(" · "),
                                     settings[entityId]?.visibility.orEmpty().mark(states, home, isMissing),
                                     missing = missing,
-                                    usesMissing = memberItem(entityId).entityIds.any { it != entityId && isMissing(it) },
+                                    usesMissing = memberItem(entityId).copy(visibility = emptyList()).entityIds.any { it != entityId && isMissing(it) },
                                 )
                             },
                             trailingContent = {
@@ -439,11 +436,7 @@ internal fun GroupEditor(
         // are when it closes, which may have been saved elsewhere meanwhile.
         val opened = remember(entityId) { settings[entityId] ?: MemberSettings() }
         EditItemDialog(
-            item = WidgetItem(
-                entityId, style = opened.style, name = opened.name, icon = opened.icon, tap = opened.tap, confirm = opened.confirm,
-                tapAction = opened.tapAction, iconAction = opened.iconAction,
-                visibility = opened.visibility,
-            ),
+            item = opened.toItem(entityId),
             defaultName = GroupPresenter.shownMember(name, WidgetItem(entityId), state).name
                 ?: state?.friendlyName ?: entityId,
             entities = all ?: states.values,
@@ -466,6 +459,7 @@ internal fun GroupEditor(
                     confirm = edited.confirm,
                     tapAction = edited.tapAction,
                     iconAction = edited.iconAction,
+                    stateContent = edited.stateContent,
                     visibility = edited.visibility,
                     style = edited.style,
                 )

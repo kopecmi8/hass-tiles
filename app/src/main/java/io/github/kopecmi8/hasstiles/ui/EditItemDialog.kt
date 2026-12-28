@@ -59,12 +59,13 @@ import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Registry
+import io.github.kopecmi8.hasstiles.widget.AttributeText
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 
 /**
- * An entity's own name, icon, what tapping it does, whether triggering it asks first and when it
- * shows, for an item on the widget or a group's member. [defaultName] shows what an empty name
+ * An entity's own name, icon, what it shows for its state, what tapping it does, whether triggering
+ * it asks first and when it shows, for an item on the widget or a group's member. [defaultName] shows what an empty name
  * stands for; [entities] are Home Assistant's, for the visibility conditions, those of [sameDevice]
  * (the entity's own device) first. For a group's member
  * the group's switch can turn on and off, [groupSwitch] is whether it does; [onSave] gives it back
@@ -100,6 +101,9 @@ internal fun EditItemDialog(
     var tapTarget by rememberSaveable { mutableStateOf(item.tapAction?.target) }
     var iconChoice by rememberSaveable { mutableStateOf(iconChoiceOf(item, hasQuick)) }
     var iconTarget by rememberSaveable { mutableStateOf(item.iconAction?.target) }
+    // What it shows for its state: the state and attributes, in this order.
+    var content by rememberSaveable { mutableStateOf(contentOf(item)) }
+    var pickingContent by rememberSaveable { mutableStateOf(false) }
     // Whose entity to run is being picked.
     var picking by rememberSaveable { mutableStateOf<ActionSlot?>(null) }
     val runs = listOfNotNull(
@@ -112,6 +116,10 @@ internal fun EditItemDialog(
     // Only this entity's state: the dialog isn't redrawn for every other entity's.
     val states by StateRepository.states.collectAsState()
     val state by remember(item.entityId) { derivedStateOf { states[item.entityId] } }
+    // The attributes there are to show; those set stay among them even if the entity has them no more.
+    val attributes = remember(item.entityId, state, content) {
+        (AttributeText.choices(item.entityId, state) + (content - WidgetItem.STATE)).distinct()
+    }
     // What an empty icon stands for: Home Assistant's icon for the entity, or ours for its kind;
     // until its state is known, ours for it switched off, not the loading question mark.
     val defaultIcon = EntityPresenter.present(context, item.copy(icon = null), state ?: EntityState(item.entityId, "off")).icon
@@ -184,6 +192,9 @@ internal fun EditItemDialog(
                 Section(stringResource(R.string.item_section_look), first = true) {
                     nameField()
                     iconField()
+                    if (attributes.isNotEmpty()) {
+                        ContentField(item.entityId, content, onClick = { pickingContent = true })
+                    }
                 }
                 if (tapOptions.size > 1 || hasIconTap || confirmable) {
                     Section(stringResource(R.string.item_section_tap)) {
@@ -214,7 +225,7 @@ internal fun EditItemDialog(
                             icon = icon.trim().ifBlank { null },
                         ).let {
                             it.withChoices(tapChoice, tapTarget, iconChoice, iconTarget, hasQuick)
-                        }.withConfirm(askFirst).copy(visibility = visibility),
+                        }.withConfirm(askFirst).withContent(content).copy(visibility = visibility),
                         inGroupSwitch,
                     )
                 },
@@ -222,6 +233,20 @@ internal fun EditItemDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+
+    if (pickingContent) {
+        ContentPickerDialog(
+            entityId = item.entityId,
+            state = state,
+            attributes = attributes,
+            content = content,
+            onDismiss = { pickingContent = false },
+            onPicked = {
+                content = it
+                pickingContent = false
+            },
+        )
+    }
 
     picking?.let { slot ->
         EntityPickerDialog(
@@ -304,7 +329,7 @@ internal fun <T> ActionField(
     Column {
         ChoiceField(label, options, selected) { choice -> if (choice == runs && target == null) onPickEntity() else onSelect(choice) }
         if (selected == runs) {
-            Linked { EntityField(stringResource(R.string.item_pick_entity), target.orEmpty(), targetMissing, onPickEntity) }
+            Linked { PickerField(stringResource(R.string.item_pick_entity), target.orEmpty(), targetMissing, onPickEntity) }
         }
     }
 }
@@ -340,11 +365,11 @@ internal fun <T> ChoiceField(label: String, options: List<Pair<T, String>>, sele
 }
 
 /**
- * A field showing [value], an entity's name, that opens a picker for it when tapped ([onClick]),
+ * A field showing [value], an entity's name or what an item shows, that opens a picker for it when tapped ([onClick]),
  * as the icon's field does.
  */
 @Composable
-private fun EntityField(label: String, value: String, missing: Boolean, onClick: () -> Unit) {
+internal fun PickerField(label: String, value: String, missing: Boolean = false, onClick: () -> Unit) {
     val missingText = stringResource(R.string.state_missing)
     Box {
         OutlinedTextField(

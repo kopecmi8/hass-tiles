@@ -29,6 +29,8 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -117,6 +119,18 @@ class WidgetChipsTest {
         val widget = widget(CHIPS, TILES, height = 560)
 
         assertEquals("hasstiles://entity/sensor.chip_19", widget.tap(READINGS[19]))
+    }
+
+    @Test
+    fun `a chip set to show an attribute shows it instead of the name`() {
+        val light = EntityState("light.lamp", "on", buildJsonObject { put("friendly_name", JsonPrimitive("Lamp")); put("brightness", JsonPrimitive(200)) })
+        StateRepository.upsertAll(listOf(light))
+        val chip = WidgetItem("light.lamp", style = ItemStyle.CHIP)
+
+        assertEquals(listOf("Lamp"), show(listOf(chip)).texts())
+        assertEquals(listOf("78 %"), show(listOf(chip.copy(stateContent = listOf("brightness")))).texts())
+        val tile = WidgetItem("light.lamp", stateContent = listOf("brightness"))
+        assertEquals(listOf("Lamp", "78 %"), show(listOf(tile)).texts())
     }
 
     @Test
@@ -238,8 +252,11 @@ class WidgetChipsTest {
     private fun widget(
         chips: List<String>, tiles: List<String>, height: Int, title: String? = null, width: Int = WIDTH,
         content: TileContent = TileContent.AUTO, tile: (String) -> WidgetItem = { WidgetItem(it) },
+    ): View = show(chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map(tile), height, title, width, content)
+
+    private fun show(
+        items: List<WidgetItem>, height: Int = HEIGHT_4X2, title: String? = null, width: Int = WIDTH, content: TileContent = TileContent.AUTO,
     ): View = runBlocking {
-        val items = chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map(tile)
         WidgetConfigStore.save(app, ID, WidgetConfig(title, items, content))
         val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(width.dp, height.dp))
         // Android fills a widget's list only inside the launcher's host view.
