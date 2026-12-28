@@ -34,6 +34,7 @@ import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -119,6 +120,61 @@ class WidgetChipsTest {
         val widget = widget(CHIPS, TILES, height = 560)
 
         assertEquals("hasstiles://entity/sensor.chip_19", widget.tap(READINGS[19]))
+    }
+
+    @Test
+    fun `four short readings fit on one line of a widget as wide as the phone`() {
+        val readings = listOf("52,3 %", "19,7 °C", "V doku", "5,6 °C")
+
+        assertEquals(1, chipLines(readings))
+    }
+
+    @Test
+    fun `chips with larger text go to another line instead of being cut off`() {
+        RuntimeEnvironment.setFontScale(1.5f)
+
+        assertEquals(2, chipLines(listOf("52,3 %", "19,7 °C", "V doku", "5,6 °C")))
+    }
+
+    @Test
+    fun `a nearly full line of chips ends in line with the tiles, a shorter one does not`() {
+        val readings = listOf("52,3 %", "19,7 °C", "V doku", "5,6 °C")
+        StateRepository.upsertAll(CHIPS.zip(readings) { id, reading -> EntityState(id, reading) })
+        val density = app.resources.displayMetrics.density
+        fun freeAfterLast(count: Int): Float {
+            val widget = widget(CHIPS.take(count), TILES.take(2), height = 400)
+            val chip = generateSequence(checkNotNull(widget.find(readings[count - 1]))) { it.parent as? View }.first { it.hasOnClickListeners() }
+            return WIDTH - 10 - Rect().also { chip.getGlobalVisibleRect(it) }.right / density
+        }
+
+        assertEquals(0f, freeAfterLast(4), 1f)
+        assertTrue(freeAfterLast(2) > 100)
+    }
+
+    @Test
+    fun `chips stay together when the launcher doesn't tell the widget's size`() = runBlocking {
+        val readings = listOf("1234,5 kWh", "1234,6 kWh")
+        StateRepository.upsertAll(CHIPS.zip(readings) { id, reading -> EntityState(id, reading) })
+        WidgetConfigStore.save(app, ID, WidgetConfig(null, CHIPS.take(2).map { WidgetItem(it, style = ItemStyle.CHIP) }))
+        val parent = AppWidgetHostView(app)
+        parent.addView(HassTilesWidget().compose(app, AppWidgetId(ID), options = Bundle()).apply(app, parent))
+        parent.layOut(HEIGHT_4X2, WIDTH)
+
+        val (first, second) = readings.map { reading ->
+            val chip = generateSequence(checkNotNull(parent.find(reading))) { it.parent as? View }.first { it.hasOnClickListeners() }
+            Rect().also { chip.getGlobalVisibleRect(it) }
+        }
+        assertEquals(6f, (second.left - first.right) / app.resources.displayMetrics.density, 1f)
+    }
+
+    /** The number of lines the chips with [readings] take, none of them cut off. */
+    private fun chipLines(readings: List<String>): Int {
+        val ids = CHIPS.take(readings.size)
+        StateRepository.upsertAll(ids.zip(readings) { id, reading -> EntityState(id, reading) })
+        val views = widget(ids, TILES.take(2), height = 400).let { w -> readings.map { w.find(it) as TextView } }
+
+        views.forEach { assertEquals("${it.text} is cut off", 0, it.layout.getEllipsisCount(0)) }
+        return views.map { v -> Rect().also { v.getGlobalVisibleRect(it) }.top }.distinct().size
     }
 
     @Test
