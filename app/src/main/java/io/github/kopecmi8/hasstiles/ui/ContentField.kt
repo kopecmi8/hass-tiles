@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -31,20 +32,18 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.widget.AttributeText
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 
+/** What [item] shows for its state, as the dialog sets it; nothing for the default. */
+internal fun contentOf(item: WidgetItem): List<String> = item.shownContent.orEmpty()
+
 /**
- * What [entityId] shows by default, as the dialog has it: just its state, or nothing picked where the
- * default says more than that ([EntityPresenter.showsMoreThanState]). It is a choice of its own there:
- * next to an attribute it would say the same twice.
+ * This item showing [content] for its state, or the default if that is empty. The default isn't
+ * saved, nor is just the state where that is what the default says ([EntityPresenter.showsMoreThanState]).
  */
-internal fun defaultContent(entityId: String): List<String> =
-    if (EntityPresenter.showsMoreThanState(entityId.substringBefore('.'))) emptyList() else listOf(WidgetItem.STATE)
-
-/** What [item] shows for its state, as the dialog sets it. */
-internal fun contentOf(item: WidgetItem): List<String> = item.shownContent ?: defaultContent(item.entityId)
-
-/** This item showing [content] for its state; the default isn't saved. */
-internal fun WidgetItem.withContent(content: List<String>): WidgetItem =
-    if (content == contentOf(this)) this else copy(stateContent = content.takeUnless { it.isEmpty() || it == defaultContent(entityId) })
+internal fun WidgetItem.withContent(content: List<String>): WidgetItem {
+    val default = content.isEmpty() ||
+        (content == listOf(WidgetItem.STATE) && !EntityPresenter.showsMoreThanState(entityId.substringBefore('.')))
+    return if (content == contentOf(this)) this else copy(stateContent = content.takeUnless { default })
+}
 
 /** What one of an item's [content] is called: "State", or the attribute's name. */
 @Composable
@@ -64,9 +63,9 @@ internal fun ContentField(entityId: String, content: List<String>, onClick: () -
 }
 
 /**
- * Picks what [entityId] shows for its state: the state and any of [attributes], each with what it
- * says now, in [state]. They show in the order they are ticked; how that looks is above the list.
- * With none of them it shows the default, which is a choice too where it isn't just the state.
+ * Picks what [entityId] shows for its state: the default, or its own choice of the state and any of
+ * [attributes], each with what it says now, in [state]. They show in the order they are ticked; how
+ * it looks is on top. [content] is what is set now, empty for the default.
  */
 @Composable
 internal fun ContentPickerDialog(
@@ -78,58 +77,64 @@ internal fun ContentPickerDialog(
     onPicked: (List<String>) -> Unit,
 ) {
     val context = LocalContext.current
-    // Saved, so what was ticked stays when the screen is rotated.
-    var ticked by rememberSaveable { mutableStateOf(content) }
+    // Saved, so what was set here stays when the screen is rotated. What is ticked stays while the
+    // default is picked, too; the first time it is the state, to start from.
+    var custom by rememberSaveable { mutableStateOf(content.isNotEmpty()) }
+    var ticked by rememberSaveable { mutableStateOf(content.ifEmpty { listOf(WidgetItem.STATE) }) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.item_content)) },
         text = {
             Column {
-                Text(stringResource(R.string.item_content_order), style = MaterialTheme.typography.bodyMedium)
                 if (state != null) {
+                    val shown = if (custom && ticked.isEmpty()) "" else EntityPresenter.contentText(state, ticked.takeIf { custom }, context::getString)
                     Text(
-                        EntityPresenter.contentText(state, WidgetItem(entityId).withContent(ticked).shownContent, context::getString),
+                        shown,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
-                LazyColumn(Modifier.heightIn(max = 380.dp)) {
-                    if (defaultContent(entityId).isEmpty()) {
-                        item(key = "") {
-                            // Only ticking something else takes it off.
-                            ContentRow(
-                                stringResource(R.string.item_content_default),
-                                state?.let { EntityPresenter.contentText(it, null, context::getString) } ?: stringResource(R.string.item_content_no_value),
-                                ticked.isEmpty(),
-                            ) { ticked = emptyList() }
-                        }
-                    }
-                    items(listOf(WidgetItem.STATE) + attributes, key = { it }) { one ->
-                        val value = when {
-                            state == null -> null
-                            one == WidgetItem.STATE -> EntityPresenter.contentText(state, listOf(one), context::getString)
-                            else -> AttributeText.text(state, one, context::getString)
-                        } ?: stringResource(R.string.item_content_no_value)
-                        ContentRow(contentName(entityId, one), if (one == WidgetItem.STATE) value else "$one · $value", one in ticked) { on ->
-                            ticked = (if (on) ticked + one else ticked - one).ifEmpty { defaultContent(entityId) }
+                Column(Modifier.selectableGroup()) {
+                    RadioRow(stringResource(R.string.item_content_default), !custom) { custom = false }
+                    RadioRow(stringResource(R.string.item_content_custom), custom) { custom = true }
+                }
+                if (custom) {
+                    Text(
+                        stringResource(R.string.item_content_order),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                        items(listOf(WidgetItem.STATE) + attributes, key = { it }) { one ->
+                            val value = when {
+                                state == null -> null
+                                one == WidgetItem.STATE -> EntityPresenter.contentText(state, listOf(one), context::getString)
+                                else -> AttributeText.text(state, one, context::getString)
+                            } ?: stringResource(R.string.item_content_no_value)
+                            ListItem(
+                                modifier = Modifier.toggleable(value = one in ticked, role = Role.Checkbox) { on ->
+                                    ticked = if (on) ticked + one else ticked - one
+                                },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                headlineContent = { Text(contentName(entityId, one)) },
+                                supportingContent = {
+                                    Text(if (one == WidgetItem.STATE) value else "$one · $value", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                },
+                                trailingContent = { Checkbox(checked = one in ticked, onCheckedChange = null) },
+                            )
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onPicked(ticked) }) { Text(stringResource(R.string.done)) } },
+        confirmButton = {
+            TextButton(enabled = !custom || ticked.isNotEmpty(), onClick = { onPicked(if (custom) ticked else emptyList()) }) {
+                Text(stringResource(R.string.done))
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-@Composable
-private fun ContentRow(name: String, value: String, ticked: Boolean, onTick: (Boolean) -> Unit) {
-    ListItem(
-        modifier = Modifier.toggleable(value = ticked, role = Role.Checkbox, onValueChange = onTick),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = { Text(name) },
-        supportingContent = { Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingContent = { Checkbox(checked = ticked, onCheckedChange = null) },
     )
 }

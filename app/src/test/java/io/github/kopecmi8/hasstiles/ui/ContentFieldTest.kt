@@ -6,9 +6,12 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -74,9 +77,11 @@ class ContentFieldTest {
     fun `the state and attributes are ticked in the order they show`() {
         show()
         field(default()).performClick()
+        // Nothing to tick until it is to be something else than the default.
+        compose.onAllNodesWithText("temperature", substring = true).assertCountEquals(0)
+        compose.onNodeWithText(string(R.string.item_content_custom)).performClick()
 
         compose.onNodeWithText("fan_mode · ${string(R.string.item_content_no_value)}").assertExists()
-        compose.onNodeWithText(string(R.string.item_content_state)).performClick()
         compose.onNodeWithText("temperature · 21°").performClick()
         // How it will look.
         compose.onNodeWithText("${string(R.string.state_heat)} · 21°").assertExists()
@@ -88,27 +93,27 @@ class ContentFieldTest {
     }
 
     @Test
-    fun `the default is instead of anything else, and there when nothing is`() {
+    fun `the default takes the place of what was ticked`() {
+        content = listOf("temperature")
         show()
-        field(default()).performClick()
-        compose.onNodeWithText(default()).assertIsOn()
-        compose.onNodeWithText("temperature", substring = true).performClick()
-        compose.onNodeWithText(default()).assertIsOff()
-        compose.onNodeWithText("temperature", substring = true).performClick()
-        compose.onNodeWithText(default()).assertIsOn()
-
-        compose.onNodeWithText("temperature", substring = true).performClick()
+        field(string(R.string.attribute_target_temperature)).performClick()
+        compose.onNodeWithText(string(R.string.item_content_custom)).assertIsSelected()
         compose.onNodeWithText(default()).performClick()
-        compose.onNodeWithText("temperature", substring = true).assertIsOff()
         compose.onNodeWithText(string(R.string.done)).performClick()
+
         assertEquals(emptyList<String>(), content)
+        field(default()).assertExists()
     }
 
     @Test
-    fun `leaving the list changes nothing`() {
+    fun `a choice of one's own needs something ticked, and leaving the list changes nothing`() {
         show()
         field(default()).performClick()
+        compose.onNodeWithText(string(R.string.item_content_custom)).performClick()
+        compose.onNodeWithText(string(R.string.item_content_state)).performClick()
+        compose.onNodeWithText(string(R.string.done)).assertIsNotEnabled()
         compose.onNodeWithText("temperature", substring = true).performClick()
+        compose.onNodeWithText(string(R.string.done)).assertIsEnabled()
         compose.onNodeWithText(string(R.string.cancel)).performClick()
 
         assertEquals(emptyList<String>(), content)
@@ -124,10 +129,8 @@ class ContentFieldTest {
         assertEquals(item, both.withContent(emptyList()))
         // Just the mode, without what it does and the temperature.
         assertEquals(listOf("state"), item.withContent(listOf("state")).stateContent)
-
-        // A sensor's default is its state, so there is no other choice for it.
+        // A sensor's default is just its state.
         val sensor = WidgetItem("sensor.x")
-        assertEquals(listOf("state"), contentOf(sensor))
         assertEquals(sensor, sensor.withContent(listOf("state", "battery")).withContent(listOf("state")))
     }
 
