@@ -55,6 +55,16 @@ class WidgetRedrawTest {
     }
 
     @Test
+    fun `bold text on the phone redraws the widgets`() = runBlocking {
+        val bold = Configuration(app.resources.configuration).apply { fontWeightAdjustment = 300 }
+        assertNotEquals(looks(before), before.looks(app.createConfigurationContext(bold), config))
+
+        app.onConfigurationChanged(bold)
+        val drawn = app.getSharedPreferences("widget_drawing", Context.MODE_PRIVATE)
+        withTimeout(10_000) { while (drawn.getInt("bold_text", 0) != 300) delay(20) }
+    }
+
+    @Test
     fun `another font size on the phone redraws the widgets`() = runBlocking {
         val larger = Configuration(app.resources.configuration).apply { fontScale = 1.3f }
         assertNotEquals(looks(before), before.looks(app.createConfigurationContext(larger), config))

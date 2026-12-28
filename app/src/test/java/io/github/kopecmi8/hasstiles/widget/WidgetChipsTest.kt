@@ -151,6 +151,22 @@ class WidgetChipsTest {
         assertTrue(freeAfterLast(2) > 100)
     }
 
+    @Test
+    fun `chips stay together when the launcher doesn't tell the widget's size`() = runBlocking {
+        val readings = listOf("1234,5 kWh", "1234,6 kWh")
+        StateRepository.upsertAll(CHIPS.zip(readings) { id, reading -> EntityState(id, reading) })
+        WidgetConfigStore.save(app, ID, WidgetConfig(null, CHIPS.take(2).map { WidgetItem(it, style = ItemStyle.CHIP) }))
+        val parent = AppWidgetHostView(app)
+        parent.addView(HassTilesWidget().compose(app, AppWidgetId(ID), options = Bundle()).apply(app, parent))
+        parent.layOut(HEIGHT_4X2, WIDTH)
+
+        val (first, second) = readings.map { reading ->
+            val chip = generateSequence(checkNotNull(parent.find(reading))) { it.parent as? View }.first { it.hasOnClickListeners() }
+            Rect().also { chip.getGlobalVisibleRect(it) }
+        }
+        assertEquals(6f, (second.left - first.right) / app.resources.displayMetrics.density, 1f)
+    }
+
     /** The number of lines the chips with [readings] take, none of them cut off. */
     private fun chipLines(readings: List<String>): Int {
         val ids = CHIPS.take(readings.size)

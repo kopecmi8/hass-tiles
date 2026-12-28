@@ -45,6 +45,8 @@ class WidgetStates(
         offline,
         // How much text fits a small tile depends on it, see [shrunkLayout].
         context.resources.configuration.fontScale,
+        // And how many chips fit a line on this too.
+        context.resources.configuration.boldText,
         config.items.filter { it.isShown(states, home) }.map { item ->
             // Taps that run another entity depend on its state too.
             val targets = listOf(item.effectiveTapAction, item.effectiveIconAction)

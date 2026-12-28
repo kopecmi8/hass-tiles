@@ -142,15 +142,17 @@ private val DEFAULT_SIZE = DpSize(250.dp, 110.dp)
  * made, which would leave just icons in it; the default size is a better guess.
  */
 @Composable
-private fun knownSize(): DpSize {
+private fun knownSize(): DpSize = if (isSizeKnown()) LocalSize.current else DEFAULT_SIZE
+
+@Composable
+private fun isSizeKnown(): Boolean {
     val options = LocalAppWidgetOptions.current
     val listed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         !options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).isNullOrEmpty()
-    val known = listed || listOf(
+    return listed || listOf(
         AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
         AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
     ).all { options.getInt(it) != 0 }
-    return if (known) LocalSize.current else DEFAULT_SIZE
 }
 
 /** What the widget is drawn from, see [WidgetStates]. */
@@ -396,6 +398,14 @@ private const val CHIP_TEXT_SP = 13f
 /** The most a chip is widened by, for a line to fill the widget's width. */
 private val MAX_CHIP_STRETCH = 28.dp
 
+/** How much heavier the phone draws all text, set as bold text in its settings (Android 12 and later). */
+internal val Configuration.boldText: Int
+    get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        fontWeightAdjustment.takeIf { it != Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED } ?: 0
+    } else {
+        0
+    }
+
 /**
  * The width of a chip, with its text measured at the phone's font size. The launcher draws the text
  * and may do so in a slightly wider font, so there is a little to spare: a chip that doesn't fit
@@ -403,8 +413,14 @@ private val MAX_CHIP_STRETCH = 28.dp
  */
 private fun chipWidth(context: Context, text: String): Dp {
     val metrics = context.resources.displayMetrics
+    val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    val bold = context.resources.configuration.boldText
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = if (bold != 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Typeface.create(medium, (medium.weight + bold).coerceIn(1, 1000), false)
+        } else {
+            medium
+        }
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, CHIP_TEXT_SP, metrics)
     }
     return CHIP_START + CHIP_ICON + CHIP_ICON_GAP + CHIP_END + (paint.measureText(text) * 1.04f / metrics.density).dp
@@ -450,7 +466,8 @@ private fun ChipLine(line: List<ChipView>, states: Map<String, EntityState>, mod
     val context = LocalContext.current
     val room = LocalSize.current.width - sidePadding() * 2
     val spare = (room - chipLineWidth(context, line)) / line.size
-    val stretched = line.size > 1 && spare <= MAX_CHIP_STRETCH
+    // In a widget wider than it was taken for, the gaps would grow wide.
+    val stretched = isSizeKnown() && line.size > 1 && spare <= MAX_CHIP_STRETCH
     // On each side of the chip. A chip wider than the widget has no room to spare.
     val stretch = if (stretched) maxOf(spare, 0.dp) / 2 else 0.dp
     Row(modifier = modifier.fillMaxWidth()) {
