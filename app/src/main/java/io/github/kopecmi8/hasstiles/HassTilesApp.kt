@@ -17,6 +17,7 @@ import io.github.kopecmi8.hasstiles.widget.boldText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -44,6 +45,15 @@ class HassTilesApp : Application() {
         appScope.launch { WidgetUpdater.checkOnNetworkChange(this@HassTilesApp) }
         appScope.launch { for ((night, font, bold) in drawingLooks) redrawIfDrawnOtherwise(night, font, bold) }
         redrawOnLookChange(resources.configuration)
+    }
+
+    /**
+     * Never called on a phone, only by Robolectric after each test. Without it the app of every test
+     * keeps running in the next ones, and what it does there may fail one that has nothing to do with it.
+     */
+    override fun onTerminate() {
+        appScope.cancel()
+        super.onTerminate()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
