@@ -5,8 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.Build
 import android.util.SizeF
+import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.annotation.DimenRes
 import androidx.compose.runtime.Composable
@@ -139,15 +142,17 @@ private val DEFAULT_SIZE = DpSize(250.dp, 110.dp)
  * made, which would leave just icons in it; the default size is a better guess.
  */
 @Composable
-private fun knownSize(): DpSize {
+private fun knownSize(): DpSize = if (isSizeKnown()) LocalSize.current else DEFAULT_SIZE
+
+@Composable
+private fun isSizeKnown(): Boolean {
     val options = LocalAppWidgetOptions.current
     val listed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         !options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).isNullOrEmpty()
-    val known = listed || listOf(
+    return listed || listOf(
         AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
         AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
     ).all { options.getInt(it) != 0 }
-    return if (known) LocalSize.current else DEFAULT_SIZE
 }
 
 /** What the widget is drawn from, see [WidgetStates]. */
@@ -395,9 +400,43 @@ internal fun withOwnName(text: String, ownName: String?): String {
     return if (text == name) text else listOf(name, text).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
-/** Rough width of a chip: padding, icon, gap, and about 6.7dp per character at 13sp, more with a larger font. */
-private fun chipWidth(context: Context, text: String): Dp =
-    (12 + 18 + 5 + 12).dp + (text.length * 6.7f * context.resources.configuration.fontScale).dp
+// The icon's symbol has some room of its own around it, so its side has less padding than the text's.
+private val CHIP_START = 8.dp
+private val CHIP_ICON = 18.dp
+private val CHIP_ICON_GAP = 4.dp
+private val CHIP_END = 10.dp
+private const val CHIP_TEXT_SP = 13f
+
+/** The most a chip is widened by, for a line to fill the widget's width. */
+private val MAX_CHIP_STRETCH = 28.dp
+
+/** How much heavier the phone draws all text, set as bold text in its settings (Android 12 and later). */
+internal val Configuration.boldText: Int
+    get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        fontWeightAdjustment.takeIf { it != Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED } ?: 0
+    } else {
+        0
+    }
+
+/**
+ * The width of a chip, with its text measured at the phone's font size. The launcher draws the text
+ * and may do so in a slightly wider font, so there is a little to spare: a chip that doesn't fit
+ * its line would be cut off.
+ */
+private fun chipWidth(context: Context, text: String): Dp {
+    val metrics = context.resources.displayMetrics
+    val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    val bold = context.resources.configuration.boldText
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = if (bold != 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Typeface.create(medium, (medium.weight + bold).coerceIn(1, 1000), false)
+        } else {
+            medium
+        }
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, CHIP_TEXT_SP, metrics)
+    }
+    return CHIP_START + CHIP_ICON + CHIP_ICON_GAP + CHIP_END + (paint.measureText(text) * 1.04f / metrics.density).dp
+}
 
 /**
  * Wraps chips into lines that fit [width] instead of squeezing them into one. Widgets allow at
@@ -430,18 +469,30 @@ private fun ChipLines(lines: List<List<ChipView>>, states: Map<String, EntitySta
     }
 }
 
+private fun chipLineWidth(context: Context, line: List<ChipView>): Dp =
+    line.fold(CHIP_GAP * (line.size - 1)) { width, chip -> width + chipWidth(context, chip.text) }
+
+/** A nearly full line of chips ends in line with the tiles: its chips are a little wider. Shorter ones stay as they are. */
 @Composable
 private fun ChipLine(line: List<ChipView>, states: Map<String, EntityState>, modifier: GlanceModifier) {
+    val context = LocalContext.current
+    val room = LocalSize.current.width - sidePadding() * 2
+    val spare = (room - chipLineWidth(context, line)) / line.size
+    // In a widget wider than it was taken for, the gaps would grow wide.
+    val stretched = isSizeKnown() && line.size > 1 && spare <= MAX_CHIP_STRETCH
+    // On each side of the chip. A chip wider than the widget has no room to spare.
+    val stretch = if (stretched) maxOf(spare, 0.dp) / 2 else 0.dp
     Row(modifier = modifier.fillMaxWidth()) {
         line.forEachIndexed { index, chip ->
-            if (index > 0) Spacer(GlanceModifier.width(CHIP_GAP))
-            Backed(chip.p, R.dimen.widget_chip_radius) { Chip(chip, states) }
+            // Chips may come out a little narrower than counted with; the gaps take the rest, so the line ends exactly at the edge.
+            if (index > 0) Spacer(if (stretched) GlanceModifier.defaultWeight() else GlanceModifier.width(CHIP_GAP))
+            Backed(chip.p, R.dimen.widget_chip_radius) { Chip(chip, states, stretch) }
         }
     }
 }
 
 @Composable
-private fun Chip(chip: ChipView, states: Map<String, EntityState>) {
+private fun Chip(chip: ChipView, states: Map<String, EntityState>, stretch: Dp) {
     val context = LocalContext.current
     val (item, p, text) = chip
     val action = itemAction(context, item, p, states, item.effectiveTapAction)
@@ -449,20 +500,20 @@ private fun Chip(chip: ChipView, states: Map<String, EntityState>) {
         modifier = GlanceModifier
             .height(CHIP_HEIGHT)
             .roundedBackground(p.background(), R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
-            .padding(horizontal = 12.dp)
+            .padding(start = CHIP_START + stretch, end = CHIP_END + stretch)
             .let { if (action != null) it.clickable(action, roundedRipple(R.drawable.widget_ripple_r17)) else it },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, 18), null)),
+            provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, CHIP_ICON.value.toInt()), null)),
             contentDescription = null,
-            modifier = GlanceModifier.size(18.dp),
+            modifier = GlanceModifier.size(CHIP_ICON),
         )
-        Spacer(GlanceModifier.width(5.dp))
+        Spacer(GlanceModifier.width(CHIP_ICON_GAP))
         Text(
             text = text,
             maxLines = 1,
-            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = CHIP_TEXT_SP.sp, fontWeight = FontWeight.Medium),
         )
     }
 }
