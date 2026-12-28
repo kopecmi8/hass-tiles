@@ -59,6 +59,13 @@ class AttributeTextTest {
     }
 
     @Test
+    fun `a thermostat's mode and what it does now aren't the same twice`() {
+        assertEquals("state_heat · state_heating", shown(heating, "state", "hvac_action"))
+        assertEquals("state_heat · state_heating · 21° · 20.5°", shown(heating, "state", "hvac_action", "temperature", "current_temperature"))
+        assertEquals("state_off", shown(entity("climate.x", "off", """{"hvac_action": "off"}"""), "state", "hvac_action"))
+    }
+
+    @Test
     fun `without a setting the state is as before`() {
         assertEquals("state_heating · 20.5°", EntityPresenter.present(WidgetItem("climate.x"), heating, str).stateText)
         assertEquals("state_heating · 20.5°", shown(heating))

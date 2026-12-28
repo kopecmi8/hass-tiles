@@ -296,7 +296,7 @@ internal fun EntityPickerDialog(
     )
 }
 
-internal fun picked(selected: Boolean): (@Composable () -> Unit)? =
+private fun picked(selected: Boolean): (@Composable () -> Unit)? =
     if (selected) ({ MdiIcon("check", null, tint = MaterialTheme.colorScheme.primary) }) else null
 
 @Composable

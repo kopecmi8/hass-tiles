@@ -67,8 +67,7 @@
     <string name="item_tap_none">Nic neudělá</string>
     <string name="item_content">Co zobrazit</string>
     <string name="item_content_state">Stav</string>
-    <string name="item_content_attribute">Atribut</string>
-    <string name="item_content_both">Stav a atribut</string>
+    <string name="item_content_order">Ukážou se v pořadí, v jakém je zaškrtneš.</string>
     <string name="item_content_no_value">teď bez hodnoty</string>
     <string name="value_yes">Ano</string>
     <string name="value_no">Ne</string>

@@ -307,7 +307,16 @@ object EntityPresenter {
     internal fun contentText(s: EntityState, content: List<String>?, str: (Int) -> String): String {
         if (content == null || s.state == "unavailable") return stateText(s, str)
         return content.distinct()
-            .mapNotNull { if (it == WidgetItem.STATE) stateText(s, str, alone = true) else AttributeText.text(s, it, str) }
+            .mapNotNull {
+                when {
+                    it != WidgetItem.STATE -> AttributeText.text(s, it, str)
+                    // A thermostat's state says what it does ("Idle"); next to that, what it is set to ("Heat").
+                    s.domain == "climate" && "hvac_action" in content -> translate(s.state, str)
+                    else -> stateText(s, str, alone = true)
+                }
+            }
+            // One that is off does nothing else either.
+            .distinct()
             .joinToString(" · ")
             .ifEmpty { stateText(s, str) }
     }

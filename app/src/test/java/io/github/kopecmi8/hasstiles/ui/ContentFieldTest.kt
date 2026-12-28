@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -27,8 +29,8 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
 /**
- * What an item shows for its state, as an entity's dialog sets it: the drop-down with the attribute
- * under it, the list the attribute is picked from, and what saving makes of it.
+ * What an item shows for its state, as an entity's dialog sets it: the field, the list to tick
+ * the state and attributes in, and what saving makes of it.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h914dp")
@@ -40,9 +42,8 @@ class ContentFieldTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private var controller: ActivityController<ComponentActivity>? = null
 
-    private var choice by mutableStateOf(ContentChoice.STATE)
-    private var attribute by mutableStateOf<String?>(null)
-    private var pickingFor by mutableStateOf<ContentChoice?>(null)
+    private var content by mutableStateOf(listOf("state"))
+    private var picking by mutableStateOf(false)
 
     @After
     fun tearDown() {
@@ -53,12 +54,11 @@ class ContentFieldTest {
         controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().also {
             it.get().setContent {
                 HassTilesTheme {
-                    ContentField(CLIMATE.entityId, choice, attribute, { c -> choice = c }, { c -> pickingFor = c })
-                    pickingFor?.let { wanted ->
-                        AttributePickerDialog(CLIMATE.entityId, CLIMATE, listOf("temperature", "fan_mode"), attribute, { pickingFor = null }) { a ->
-                            choice = wanted
-                            attribute = a
-                            pickingFor = null
+                    ContentField(CLIMATE.entityId, content) { picking = true }
+                    if (picking) {
+                        ContentPickerDialog(CLIMATE.entityId, CLIMATE, listOf("temperature", "fan_mode"), content, { picking = false }) {
+                            content = it
+                            picking = false
                         }
                     }
                 }
@@ -66,51 +66,47 @@ class ContentFieldTest {
         }
     }
 
-    @Test
-    fun `showing an attribute picks it first, from a list with the values now`() {
-        show()
+    private fun field(value: String) = compose.onNodeWithContentDescription("${string(R.string.item_content)}: $value")
 
-        compose.onNodeWithText(string(R.string.item_content_state)).performClick()
-        compose.onNodeWithText(string(R.string.item_content_both)).performClick()
-        assertEquals(ContentChoice.STATE, choice)
+    @Test
+    fun `the state and attributes are ticked in the order they show`() {
+        show()
+        field(string(R.string.item_content_state)).performClick()
+
         compose.onNodeWithText("fan_mode · ${string(R.string.item_content_no_value)}").assertExists()
         compose.onNodeWithText("temperature · 21°").performClick()
+        // How it will look.
+        compose.onNodeWithText("${string(R.string.state_heat)} · 21°").assertExists()
+        compose.onNodeWithText("fan_mode", substring = true).performClick()
+        compose.onNodeWithText(string(R.string.done)).performClick()
 
-        assertEquals(ContentChoice.BOTH, choice)
-        assertEquals("temperature", attribute)
-        compose.onNodeWithContentDescription("${string(R.string.item_content_attribute)}: ${string(R.string.attribute_target_temperature)}").assertExists()
+        assertEquals(listOf("state", "temperature", "fan_mode"), content)
+        field(listOf(R.string.item_content_state, R.string.attribute_target_temperature, R.string.attribute_fan_mode).joinToString(" · ", transform = ::string)).assertExists()
     }
 
     @Test
-    fun `leaving the list without picking keeps the state`() {
+    fun `something has to stay ticked, and leaving the list changes nothing`() {
         show()
-
+        field(string(R.string.item_content_state)).performClick()
         compose.onNodeWithText(string(R.string.item_content_state)).performClick()
-        compose.onNodeWithText(string(R.string.item_content_attribute)).performClick()
+        compose.onNodeWithText(string(R.string.done)).assertIsNotEnabled()
+        compose.onNodeWithText("temperature", substring = true).performClick()
+        compose.onNodeWithText(string(R.string.done)).assertIsEnabled()
         compose.onNodeWithText(string(R.string.cancel)).performClick()
 
-        assertEquals(ContentChoice.STATE, choice)
-        assertEquals(null, attribute)
+        assertEquals(listOf("state"), content)
     }
 
     @Test
-    fun `the choice is saved, and read back as it was`() {
+    fun `what is ticked is saved, just the state as nothing set`() {
         val item = WidgetItem("climate.x")
-        ContentChoice.entries.forEach { choice ->
-            val saved = item.withContent(choice, "temperature")
-            assertEquals(choice, contentChoiceOf(saved))
-            assertEquals(if (choice == ContentChoice.STATE) null else "temperature", attributeOf(saved))
-        }
-        assertEquals(listOf("temperature"), item.withContent(ContentChoice.ATTRIBUTE, "temperature").stateContent)
-        assertEquals(listOf("state", "temperature"), item.withContent(ContentChoice.BOTH, "temperature").stateContent)
-        assertEquals(item, item.withContent(ContentChoice.BOTH, "temperature").withContent(ContentChoice.STATE, "temperature"))
-    }
-
-    @Test
-    fun `more attributes than the dialog offers are kept unless changed`() {
-        val two = WidgetItem("climate.x", stateContent = listOf("temperature", "fan_mode"))
-        assertEquals(two, two.withContent(contentChoiceOf(two), attributeOf(two)))
-        assertEquals(listOf("fan_mode"), two.withContent(ContentChoice.ATTRIBUTE, "fan_mode").stateContent)
+        val both = item.withContent(listOf("state", "temperature", "fan_mode"))
+        assertEquals(listOf("state", "temperature", "fan_mode"), both.stateContent)
+        assertEquals(both.stateContent, contentOf(both))
+        assertEquals(listOf("state"), contentOf(item))
+        assertEquals(item, item.withContent(listOf("state")))
+        assertEquals(item, both.withContent(listOf("state")))
+        assertEquals(listOf("temperature"), both.withContent(listOf("temperature")).stateContent)
     }
 
     private fun string(id: Int) = app.getString(id)

@@ -68,8 +68,7 @@
     <string name="item_tap_none">Does nothing</string>
     <string name="item_content">What it shows</string>
     <string name="item_content_state">State</string>
-    <string name="item_content_attribute">Attribute</string>
-    <string name="item_content_both">State and attribute</string>
+    <string name="item_content_order">Shown in the order you tick them.</string>
     <string name="item_content_no_value">no value now</string>
     <string name="value_yes">Yes</string>
     <string name="value_no">No</string>

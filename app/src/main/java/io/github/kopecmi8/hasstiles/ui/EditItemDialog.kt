@@ -101,11 +101,9 @@ internal fun EditItemDialog(
     var tapTarget by rememberSaveable { mutableStateOf(item.tapAction?.target) }
     var iconChoice by rememberSaveable { mutableStateOf(iconChoiceOf(item, hasQuick)) }
     var iconTarget by rememberSaveable { mutableStateOf(item.iconAction?.target) }
-    // What it shows for its state, with the attribute when set to show one.
-    var content by rememberSaveable { mutableStateOf(contentChoiceOf(item)) }
-    var attribute by rememberSaveable { mutableStateOf(attributeOf(item)) }
-    // What the attribute being picked is for.
-    var pickingFor by rememberSaveable { mutableStateOf<ContentChoice?>(null) }
+    // What it shows for its state: the state and attributes, in this order.
+    var content by rememberSaveable { mutableStateOf(contentOf(item)) }
+    var pickingContent by rememberSaveable { mutableStateOf(false) }
     // Whose entity to run is being picked.
     var picking by rememberSaveable { mutableStateOf<ActionSlot?>(null) }
     val runs = listOfNotNull(
@@ -118,9 +116,9 @@ internal fun EditItemDialog(
     // Only this entity's state: the dialog isn't redrawn for every other entity's.
     val states by StateRepository.states.collectAsState()
     val state by remember(item.entityId) { derivedStateOf { states[item.entityId] } }
-    // The attributes there are to show; one set stays among them even if the entity has it no more.
-    val attributes = remember(item.entityId, state, attribute) {
-        AttributeText.choices(item.entityId, state).let { all -> attribute?.takeIf { it !in all }?.let { all + it } ?: all }
+    // The attributes there are to show; those set stay among them even if the entity has them no more.
+    val attributes = remember(item.entityId, state, content) {
+        (AttributeText.choices(item.entityId, state) + (content - WidgetItem.STATE)).distinct()
     }
     // What an empty icon stands for: Home Assistant's icon for the entity, or ours for its kind;
     // until its state is known, ours for it switched off, not the loading question mark.
@@ -195,7 +193,7 @@ internal fun EditItemDialog(
                     nameField()
                     iconField()
                     if (attributes.isNotEmpty()) {
-                        ContentField(item.entityId, content, attribute, onSelect = { content = it }, onPickAttribute = { pickingFor = it })
+                        ContentField(item.entityId, content, onClick = { pickingContent = true })
                     }
                 }
                 if (tapOptions.size > 1 || hasIconTap || confirmable) {
@@ -227,7 +225,7 @@ internal fun EditItemDialog(
                             icon = icon.trim().ifBlank { null },
                         ).let {
                             it.withChoices(tapChoice, tapTarget, iconChoice, iconTarget, hasQuick)
-                        }.withConfirm(askFirst).withContent(content, attribute).copy(visibility = visibility),
+                        }.withConfirm(askFirst).withContent(content).copy(visibility = visibility),
                         inGroupSwitch,
                     )
                 },
@@ -236,17 +234,16 @@ internal fun EditItemDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 
-    pickingFor?.let { choice ->
-        AttributePickerDialog(
+    if (pickingContent) {
+        ContentPickerDialog(
             entityId = item.entityId,
             state = state,
             attributes = attributes,
-            selected = attribute,
-            onDismiss = { pickingFor = null },
+            content = content,
+            onDismiss = { pickingContent = false },
             onPicked = {
-                content = choice
-                attribute = it
-                pickingFor = null
+                content = it
+                pickingContent = false
             },
         )
     }
@@ -300,7 +297,7 @@ private fun Section(title: String, first: Boolean = false, content: @Composable 
  * this one's middle (an outlined field's box starts 8dp down, under its label, and is 56dp high).
  */
 @Composable
-internal fun Linked(content: @Composable () -> Unit) {
+private fun Linked(content: @Composable () -> Unit) {
     val line = MaterialTheme.colorScheme.outlineVariant
     Row(Modifier.height(IntrinsicSize.Min).padding(start = 20.dp)) {
         Box(Modifier.fillMaxHeight().padding(bottom = 26.dp).width(2.dp).background(line))
@@ -368,7 +365,7 @@ internal fun <T> ChoiceField(label: String, options: List<Pair<T, String>>, sele
 }
 
 /**
- * A field showing [value], an entity's or an attribute's name, that opens a picker for it when tapped ([onClick]),
+ * A field showing [value], an entity's name or what an item shows, that opens a picker for it when tapped ([onClick]),
  * as the icon's field does.
  */
 @Composable
