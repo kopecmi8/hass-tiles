@@ -10,10 +10,13 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -237,7 +240,7 @@ class GroupEditorTest {
     }
 
     @Test
-    fun `filters show once the search is tapped, stay on while entities are added, and Back takes them off before leaving`() {
+    fun `filters show once the search is tapped, are kept for the next search when an entity is added, and Back closes them before leaving`() {
         val registry = Registry(
             states.associate { it.entityId to RegistryInfo(null, false, areaId = if (it.entityId == "sensor.h") null else "hall") },
             listOf(Area("hall", "Hall")),
@@ -262,6 +265,12 @@ class GroupEditorTest {
         compose.onNodeWithText("Temperature").performClick()
         compose.waitForIdle()
         assertEquals(listOf("sensor.t"), draft.members.toList())
+        nameField.assertExists()
+        sensors.assertDoesNotExist()
+
+        compose.onNodeWithText(app.getString(R.string.group_search)).performClick()
+        compose.waitForIdle()
+        sensors.assertIsSelected()
         nameField.assertDoesNotExist()
 
         controller!!.get().let { a -> a.runOnUiThread { a.onBackPressedDispatcher.onBackPressed() } }
@@ -278,6 +287,8 @@ class GroupEditorTest {
         compose.onNodeWithText(app.getString(R.string.group_search)).performClick()
         compose.onNodeWithText(app.getString(R.string.type_lights)).performClick()
         compose.onNodeWithText("Lamp").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.group_search)).performClick()
         compose.waitForIdle()
         compose.onNodeWithText(app.getString(R.string.done)).performClick()
         compose.waitForIdle()
@@ -312,6 +323,29 @@ class GroupEditorTest {
         lights.requestFocus()
         compose.waitForIdle()
         lights.assertExists().assertIsFocused()
+    }
+
+    @Test
+    fun `the cross closes the search with its text, and keeps the filter for the next one`() {
+        show(GroupDraft(null))
+        val search = compose.onNodeWithText(app.getString(R.string.group_search))
+        val lights = compose.onNodeWithText(app.getString(R.string.type_lights))
+        val cross = compose.onNode(hasContentDescription(app.getString(R.string.cancel)) and hasClickAction())
+        cross.assertDoesNotExist()
+        search.performClick()
+        lights.performClick()
+        search.performTextInput("la")
+        compose.waitForIdle()
+        cross.performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.item_name)).assertExists()
+        compose.onNodeWithText("la").assertDoesNotExist()
+        lights.assertDoesNotExist()
+        cross.assertDoesNotExist()
+
+        search.performClick()
+        compose.waitForIdle()
+        lights.assertIsSelected()
     }
 
     @Test

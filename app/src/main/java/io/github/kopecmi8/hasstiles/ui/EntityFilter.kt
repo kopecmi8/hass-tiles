@@ -89,7 +89,8 @@ internal data class EntityFilter(val type: EntityType? = null, val area: String?
 /**
  * The search field of a list for adding entities, with the filters under it only while they are of
  * use: while it has the focus or some text, or a filter is on. The rest of the time the
- * list keeps their room. Back ends the filtering before it leaves the screen.
+ * list keeps their room. The cross and Back, before it leaves the screen, end the search with
+ * [onClose]. The filter picked is to be kept then, and to be [filter] again from [onOpen] on.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -99,6 +100,8 @@ internal fun EntitySearchBar(
     onQuery: (String) -> Unit,
     filter: EntityFilter,
     onFilter: (EntityFilter) -> Unit,
+    onOpen: () -> Unit,
+    onClose: () -> Unit,
     all: List<EntityState>?,
     registry: Registry,
 ) {
@@ -113,19 +116,21 @@ internal fun EntitySearchBar(
     LaunchedEffect(keyboardOpen, areasOpen) {
         if (fieldFocused && !keyboardOpen && !areasOpen && idle) focusManager.clearFocus()
     }
-    BackHandler(enabled = filter.isActive) {
-        onFilter(EntityFilter())
-        focusManager.clearFocus()
-    }
+    BackHandler(enabled = !idle, onBack = onClose)
     // The focus of a filter counts too: from a keyboard it moves there from the field.
-    Column(Modifier.onFocusChanged { focused = it.hasFocus }) {
+    Column(
+        Modifier.onFocusChanged {
+            focused = it.hasFocus
+            if (it.hasFocus) onOpen()
+        },
+    ) {
         OutlinedTextField(
             value = query,
             onValueChange = onQuery,
             label = { Text(label) },
             leadingIcon = { MdiIcon("magnify", null) },
-            trailingIcon = if (query.isNotEmpty()) {
-                { IconButton(onClick = { onQuery("") }) { MdiIcon("close", stringResource(R.string.cancel)) } }
+            trailingIcon = if (focused || !idle) {
+                { IconButton(onClick = onClose) { MdiIcon("close", stringResource(R.string.cancel)) } }
             } else {
                 null
             },
