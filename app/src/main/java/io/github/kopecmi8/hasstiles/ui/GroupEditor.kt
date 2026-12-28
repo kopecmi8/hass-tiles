@@ -118,18 +118,26 @@ internal fun GroupEditor(
     val linkedArea = registry.areas.firstOrNull { it.id == draft.areaId }
     val areaIcon = if (linkedArea != null) linkedArea.icon else draft.areaIcon.takeIf { draft.areaId != null }
 
-    // Stays on after adding an entity, to add more of a room's or a kind; a search doesn't.
+    // Kept when the search closes, for the next one: to add more of a room's or a kind.
     var picked by rememberSaveable(stateSaver = EntityFilter.Saver) { mutableStateOf(EntityFilter()) }
+    var filtering by rememberSaveable { mutableStateOf(false) }
     // Only once there is something to filter: until then the list, and its filters, would be hidden for nothing.
-    val filter = if (all == null) EntityFilter() else picked.knownIn(registry)
+    val filter = if (all == null || !filtering) EntityFilter() else picked.knownIn(registry)
     val searchable = remember(all, registry) { searchEntries(all.orEmpty(), registry) }
     val candidates = remember(searchable, query, registry, filter) { rankCandidates(searchable, query, registry, filter) }
-    val searching = query.isNotBlank()
-    val narrowed = searching || filter.isActive
+    val narrowed = query.isNotBlank() || filter.isActive
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+
+    /** Ends the search: the list shows everything again, and the filter waits for the next one. */
+    fun closeSearch() {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        query = ""
+        filtering = false
+    }
     val haptics = LocalHapticFeedback.current
     // Indices here count every row of the list (fields, headers, ...); go by keys instead.
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
@@ -184,7 +192,10 @@ internal fun GroupEditor(
                 style = MaterialTheme.typography.titleLarge,
             )
         }
-        EntitySearchBar(stringResource(R.string.group_search), query, { query = it }, filter, { picked = it }, all, registry)
+        EntitySearchBar(
+            stringResource(R.string.group_search), query, { query = it }, filter, { picked = it; filtering = true },
+            onOpen = { filtering = true }, onClose = ::closeSearch, all, registry,
+        )
         EntityList(listState, Modifier.weight(1f)) {
             if (!narrowed) item(key = "name") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -370,11 +381,7 @@ internal fun GroupEditor(
                     ListItem(
                         modifier = Modifier.clickable {
                             if (added) draft.removeMember(entity.entityId) else draft.addMember(entity.entityId)
-                            if (searching) {
-                                query = ""
-                                focusManager.clearFocus()
-                                keyboard?.hide()
-                            }
+                            if (narrowed) closeSearch()
                         },
                         leadingContent = { TileIcon(p) },
                         headlineContent = { Text(p.name, maxLines = 2) },
@@ -400,9 +407,7 @@ internal fun GroupEditor(
                     triedToSave = true
                     if (name.isBlank()) {
                         // The name's field says what is missing: back to it from the results or from further down.
-                        query = ""
-                        picked = EntityFilter()
-                        focusManager.clearFocus()
+                        closeSearch()
                         scope.launch { listState.scrollToItem(0) }
                         return@Button
                     }
