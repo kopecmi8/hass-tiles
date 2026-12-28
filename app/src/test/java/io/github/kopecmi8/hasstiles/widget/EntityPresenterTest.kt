@@ -280,7 +280,8 @@ class EntityPresenterTest {
     fun `other domains`() {
         assertEquals("5 °C", text("weather.x", "sunny", """{"temperature": 5.0, "temperature_unit": "°C"}"""))
         assertEquals("5", text("weather.x", "sunny", """{"temperature": 5}"""))
-        assertEquals("sunny", text("weather.x", "sunny"))
+        assertEquals("weather_sunny", text("weather.x", "sunny"))
+        assertEquals("tornado", text("weather.x", "tornado"))
         assertEquals("state_armed", text("alarm_control_panel.x", "armed_away"))
         assertEquals("state_disarmed", text("alarm_control_panel.x", "disarmed"))
         assertEquals("Song", text("media_player.x", "playing", """{"media_title": "Song"}"""))

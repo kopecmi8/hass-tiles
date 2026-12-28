@@ -6,8 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -42,7 +42,7 @@ class ContentFieldTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private var controller: ActivityController<ComponentActivity>? = null
 
-    private var content by mutableStateOf(listOf("state"))
+    private var content by mutableStateOf(emptyList<String>())
     private var picking by mutableStateOf(false)
 
     @After
@@ -68,12 +68,15 @@ class ContentFieldTest {
 
     private fun field(value: String) = compose.onNodeWithContentDescription("${string(R.string.item_content)}: $value")
 
+    private fun default() = string(R.string.item_content_default)
+
     @Test
     fun `the state and attributes are ticked in the order they show`() {
         show()
-        field(string(R.string.item_content_state)).performClick()
+        field(default()).performClick()
 
         compose.onNodeWithText("fan_mode · ${string(R.string.item_content_no_value)}").assertExists()
+        compose.onNodeWithText(string(R.string.item_content_state)).performClick()
         compose.onNodeWithText("temperature · 21°").performClick()
         // How it will look.
         compose.onNodeWithText("${string(R.string.state_heat)} · 21°").assertExists()
@@ -85,28 +88,47 @@ class ContentFieldTest {
     }
 
     @Test
-    fun `something has to stay ticked, and leaving the list changes nothing`() {
+    fun `the default is instead of anything else, and there when nothing is`() {
         show()
-        field(string(R.string.item_content_state)).performClick()
-        compose.onNodeWithText(string(R.string.item_content_state)).performClick()
-        compose.onNodeWithText(string(R.string.done)).assertIsNotEnabled()
+        field(default()).performClick()
+        compose.onNodeWithText(default()).assertIsOn()
         compose.onNodeWithText("temperature", substring = true).performClick()
-        compose.onNodeWithText(string(R.string.done)).assertIsEnabled()
-        compose.onNodeWithText(string(R.string.cancel)).performClick()
+        compose.onNodeWithText(default()).assertIsOff()
+        compose.onNodeWithText("temperature", substring = true).performClick()
+        compose.onNodeWithText(default()).assertIsOn()
 
-        assertEquals(listOf("state"), content)
+        compose.onNodeWithText("temperature", substring = true).performClick()
+        compose.onNodeWithText(default()).performClick()
+        compose.onNodeWithText("temperature", substring = true).assertIsOff()
+        compose.onNodeWithText(string(R.string.done)).performClick()
+        assertEquals(emptyList<String>(), content)
     }
 
     @Test
-    fun `what is ticked is saved, just the state as nothing set`() {
+    fun `leaving the list changes nothing`() {
+        show()
+        field(default()).performClick()
+        compose.onNodeWithText("temperature", substring = true).performClick()
+        compose.onNodeWithText(string(R.string.cancel)).performClick()
+
+        assertEquals(emptyList<String>(), content)
+    }
+
+    @Test
+    fun `what is ticked is saved, the default as nothing set`() {
         val item = WidgetItem("climate.x")
         val both = item.withContent(listOf("state", "temperature", "fan_mode"))
         assertEquals(listOf("state", "temperature", "fan_mode"), both.stateContent)
         assertEquals(both.stateContent, contentOf(both))
-        assertEquals(listOf("state"), contentOf(item))
-        assertEquals(item, item.withContent(listOf("state")))
-        assertEquals(item, both.withContent(listOf("state")))
-        assertEquals(listOf("temperature"), both.withContent(listOf("temperature")).stateContent)
+        assertEquals(emptyList<String>(), contentOf(item))
+        assertEquals(item, both.withContent(emptyList()))
+        // Just the mode, without what it does and the temperature.
+        assertEquals(listOf("state"), item.withContent(listOf("state")).stateContent)
+
+        // A sensor's default is its state, so there is no other choice for it.
+        val sensor = WidgetItem("sensor.x")
+        assertEquals(listOf("state"), contentOf(sensor))
+        assertEquals(sensor, sensor.withContent(listOf("state", "battery")).withContent(listOf("state")))
     }
 
     private fun string(id: Int) = app.getString(id)

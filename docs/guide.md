@@ -33,7 +33,7 @@ A tap on just an icon, also with its name, does what is set for the icon. Sensor
 
 ## What it shows
 
-A tile, a chip or an entity in a group's panel can show its attributes instead of its state, or with it: a thermostat's target temperature ("Heating · 21 °C"), a player's volume, a vacuum's battery. Tick what you want under **What it shows** in the entity's settings, as many as you like: they show in the order you tick them, and the list has each one's value now. A chip then shows the value instead of the name.
+A tile, a chip or an entity in a group's panel can show its attributes instead of its state, or with it: a thermostat's target temperature ("Heating · 21 °C"), a player's volume, a vacuum's battery. Tick what you want under **What it shows** in the entity's settings, as many as you like: they show in the order you tick them, and the list has each one's value now. **Default** is what the app shows by itself, such as a light's brightness with its state; **State** is the state alone. A chip then shows the value instead of the name.
 
 An attribute without a value now, like the brightness of a light that is off, leaves the state there. The icon, the color and the taps go by the state as before. Known attributes get their unit; for another unit, rounding or a text of your own, make a template sensor in Home Assistant and show that.
 

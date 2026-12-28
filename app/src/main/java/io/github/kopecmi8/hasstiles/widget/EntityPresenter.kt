@@ -310,18 +310,27 @@ object EntityPresenter {
             .mapNotNull {
                 when {
                     it != WidgetItem.STATE -> AttributeText.text(s, it, str)
-                    // A thermostat's state says what it does ("Idle"); next to that, what it is set to ("Heat").
-                    s.domain == "climate" && "hvac_action" in content -> translate(s.state, str)
+                    // A thermostat that is off does nothing else either: "Off" once is enough.
+                    s.domain == "climate" && "hvac_action" in content && s.attributes.string("hvac_action") == s.state -> null
                     else -> stateText(s, str, alone = true)
                 }
             }
-            // One that is off does nothing else either.
-            .distinct()
             .joinToString(" · ")
             .ifEmpty { stateText(s, str) }
     }
 
-    /** [s]'s state in words, with the attribute that belongs to it (a light's brightness), or [alone]. */
+    /**
+     * Whether what an entity of [domain] shows by default isn't just its state: it has an attribute
+     * with it or for it (a light's brightness, what a thermostat does now, the temperature outside).
+     */
+    fun showsMoreThanState(domain: String): Boolean = domain in MORE_THAN_STATE
+
+    private val MORE_THAN_STATE = setOf("light", "fan", "climate", "cover", "valve", "media_player", "weather")
+
+    /**
+     * [s]'s state in words, with the attributes that go with it by default ([showsMoreThanState]), or
+     * [alone]: then it says nothing that one of the attributes does.
+     */
     internal fun stateText(s: EntityState, str: (Int) -> String, alone: Boolean = false): String {
         fun translate(state: String) = translate(state, str)
         val st = s.state
@@ -338,9 +347,9 @@ object EntityPresenter {
                 val pct = a.int("percentage")
                 if (st == "on" && pct != null && !alone) "${str(R.string.state_on)} · $pct %" else translate(st)
             }
-            "climate" -> listOfNotNull(
+            "climate" -> if (alone) translate(st) else listOfNotNull(
                 translate(a.string("hvac_action") ?: st),
-                a.double("current_temperature")?.takeUnless { alone }?.let { temperature(it, s) },
+                a.double("current_temperature")?.let { temperature(it, s) },
             ).joinToString(" · ")
             "cover", "valve" -> {
                 val pos = a.int("current_position")
@@ -353,14 +362,37 @@ object EntityPresenter {
                 else -> translate(st)
             }
             "sensor", "number", "input_number", "counter" -> withUnit(st, a.string("unit_of_measurement"))
-            "weather" -> a.double("temperature")?.let { "${formatNumber(it)} ${a.string("temperature_unit").orEmpty()}".trim() }
-                ?: st
+            "weather" -> a.double("temperature")?.takeUnless { alone }?.let { "${formatNumber(it)} ${a.string("temperature_unit").orEmpty()}".trim() }
+                ?: weather(st, str)
             "scene" -> str(R.string.state_scene)
             "script" -> if (st == "on") str(R.string.state_running) else str(R.string.state_script)
             "button", "input_button" -> str(R.string.state_press)
             "alarm_control_panel" -> if (st.startsWith("armed")) str(R.string.state_armed) else translate(st)
             else -> translate(st)
         }
+    }
+
+    /** The weather in words; as Home Assistant has it when it isn't one of its conditions. */
+    private fun weather(condition: String, str: (Int) -> String): String {
+        val id = when (condition) {
+            "clear-night" -> R.string.weather_clear_night
+            "cloudy" -> R.string.weather_cloudy
+            "exceptional" -> R.string.weather_exceptional
+            "fog" -> R.string.weather_fog
+            "hail" -> R.string.weather_hail
+            "lightning" -> R.string.weather_lightning
+            "lightning-rainy" -> R.string.weather_lightning_rainy
+            "partlycloudy" -> R.string.weather_partly_cloudy
+            "pouring" -> R.string.weather_pouring
+            "rainy" -> R.string.weather_rainy
+            "snowy" -> R.string.weather_snowy
+            "snowy-rainy" -> R.string.weather_snowy_rainy
+            "sunny" -> R.string.weather_sunny
+            "windy" -> R.string.weather_windy
+            "windy-variant" -> R.string.weather_windy_cloudy
+            else -> return condition
+        }
+        return str(id)
     }
 
     internal fun binarySensorText(s: EntityState, str: (Int) -> String): String {

@@ -7,8 +7,10 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -52,10 +54,10 @@ class AttributeTextTest {
     @Test
     fun `an attribute alone, or after the state`() {
         assertEquals("21°", shown(heating, "temperature"))
-        assertEquals("state_heating · 21°", shown(heating, "state", "temperature"))
-        assertEquals("state_heating · 20.5°", shown(heating, "state", "current_temperature"))
+        assertEquals("state_heat · 21°", shown(heating, "state", "temperature"))
+        assertEquals("state_heating · 21°", shown(heating, "hvac_action", "temperature"))
         // In Home Assistant's unit once it is known.
-        assertEquals("state_heating · 21 °C", shown(heating.copy(temperatureUnit = "°C"), "state", "temperature"))
+        assertEquals("state_heat · 21 °C", shown(heating.copy(temperatureUnit = "°C"), "state", "temperature"))
     }
 
     @Test
@@ -63,6 +65,8 @@ class AttributeTextTest {
         assertEquals("state_heat · state_heating", shown(heating, "state", "hvac_action"))
         assertEquals("state_heat · state_heating · 21° · 20.5°", shown(heating, "state", "hvac_action", "temperature", "current_temperature"))
         assertEquals("state_off", shown(entity("climate.x", "off", """{"hvac_action": "off"}"""), "state", "hvac_action"))
+        // Two attributes that happen to be equal are still two.
+        assertEquals("20° · 20°", shown(entity("climate.x", "heat", """{"temperature": 20, "current_temperature": 20}"""), "temperature", "current_temperature"))
     }
 
     @Test
@@ -80,6 +84,20 @@ class AttributeTextTest {
             "state_playing · 30 %",
             shown(entity("media_player.x", "playing", """{"media_title": "News", "volume_level": 0.3}"""), "state", "volume_level"),
         )
+    }
+
+    @Test
+    fun `the state alone never says what an attribute does`() {
+        val attributes = """{"brightness": 200, "percentage": 40, "hvac_action": "heating", "current_temperature": 20.5, "current_position": 40,
+            "media_title": "News", "temperature": 3.4}"""
+        listOf("light" to "on", "fan" to "on", "climate" to "heat", "cover" to "open", "valve" to "open", "media_player" to "playing", "weather" to "rainy")
+            .forEach { (domain, state) ->
+                val s = entity("$domain.x", state, attributes)
+                assertTrue(domain, EntityPresenter.showsMoreThanState(domain))
+                val alone = shown(s, "state")
+                assertNotEquals(domain, EntityPresenter.stateText(s, str), alone)
+                AttributeText.choices(s.entityId, s).forEach { assertNotEquals("$domain $it", AttributeText.text(s, it, str), alone) }
+            }
     }
 
     @Test
@@ -132,7 +150,7 @@ class AttributeTextTest {
             "weather.x", "sunny",
             """{"temperature": 3.4, "temperature_unit": "°C", "humidity": 81, "pressure": 1013, "pressure_unit": "hPa", "wind_speed": 7.2}""",
         )
-        assertEquals("3.4 °C · 81 %", shown(weather, "state", "humidity"))
+        assertEquals("weather_sunny · 3.4 °C · 81 %", shown(weather, "state", "temperature", "humidity"))
         assertEquals("1,013 hPa", shown(weather, "pressure"))
         assertEquals("7.2", shown(weather, "wind_speed"))
     }
