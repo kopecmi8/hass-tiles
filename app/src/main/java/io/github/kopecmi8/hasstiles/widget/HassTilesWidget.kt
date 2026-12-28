@@ -393,6 +393,9 @@ private val CHIP_ICON_GAP = 4.dp
 private val CHIP_END = 10.dp
 private const val CHIP_TEXT_SP = 13f
 
+/** The most a chip is widened by, for a line to fill the widget's width. */
+private val MAX_CHIP_STRETCH = 28.dp
+
 /**
  * The width of a chip, with its text measured at the phone's font size. The launcher draws the text
  * and may do so in a slightly wider font, so there is a little to spare: a chip that doesn't fit
@@ -438,18 +441,29 @@ private fun ChipLines(lines: List<List<ChipView>>, states: Map<String, EntitySta
     }
 }
 
+private fun chipLineWidth(context: Context, line: List<ChipView>): Dp =
+    line.fold(CHIP_GAP * (line.size - 1)) { width, chip -> width + chipWidth(context, chip.text) }
+
+/** A nearly full line of chips ends in line with the tiles: its chips are a little wider. Shorter ones stay as they are. */
 @Composable
 private fun ChipLine(line: List<ChipView>, states: Map<String, EntityState>, modifier: GlanceModifier) {
+    val context = LocalContext.current
+    val room = LocalSize.current.width - sidePadding() * 2
+    val spare = (room - chipLineWidth(context, line)) / line.size
+    val stretched = line.size > 1 && spare <= MAX_CHIP_STRETCH
+    // On each side of the chip. A chip wider than the widget has no room to spare.
+    val stretch = if (stretched) maxOf(spare, 0.dp) / 2 else 0.dp
     Row(modifier = modifier.fillMaxWidth()) {
         line.forEachIndexed { index, chip ->
-            if (index > 0) Spacer(GlanceModifier.width(CHIP_GAP))
-            Backed(chip.p, R.dimen.widget_chip_radius) { Chip(chip, states) }
+            // Chips may come out a little narrower than counted with; the gaps take the rest, so the line ends exactly at the edge.
+            if (index > 0) Spacer(if (stretched) GlanceModifier.defaultWeight() else GlanceModifier.width(CHIP_GAP))
+            Backed(chip.p, R.dimen.widget_chip_radius) { Chip(chip, states, stretch) }
         }
     }
 }
 
 @Composable
-private fun Chip(chip: ChipView, states: Map<String, EntityState>) {
+private fun Chip(chip: ChipView, states: Map<String, EntityState>, stretch: Dp) {
     val context = LocalContext.current
     val (item, p, text) = chip
     val action = itemAction(context, item, p, states, item.effectiveTapAction)
@@ -457,7 +471,7 @@ private fun Chip(chip: ChipView, states: Map<String, EntityState>) {
         modifier = GlanceModifier
             .height(CHIP_HEIGHT)
             .roundedBackground(p.background(), R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
-            .padding(start = CHIP_START, end = CHIP_END)
+            .padding(start = CHIP_START + stretch, end = CHIP_END + stretch)
             .let { if (action != null) it.clickable(action, roundedRipple(R.drawable.widget_ripple_r17)) else it },
         verticalAlignment = Alignment.CenterVertically,
     ) {

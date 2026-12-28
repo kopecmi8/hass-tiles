@@ -34,6 +34,7 @@ import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -133,6 +134,21 @@ class WidgetChipsTest {
         RuntimeEnvironment.setFontScale(1.5f)
 
         assertEquals(2, chipLines(listOf("52,3 %", "19,7 °C", "V doku", "5,6 °C")))
+    }
+
+    @Test
+    fun `a nearly full line of chips ends in line with the tiles, a shorter one does not`() {
+        val readings = listOf("52,3 %", "19,7 °C", "V doku", "5,6 °C")
+        StateRepository.upsertAll(CHIPS.zip(readings) { id, reading -> EntityState(id, reading) })
+        val density = app.resources.displayMetrics.density
+        fun freeAfterLast(count: Int): Float {
+            val widget = widget(CHIPS.take(count), TILES.take(2), height = 400)
+            val chip = generateSequence(checkNotNull(widget.find(readings[count - 1]))) { it.parent as? View }.first { it.hasOnClickListeners() }
+            return WIDTH - 10 - Rect().also { chip.getGlobalVisibleRect(it) }.right / density
+        }
+
+        assertEquals(0f, freeAfterLast(4), 1f)
+        assertTrue(freeAfterLast(2) > 100)
     }
 
     /** The number of lines the chips with [readings] take, none of them cut off. */
