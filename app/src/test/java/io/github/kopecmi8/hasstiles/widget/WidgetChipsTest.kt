@@ -122,6 +122,30 @@ class WidgetChipsTest {
     }
 
     @Test
+    fun `four short readings fit on one line of a widget as wide as the phone`() {
+        val readings = listOf("52,3 %", "19,7 °C", "V doku", "5,6 °C")
+
+        assertEquals(1, chipLines(readings))
+    }
+
+    @Test
+    fun `chips with larger text go to another line instead of being cut off`() {
+        RuntimeEnvironment.setFontScale(1.5f)
+
+        assertEquals(2, chipLines(listOf("52,3 %", "19,7 °C", "V doku", "5,6 °C")))
+    }
+
+    /** The number of lines the chips with [readings] take, none of them cut off. */
+    private fun chipLines(readings: List<String>): Int {
+        val ids = CHIPS.take(readings.size)
+        StateRepository.upsertAll(ids.zip(readings) { id, reading -> EntityState(id, reading) })
+        val views = widget(ids, TILES.take(2), height = 400).let { w -> readings.map { w.find(it) as TextView } }
+
+        views.forEach { assertEquals("${it.text} is cut off", 0, it.layout.getEllipsisCount(0)) }
+        return views.map { v -> Rect().also { v.getGlobalVisibleRect(it) }.top }.distinct().size
+    }
+
+    @Test
     fun `a chip set to show an attribute shows it instead of the name`() {
         val light = EntityState("light.lamp", "on", buildJsonObject { put("friendly_name", JsonPrimitive("Lamp")); put("brightness", JsonPrimitive(200)) })
         StateRepository.upsertAll(listOf(light))

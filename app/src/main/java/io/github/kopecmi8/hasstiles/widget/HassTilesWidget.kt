@@ -5,8 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.Build
 import android.util.SizeF
+import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.annotation.DimenRes
 import androidx.compose.runtime.Composable
@@ -226,7 +229,7 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                     ChipView(item, p, if (named) p.name else chipText(p, item))
                 }
                 val width = LocalSize.current.width - sidePadding() * 2
-                val chipLines = wrapChips(chipViews, width)
+                val chipLines = wrapChips(context, chipViews, width)
                 // Widget height minus padding and title row.
                 val height = LocalSize.current.height - topPadding(config) - bottomPadding(config) -
                     (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp)
@@ -383,18 +386,36 @@ internal fun chipText(p: Presentation, item: WidgetItem): String =
     (if (item.isGroup || (item.shownContent == null && item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS)) p.name else p.stateText)
         .replace(Regex("\\s+"), " ")
 
-/** Rough width of a chip: padding, icon, gap, and about 6.7dp per character at 13sp. */
-private fun chipWidth(text: String): Dp = (12 + 18 + 5 + 12).dp + (text.length * 6.7f).dp
+// The icon's symbol has some room of its own around it, so its side has less padding than the text's.
+private val CHIP_START = 8.dp
+private val CHIP_ICON = 18.dp
+private val CHIP_ICON_GAP = 4.dp
+private val CHIP_END = 10.dp
+private const val CHIP_TEXT_SP = 13f
+
+/**
+ * The width of a chip, with its text measured at the phone's font size. The launcher draws the text
+ * and may do so in a slightly wider font, so there is a little to spare: a chip that doesn't fit
+ * its line would be cut off.
+ */
+private fun chipWidth(context: Context, text: String): Dp {
+    val metrics = context.resources.displayMetrics
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, CHIP_TEXT_SP, metrics)
+    }
+    return CHIP_START + CHIP_ICON + CHIP_ICON_GAP + CHIP_END + (paint.measureText(text) * 1.04f / metrics.density).dp
+}
 
 /**
  * Wraps chips into lines that fit [width] instead of squeezing them into one. Widgets allow at
  * most 10 children per row, so a line holds up to 5 chips with their gaps.
  */
-private fun wrapChips(chips: List<ChipView>, width: Dp): List<List<ChipView>> {
+private fun wrapChips(context: Context, chips: List<ChipView>, width: Dp): List<List<ChipView>> {
     val lines = mutableListOf<MutableList<ChipView>>()
     var used = 0.dp
     for (chip in chips) {
-        val w = minOf(chipWidth(chip.text), width)
+        val w = minOf(chipWidth(context, chip.text), width)
         val line = lines.lastOrNull()
         if (line == null || line.size == 5 || used + CHIP_GAP + w > width) {
             lines += mutableListOf(chip)
@@ -436,20 +457,20 @@ private fun Chip(chip: ChipView, states: Map<String, EntityState>) {
         modifier = GlanceModifier
             .height(CHIP_HEIGHT)
             .roundedBackground(p.background(), R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
-            .padding(horizontal = 12.dp)
+            .padding(start = CHIP_START, end = CHIP_END)
             .let { if (action != null) it.clickable(action, roundedRipple(R.drawable.widget_ripple_r17)) else it },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, 18), null)),
+            provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, CHIP_ICON.value.toInt()), null)),
             contentDescription = null,
-            modifier = GlanceModifier.size(18.dp),
+            modifier = GlanceModifier.size(CHIP_ICON),
         )
-        Spacer(GlanceModifier.width(5.dp))
+        Spacer(GlanceModifier.width(CHIP_ICON_GAP))
         Text(
             text = text,
             maxLines = 1,
-            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = CHIP_TEXT_SP.sp, fontWeight = FontWeight.Medium),
         )
     }
 }
