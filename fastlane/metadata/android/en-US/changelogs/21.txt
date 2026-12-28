@@ -1,0 +1,5 @@
+• On Android 16 and later, widgets no longer get stuck on old states, such as how many of a group's lights are on.
+• Filter by area and type when adding entities.
+• A tile, a chip or an entity in a group can show an attribute instead of its state or with it, such as the target temperature.
+• A sensor's chip also shows the name you give it.
+• More chips fit on a line.

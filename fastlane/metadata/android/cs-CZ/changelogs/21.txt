@@ -1,0 +1,5 @@
+• Widgety na Androidu 16 a novějším už nezůstávají u starých stavů, třeba u počtu rozsvícených světel ve skupině.
+• Při přidávání entit jde filtrovat podle oblasti a typu.
+• Dlaždice, čip i entita ve skupině umí ukázat atribut místo stavu nebo spolu s ním, třeba cílovou teplotu.
+• Čip senzoru ukáže i název, který mu dáte.
+• Na řádek se vejde víc čipů.

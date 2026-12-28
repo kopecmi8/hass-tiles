@@ -232,9 +232,11 @@ def add_widget():
     time.sleep(2)
     go_to_widget("Tap to choose entities")
     tap_text("Tap to choose entities")
-    for entity_id in (LIGHT, SENSOR):
-        tap_text(f"{entity_id} · ", exact=False)
-        time.sleep(1)
+    tap_text(f"{LIGHT} · ", exact=False)
+    time.sleep(1)
+    scroll_to(f"{SENSOR} · ", exact=False)  # Below the edge of the screen since 0.8.0's settings.
+    tap_text(f"{SENSOR} · ", exact=False)
+    time.sleep(1)
     tap_text("Save")
     time.sleep(1)
     go_to_widget(LIGHT_NAME, "Off", SENSOR_NAME)
