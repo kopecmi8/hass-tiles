@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ConfirmMode
 import io.github.kopecmi8.hasstiles.data.EntityState
@@ -346,6 +347,32 @@ class GroupEditorTest {
         search.performClick()
         compose.waitForIdle()
         lights.assertIsSelected()
+    }
+
+    @Test
+    fun `a keyboard's focus passing the search leaves the kept filter off, typing puts it on`() {
+        show(GroupDraft(null))
+        val search = compose.onNodeWithText(app.getString(R.string.group_search))
+        val nameField = compose.onNodeWithText(app.getString(R.string.item_name))
+        search.performClick()
+        compose.onNodeWithText(app.getString(R.string.type_lights)).performClick()
+        compose.onNodeWithText("Lamp").performClick()
+        compose.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        try {
+            search.requestFocus()
+            compose.waitForIdle()
+            search.assertIsFocused()
+            nameField.assertExists()
+            compose.onNodeWithText(app.getString(R.string.type_lights)).assertIsNotSelected()
+
+            search.performTextInput("e")
+            compose.waitForIdle()
+            compose.onNodeWithText(app.getString(R.string.type_lights)).assertIsSelected()
+            compose.onNodeWithText("Temperature").assertDoesNotExist()
+        } finally {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        }
     }
 
     @Test

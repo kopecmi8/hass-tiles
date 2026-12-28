@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,13 +27,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -90,7 +95,8 @@ internal data class EntityFilter(val type: EntityType? = null, val area: String?
  * The search field of a list for adding entities, with the filters under it only while they are of
  * use: while it has the focus or some text, or a filter is on. The rest of the time the
  * list keeps their room. The cross and Back, before it leaves the screen, end the search with
- * [onClose]. The filter picked is to be kept then, and to be [filter] again from [onOpen] on.
+ * [onClose]. The filter picked is to be kept then, and to be [filter] again from [onOpen] on:
+ * once the field is tapped or typed in. A keyboard's focus only passing through opens nothing.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -110,23 +116,32 @@ internal fun EntitySearchBar(
     var focused by remember { mutableStateOf(false) }
     var fieldFocused by remember { mutableStateOf(false) }
     var areasOpen by remember { mutableStateOf(false) }
+    val inputMode = LocalInputModeManager.current
+    val presses = remember { MutableInteractionSource() }
+    val open by rememberUpdatedState(onOpen)
+    // A field that has the focus already gains none when tapped.
+    LaunchedEffect(presses) { presses.interactions.collect { if (it is PressInteraction.Press) open() } }
     val idle = query.isBlank() && !filter.isActive
     // The field keeps the focus when its keyboard is closed; with nothing searched, that ends the search.
     val keyboardOpen = WindowInsets.isImeVisible
     LaunchedEffect(keyboardOpen, areasOpen) {
-        if (fieldFocused && !keyboardOpen && !areasOpen && idle) focusManager.clearFocus()
+        if (fieldFocused && !keyboardOpen && !areasOpen && idle) onClose()
     }
     BackHandler(enabled = !idle, onBack = onClose)
     // The focus of a filter counts too: from a keyboard it moves there from the field.
     Column(
         Modifier.onFocusChanged {
             focused = it.hasFocus
-            if (it.hasFocus) onOpen()
+            if (it.hasFocus && inputMode.inputMode == InputMode.Touch) onOpen()
         },
     ) {
         OutlinedTextField(
             value = query,
-            onValueChange = onQuery,
+            onValueChange = {
+                onOpen()
+                onQuery(it)
+            },
+            interactionSource = presses,
             label = { Text(label) },
             leadingIcon = { MdiIcon("magnify", null) },
             trailingIcon = if (focused || !idle) {

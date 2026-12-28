@@ -133,7 +133,6 @@ internal fun GroupEditor(
 
     /** Ends the search: the list shows everything again, and the filter waits for the next one. */
     fun closeSearch() {
-        // First, as without touch the focus can come right back to the field, which opens the search.
         focusManager.clearFocus()
         keyboard?.hide()
         query = ""
