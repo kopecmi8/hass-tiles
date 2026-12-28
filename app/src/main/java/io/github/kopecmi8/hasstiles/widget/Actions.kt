@@ -3,9 +3,11 @@ package io.github.kopecmi8.hasstiles.widget
 import android.content.Context
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.action.ActionCallback
 import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 
 object ActionKeys {
@@ -29,28 +31,41 @@ class ServiceAction : ActionCallback {
 
         val optimisticState = parameters[ActionKeys.optimistic]
         val app = context.applicationContext
+        val appWidgetId = GlanceAppWidgetManager(app).getAppWidgetId(glanceId)
         val targets = parameters[ActionKeys.entities]?.split(',')?.filter { it.isNotBlank() } ?: listOf(entityId)
+        var drawing: Job? = null
         val call = HaCommands.launch(
             app, targets, domain, service,
             optimistic = optimisticState?.let { state -> { it.copy(state = state) } },
-            afterLocalChange = { HassTilesWidget().update(app, glanceId) },
+            afterLocalChange = { drawing = WidgetDrawer.drawSoon(app, appWidgetId) },
         )
         // Glance runs this inside a broadcast that lasts until it returns, and Android reports the
         // app as not responding after 10 s; a slow device keeps a call waiting up to the 20 s read
         // timeout. So the call runs in HaCommands' own scope and the broadcast waits for it only a
         // while: a usual answer still arrives while the broadcast keeps the app in the foreground.
-        withTimeoutOrNull(BROADCAST_WAIT_MS) { call.join() }
+        withTimeoutOrNull(BROADCAST_WAIT_MS) {
+            call.join()
+            // Without live updates nothing else keeps the app running until the answer is drawn.
+            drawing?.join()
+            WidgetUpdater.catchUp(app)
+        }
     }
 }
 
-private const val BROADCAST_WAIT_MS = 5_000L
+/** How long a broadcast waits for what it started: Android gives it about 10 s. */
+internal const val BROADCAST_WAIT_MS = 5_000L
 
 /** Tap on the refresh icon. */
 class RefreshAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         LiveUpdateService.start(context)
         val app = context.applicationContext
-        val refresh = HaCommands.launchRefresh(app) { HassTilesWidget().update(app, glanceId) }
+        val appWidgetId = GlanceAppWidgetManager(app).getAppWidgetId(glanceId)
+        val refresh = HaCommands.launchRefresh(app) {
+            WidgetDrawer.draw(app, appWidgetId)
+            // It loaded the other widgets' states too.
+            WidgetUpdater.catchUp(app)
+        }
         // As in ServiceAction: with no answer from any address this takes longer than a broadcast may.
         withTimeoutOrNull(BROADCAST_WAIT_MS) { refresh.join() }
     }

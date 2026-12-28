@@ -17,17 +17,23 @@ import androidx.work.workDataOf
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
+import io.github.kopecmi8.hasstiles.widget.WidgetUpdater
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
 
 /** Fallback when there's no live connection: fetches states over REST every 15 minutes. */
 class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        // A call still on its way would have its entities left out of the refresh.
+        withTimeoutOrNull(CALLS_WAIT_MS) { HaCommands.join() }
         val refreshed = refresh(applicationContext)
+        // Without live updates Android may end the app as soon as this returns.
+        WidgetUpdater.catchUp(applicationContext)
         val again = !refreshed && Reachability.offline.value && inputData.getBoolean(KEY_RETRY, false) && runAttemptCount < MAX_RETRIES
         return if (again) Result.retry() else Result.success()
     }
@@ -36,6 +42,9 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         private const val PERIODIC = "refresh_periodic"
         private const val KEY_RETRY = "retry"
         private const val MAX_RETRIES = 3
+
+        /** Longer than a call takes to time out. */
+        private const val CALLS_WAIT_MS = 40_000L
         private const val NOW = "refresh_now"
         private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 

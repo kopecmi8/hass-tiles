@@ -1,8 +1,6 @@
 package io.github.kopecmi8.hasstiles.widget
 
 import android.content.Context
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.updateAll
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
@@ -55,10 +53,16 @@ object WidgetUpdater {
     }
 
     /** Redraws a widget when a state change makes it look different. */
-    suspend fun redrawOnChanges(context: Context) = redrawOnChanges(context, { WidgetConfigStore.placedWidgetIds(context) }) { id ->
-        // Throws for a widget removed from the home screen a moment ago.
-        val glanceId = runCatching { GlanceAppWidgetManager(context).getGlanceIdBy(id) }.getOrNull()
-        if (glanceId != null) HassTilesWidget().update(context, glanceId)
+    suspend fun redrawOnChanges(context: Context) = redrawOnChanges(context, { WidgetConfigStore.placedWidgetIds(context) }) { WidgetDrawer.draw(context, it) }
+
+    /**
+     * Redraws now what [redrawOnChanges] would in a moment, and returns when it's done, for work that
+     * keeps the app running only until it ends. Glance's own drawing has a job that does that.
+     */
+    suspend fun catchUp(context: Context) {
+        if (!WidgetDrawer.drawsItself) return
+        val now = WidgetStates.current()
+        WidgetConfigStore.placedWidgetIds(context).filter { looksDifferent(context, it, now) }.forEach { WidgetDrawer.draw(context, it) }
     }
 
     /** [redrawOnChanges] of the widgets [placed], drawn by [update], so it can be tested without Glance. */
@@ -86,8 +90,10 @@ object WidgetUpdater {
         intervalMs: Long = MIN_INTERVAL_MS,
         redraw: suspend () -> Boolean,
     ) = changes.conflate().collect {
+        val start = System.nanoTime()
         delay(mergeMs)
-        if (redraw()) delay(intervalMs - mergeMs)
+        // Counted from the change: drawing several widgets one after another takes a while by itself.
+        if (redraw()) delay(intervalMs - (System.nanoTime() - start) / 1_000_000)
     }
 
     /** Whether the widget would look different [now] than when it was last drawn. */
@@ -95,36 +101,36 @@ object WidgetUpdater {
         // None since the process started: what is on the screen may be older than any state here.
         val last = drawn[appWidgetId]
         if (last is Failed && last.states === now.states) return false
-        return last != now.looks(context, WidgetConfigStore.get(context, appWidgetId))
+        return last != now.looks(context, WidgetConfigStore.get(context, appWidgetId), Settings.tokenRejected(context))
     }
 
     /**
      * Redraws every widget when Home Assistant rejects the token or a new one is saved, also where
      * there was none: until then the widgets say so instead of showing their items. A widget
-     * whose Glance session has ended doesn't see the settings change by itself, and without live
-     * updates no state change would redraw it either.
+     * doesn't see the settings change by itself, and without live updates no state change would
+     * redraw it either.
      */
     suspend fun redrawOnTokenRejection(context: Context) {
         // The first value is what the widgets were drawn with, unless HA rejected the token while
         // the process was starting (a worker's request before this first read): redraw for that.
         Settings.serverFlow(context).map { it.isConfigured to it.tokenRejected }.distinctUntilChanged().withIndex()
             .filter { (index, server) -> index > 0 || server.second }
-            .collect { HassTilesWidget().updateAll(context) }
+            .collect { WidgetDrawer.drawAll(context) }
     }
 
     /**
      * Redraws every widget when the app starts reaching Home Assistant at home, or away: items shown
-     * only at home or only away come and go. A widget whose Glance session has ended doesn't see it.
+     * only at home or only away come and go.
      */
     suspend fun redrawOnConnectionChange(context: Context) {
-        ConnectionPlace.home.drop(1).collect { HassTilesWidget().updateAll(context) }
+        ConnectionPlace.home.drop(1).collect { WidgetDrawer.drawAll(context) }
     }
 
     /** Redraws every widget when Home Assistant stops or starts being reachable. */
     suspend fun redrawOnReachability(context: Context) {
         // The first value is what the widgets were drawn with.
         Reachability.offline.drop(1).collect { offline ->
-            HassTilesWidget().updateAll(context)
+            WidgetDrawer.drawAll(context)
             // Back, but the live connection isn't (a proxy that doesn't pass WebSockets on), so it
             // doesn't bring the states that changed meanwhile.
             val live = LiveStatusHolder.status.value

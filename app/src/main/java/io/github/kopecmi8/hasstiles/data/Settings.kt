@@ -112,6 +112,10 @@ object Settings {
 
     suspend fun server(context: Context): ServerSettings = serverFlow(context).first()
 
+    /** [ServerSettings.tokenRejected] alone, without decrypting the token, for what asks often. */
+    suspend fun tokenRejected(context: Context): Boolean =
+        context.applicationContext.settingsStore.data.first().let { TokenRules.isRejected(it[KEY_TOKEN], it[KEY_TOKEN_REJECTED]) }
+
     suspend fun saveServer(context: Context, server: ServerSettings) {
         val encrypted = TokenCipher.encrypt(server.token)
         TokenRejection.forget()

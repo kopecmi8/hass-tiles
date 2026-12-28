@@ -77,7 +77,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
@@ -101,7 +100,7 @@ import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.ha.RegistryInfo
 import io.github.kopecmi8.hasstiles.ha.TokenRules
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
-import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
+import io.github.kopecmi8.hasstiles.widget.WidgetDrawer
 import io.github.kopecmi8.hasstiles.widget.presentItem
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -190,10 +189,7 @@ class ConfigureActivity : ComponentActivity() {
     private suspend fun saved() {
         RefreshWorker.schedulePeriodic(this)
         LiveUpdateService.start(this)
-        runCatching {
-            val glanceId = GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId)
-            HassTilesWidget().update(this, glanceId)
-        }
+        WidgetDrawer.drawSoon(this, appWidgetId)
         setResult(Activity.RESULT_OK, resultIntent())
     }
 

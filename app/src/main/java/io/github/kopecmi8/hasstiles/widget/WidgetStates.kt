@@ -34,12 +34,14 @@ class WidgetStates(
     }
 
     /**
-     * Everything about a widget with [config] that depends on the states: two of these that are equal
+     * Everything about a widget with [config] that depends on the states, or on whether the token is rejected: two of these that are equal
      * draw the same widget, with the same taps, in the language the phone has
      * at the time. Has to cover whatever [HassTilesWidget] reads from them.
      */
-    fun looks(context: Context, config: WidgetConfig): Any = listOf(
+    fun looks(context: Context, config: WidgetConfig, tokenRejected: Boolean = false): Any = listOf(
         config,
+        // The widget says so instead of showing its items.
+        tokenRejected,
         offline,
         // How much text fits a small tile depends on it, see [shrunkLayout].
         context.resources.configuration.fontScale,
@@ -64,7 +66,7 @@ class WidgetStates(
 
 /**
  * Hands the current [WidgetStates] to Glance each time a widget is told to update, so an update draws
- * it exactly once whether or not its Glance session is still running. Nothing is stored.
+ * it exactly once also where Glance draws it by itself ([WidgetDrawer]). Nothing is stored.
  */
 object WidgetStatesDefinition : GlanceStateDefinition<WidgetStates> {
     private val store = object : DataStore<WidgetStates> {

@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.os.bundleOf
-import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -15,8 +14,8 @@ import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
-import io.github.kopecmi8.hasstiles.widget.HassTilesWidget
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
+import io.github.kopecmi8.hasstiles.widget.WidgetDrawer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -66,7 +65,7 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
     internal fun updateAreas(areas: List<Area>) {
         if (areas.isEmpty()) return
         viewModelScope.launch {
-            if (WidgetConfigStore.updateAreas(getApplication(), areas)) HassTilesWidget().updateAll(getApplication())
+            if (WidgetConfigStore.updateAreas(getApplication(), areas)) WidgetDrawer.drawAllSoon(getApplication())
         }
     }
 

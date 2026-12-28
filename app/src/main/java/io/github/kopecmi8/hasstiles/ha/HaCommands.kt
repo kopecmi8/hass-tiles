@@ -6,12 +6,17 @@ import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.widget.WidgetDrawer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -23,6 +28,31 @@ object HaCommands {
 
     /** Entities with a service call in flight, and how many calls. */
     private val inFlight = mutableMapOf<String, Int>()
+
+    /** How many of [launch] and [launchRefresh] are still running. */
+    private val running = MutableStateFlow(0)
+
+    /** Waits until nothing launched here is running, what it changes drawn included. */
+    suspend fun join() {
+        running.first { it == 0 }
+    }
+
+    /**
+     * Runs [block] in [scope]. One that takes long outlasts the tap or screen it comes from, and without
+     * live updates Android may then stop the app before the answer, or the way back after a
+     * failure, is on the widget. So a [RefreshWorker] keeps it running until then.
+     */
+    private fun launchKept(app: Context, block: suspend () -> Unit): Job {
+        running.update { it + 1 }
+        val job = scope.launch { block() }
+        job.invokeOnCompletion { running.update { it - 1 } }
+        if (WidgetDrawer.drawsItself) scope.launch {
+            if (withTimeoutOrNull(KEEP_AFTER_MS) { job.join() } == null && LiveStatusHolder.status.value == LiveStatus.OFF) {
+                RefreshWorker.refreshSoon(app)
+            }
+        }
+        return job
+    }
 
     internal fun begin(entityIds: List<String>) = synchronized(inFlight) {
         entityIds.forEach { inFlight[it] = (inFlight[it] ?: 0) + 1 }
@@ -143,7 +173,7 @@ object HaCommands {
         onDone: suspend (Boolean) -> Unit = {},
     ): Job {
         val app = context.applicationContext
-        return scope.launch { onDone(call(app, entityId, domain, service, data, optimistic, afterLocalChange)) }
+        return launchKept(app) { onDone(call(app, entityId, domain, service, data, optimistic, afterLocalChange)) }
     }
 
     /** Fire and forget for several entities, see the other [call] and [launch]. */
@@ -158,13 +188,13 @@ object HaCommands {
         onDone: suspend (Boolean) -> Unit = {},
     ): Job {
         val app = context.applicationContext
-        return scope.launch { onDone(call(app, entityIds, domain, service, data, optimistic, afterLocalChange)) }
+        return launchKept(app) { onDone(call(app, entityIds, domain, service, data, optimistic, afterLocalChange)) }
     }
 
     /** [RefreshWorker.refresh] that goes on even if whoever asked stops waiting; [onDone] runs after it. */
     fun launchRefresh(context: Context, onDone: suspend () -> Unit): Job {
         val app = context.applicationContext
-        return scope.launch {
+        return launchKept(app) {
             RefreshWorker.refresh(app)
             onDone()
         }
@@ -184,4 +214,7 @@ object HaCommands {
     }
 
     private const val TAG = "HaCommands"
+
+    /** Before the broadcast of a tap on the widget ends, which is after 5 s. */
+    private const val KEEP_AFTER_MS = 4_000L
 }
