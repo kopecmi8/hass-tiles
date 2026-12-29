@@ -214,6 +214,7 @@
     <string name="state_triggered">Triggered</string>
     <string name="state_arming">Arming</string>
     <string name="state_pending">Pending</string>
+    <string name="state_disarming">Disarming</string>
     <string name="state_detected">Detected</string>
     <string name="state_clear">Clear</string>
     <string name="state_wet">Wet</string>
@@ -301,6 +302,14 @@
     <string name="control_close">Close</string>
     <string name="control_lock">Lock</string>
     <string name="control_unlock">Unlock</string>
+    <string name="control_disarm">Disarm</string>
+    <string name="control_arm">Arm</string>
+    <string name="alarm_mode_home">Home</string>
+    <string name="alarm_mode_away">Away</string>
+    <string name="alarm_mode_night">Night</string>
+    <string name="alarm_mode_vacation">Vacation</string>
+    <string name="alarm_mode_custom">Custom</string>
+    <string name="alarm_code">Code</string>
     <string name="control_activate">Activate</string>
     <string name="control_run">Run</string>
     <string name="control_press">Press</string>
@@ -340,6 +349,7 @@
     <string name="widget_offline">Offline</string>
     <string name="widget_offline_retry">Offline, try again</string>
     <string name="toast_unreachable">Home Assistant is unavailable right now.</string>
+    <string name="toast_alarm_refused">Home Assistant didn\'t change the alarm. The code may be wrong, or a door or window open.</string>
     <string name="toast_token_rejected">Home Assistant rejected the token. Open Hass Tiles and sign in again.</string>
     <string name="toast_redirected">Your Home Assistant address redirects elsewhere. Open Hass Tiles to see where.</string>
     <string name="token_rejected_title">Home Assistant rejected the token</string>

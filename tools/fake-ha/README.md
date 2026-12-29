@@ -84,7 +84,7 @@ The same list is also served over HTTP (no token needed on these `/fake/` paths)
   - `config/entity_registry/list_for_display`
   - `config/device_registry/list`
   - `config/area_registry/list`
-  - `config/entity_registry/get`, which gives the vacuum area mapping
+  - `config/entity_registry/get`, which gives the vacuum area mapping and an alarm's default code
   - `recorder/statistics_during_period`
   - `auth/long_lived_access_token` and `auth/delete_refresh_token`, which deletes nothing
   - `get_states`, `get_config`, `call_service` and `ping`
@@ -92,9 +92,10 @@ The same list is also served over HTTP (no token needed on these `/fake/` paths)
   - Covers and valves go through `opening`/`closing` to `open`/`closed` after `--settle` seconds.
   - Vacuums start cleaning on `start`, `clean_area` and `clean_spot`. `return_to_base` takes them through `returning` to `docked`. The `status` attribute follows.
   - Locks go through `locking`/`unlocking`.
+  - Alarms go through `arming`. The garage's wants the code 1234, for arming too, and refuses any other with 400.
   - Buttons and scenes take the time of the press as their state.
   - Scripts run for `--settle` seconds.
-  - Lights take their brightness and color from the call. Climate, fans, media players and alarms follow their services.
+  - Lights take their brightness and color from the call. Climate, fans and media players follow their services.
   - An unknown service is logged and changes nothing.
 - **History:** every numeric entity gets a daily wave that ends at its current value. Sensors with a `state_class` also have hourly statistics, for up to a year back, which the 7- and 30-day charts use.
 
@@ -132,6 +133,8 @@ Live updates in the app only run while some widget shows entities. Without one, 
   ]
 }
 ```
+
+An alarm's `"alarm_code": "1234"` is the code it wants; give it `code_format` in its `attributes` too. `"options": {"alarm_control_panel": {"default_code": "1234"}}` is what Home Assistant uses for calls without one.
 
 Entities may also have `"entity_category": "config"` or `"diagnostic"`, `"hidden": true`, and `"history": false` (no history at all). `attributes` are passed through as they are, so copy them from a real instance's developer tools when you need a particular device.
 

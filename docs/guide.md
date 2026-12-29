@@ -54,7 +54,7 @@ Locks, alarms and thermostats have no one-tap action, so an accidental tap can't
 - **Thermostats:** a dial with the target temperature, and modes.
 - **Lights:** brightness, color temperature and colors.
 - **Covers and valves:** open, close and position.
-- **Fans:** speed. **Locks:** lock and unlock. **Media:** buttons and volume.
+- **Fans:** speed. **Locks:** lock and unlock. **Alarms:** the modes your alarm has and disarming, with its code if it wants one. **Media:** buttons and volume.
 - **Robot vacuums:** start, pause, return home, fan speed, cleaning chosen areas, and the battery level.
 - **Sensors:** a history graph of the last day, week or month.
 
