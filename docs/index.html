@@ -33,7 +33,7 @@
         <a href="https://github.com/kopecmi8/hass-tiles/releases/latest">Download the APK</a>
         <a href="#install">Join the Google Play test</a>
       </div>
-      <p class="small">Free and open source. In English and Czech.</p>
+      <p class="small">Free and open source.</p>
     </div>
     <div class="phone"><img src="images/site/home.webp" width="697" height="1547" alt="A phone's home screen with a Hass Tiles widget: temperature, humidity and power on top, ten tiles with lights, heating, a lock, a garage door and a vacuum below"></div>
   </div>
@@ -75,25 +75,53 @@
   </section>
 
   <section class="in">
-    <h2>It talks only to your Home Assistant</h2>
-    <div class="facts">
-      <div><h3>No one in between</h3><p>No account, no ads, no analytics and no server of ours. Your access token stays encrypted on your phone. <a href="https://github.com/kopecmi8/hass-tiles/blob/main/PRIVACY.md">Privacy policy</a></p></div>
-      <div><h3>At home and away</h3><p>It connects directly at home and through Nabu Casa or your own domain elsewhere, and switches by itself.</p></div>
-      <div><h3>Live while you look</h3><p>The live connection runs while the screen is on. With the screen off it disconnects and only refreshes from time to time.</p></div>
+    <div class="safe">
+      <div class="lead">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M12,7C13.4,7 14.8,8.1 14.8,9.5V11C15.4,11 16,11.6 16,12.3V15.8C16,16.4 15.4,17 14.7,17H9.2C8.6,17 8,16.4 8,15.7V12.2C8,11.6 8.6,11 9.2,11V9.5C9.2,8.1 10.6,7 12,7M12,8.2C11.2,8.2 10.5,8.7 10.5,9.5V11H13.5V9.5C13.5,8.7 12.8,8.2 12,8.2Z"/></svg>
+        <div><h2>Private and secure</h2><p>It talks only to your Home Assistant.</p></div>
+      </div>
+      <div class="facts">
+        <div><h3>No one in between</h3><p>No account, no ads, no analytics and no server of ours. <a href="https://github.com/kopecmi8/hass-tiles/blob/main/PRIVACY.md">Privacy policy</a></p></div>
+        <div><h3>Your token is protected</h3><p>Your access token is stored encrypted, with a key kept in the Android Keystore, and goes only to your Home Assistant.</p></div>
+        <div><h3>Open for anyone to check</h3><p>All the code is public, and a Home Assistant user without admin rights is enough. <a href="https://github.com/kopecmi8/hass-tiles/blob/main/docs/access-token.md">How it handles your access</a></p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="in">
+    <h2>Connected wherever you are</h2>
+    <div class="states">
+      <article class="blue">
+        <h3>At home and away</h3><p>Leave home and the widget switches to your away address by itself. Come back and it's direct again.</p>
+        <ul>
+          <li class="is-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"/></svg><span><b>At home</b>Directly over your Wi-Fi</span></li>
+          <li class="is-away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.35,10.03C18.67,6.59 15.64,4 12,4C9.11,4 6.6,5.64 5.35,8.03C2.34,8.36 0,10.9 0,14A6,6 0 0,0 6,20H19A5,5 0 0,0 24,15C24,12.36 21.95,10.22 19.35,10.03Z"/></svg><span><b>Away</b>Nabu Casa or your own domain</span></li>
+        </ul>
+      </article>
+      <article class="yellow">
+        <h3>Live while you look</h3><p>Changes show up right away while the screen is on. With it off, the app saves your battery.</p>
+        <ul>
+          <li class="is-live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7,2V13H10V22L17,10H13L17,2H7Z"/></svg><span><b>Screen on</b>Live connection</span><i></i></li>
+          <li class="is-off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8C12.92 3.04 12.46 3 12 3z"/></svg><span><b>Screen off</b>Refreshes from time to time</span></li>
+        </ul>
+      </article>
     </div>
   </section>
 
   <section class="in" id="install">
+    <p class="early">Early access</p>
     <h2>Install Hass Tiles</h2>
+    <p class="soon">Coming soon to Google Play. Until then, there are two ways to get it.</p>
     <div class="ways">
-      <div><h3>From GitHub</h3>
-        <p>Download the APK from <a href="https://github.com/kopecmi8/hass-tiles/releases/latest">the latest release</a> and open it on your phone. For automatic updates, add <a href="https://github.com/kopecmi8/hass-tiles">the project's address</a> to <a href="https://github.com/ImranR98/Obtainium">Obtainium</a>.</p></div>
-      <div><h3>From Google Play, as a tester</h3>
+      <article><h3>From GitHub</h3>
+        <p>Download the APK and open it on your phone. For automatic updates, add <a href="https://github.com/kopecmi8/hass-tiles">the project's address</a> to <a href="https://github.com/ImranR98/Obtainium">Obtainium</a>.</p>
+        <a class="button" href="https://github.com/kopecmi8/hass-tiles/releases/latest">Download the APK</a></article>
+      <article><h3>From Google Play, as a tester</h3>
         <ol>
-          <li>Join the <a href="https://groups.google.com/g/hass-tiles-testers">testers group</a> with the Google account on your phone.</li>
-          <li><a href="https://play.google.com/apps/testing/io.github.kopecmi8.hasstiles">Opt in to the test</a>.</li>
-          <li>Install it from <a href="https://play.google.com/store/apps/details?id=io.github.kopecmi8.hasstiles">Google Play</a> and keep it for at least 14 days. That helps the app get its public release.</li>
-        </ol></div>
+          <li><span>Join the <a href="https://groups.google.com/g/hass-tiles-testers">testers group</a> with the Google account on your phone.</span></li>
+          <li><span><a href="https://play.google.com/apps/testing/io.github.kopecmi8.hasstiles">Opt in to the test</a>.</span></li>
+          <li><span>Install it from <a href="https://play.google.com/store/apps/details?id=io.github.kopecmi8.hasstiles">Google Play</a> and keep it for at least 14 days. That helps the app get its public release.</span></li>
+        </ol></article>
     </div>
     <p class="need">You need an Android phone and your own Home Assistant. The <a href="https://github.com/kopecmi8/hass-tiles#setup">setup</a> takes four steps.</p>
   </section>
