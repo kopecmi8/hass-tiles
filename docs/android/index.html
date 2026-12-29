@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Home Assistant reads these two when someone signs in to Hass Tiles: the only addresses it may
+     return to. Keep them near the top, it reads only the first 10 kB. The second is the debug build's.
+     The app side is ha/HaSignIn.kt. -->
+<link rel="redirect_uri" href="io.github.kopecmi8.hasstiles://auth-callback">
+<link rel="redirect_uri" href="io.github.kopecmi8.hasstiles.debug://auth-callback">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signing in to Hass Tiles</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Android home screen widget for Home Assistant">
+<style>
+  :root { color-scheme: light dark; --text: #1b1c1f; --soft: #55585f; --page: #f6f7f9; --card: #fff; --link: #0b63b5; }
+  @media (prefers-color-scheme: dark) { :root { --text: #e7e8ea; --soft: #a9adb5; --page: #121316; --card: #1d1f23; --link: #8ec5ff; } }
+  body { margin: 0; padding: 32px 16px; background: var(--page); color: var(--text); font: 16px/1.6 system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+  h2 { margin: 0 0 8px; font-size: 18px; }
+  p { margin: 8px 0; }
+  section { margin-top: 24px; padding: 20px; border-radius: 16px; background: var(--card); }
+  .soft { color: var(--soft); }
+  a { color: var(--link); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hass Tiles</h1>
+  <p class="soft">Android home screen widget for Home Assistant.
+    <a href="https://github.com/kopecmi8/hass-tiles">Source code and guide</a> ·
+    <a href="https://github.com/kopecmi8/hass-tiles/blob/main/PRIVACY.md">Privacy</a></p>
+
+  <section>
+    <h2>Signing in shows this address</h2>
+    <p>When you sign in to Hass Tiles, Home Assistant says that this address gets access. That means the app on your phone.
+      This page only tells Home Assistant where to return to after the login. It has no scripts and gets neither your password nor your token.</p>
+    <p>If you weren't just signing in to Hass Tiles, close the login page.</p>
+    <p>To take the access away, open your profile in Home Assistant, go to <b>Security</b> and delete the token that starts with “Hass Tiles”.</p>
+  </section>
+
+  <section lang="cs">
+    <h2>Proč se při přihlášení ukazuje tato adresa</h2>
+    <p>Když se přihlašuješ v Hass Tiles, Home Assistant uvede, že přístup dostane tato adresa. Je tím myšlena aplikace v tvém telefonu.
+      Tahle stránka jen říká Home Assistantu, kam se má po přihlášení vrátit. Nemá žádné skripty a nedostane heslo ani token.</p>
+    <p>Pokud se do Hass Tiles právě nepřihlašuješ, přihlašovací stránku zavři.</p>
+    <p>Přístup zrušíš v Home Assistantu ve svém profilu: v části <b>Zabezpečení</b> smaž token, který začíná „Hass Tiles“.</p>
+  </section>
+</main>
+</body>
+</html>

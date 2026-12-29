@@ -78,6 +78,16 @@ class FakeHaServerTest {
     private val JsonElement.text get() = jsonPrimitive.content
 
     @Test
+    fun `signing in returns to the app with a code`() {
+        assertEquals(1, request("/auth/providers", token = null).second!!.jsonObject.getValue("providers").jsonArray.size)
+        val page = client.newCall(Request.Builder().url(server.url("/auth/authorize?redirect_uri=app://back&state=s1")).build())
+            .execute().use { it.body.string() }
+        assertTrue(page, Regex("""href="app://back\?code=[^&"]+&amp;state=s1"""").containsMatchIn(page))
+        val session = request("/auth/token", body = JsonNull, token = null).second!!.jsonObject
+        assertEquals("fake-session", session.getValue("access_token").text)
+    }
+
+    @Test
     fun acceptsAnyTokenButNone() {
         assertEquals("API running.", get("/api/").jsonObject["message"]!!.text)
         assertEquals(401, request("/api/", token = null).first)

@@ -106,6 +106,7 @@ class DoubtfulAddressTest {
         var saved: ServerSettings? = null
         show { ServerForm(existing, onSaved = { s, _ -> saved = s }, Modifier.verticalScroll(rememberScrollState())) }
         edit()
+        compose.onNodeWithText(app.getString(R.string.paste_token)).performScrollTo().performClick()
         compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.server_token))).performScrollTo().performTextInput("t")
         compose.onNodeWithText(app.getString(R.string.server_connect)).performScrollTo().performClick()
         afterConnect()
@@ -139,6 +140,7 @@ class DoubtfulAddressTest {
         Security.removeProvider("AndroidKeyStore")
         val existing = ServerSettings("http://127.0.0.1:1", startHomeAssistant(), token = "", homeUnconfirmed = true)
         show { ServerForm(existing, onSaved = { _, _ -> }, Modifier.verticalScroll(rememberScrollState())) }
+        compose.onNodeWithText(app.getString(R.string.paste_token)).performScrollTo().performClick()
         compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.server_token))).performScrollTo().performTextInput("t")
         compose.onNodeWithText(app.getString(R.string.server_connect)).performScrollTo().performClick()
         sayAtHome()

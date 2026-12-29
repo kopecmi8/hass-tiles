@@ -12,8 +12,15 @@
     <string name="server_url">Adresa doma</string>
     <string name="server_token">Dlouhodobý přístupový token</string>
     <string name="server_token_help">Vytvoříš ho v Home Assistantu: tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny. Nejbezpečnější je token samostatného uživatele bez práv administrátora, založeného jen pro tuto aplikaci. Nezapínej u něj „Jen místní přístup“, jinak widget nebude fungovat mimo domov.</string>
+    <string name="sign_in">Přihlásit se přes Home Assistant</string>
+    <string name="sign_in_help">Otevře se přihlašovací stránka tvého Home Assistantu. Heslo aplikace neuvidí.</string>
+    <string name="paste_token">Vložit token ručně</string>
+    <string name="sign_in_more">Více o přístupu</string>
+    <string name="sign_in_cancelled">Přihlášení nebylo dokončeno. Pokud stránka ukázala chybu, vlož místo toho token ručně.</string>
+    <string name="error_sign_in">Home Assistant přihlášení odmítl: %1$s. Zkus to znovu, nebo vlož token ručně.</string>
+    <string name="home_consent_sign_in">Aplikace otevře přihlašovací stránku na adrese %1$s v této síti a zapamatuje si ji jako tvůj domácí Home Assistant. V cizí síti to nepotvrzuj, někdo jiný by mohl získat tvé heslo.</string>
     <string name="server_connect">Připojit</string>
-    <string name="error_token_missing">Vlož dlouhodobý přístupový token.</string>
+    <string name="error_token_missing">Přihlas se, nebo vlož dlouhodobý přístupový token.</string>
     <string name="error_unauthorized">Home Assistant token odmítl. Zkontroluj ho a zkus to znovu.</string>
     <string name="error_http">Home Assistant odpověděl chybou %1$d.</string>
     <string name="error_redirected">Adresa %1$s přesměrovává na %2$s a tam aplikace token neposílá. Pokud je to tvůj Home Assistant, zadej tuhle adresu.</string>
@@ -222,7 +229,7 @@
     <string name="state_press">Stisknout</string>
 
     <string name="server_remote_url">Adresa mimo domov (nepovinné)</string>
-    <string name="server_urls_help">Obě jsou nepovinné. Doma si aplikace Home Assistant v síti najde sama a mluví jen s ním. Domácí adresu zadej, jen když se to nepovede. Jinde použije adresu mimo domov, třeba Nabu Casa nebo vlastní doménu.</string>
+    <string name="server_urls_help">Adresu doma můžeš nechat prázdnou, aplikace si Home Assistant v domácí síti najde sama. Adresa mimo domov slouží k připojení odjinud, třeba přes Nabu Casa nebo vlastní doménu.</string>
     <string name="server_token_keep">Nech prázdné a zůstane současný token</string>
     <string name="server_home_unreachable">Uloženo. Domácí adresa teď neodpovídá, což je v pořádku, pokud nejsi doma.</string>
     <string name="server_saved_redirected">Uloženo, ale adresa %1$s přesměrovává na %2$s a tam aplikace token neposílá. Pokud je to tvůj Home Assistant, zadej tuhle adresu.</string>
@@ -236,7 +243,7 @@
     <string name="server_home_verified">Doma: %1$s · ověřeno</string>
     <string name="server_home_missing">Doma: zatím nenastaveno. Až budeš doma, ulož nastavení znovu.</string>
     <string name="server_remote_http_warning">Přes http by token šel internetem nešifrovaně. Pokud to jde, použij https.</string>
-    <string name="server_token_reenter">Adresa se změnila, vlož proto token znovu. Uložený token se používá jen s adresami, se kterými byl uložen.</string>
+    <string name="server_token_reenter">Adresa se změnila, proto se přihlas znovu.</string>
     <string name="server_token_clipboard_cleared">Vloženo. Token jsem ze schránky odstranil.</string>
     <string name="error_home_not_here">Tvůj Home Assistant v této síti není, takže není kam se připojit. Ulož nastavení znovu doma, nebo přidej adresu mimo domov.</string>
     <string name="server_home_unconfirmed">Uloženo, ale na domácí adrese %1$s Home Assistant neodpověděl, takže ji aplikace zatím nepoužívá: v jiné síti může stejnou adresu mít cizí zařízení a token by šel k němu. Až budeš doma, zkontroluj ji a ulož nastavení znovu.</string>
@@ -338,18 +345,18 @@
 
     <!-- Home Assistant odmítl token (smazaný nebo odvolaný) -->
     <string name="widget_token_rejected">Token je neplatný nebo odvolaný</string>
-    <string name="widget_token_rejected_action">Klepni a zadej nový</string>
+    <string name="widget_token_rejected_action">Klepni a přihlas se znovu</string>
     <string name="widget_offline">Offline</string>
     <string name="widget_offline_retry">Offline, zkusit znovu</string>
     <string name="toast_unreachable">Home Assistant je momentálně nedostupný.</string>
     <string name="toast_alarm_refused">Home Assistant alarm nezměnil. Možná nesedí kód, nebo jsou otevřené dveře či okno.</string>
-    <string name="toast_token_rejected">Home Assistant odmítl token. Otevři Hass Tiles a zadej nový.</string>
+    <string name="toast_token_rejected">Home Assistant odmítl token. Otevři Hass Tiles a přihlas se znovu.</string>
     <string name="toast_redirected">Adresa Home Assistantu přesměrovává jinam. Otevři Hass Tiles, uvidíš kam.</string>
     <string name="token_rejected_title">Home Assistant odmítl token</string>
-    <string name="token_rejected_text">Pokud se to děje jen mimo domov, má uživatel, ke kterému token patří, v Home Assistantu nejspíš zapnuto „Jen místní přístup“ (Nastavení → Osoby): vypni to a klepni na Zkusit znovu. Jinak byl token nejspíš smazán nebo odvolán: vytvoř nový (tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny) a vlož ho sem. Do té doby aplikace do Home Assistantu nic neposílá, aby opakovaná neúspěšná přihlášení nezablokovala IP adresu telefonu.</string>
-    <string name="token_rejected_new">Zadat nový token</string>
-    <string name="server_token_rejected">Home Assistant uložený token odmítl. Vlož nový.</string>
-    <string name="error_token_rejected_saved">Home Assistant uložený token odmítl, nejspíš byl smazán nebo odvolán. Změň nastavení serveru a vlož nový.</string>
+    <string name="token_rejected_text">Pokud se to děje jen mimo domov, má uživatel, ke kterému token patří, v Home Assistantu nejspíš zapnuto „Jen místní přístup“ (Nastavení → Osoby): vypni to a klepni na Zkusit znovu. Jinak byl token nejspíš smazán nebo odvolán: přihlas se znovu, nebo vytvoř nový (tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny). Do té doby aplikace do Home Assistantu nic neposílá, aby opakovaná neúspěšná přihlášení nezablokovala IP adresu telefonu.</string>
+    <string name="token_rejected_new">Přihlásit se znovu</string>
+    <string name="server_token_rejected">Home Assistant uložený token odmítl. Přihlas se znovu.</string>
+    <string name="error_token_rejected_saved">Home Assistant uložený token odmítl, nejspíš byl smazán nebo odvolán. Změň nastavení serveru a přihlas se znovu.</string>
     <string name="history_token_rejected">Historii nelze načíst: Home Assistant odmítl token</string>
 
     <!-- Skupiny: dlaždice nad entitami, které vybere uživatel (ne pomocník Skupina v Home Assistantu) -->

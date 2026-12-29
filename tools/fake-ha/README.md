@@ -47,7 +47,7 @@ When you're done, `emu.sh stop` shuts the emulator down.
 
 ## How the app is pointed at it
 
-On the emulator the app always uses the home address `http://localhost:8765`. `adb reverse` takes that to the fake on this computer (`FAKE_HA_PORT`, default 8765). `emu.sh connect` fills in the server form with that address and the token `fake-token`. The fake accepts any non-empty token, so never type a real one here. To do it by hand, enter both in the form and press Connect.
+On the emulator the app always uses the home address `http://localhost:8765`. `adb reverse` takes that to the fake on this computer (`FAKE_HA_PORT`, default 8765). `emu.sh connect` fills in the server form with that address and the token `fake-token`. The fake accepts any non-empty token, so never type a real one here. To do it by hand, enter the address, tap **Paste a token instead**, enter the token and tap **Connect**.
 
 The app shows the home address as "Not verified". That's expected: the fake doesn't announce itself over mDNS, so the app can't tie the address to an instance.
 
@@ -77,6 +77,7 @@ The same list is also served over HTTP (no token needed on these `/fake/` paths)
 ## What the fake does
 
 - **REST:** `/api/`, `/api/config`, `/api/states`, `/api/states/<id>`, `/api/history/period/<start>` and `POST /api/services/<domain>/<service>`. A request without a bearer token gets 401.
+- **Signing in:** `/auth/providers`, `/auth/authorize`, `/auth/token` and `/auth/revoke`. The login page is one link, **Log in**, and gives access to anybody. Any code is accepted, and which address it returns to isn't checked.
 - **WebSocket** `/api/websocket` handles these commands:
   - `auth`
   - `subscribe_entities`, which pushes compressed diffs on every change
@@ -85,6 +86,7 @@ The same list is also served over HTTP (no token needed on these `/fake/` paths)
   - `config/area_registry/list`
   - `config/entity_registry/get`, which gives the vacuum area mapping and an alarm's default code
   - `recorder/statistics_during_period`
+  - `auth/long_lived_access_token` and `auth/delete_refresh_token`, which deletes nothing
   - `get_states`, `get_config`, `call_service` and `ping`
 - **State changes:** services change states roughly as Home Assistant would:
   - Covers and valves go through `opening`/`closing` to `open`/`closed` after `--settle` seconds.

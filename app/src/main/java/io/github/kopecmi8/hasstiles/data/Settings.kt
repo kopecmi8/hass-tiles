@@ -46,6 +46,8 @@ data class ServerSettings(
      * saves a new one or asks to try again. See [io.github.kopecmi8.hasstiles.ha.TokenRules].
      */
     val tokenRejected: Boolean = false,
+    /** The app created [token] itself at a sign-in, so it may delete it from Home Assistant once it is replaced. */
+    val tokenFromSignIn: Boolean = false,
 ) {
     /** What the user entered, or Home Assistant's default address when that is empty. */
     val effectiveHomeUrl: String get() = homeUrl.ifBlank { DEFAULT_HOME_URL }
@@ -89,6 +91,7 @@ object Settings {
     internal val KEY_HOME_AS_TYPED = booleanPreferencesKey("home_as_typed")
     internal val KEY_HOME_UNCONFIRMED = booleanPreferencesKey("home_unconfirmed")
     internal val KEY_TOKEN = stringPreferencesKey("token_encrypted")
+    internal val KEY_TOKEN_FROM_SIGN_IN = booleanPreferencesKey("token_from_sign_in")
     internal val KEY_LIVE = booleanPreferencesKey("live_updates")
 
     /** The stored (encrypted) token as it was when Home Assistant rejected it. */
@@ -106,6 +109,7 @@ object Settings {
                     homeUnconfirmed = prefs[KEY_HOME_UNCONFIRMED] ?: false,
                     homeChecked = prefs[KEY_HOME_UNCONFIRMED] != null,
                     tokenRejected = TokenRules.isRejected(prefs[KEY_TOKEN], prefs[KEY_TOKEN_REJECTED]),
+                    tokenFromSignIn = prefs[KEY_TOKEN_FROM_SIGN_IN] ?: false,
                 )
             }
             .distinctUntilChanged()
@@ -126,6 +130,7 @@ object Settings {
             it[KEY_HOME_AS_TYPED] = server.homeAsTyped
             it[KEY_HOME_UNCONFIRMED] = server.homeUnconfirmed
             it[KEY_TOKEN] = encrypted
+            it[KEY_TOKEN_FROM_SIGN_IN] = server.tokenFromSignIn
             // Saving checked the token with Home Assistant first.
             it.remove(KEY_TOKEN_REJECTED)
         }

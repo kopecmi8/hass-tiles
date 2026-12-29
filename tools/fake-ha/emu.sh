@@ -201,6 +201,16 @@ fill() {
   adb_ shell input text "$2"
 }
 
+# Scrolls down until [text] is on the screen, if it isn't.
+reveal() {
+  local i
+  for i in 1 2 3 4; do
+    [ -z "$(find_node "$1")" ] || return 0
+    adb_ shell input swipe 500 1200 500 700 300
+    sleep 0.5
+  done
+}
+
 cmd_connect() {
   adb_ shell am start -W -n "$PKG/$UI.MainActivity" >/dev/null
   sleep 2
@@ -215,9 +225,19 @@ cmd_connect() {
   [ -n "$(find_node "Home address")" ] || die "the server form isn't showing; see: emu.sh ui"
   fill "Home address" "$APP_URL"
   # Only the obvious dummy: the fake accepts any token. Never put a real one here.
+  adb_ shell input keyevent KEYCODE_BACK  # hide the keyboard
+  sleep 0.5
+  # The token's field is behind this button (up to 0.8.1 it always showed).
+  if [ -z "$(find_node "Long-lived access token")" ]; then
+    reveal "Paste a token instead"
+    cmd_tap "Paste a token instead" >/dev/null
+    sleep 0.5
+  fi
+  reveal "Long-lived access token"
   fill "Long-lived access token" "$DUMMY_TOKEN"
   adb_ shell input keyevent KEYCODE_BACK  # hide the keyboard
   sleep 0.5
+  reveal "Connect"
   cmd_tap "Connect" >/dev/null
   local waited=0
   until [ -n "$(find_node "Change server")" ]; do
