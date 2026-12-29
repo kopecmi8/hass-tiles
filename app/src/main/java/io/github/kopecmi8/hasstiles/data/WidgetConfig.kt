@@ -651,6 +651,9 @@ data class WidgetConfig(
      */
     fun isNew(now: Long): Boolean = createdAt != null && now - createdAt in 0 until NEW_FOR_MS
 
+    /** How long from [now] the widget stays new ([isNew]); null when it isn't. */
+    fun newForMs(now: Long): Long? = createdAt?.takeIf { isNew(now) }?.let { it + NEW_FOR_MS - now }
+
     /**
      * This widget with the edits made to one of its items, from [base] to [edited], applied to it as
      * saved now ([WidgetItem.withEdits]); unchanged if it has no such item (removed meanwhile).

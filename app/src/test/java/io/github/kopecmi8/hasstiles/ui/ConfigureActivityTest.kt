@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ConnectionCondition
@@ -385,7 +386,10 @@ class ConfigureActivityTest {
         assertEquals(WidgetConfig(), stored())
         assertEquals(Activity.RESULT_CANCELED, shadowOf(activity()).resultCode)
         clickSave()
-        await { stored() == WidgetConfig(items = listOf(LAMP.copy(name = "Lamp 2"))) }
+        await { stored() == WidgetConfig(items = listOf(LAMP.copy(name = "Lamp 2")), createdAt = stored().createdAt) }
+        // The plus on its empty place shows from now on, and goes when the widget is redrawn in a day.
+        assertEquals(true, stored().isNew(System.currentTimeMillis()))
+        await { WorkManager.getInstance(app).getWorkInfosForUniqueWork("no_longer_new_$W1").get().size == 1 }
     }
 
     @Test

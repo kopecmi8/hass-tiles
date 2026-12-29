@@ -44,6 +44,7 @@ class WidgetConfigTest {
         assertEquals(new.copy(title = "A"), new.withEdits(old, old.copy(title = "A")))
         val day = 24 * 60 * 60 * 1000L
         assertEquals(listOf(false, true, true, false), listOf(4_999, 5_000, 4_999 + day, 5_000 + day).map(new::isNew))
+        assertEquals(listOf(null, day, 1L, null), listOf(4_999, 5_000, 4_999 + day, 5_000 + day).map(new::newForMs))
     }
 
     @Test

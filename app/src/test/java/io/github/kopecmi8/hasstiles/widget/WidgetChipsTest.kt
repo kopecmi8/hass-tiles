@@ -16,6 +16,9 @@ import androidx.glance.appwidget.AppWidgetId
 import androidx.glance.appwidget.compose
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.NetworkType
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ItemAction
@@ -348,6 +351,26 @@ class WidgetChipsTest {
         WidgetConfigStore.save(app, ID, first)
         WidgetConfigStore.saveEdits(app, ID, first, first.copy(title = "A"))
         assertNull(WidgetConfigStore.get(app, ID).createdAt)
+    }
+
+    @Test
+    fun `a new widget is redrawn when its day is over, an older one isn't`() = runBlocking {
+        fun scheduled() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(NoLongerNewWorker.name(ID)).get()
+        val config = WidgetConfig(items = TILES.take(3).map { WidgetItem(it) })
+        WidgetConfigStore.save(app, ID, config)
+        NoLongerNewWorker.schedule(app, ID)
+        assertEquals(0, scheduled().size)
+
+        WidgetConfigStore.save(app, ID, config.copy(createdAt = System.currentTimeMillis()))
+        // Saved twice, scheduled once.
+        repeat(2) { NoLongerNewWorker.schedule(app, ID) }
+        val work = scheduled().single()
+        assertEquals(WorkInfo.State.ENQUEUED, work.state)
+        assertTrue(work.initialDelayMillis in 23 * 60 * 60 * 1000L..24 * 60 * 60 * 1000L)
+        assertEquals(NetworkType.NOT_REQUIRED, work.constraints.requiredNetworkType)
+
+        checkNotNull(WorkManagerTestInitHelper.getTestDriver(app)).setInitialDelayMet(work.id)
+        assertEquals(WorkInfo.State.SUCCEEDED, scheduled().single().state)
     }
 
     private fun View.tapEmptyPlace() {

@@ -100,6 +100,7 @@ import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.ha.RegistryInfo
 import io.github.kopecmi8.hasstiles.ha.TokenRules
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+import io.github.kopecmi8.hasstiles.widget.NoLongerNewWorker
 import io.github.kopecmi8.hasstiles.widget.WidgetDrawer
 import io.github.kopecmi8.hasstiles.widget.presentItem
 import kotlinx.coroutines.NonCancellable
@@ -188,6 +189,7 @@ class ConfigureActivity : ComponentActivity() {
 
     private suspend fun saved() {
         RefreshWorker.schedulePeriodic(this)
+        NoLongerNewWorker.schedule(this, appWidgetId)
         LiveUpdateService.start(this)
         WidgetDrawer.drawSoon(this, appWidgetId)
         setResult(Activity.RESULT_OK, resultIntent())

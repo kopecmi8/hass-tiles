@@ -8,7 +8,7 @@ A **tile** has a round colored icon, a name and a state. A **chip** is smaller a
 
 Entities that are on (a light shining, a door open) get a tile tinted in their color, RGB lights in the light's own.
 
-To change a widget, open the Hass Tiles app and pick it under **Your widgets**. On Android 12 and newer you can also long-press the widget and choose **Reconfigure** (a pencil in some launchers). A tap on the widget's title opens its settings too, and so does the plus beside the last tile, which a new widget has for a day when the last row isn't full. There you can:
+To change a widget, open the Hass Tiles app and pick it under **Your widgets**. On Android 12 and newer you can also long-press the widget and choose **Reconfigure** or the pencil, if your launcher offers it. A tap on the widget's title opens its settings too, and so does the plus beside the last tile, which a new widget has for a day when the last row isn't full. There you can:
 
 - add entities: things you control (lights, switches, covers, scenes, ...) come first in the list. The search takes words in any order and knows areas and types too: "kitchen lights". Tap it for filters by area and type, which it keeps for the next search,
 - set the order: drag an entity by its handle, or hold its row,
