@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -272,7 +273,8 @@ private fun ConfigureScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        // Consumed: what is inside then only adds what the keyboard takes above the navigation bar.
+        Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             when {
                 server == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 !server.isConfigured || editingServer -> ServerForm(
@@ -286,7 +288,7 @@ private fun ConfigureScreen(
                             note?.let { scope.launch { snackbar.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) } }
                         }
                     },
-                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                    modifier = Modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
                 )
                 else -> EntityEditor(
                     server, editor, onSave, onSaveGroup, onSaveGroupToList, onCancelGroup, onSaveItem, onSaveMember, onAreasLoaded,
