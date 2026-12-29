@@ -642,7 +642,18 @@ data class WidgetConfig(
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tileContent: TileContent = TileContent.AUTO,
     /** The wallpaper shows between the tiles and chips, which stay filled so they can be read over any. */
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val transparentBackground: Boolean = false,
+    /** When the widget was first saved, in ms since 1970; null for one saved by a version that didn't keep it. */
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val createdAt: Long? = null,
 ) {
+    /**
+     * Whether the widget was added within the last day, while it is likely still being put together: an
+     * empty place among its tiles then offers to add one. Later it would only get in the way of taps.
+     */
+    fun isNew(now: Long): Boolean = createdAt != null && now - createdAt in 0 until NEW_FOR_MS
+
+    /** How long from [now] the widget stays new ([isNew]); null when it isn't. */
+    fun newForMs(now: Long): Long? = createdAt?.takeIf { isNew(now) }?.let { it + NEW_FOR_MS - now }
+
     /**
      * This widget with the edits made to one of its items, from [base] to [edited], applied to it as
      * saved now ([WidgetItem.withEdits]); unchanged if it has no such item (removed meanwhile).
@@ -691,7 +702,7 @@ data class WidgetConfig(
                     }
                 }
         }
-        return WidgetConfig(
+        return copy(
             title = if (edited.title != base.title) edited.title else title,
             items = result,
             tileContent = if (edited.tileContent != base.tileContent) edited.tileContent else tileContent,
@@ -717,6 +728,9 @@ private fun mergeEdits(was: JsonElement?, wants: JsonElement?, now: JsonElement?
         }.toMap())
     else -> wants
 }
+
+/** How long a widget is new, see [WidgetConfig.isNew]. */
+private const val NEW_FOR_MS = 24 * 60 * 60 * 1000L
 
 /** The DataStore file and key names are what an update finds saved: never rename them. */
 internal const val WIDGET_STORE = "widgets"
@@ -756,7 +770,9 @@ object WidgetConfigStore {
      */
     suspend fun saveEdits(context: Context, appWidgetId: Int, base: WidgetConfig, edited: WidgetConfig) {
         context.applicationContext.widgetStore.edit { prefs ->
-            prefs[key(appWidgetId)] = encode(decode(prefs[key(appWidgetId)]).withEdits(base, edited))
+            val raw = prefs[key(appWidgetId)]
+            val saved = if (raw == null) WidgetConfig(createdAt = System.currentTimeMillis()) else decode(raw)
+            prefs[key(appWidgetId)] = encode(saved.withEdits(base, edited))
         }
     }
 

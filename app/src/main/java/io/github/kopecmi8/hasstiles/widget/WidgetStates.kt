@@ -38,8 +38,10 @@ class WidgetStates(
      * draw the same widget, with the same taps, in the language the phone has
      * at the time. Has to cover whatever [HassTilesWidget] reads from them.
      */
-    fun looks(context: Context, config: WidgetConfig, tokenRejected: Boolean = false): Any = listOf(
+    fun looks(context: Context, config: WidgetConfig, tokenRejected: Boolean = false, time: Long = System.currentTimeMillis()): Any = listOf(
         config,
+        // The place for another tile goes a day after the widget was added.
+        config.isNew(time),
         // The widget says so instead of showing its items.
         tokenRejected,
         offline,

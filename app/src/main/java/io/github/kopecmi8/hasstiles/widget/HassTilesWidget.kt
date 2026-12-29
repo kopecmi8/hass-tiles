@@ -123,11 +123,12 @@ class HassTilesWidget : GlanceAppWidget() {
             // Not collected: each change would then draw the widget once by itself and once more when
             // WidgetUpdater asks for it, and as often as an entity changes.
             val now = currentState<WidgetStates?>() ?: WidgetStates.current()
-            SideEffect { WidgetUpdater.drawn(appWidgetId, now.looks(context, config, server.tokenRejected)) }
+            val time = System.currentTimeMillis()
+            SideEffect { WidgetUpdater.drawn(appWidgetId, now.looks(context, config, server.tokenRejected, time)) }
 
             GlanceTheme {
                 CompositionLocalProvider(LocalWidgetStates provides now, LocalSize provides knownSize()) {
-                    WidgetContent(appWidgetId, config, server, now.states, now.home)
+                    WidgetContent(appWidgetId, config, server, now.states, now.home, config.isNew(time))
                 }
             }
         }
@@ -174,6 +175,7 @@ private fun WidgetContent(
     server: ServerSettings,
     states: Map<String, EntityState>,
     home: Boolean?,
+    isNew: Boolean,
 ) {
     val context = LocalContext.current
     // Items whose visibility conditions don't hold now are left out, and the rest take their room.
@@ -204,14 +206,14 @@ private fun WidgetContent(
             // At the bottom the badge would be over the last icon's name.
             contentAlignment = if (config.tileContent == TileContent.APP) Alignment.TopEnd else Alignment.BottomEnd,
         ) {
-            WidgetBody(config, shown, server, states, configure)
+            WidgetBody(config, shown, server, states, configure, isNew)
             if (badge) OfflineBadge(small = config.tileContent == TileContent.APP)
         }
     }
 }
 
 @Composable
-private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: ServerSettings, states: Map<String, EntityState>, configure: Action) {
+private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: ServerSettings, states: Map<String, EntityState>, configure: Action, isNew: Boolean) {
     val context = LocalContext.current
     Column(modifier = GlanceModifier.fillMaxSize().padding(sidePadding(), topPadding(config), sidePadding(), bottomPadding(config))) {
         when {
@@ -243,6 +245,7 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                     tiles.size, width, room, config.tileContent, context.resources.configuration.fontScale,
                 )
                 val layout = layoutIn(height - chipsHeight)
+                val add = configure.takeIf { isNew }
                 val fixedChips = if (layout.fits && tiles.isNotEmpty()) {
                     chipLines.size <= MAX_FIXED_ROWS
                 } else {
@@ -253,10 +256,10 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                         ChipLines(chipLines, states)
                         Spacer(GlanceModifier.height(TILE_GAP))
                     }
-                    if (tiles.isNotEmpty()) TileGrid(tiles, states, layout)
+                    if (tiles.isNotEmpty()) TileGrid(tiles, states, layout, add)
                 } else {
                     // No height to share between the rows, so they get the height of scrolling tiles.
-                    ScrollingChipsAndTiles(chipLines, tiles, states, layoutIn(0.dp))
+                    ScrollingChipsAndTiles(chipLines, tiles, states, layoutIn(0.dp), add)
                 }
             }
         }
@@ -519,7 +522,7 @@ private fun Chip(chip: ChipView, states: Map<String, EntityState>, stretch: Dp) 
 }
 
 @Composable
-private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, layout: GridLayout) {
+private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, layout: GridLayout, add: Action?) {
     val rows = tiles.chunked(layout.columns)
 
     if (layout.fits) {
@@ -527,14 +530,14 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
         Column(modifier = GlanceModifier.fillMaxSize()) {
             rows.forEachIndexed { index, row ->
                 TileRow(
-                    row, states, layout,
+                    row, states, layout, add,
                     GlanceModifier.fillMaxWidth().defaultWeight()
                         .padding(top = gapBefore(index, rows.size), bottom = gapAfter(index, rows.size)),
                 )
             }
         }
     } else {
-        LazyColumn(modifier = GlanceModifier.fillMaxSize()) { tileRows(rows, states, layout) }
+        LazyColumn(modifier = GlanceModifier.fillMaxSize()) { tileRows(rows, states, layout, add) }
     }
 }
 
@@ -545,21 +548,22 @@ private fun ScrollingChipsAndTiles(
     tiles: List<WidgetItem>,
     states: Map<String, EntityState>,
     layout: GridLayout,
+    add: Action?,
 ) {
     LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
         itemsIndexed(chipLines) { index, line ->
             val gap = if (index < chipLines.lastIndex) CHIP_GAP else if (tiles.isNotEmpty()) TILE_GAP else 0.dp
             ChipLine(line, states, GlanceModifier.padding(bottom = gap))
         }
-        tileRows(tiles.chunked(layout.columns), states, layout)
+        tileRows(tiles.chunked(layout.columns), states, layout, add)
     }
 }
 
-private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<String, EntityState>, layout: GridLayout) {
+private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<String, EntityState>, layout: GridLayout, add: Action?) {
     itemsIndexed(rows) { index, row ->
         val gap = if (index < rows.lastIndex) TILE_GAP else 0.dp
         TileRow(
-            row, states, layout,
+            row, states, layout, add,
             GlanceModifier.fillMaxWidth().height(layout.tileHeight + gap).padding(bottom = gap),
         )
     }
@@ -574,12 +578,21 @@ private fun gapBefore(index: Int, count: Int): Dp = TILE_GAP * index / count
 private fun gapAfter(index: Int, count: Int): Dp = TILE_GAP * (count - 1 - index) / count
 
 @Composable
-private fun TileRow(row: List<WidgetItem>, states: Map<String, EntityState>, layout: GridLayout, modifier: GlanceModifier) {
+private fun TileRow(
+    row: List<WidgetItem>,
+    states: Map<String, EntityState>,
+    layout: GridLayout,
+    add: Action?,
+    modifier: GlanceModifier,
+) {
     Row(modifier = modifier) {
         for (column in 0 until layout.columns) {
             val gaps = GlanceModifier.padding(start = gapBefore(column, layout.columns), end = gapAfter(column, layout.columns))
             Box(modifier = gaps.defaultWeight().fillMaxHeight()) {
-                row.getOrNull(column)?.let { item ->
+                val item = row.getOrNull(column)
+                if (item == null) {
+                    if (add != null && column == row.size) AddPlace(add, layout)
+                } else {
                     val p = shownItem(item)
                     if (layout.look >= TileLook.ICON) {
                         Tile(item, p, states, layout)
@@ -589,6 +602,37 @@ private fun TileRow(row: List<WidgetItem>, states: Map<String, EntityState>, lay
                 }
             }
         }
+    }
+}
+
+/**
+ * The first empty place in the last row of a widget added lately: a plus that opens its settings, to add
+ * another tile there. Without one, as later ([WidgetConfig.isNew]), the place does nothing.
+ */
+@Composable
+private fun AddPlace(add: Action, layout: GridLayout) {
+    val context = LocalContext.current
+    val size = minOf(layout.tileHeight, layout.tileWidth, 40.dp).value.toInt()
+    Box(
+        modifier = GlanceModifier.fillMaxSize().clickable(add, roundedRipple(R.drawable.widget_ripple_r20)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            provider = ImageProvider(
+                MdiIcons.render(
+                    context, "plus", EntityPresenter.GRAY, dpToPx(context, size), MdiIcons.softBackground(EntityPresenter.GRAY, false),
+                )
+            ),
+            contentDescription = context.getString(R.string.settings_widget_edit),
+            modifier = GlanceModifier.size(size.dp).let {
+                // The circle is see-through.
+                if (LocalTransparent.current) {
+                    it.background(ImageProvider(R.drawable.widget_circle), colorFilter = ColorFilter.tint(GlanceTheme.colors.widgetBackground))
+                } else {
+                    it
+                }
+            },
+        )
     }
 }
 

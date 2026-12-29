@@ -33,6 +33,14 @@ class EditorDraftTest {
     }
 
     @Test
+    fun `when the widget was added stays and is no edit`() {
+        val draft = EditorDraft.open(saved.copy(createdAt = 5), null)
+        assertFalse(draft.hasEdits)
+        draft.title = "Home Y"
+        assertEquals(saved.copy(title = "Home Y", createdAt = 5), draft.edited())
+    }
+
+    @Test
     fun `the editor's own edits stay on top of what was saved elsewhere`() {
         // The issue #12 case: a title typed in the app's editor, then the group renamed from its sheet.
         val draft = EditorDraft.open(saved, null)

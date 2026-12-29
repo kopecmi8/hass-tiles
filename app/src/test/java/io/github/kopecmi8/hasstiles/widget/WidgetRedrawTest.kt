@@ -94,6 +94,12 @@ class WidgetRedrawTest {
     }
 
     @Test
+    fun `a widget no longer new counts`() {
+        val new = config.copy(createdAt = 0)
+        assertNotEquals(before.looks(app, new, time = 1), before.looks(app, new, time = 24 * 60 * 60 * 1000L))
+    }
+
+    @Test
     fun `a rejected token counts`() {
         assertNotEquals(before.looks(app, config), before.looks(app, config, tokenRejected = true))
     }

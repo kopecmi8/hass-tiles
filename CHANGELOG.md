@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A plus on a new widget.** For a day after you add a widget, the empty place beside its last tile has a plus that opens the widget's settings, so you can go on adding entities. Then it goes, so that it doesn't get in the way of taps. Widgets you already have don't show it.
+
 ## v0.8.1
 
 - **Widgets keep up with changes.** After many changes within an hour a widget could keep old states for a while, such as how many of a group's lights are on, although live updates were running: Android had stopped the background job that drew it. On Android 16 and later, which limit such jobs also during live updates, widgets are now drawn without one.

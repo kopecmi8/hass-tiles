@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.widget
 
 import android.app.Application
 import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Looper
@@ -15,6 +16,9 @@ import androidx.glance.appwidget.AppWidgetId
 import androidx.glance.appwidget.compose
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.NetworkType
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ItemAction
@@ -27,6 +31,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
+import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -295,6 +300,89 @@ class WidgetChipsTest {
     }
 
     @Test
+    fun `the empty place in the last row of a new widget opens its settings`() {
+        val widget = widget(emptyList(), TILES.take(3), height = 200, createdAt = System.currentTimeMillis())
+
+        assertNull(widget.list())
+        assertEquals(1, widget.described(EMPTY_PLACE))
+        widget.tapEmptyPlace()
+    }
+
+    @Test
+    fun `the empty place opens the settings of a new widget that scrolls too`() {
+        val widget = widget(CHIPS.take(12), TILES.take(3), HEIGHT_4X2, createdAt = System.currentTimeMillis())
+        val list = checkNotNull(widget.list())
+        list.setSelection(list.adapter.count - 1)
+        widget.layOut(HEIGHT_4X2, WIDTH)
+
+        widget.tapEmptyPlace()
+    }
+
+    @Test
+    fun `only the first empty place offers to add a tile, and full rows have none`() {
+        fun places(tiles: Int, width: Int) =
+            widget(emptyList(), TILES.take(tiles), height = 200, width = width, createdAt = System.currentTimeMillis()).described(EMPTY_PLACE)
+
+        assertEquals(0, places(tiles = 2, WIDTH))
+        assertEquals(0, places(tiles = 4, WIDTH))
+        assertEquals(1, places(tiles = 4, width = 440))
+    }
+
+    @Test
+    fun `the empty place does nothing a day after the widget was added, or when that isn't known`() {
+        val dayAgo = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+
+        assertEquals(0, widget(emptyList(), TILES.take(3), height = 200, createdAt = dayAgo).described(EMPTY_PLACE))
+        assertEquals(0, widget(emptyList(), TILES.take(3), height = 200).described(EMPTY_PLACE))
+    }
+
+    @Test
+    fun `a widget is new from its first save, and later ones keep when that was`() = runBlocking {
+        WidgetConfigStore.delete(app, intArrayOf(ID))
+        val start = System.currentTimeMillis()
+        val first = WidgetConfig(items = TILES.take(1).map { WidgetItem(it) })
+        WidgetConfigStore.saveEdits(app, ID, WidgetConfig(), first)
+        val saved = WidgetConfigStore.get(app, ID)
+        assertTrue(checkNotNull(saved.createdAt) in start..System.currentTimeMillis())
+
+        WidgetConfigStore.saveEdits(app, ID, saved, saved.copy(title = "A"))
+        assertEquals(saved.copy(title = "A"), WidgetConfigStore.get(app, ID))
+        // One saved before widgets kept it isn't new.
+        WidgetConfigStore.save(app, ID, first)
+        WidgetConfigStore.saveEdits(app, ID, first, first.copy(title = "A"))
+        assertNull(WidgetConfigStore.get(app, ID).createdAt)
+    }
+
+    @Test
+    fun `a new widget is redrawn when its day is over, an older one isn't`() = runBlocking {
+        fun scheduled() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(NoLongerNewWorker.name(ID)).get()
+        val config = WidgetConfig(items = TILES.take(3).map { WidgetItem(it) })
+        WidgetConfigStore.save(app, ID, config)
+        NoLongerNewWorker.schedule(app, ID)
+        assertEquals(0, scheduled().size)
+
+        WidgetConfigStore.save(app, ID, config.copy(createdAt = System.currentTimeMillis()))
+        // Saved twice, scheduled once.
+        repeat(2) { NoLongerNewWorker.schedule(app, ID) }
+        val work = scheduled().single()
+        assertEquals(WorkInfo.State.ENQUEUED, work.state)
+        assertTrue(work.initialDelayMillis in 23 * 60 * 60 * 1000L..24 * 60 * 60 * 1000L)
+        assertEquals(NetworkType.NOT_REQUIRED, work.constraints.requiredNetworkType)
+
+        checkNotNull(WorkManagerTestInitHelper.getTestDriver(app)).setInitialDelayMet(work.id)
+        assertEquals(WorkInfo.State.SUCCEEDED, scheduled().single().state)
+    }
+
+    private fun View.tapEmptyPlace() {
+        val place = checkNotNull(describedView(EMPTY_PLACE)) { "no empty place on screen" }
+        generateSequence(place) { it.parent as? View }.first { it.hasOnClickListeners() }.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val started = checkNotNull(shadowOf(app).nextStartedActivity) { "tapping the empty place opened nothing" }
+        assertEquals(ConfigureActivity::class.java.name, started.component?.className)
+        assertEquals(ID, started.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0))
+    }
+
+    @Test
     fun `a widget one cell wide has the names without the states, but for sensors`() {
         StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
         val widget = widget(emptyList(), listOf("light.l_0", "sensor.tile_0"), height = 300, width = 85)
@@ -340,13 +428,14 @@ class WidgetChipsTest {
 
     private fun widget(
         chips: List<String>, tiles: List<String>, height: Int, title: String? = null, width: Int = WIDTH,
-        content: TileContent = TileContent.AUTO, tile: (String) -> WidgetItem = { WidgetItem(it) },
-    ): View = show(chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map(tile), height, title, width, content)
+        content: TileContent = TileContent.AUTO, createdAt: Long? = null, tile: (String) -> WidgetItem = { WidgetItem(it) },
+    ): View = show(chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map(tile), height, title, width, content, createdAt)
 
     private fun show(
         items: List<WidgetItem>, height: Int = HEIGHT_4X2, title: String? = null, width: Int = WIDTH, content: TileContent = TileContent.AUTO,
+        createdAt: Long? = null,
     ): View = runBlocking {
-        WidgetConfigStore.save(app, ID, WidgetConfig(title, items, content))
+        WidgetConfigStore.save(app, ID, WidgetConfig(title, items, content, createdAt = createdAt))
         val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(width.dp, height.dp))
         // Android fills a widget's list only inside the launcher's host view.
         val parent = AppWidgetHostView(app)
@@ -400,6 +489,7 @@ class WidgetChipsTest {
     private fun View.tiles() = texts().count { it.startsWith("sensor.") }
 
     private companion object {
+        const val EMPTY_PLACE = "Edit widget"
         // Below -1: an id of no widget on the home screen, which Glance composes without a launcher.
         const val ID = -7
 

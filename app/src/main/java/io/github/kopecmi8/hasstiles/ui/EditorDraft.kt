@@ -49,7 +49,9 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         private set
 
     /** The widget as it would be saved now. */
-    fun edited(): WidgetConfig = WidgetConfig(title.trim().ifBlank { null }, items.toList(), tileContent, transparentBackground)
+    fun edited(): WidgetConfig = base.copy(
+        title = title.trim().ifBlank { null }, items = items.toList(), tileContent = tileContent, transparentBackground = transparentBackground,
+    )
 
     /** Whether saving would change anything, or a group's editor is open. */
     val hasEdits: Boolean get() = edited() != base || group?.hasEdits == true

@@ -35,6 +35,19 @@ class WidgetConfigTest {
     }
 
     @Test
+    fun `a widget is new for a day, which edits don't change`() {
+        val old = WidgetConfig(items = listOf(WidgetItem("light.x")))
+        assertEquals(false, "createdAt" in WidgetConfigStore.encode(old))
+        assertEquals(false, old.isNew(5_000))
+        val new = old.copy(createdAt = 5_000)
+        assertEquals(new, decode(WidgetConfigStore.encode(new)))
+        assertEquals(new.copy(title = "A"), new.withEdits(old, old.copy(title = "A")))
+        val day = 24 * 60 * 60 * 1000L
+        assertEquals(listOf(false, true, true, false), listOf(4_999, 5_000, 4_999 + day, 5_000 + day).map(new::isNew))
+        assertEquals(listOf(null, day, 1L, null), listOf(4_999, 5_000, 4_999 + day, 5_000 + day).map(new::newForMs))
+    }
+
+    @Test
     fun `a widget saved by 0_1 reads back`() {
         // HaJson writes defaults, so 0.1 saved every field it had; tap came in 0.2.
         val saved = """{"title":"Living room","items":[""" +
