@@ -253,10 +253,10 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                         ChipLines(chipLines, states)
                         Spacer(GlanceModifier.height(TILE_GAP))
                     }
-                    if (tiles.isNotEmpty()) TileGrid(tiles, states, layout)
+                    if (tiles.isNotEmpty()) TileGrid(tiles, states, layout, configure)
                 } else {
                     // No height to share between the rows, so they get the height of scrolling tiles.
-                    ScrollingChipsAndTiles(chipLines, tiles, states, layoutIn(0.dp))
+                    ScrollingChipsAndTiles(chipLines, tiles, states, layoutIn(0.dp), configure)
                 }
             }
         }
@@ -519,7 +519,7 @@ private fun Chip(chip: ChipView, states: Map<String, EntityState>, stretch: Dp) 
 }
 
 @Composable
-private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, layout: GridLayout) {
+private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, layout: GridLayout, configure: Action) {
     val rows = tiles.chunked(layout.columns)
 
     if (layout.fits) {
@@ -527,14 +527,14 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
         Column(modifier = GlanceModifier.fillMaxSize()) {
             rows.forEachIndexed { index, row ->
                 TileRow(
-                    row, states, layout,
+                    row, states, layout, configure,
                     GlanceModifier.fillMaxWidth().defaultWeight()
                         .padding(top = gapBefore(index, rows.size), bottom = gapAfter(index, rows.size)),
                 )
             }
         }
     } else {
-        LazyColumn(modifier = GlanceModifier.fillMaxSize()) { tileRows(rows, states, layout) }
+        LazyColumn(modifier = GlanceModifier.fillMaxSize()) { tileRows(rows, states, layout, configure) }
     }
 }
 
@@ -545,21 +545,22 @@ private fun ScrollingChipsAndTiles(
     tiles: List<WidgetItem>,
     states: Map<String, EntityState>,
     layout: GridLayout,
+    configure: Action,
 ) {
     LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
         itemsIndexed(chipLines) { index, line ->
             val gap = if (index < chipLines.lastIndex) CHIP_GAP else if (tiles.isNotEmpty()) TILE_GAP else 0.dp
             ChipLine(line, states, GlanceModifier.padding(bottom = gap))
         }
-        tileRows(tiles.chunked(layout.columns), states, layout)
+        tileRows(tiles.chunked(layout.columns), states, layout, configure)
     }
 }
 
-private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<String, EntityState>, layout: GridLayout) {
+private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<String, EntityState>, layout: GridLayout, configure: Action) {
     itemsIndexed(rows) { index, row ->
         val gap = if (index < rows.lastIndex) TILE_GAP else 0.dp
         TileRow(
-            row, states, layout,
+            row, states, layout, configure,
             GlanceModifier.fillMaxWidth().height(layout.tileHeight + gap).padding(bottom = gap),
         )
     }
@@ -574,12 +575,21 @@ private fun gapBefore(index: Int, count: Int): Dp = TILE_GAP * index / count
 private fun gapAfter(index: Int, count: Int): Dp = TILE_GAP * (count - 1 - index) / count
 
 @Composable
-private fun TileRow(row: List<WidgetItem>, states: Map<String, EntityState>, layout: GridLayout, modifier: GlanceModifier) {
+private fun TileRow(
+    row: List<WidgetItem>,
+    states: Map<String, EntityState>,
+    layout: GridLayout,
+    configure: Action,
+    modifier: GlanceModifier,
+) {
     Row(modifier = modifier) {
         for (column in 0 until layout.columns) {
             val gaps = GlanceModifier.padding(start = gapBefore(column, layout.columns), end = gapAfter(column, layout.columns))
             Box(modifier = gaps.defaultWeight().fillMaxHeight()) {
-                row.getOrNull(column)?.let { item ->
+                val item = row.getOrNull(column)
+                if (item == null) {
+                    EmptyPlace(configure)
+                } else {
                     val p = shownItem(item)
                     if (layout.look >= TileLook.ICON) {
                         Tile(item, p, states, layout)
@@ -590,6 +600,18 @@ private fun TileRow(row: List<WidgetItem>, states: Map<String, EntityState>, lay
             }
         }
     }
+}
+
+/** Room for another tile in the last row. A tap opens the widget's settings, to add one there. */
+@Composable
+private fun EmptyPlace(configure: Action) {
+    val description = LocalContext.current.getString(R.string.settings_widget_edit)
+    Box(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .semantics { contentDescription = description }
+            .clickable(configure, roundedRipple(R.drawable.widget_ripple_r20)),
+    ) {}
 }
 
 @Composable

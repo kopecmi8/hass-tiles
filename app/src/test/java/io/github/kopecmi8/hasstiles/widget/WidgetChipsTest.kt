@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.widget
 
 import android.app.Application
 import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Looper
@@ -27,6 +28,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
+import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -295,6 +297,40 @@ class WidgetChipsTest {
     }
 
     @Test
+    fun `the empty place in the last row opens the widget's settings`() {
+        val widget = widget(emptyList(), TILES.take(3), height = 200)
+
+        assertNull(widget.list())
+        assertEquals(1, widget.described(EMPTY_PLACE))
+        widget.tapEmptyPlace()
+    }
+
+    @Test
+    fun `the empty place opens the widget's settings in a widget that scrolls too`() {
+        val widget = widget(CHIPS.take(12), TILES.take(3), HEIGHT_4X2)
+        val list = checkNotNull(widget.list())
+        list.setSelection(list.adapter.count - 1)
+        widget.layOut(HEIGHT_4X2, WIDTH)
+
+        widget.tapEmptyPlace()
+    }
+
+    @Test
+    fun `full rows have no empty place`() {
+        assertEquals(0, widget(emptyList(), TILES.take(2), height = 200).described(EMPTY_PLACE))
+        assertEquals(0, widget(emptyList(), TILES.take(4), height = 200).described(EMPTY_PLACE))
+    }
+
+    private fun View.tapEmptyPlace() {
+        val place = checkNotNull(describedView(EMPTY_PLACE)) { "no empty place on screen" }
+        generateSequence(place) { it.parent as? View }.first { it.hasOnClickListeners() }.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val started = checkNotNull(shadowOf(app).nextStartedActivity) { "tapping the empty place opened nothing" }
+        assertEquals(ConfigureActivity::class.java.name, started.component?.className)
+        assertEquals(ID, started.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0))
+    }
+
+    @Test
     fun `a widget one cell wide has the names without the states, but for sensors`() {
         StateRepository.upsertAll(listOf(EntityState("light.l_0", "on")))
         val widget = widget(emptyList(), listOf("light.l_0", "sensor.tile_0"), height = 300, width = 85)
@@ -400,6 +436,7 @@ class WidgetChipsTest {
     private fun View.tiles() = texts().count { it.startsWith("sensor.") }
 
     private companion object {
+        const val EMPTY_PLACE = "Edit widget"
         // Below -1: an id of no widget on the home screen, which Glance composes without a launcher.
         const val ID = -7
 

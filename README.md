@@ -58,7 +58,7 @@ The app is in English and Czech. The [guide](docs/guide.md) goes through everyth
    - **Away address:** your Nabu Casa or own-domain URL (`https://`), so that the widget works when you're out. The app switches between the two by itself.
 4. **Pick entities:** search by name, area or type, such as "kitchen lights", and drag them into order. Tap one to change its name, icon and what a tap does.
 
-To change a widget later, open the Hass Tiles app and pick it under **Your widgets**.
+To change a widget later, open the Hass Tiles app and pick it under **Your widgets**, or on Android 12 and newer long-press the widget and choose **Reconfigure** (a pencil in some launchers).
 
 ## A widget that fits the moment
 

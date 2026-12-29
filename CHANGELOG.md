@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Add an entity from the widget.** When the last row of tiles isn't full, a tap on the empty place in it opens the widget's settings, as a tap on an empty widget does.
+
 ## v0.8.1
 
 - **Widgets keep up with changes.** After many changes within an hour a widget could keep old states for a while, such as how many of a group's lights are on, although live updates were running: Android had stopped the background job that drew it. On Android 16 and later, which limit such jobs also during live updates, widgets are now drawn without one.
