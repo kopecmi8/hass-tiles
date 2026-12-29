@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The app's website, https://hasstiles.app/. It loads nothing from other sites and has no scripts.
+     Signing in uses a page of its own, android/index.html. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hass Tiles: live Android widgets for Home Assistant</title>
+<meta name="description" content="Android home screen widgets for Home Assistant: many entities in one widget, updated live. Free and open source.">
+<link rel="canonical" href="https://hasstiles.app/">
+<link rel="icon" href="images/site/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hasstiles.app/">
+<meta property="og:title" content="Hass Tiles">
+<meta property="og:description" content="Live Android widgets for Home Assistant. Free and open source.">
+<meta property="og:image" content="https://hasstiles.app/images/site/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { color-scheme: light dark; --page: #fff; --text: #1c2536; --soft: #4c566a; --link: #0b57a4; }
+  @media (prefers-color-scheme: dark) { :root { --page: #141a26; --text: #eef1f7; --soft: #b3bccd; --link: #9ccaff; } }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 17px/1.55 Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  img { display: block; max-width: 100%; height: auto; }
+  a { color: var(--link); }
+  a:focus-visible { outline: 3px solid #ffc107; outline-offset: 3px; }
+  h1, h2, h3, p { margin: 0; }
+  h1, h2 { line-height: 1.08; letter-spacing: -.02em; text-wrap: balance; }
+  h1 { font-size: clamp(38px, 5.4vw, 60px); }
+  h2 { font-size: clamp(29px, 3.6vw, 40px); }
+  h3 { font-size: 22px; line-height: 1.2; }
+  .in { max-width: 1160px; margin: 0 auto; padding-inline: max(5vw, 18px); }
+
+  .top { background: linear-gradient(100deg, #1d2636, #3a4d75); color: #fff; overflow: hidden; }
+  .top a { color: #fff; }
+  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding-block: 18px; font-size: 16px; }
+  nav a { padding: 10px 0; text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  nav .name { display: flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 700; font-size: 18px; }
+  nav img { width: 36px; border-radius: 9px; }
+  .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; }
+  .words { align-self: center; padding: 32px 0 72px; }
+  .words p { margin-top: 20px; max-width: 30em; font-size: 19px; color: #d3dcef; }
+  .get { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+  .get a { padding: 13px 22px; border-radius: 16px; background: #ffd98f; color: #1c2536; font-weight: 600; text-decoration: none; }
+  .get a + a { background: #ffffff24; color: #fff; }
+  .get a:hover { filter: brightness(1.08); }
+  .words .small { font-size: 15px; color: #b9c6e0; }
+  .phone { justify-self: center; width: min(100%, 370px); height: 600px; margin-top: 12px; overflow: hidden; border: 9px solid #0c0f16; border-bottom: 0; border-radius: 44px 44px 0 0; box-shadow: 0 0 0 2px #5d6e92, 0 24px 60px #0007; }
+
+  .tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin-top: 32px; }
+  .tile { grid-column: span 2; display: flex; flex-direction: column; overflow: hidden; border-radius: 28px; color: #1c2536; }
+  .tile div { padding: 26px 26px 24px; }
+  .tile p { margin-top: 8px; color: #3b4356; font-size: 16px; }
+  .tile img { width: calc(100% - 52px); height: 330px; margin: auto 26px 0; border-radius: 34px 34px 0 0; object-fit: cover; object-position: top; }
+  .tile img.low { object-position: bottom; }
+  .wide { grid-column: span 3; }
+  .wide img.low { width: min(100% - 52px, 340px); height: 380px; margin-inline: auto; }
+  .orange { background: #ffdfcb; } .yellow { background: #ffe2b1; } .violet { background: #d6d1f5; }
+  .red { background: #ffc9bd; } .teal { background: #c0dad6; } .blue { background: #c9dbf3; }
+  section { padding-block: clamp(48px, 7vw, 88px); }
+  section + section { padding-top: 0; }
+
+  .facts, .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 36px; margin-top: 28px; }
+  .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts p, .ways p, .ways ol { margin: 8px 0 0; color: var(--soft); }
+  .ways ol { padding-left: 22px; }
+  .ways li { margin-top: 6px; }
+  footer { background: #1d2636; color: #b9c6e0; font-size: 15px; }
+  footer .in { padding-block: 32px; }
+  footer a { color: #fff; margin-right: 20px; display: inline-block; padding: 8px 0; }
+  footer p { margin-top: 10px; max-width: 46em; }
+
+  @media (max-width: 900px) { .tile, .wide { grid-column: span 3; } .facts { grid-template-columns: 1fr; } }
+  @media (max-width: 680px) {
+    .hero { grid-template-columns: 1fr; gap: 0; }
+    .words { padding: 20px 0 36px; }
+    .phone { height: 480px; width: min(100%, 320px); }
+    .tile, .wide { grid-column: 1 / -1; }
+    .ways { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <nav class="in">
+    <a class="name" href="./"><img src="images/site/icon.png" width="36" height="36" alt="">Hass Tiles</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/kopecmi8/hass-tiles/blob/main/docs/guide.md">Guide</a>
+    <a href="https://github.com/kopecmi8/hass-tiles">GitHub</a>
+  </nav>
+  <div class="in hero">
+    <div class="words">
+      <h1>Your Home Assistant, live on your home screen</h1>
+      <p>Hass Tiles puts lights, heating, locks and sensors into one Android widget. When something changes at home, the widget changes with it.</p>
+      <div class="get">
+        <a href="https://github.com/kopecmi8/hass-tiles/releases/latest">Download the APK</a>
+        <a href="#install">Join the Google Play test</a>
+      </div>
+      <p class="small">Free and open source. In English and Czech.</p>
+    </div>
+    <div class="phone"><img src="images/site/home.webp" width="697" height="1547" alt="A phone's home screen with a Hass Tiles widget: temperature, humidity and power on top, ten tiles with lights, heating, a lock, a garage door and a vacuum below"></div>
+  </div>
+</header>
+
+<main>
+  <section class="in">
+    <h2>One widget for the whole home</h2>
+    <div class="tiles">
+      <article class="tile wide red">
+        <div><h3>Controls in one tap</h3><p>Tap a tile and its controls open over the home screen: a thermostat dial, blinds, locks, media, fans, robot vacuums.</p></div>
+        <img class="low" loading="lazy" src="images/site/thermostat.webp" width="697" height="1484" alt="Thermostat dial set to 21.5 °C with buttons for off and heat">
+      </article>
+      <article class="tile wide yellow">
+        <div><h3>Lights in their own color</h3><p>A light that's on tints its tile. Set its brightness, color temperature and color without opening an app.</p></div>
+        <img class="low" loading="lazy" src="images/site/light.webp" width="697" height="1484" alt="Living room light with sliders for brightness and color temperature and a row of colors">
+      </article>
+      <article class="tile violet">
+        <div><h3>Groups for rooms</h3><p>One tile sums up a room: how many lights are on, how warm it is. Tap it for everything inside.</p></div>
+        <img loading="lazy" src="images/site/groups.webp" width="697" height="1547" alt="Four group tiles: living room, kitchen, office and bedroom">
+      </article>
+      <article class="tile teal">
+        <div><h3>Only what matters now</h3><p>Show the alarm once everyone has left, or the garage door only while it's open. The other tiles take the room.</p></div>
+        <img loading="lazy" src="images/site/away.webp" width="697" height="1547" alt="A widget while nobody is home: alarm armed, front door locked, garage door open, vacuum cleaning">
+      </article>
+      <article class="tile orange">
+        <div><h3>History of a sensor</h3><p>Tap a temperature and see its last day, week or month, with the lowest, average and highest value.</p></div>
+        <img class="low" loading="lazy" src="images/site/history.webp" width="697" height="1484" alt="Seven-day graph of the outside temperature">
+      </article>
+      <article class="tile wide blue">
+        <div><h3>Tiles like your apps</h3><p>Round icons with names sit among your apps like one of them. A tap switches the light or runs the scene.</p></div>
+        <img loading="lazy" src="images/site/apps.webp" width="697" height="1547" alt="Round Hass Tiles icons for lights and heating in rows with ordinary apps">
+      </article>
+      <article class="tile wide orange">
+        <div><h3>Any size you like</h3><p>From one cell to the whole screen. Tiles get smaller so that all of them fit, and the background can be transparent.</p></div>
+        <img loading="lazy" src="images/site/sizes.webp" width="697" height="1547" alt="Three widgets of different sizes, one of them a single row of icons">
+      </article>
+    </div>
+  </section>
+
+  <section class="in">
+    <h2>It talks only to your Home Assistant</h2>
+    <div class="facts">
+      <div><h3>No one in between</h3><p>No account, no ads, no analytics and no server of ours. Your access token stays encrypted on your phone. <a href="https://github.com/kopecmi8/hass-tiles/blob/main/PRIVACY.md">Privacy policy</a></p></div>
+      <div><h3>At home and away</h3><p>It connects directly at home and through Nabu Casa or your own domain elsewhere, and switches by itself.</p></div>
+      <div><h3>Live while you look</h3><p>The live connection runs while the screen is on. With the screen off it disconnects and only refreshes from time to time.</p></div>
+    </div>
+  </section>
+
+  <section class="in" id="install">
+    <h2>Install Hass Tiles</h2>
+    <div class="ways">
+      <div><h3>From GitHub</h3>
+        <p>Download the APK from <a href="https://github.com/kopecmi8/hass-tiles/releases/latest">the latest release</a> and open it on your phone. For automatic updates, add <a href="https://github.com/kopecmi8/hass-tiles">the project's address</a> to <a href="https://github.com/ImranR98/Obtainium">Obtainium</a>.</p></div>
+      <div><h3>From Google Play, as a tester</h3>
+        <ol>
+          <li>Join the <a href="https://groups.google.com/g/hass-tiles-testers">testers group</a> with the Google account on your phone.</li>
+          <li><a href="https://play.google.com/apps/testing/io.github.kopecmi8.hasstiles">Opt in to the test</a>.</li>
+          <li>Install it from <a href="https://play.google.com/store/apps/details?id=io.github.kopecmi8.hasstiles">Google Play</a> and keep it for at least 14 days. That helps the app get its public release.</li>
+        </ol></div>
+    </div>
+    <p style="margin-top:28px">You need an Android phone and your own Home Assistant. The <a href="https://github.com/kopecmi8/hass-tiles#setup">setup</a> takes four steps.</p>
+  </section>
+</main>
+
+<footer><div class="in">
+  <a href="https://github.com/kopecmi8/hass-tiles">Source code</a>
+  <a href="https://github.com/kopecmi8/hass-tiles/issues">Report a problem</a>
+  <a href="https://github.com/kopecmi8/hass-tiles/blob/main/PRIVACY.md">Privacy</a>
+  <a href="https://github.com/kopecmi8/hass-tiles/blob/main/docs/showcase.md">More pictures</a>
+  <p>Hass Tiles is an independent community project under the MIT license. It is not affiliated with Home Assistant, Nabu Casa or the Open Home Foundation.</p>
+</div></footer>
+</body>
+</html>
