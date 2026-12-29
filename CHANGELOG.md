@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Add an entity from the widget.** When the last row of tiles isn't full, a tap on the empty place in it opens the widget's settings, as a tap on an empty widget does.
+- **A plus on a new widget.** For a day after you add a widget, the empty place beside its last tile has a plus that opens the widget's settings, so you can go on adding entities. Then it goes, so that it doesn't get in the way of taps. Widgets you already have don't show it.
 
 ## v0.8.1
 

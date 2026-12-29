@@ -297,8 +297,8 @@ class WidgetChipsTest {
     }
 
     @Test
-    fun `the empty place in the last row opens the widget's settings`() {
-        val widget = widget(emptyList(), TILES.take(3), height = 200)
+    fun `the empty place in the last row of a new widget opens its settings`() {
+        val widget = widget(emptyList(), TILES.take(3), height = 200, createdAt = System.currentTimeMillis())
 
         assertNull(widget.list())
         assertEquals(1, widget.described(EMPTY_PLACE))
@@ -306,8 +306,8 @@ class WidgetChipsTest {
     }
 
     @Test
-    fun `the empty place opens the widget's settings in a widget that scrolls too`() {
-        val widget = widget(CHIPS.take(12), TILES.take(3), HEIGHT_4X2)
+    fun `the empty place opens the settings of a new widget that scrolls too`() {
+        val widget = widget(CHIPS.take(12), TILES.take(3), HEIGHT_4X2, createdAt = System.currentTimeMillis())
         val list = checkNotNull(widget.list())
         list.setSelection(list.adapter.count - 1)
         widget.layOut(HEIGHT_4X2, WIDTH)
@@ -316,9 +316,38 @@ class WidgetChipsTest {
     }
 
     @Test
-    fun `full rows have no empty place`() {
-        assertEquals(0, widget(emptyList(), TILES.take(2), height = 200).described(EMPTY_PLACE))
-        assertEquals(0, widget(emptyList(), TILES.take(4), height = 200).described(EMPTY_PLACE))
+    fun `only the first empty place offers to add a tile, and full rows have none`() {
+        fun places(tiles: Int, width: Int) =
+            widget(emptyList(), TILES.take(tiles), height = 200, width = width, createdAt = System.currentTimeMillis()).described(EMPTY_PLACE)
+
+        assertEquals(0, places(tiles = 2, WIDTH))
+        assertEquals(0, places(tiles = 4, WIDTH))
+        assertEquals(1, places(tiles = 4, width = 440))
+    }
+
+    @Test
+    fun `the empty place does nothing a day after the widget was added, or when that isn't known`() {
+        val dayAgo = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+
+        assertEquals(0, widget(emptyList(), TILES.take(3), height = 200, createdAt = dayAgo).described(EMPTY_PLACE))
+        assertEquals(0, widget(emptyList(), TILES.take(3), height = 200).described(EMPTY_PLACE))
+    }
+
+    @Test
+    fun `a widget is new from its first save, and later ones keep when that was`() = runBlocking {
+        WidgetConfigStore.delete(app, intArrayOf(ID))
+        val start = System.currentTimeMillis()
+        val first = WidgetConfig(items = TILES.take(1).map { WidgetItem(it) })
+        WidgetConfigStore.saveEdits(app, ID, WidgetConfig(), first)
+        val saved = WidgetConfigStore.get(app, ID)
+        assertTrue(checkNotNull(saved.createdAt) in start..System.currentTimeMillis())
+
+        WidgetConfigStore.saveEdits(app, ID, saved, saved.copy(title = "A"))
+        assertEquals(saved.copy(title = "A"), WidgetConfigStore.get(app, ID))
+        // One saved before widgets kept it isn't new.
+        WidgetConfigStore.save(app, ID, first)
+        WidgetConfigStore.saveEdits(app, ID, first, first.copy(title = "A"))
+        assertNull(WidgetConfigStore.get(app, ID).createdAt)
     }
 
     private fun View.tapEmptyPlace() {
@@ -376,13 +405,14 @@ class WidgetChipsTest {
 
     private fun widget(
         chips: List<String>, tiles: List<String>, height: Int, title: String? = null, width: Int = WIDTH,
-        content: TileContent = TileContent.AUTO, tile: (String) -> WidgetItem = { WidgetItem(it) },
-    ): View = show(chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map(tile), height, title, width, content)
+        content: TileContent = TileContent.AUTO, createdAt: Long? = null, tile: (String) -> WidgetItem = { WidgetItem(it) },
+    ): View = show(chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map(tile), height, title, width, content, createdAt)
 
     private fun show(
         items: List<WidgetItem>, height: Int = HEIGHT_4X2, title: String? = null, width: Int = WIDTH, content: TileContent = TileContent.AUTO,
+        createdAt: Long? = null,
     ): View = runBlocking {
-        WidgetConfigStore.save(app, ID, WidgetConfig(title, items, content))
+        WidgetConfigStore.save(app, ID, WidgetConfig(title, items, content, createdAt = createdAt))
         val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(width.dp, height.dp))
         // Android fills a widget's list only inside the launcher's host view.
         val parent = AppWidgetHostView(app)
