@@ -9,6 +9,7 @@ import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -92,11 +94,21 @@ fun MdiIcon(
 
 /** A warning that is hard to overlook: an icon and [text] on the theme's error color. */
 @Composable
-fun WarningNotice(text: String, modifier: Modifier = Modifier) {
+fun WarningNotice(text: String, modifier: Modifier = Modifier) = Notice(
+    text, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, modifier,
+)
+
+/** The same in amber: nothing failed, but there is something to do. The theme has no such color. */
+@Composable
+private fun AttentionNotice(text: String) =
+    if (isSystemInDarkTheme()) Notice(text, ComposeColor(0xFF4D3B00), ComposeColor(0xFFFFDF9B)) else Notice(text, ComposeColor(0xFFFFE8B3), ComposeColor(0xFF3F2E00))
+
+@Composable
+private fun Notice(text: String, container: ComposeColor, content: ComposeColor, modifier: Modifier = Modifier) {
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            containerColor = container,
+            contentColor = content,
         ),
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -482,20 +494,15 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                 else Text(stringResource(R.string.save))
             }
         }
-        // Said here rather than at the token, which someone who signed in has never seen.
-        if (token.isBlank()) {
-            if (existing?.tokenRejected == true) {
-                Text(
-                    stringResource(R.string.server_token_rejected),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            } else if (existing?.isConfigured == true && addressChanged) {
-                Text(stringResource(R.string.server_token_reenter), style = MaterialTheme.typography.bodyMedium)
-            }
+        // Said here rather than at the token, which someone who signed in has never seen. What went wrong
+        // comes first, next to the button to try again with; for a pasted token that is Connect.
+        val problem = notice ?: error.takeIf { !pastesToken }
+        when {
+            problem != null -> WarningNotice(problem)
+            token.isNotBlank() -> Unit
+            existing?.tokenRejected == true -> WarningNotice(stringResource(R.string.server_token_rejected))
+            existing?.isConfigured == true && addressChanged -> AttentionNotice(stringResource(R.string.server_token_reenter))
         }
-        // What went wrong stands out next to the button to try again with; for a pasted token that is Connect.
-        (notice ?: error.takeIf { !pastesToken })?.let { WarningNotice(it) }
         Button(enabled = !busy, onClick = { connect(null, signIn = true) }) {
             if (busy && !pastesToken && !savesKept) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             else Text(stringResource(R.string.sign_in))
