@@ -125,8 +125,14 @@ internal object Transitions {
                 else -> null
             }
             "alarm_control_panel" -> when {
-                service == "alarm_disarm" -> set("disarmed")
-                service.startsWith("alarm_arm_") -> set("armed_" + service.removePrefix("alarm_arm_"))
+                service == "alarm_disarm" -> {
+                    home.checkAlarmCode(id, data.string("code"))
+                    set("disarmed")
+                }
+                service.startsWith("alarm_arm_") -> {
+                    if (s.attributes["code_arm_required"] == JsonPrimitive(true)) home.checkAlarmCode(id, data.string("code"), arming = true)
+                    set("arming").also { home.later(id, "arming", "armed_" + service.removePrefix("alarm_arm_")) }
+                }
                 service == "alarm_trigger" -> set("triggered")
                 else -> null
             }

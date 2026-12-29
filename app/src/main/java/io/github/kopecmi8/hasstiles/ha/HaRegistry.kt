@@ -113,6 +113,25 @@ object HaRegistry {
     }
 
     /**
+     * Whether [entityId], an alarm, has a default code set in Home Assistant, which then uses it for
+     * calls without one. The code itself stays there. Null if it can't be read.
+     */
+    suspend fun alarmHasDefaultCode(server: ServerSettings, entityId: String): Boolean? {
+        val command = buildJsonObject {
+            put("type", "config/entity_registry/get")
+            put("entity_id", entityId)
+        }
+        return hasDefaultCode(ask(server, listOf(command))?.firstOrNull())
+    }
+
+    /** [alarmHasDefaultCode] from the answer; an alarm missing from the entity registry can't have one. */
+    internal fun hasDefaultCode(entry: Answer?): Boolean? {
+        val entity = entry?.result as? JsonObject ?: return if (entry?.error == "not_found") false else null
+        val options = (entity["options"] as? JsonObject)?.get("alarm_control_panel") as? JsonObject
+        return !options?.string("default_code").isNullOrEmpty()
+    }
+
+    /**
      * Sends [commands] over a WebSocket of its own and returns their answers in the same order;
      * null for one that got none, as when the connection drops partway (what did come is kept)
      * or the login fails (nothing came). Null in all when there's no address or it takes over 10 s.

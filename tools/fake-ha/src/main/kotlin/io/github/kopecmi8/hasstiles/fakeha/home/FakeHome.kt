@@ -33,6 +33,9 @@ data class EntityState(
 /** One entity's change: [old] to [new]. */
 data class StateChange(val old: EntityState, val new: EntityState)
 
+/** Home Assistant refusing a service call, with its reason: a wrong alarm code. */
+class ServiceRefused(message: String) : Exception(message)
+
 /** A service call as it was asked for: [data] without the entity ids, which are in [entityIds]. */
 data class ServiceCall(val time: Instant, val domain: String, val service: String, val entityIds: List<String>, val data: JsonObject)
 
@@ -65,6 +68,8 @@ class FakeHome(scenario: Scenario, private val settle: Duration = Duration.ofSec
     private val listeners = CopyOnWriteArrayList<(List<StateChange>) -> Unit>()
     /** A switched-off light's brightness and colour, to turn it back on with, as Home Assistant does. */
     internal val offLight = ConcurrentHashMap<String, Map<String, JsonElement>>()
+    private val alarmCodes: Map<String, String> =
+        scenario.entities.mapNotNull { e -> e.alarmCode?.let { e.entityId to it } }.toMap()
     private val timer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "fake-home-settle").apply { isDaemon = true } }
 
     init {
@@ -176,8 +181,23 @@ class FakeHome(scenario: Scenario, private val settle: Duration = Duration.ofSec
         return change.new
     }
 
-    /** Records a service call and applies it; returns the states it changed, as Home Assistant does. */
-    fun callService(domain: String, service: String, data: JsonObject): Pair<ServiceCall, List<EntityState>> {
+    /**
+     * Throws [ServiceRefused] unless [code], or else the default code in the alarm's registry options, is the
+     * one [entityId] wants. [arming] an alarm that wants a code for it needs some code even if it has none set.
+     */
+    internal fun checkAlarmCode(entityId: String, code: String?, arming: Boolean = false) {
+        val used = code?.takeIf { it.isNotEmpty() }
+            ?: registryEntry(entityId)?.options?.obj("alarm_control_panel")?.string("default_code")
+        if (arming && used == null) throw ServiceRefused("Arming requires a code but none was given for $entityId")
+        val wanted = alarmCodes[entityId] ?: return
+        if (used != wanted) throw ServiceRefused("Invalid alarm code provided")
+    }
+
+    /**
+     * Records a service call and applies it; returns the states it changed, as Home Assistant does.
+     * Throws [ServiceRefused] when Home Assistant would refuse it; the call is recorded all the same.
+     */
+    fun callService(domain: String, service: String, data: JsonObject, record: (ServiceCall) -> Unit = {}): List<EntityState> {
         val ids = when (val e = data["entity_id"]) {
             is JsonArray -> e.mapNotNull { (it as? JsonPrimitive)?.content }
             is JsonPrimitive -> if (e is JsonNull) emptyList() else listOf(e.content)
@@ -185,8 +205,8 @@ class FakeHome(scenario: Scenario, private val settle: Duration = Duration.ofSec
         }
         val call = ServiceCall(Instant.now(), domain, service, ids, JsonObject(data - "entity_id"))
         synchronized(lock) { calls += call }
-        val changed = ids.mapNotNull { id -> state(id)?.let { Transitions.apply(this, it, service, call.data) } }
-        return call to changed
+        record(call)
+        return ids.mapNotNull { id -> state(id)?.let { Transitions.apply(this, it, service, call.data) } }
     }
 
     /** After [settle], moves [entityId] on to [state] if it is still [expected] (opening -> open). */
