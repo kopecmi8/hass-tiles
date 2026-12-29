@@ -30,6 +30,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -103,6 +104,18 @@ class WidgetTransparentTest {
         // A space at the end would push the name off the middle.
         val spaced = one.copy(items = listOf(WidgetItem("light.on", name = "Kitchen ")))
         assertEquals(listOf("Kitchen"), render(spaced, 85, 95).texts())
+    }
+
+    @Test
+    fun `on a widget with a background each tile like an app has the same fill, on or off, and gaps between them`() {
+        val widget = draw(WidgetConfig(items = TILES, tileContent = TileContent.APP))
+        val gap = widget.getPixel(WIDTH / 2, HEIGHT / 2)
+        val on = widget.getPixel(20, HEIGHT / 2)
+        val off = widget.getPixel(WIDTH - 20, HEIGHT / 2)
+
+        assertEquals(widget.getPixel(WIDTH / 2, 4), gap)
+        assertNotEquals(gap, on)
+        assertEquals(on, off)
     }
 
     @Test

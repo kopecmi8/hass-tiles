@@ -161,8 +161,33 @@ class GridLayoutTest {
         assertEquals(APP_ICON + appLabelHeight(1f), shown(TileContent.APP, 12, height = 0.dp).tileHeight)
     }
 
+    @Test
+    fun `a tile around an icon like an app's takes its padding from the icon, down to the smallest one`() {
+        assertEquals(APP_ICON, appIconSize(90.dp, 100.dp, 1f, bare = false))
+        assertEquals(APP_ICON, appIconSize(77.dp, 87.dp, 1f, bare = true))
+        assertTrue(appIconSize(77.dp, 82.dp, 1f, bare = false) < APP_ICON)
+        // One cell of a phone on its side has no height to spare.
+        assertEquals(0.dp, appTilePadding(43.dp, 1f))
+        assertTrue(appIconSize(107.dp, 43.dp, 1f, bare = false) >= appIconSize(107.dp, 43.dp, 1f, bare = true))
+        // The tiles make none scroll that wouldn't without them.
+        for (count in 1..12) for (height in listOf(43.dp, 82.dp, 180.dp, 290.dp)) {
+            val bare = tileLayout(count, 353.dp, height, TileContent.APP, 1f, bareApps = true)
+            if (bare.fits) assertTrue("$count in $height", tileLayout(count, 353.dp, height, TileContent.APP, 1f, bareApps = false).fits)
+        }
+        val scrolls = tileLayout(12, 353.dp, 0.dp, TileContent.APP, 1f, bareApps = false)
+        assertEquals(APP_ICON, appIconSize(scrolls.tileWidth, scrolls.tileHeight, 1f, bare = false))
+    }
+
+    @Test
+    fun `text near the bottom of a tile stays out of its rounded corners`() {
+        assertEquals(0.dp, cornerInset(100.dp, below = 20.dp, 1f))
+        assertTrue(cornerInset(100.dp, below = 0.dp, 1f) > cornerInset(100.dp, below = 4.dp, 1f))
+        assertTrue(cornerInset(100.dp, below = 0.dp, 1f) < 20.dp)
+    }
+
+    /** Tiles like apps are those without a tile around them, as on a transparent widget. */
     private fun shown(content: TileContent, count: Int, width: Dp = 353.dp, height: Dp = 82.dp) =
-        tileLayout(count, width, height, content, fontScale = 1f)
+        tileLayout(count, width, height, content, fontScale = 1f, bareApps = true)
 
     @Test
     fun `a widget set to show names has no states and keeps the usual grid`() {

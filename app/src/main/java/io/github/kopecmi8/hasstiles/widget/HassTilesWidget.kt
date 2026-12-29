@@ -241,8 +241,10 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 val height = LocalSize.current.height - topPadding(config) - bottomPadding(config) -
                     (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp)
                 val chipsHeight = if (chipLines.isEmpty()) 0.dp else chipLinesHeight(chipLines.size) + TILE_GAP
+                val bareApps = LocalTransparent.current
                 fun layoutIn(room: Dp) = tileLayout(
                     tiles.size, width, room, config.tileContent, context.resources.configuration.fontScale,
+                    bareApps,
                 )
                 val layout = layoutIn(height - chipsHeight)
                 val add = configure.takeIf { isNew }
@@ -786,25 +788,33 @@ private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Act
 }
 
 /**
- * [TileLook.APP]: like the launcher's app icons, the icon's circle with the name below it, without a tile
- * around them. The circle's color says that it is on, and all of it does what the icon does.
+ * [TileLook.APP]: like the launcher's app icons, the icon's circle with the name below it. The circle's
+ * color says that it is on, and all of it does what the icon does. On the widget's background it has a tile
+ * around it, always a neutral one, to tell it from the next; on the wallpaper it has none, as apps don't.
  */
 @Composable
 private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
     val context = LocalContext.current
     val reading = if (showsReading(item)) p.stateText else null
-    val labelHeight = appLabelHeight(context.resources.configuration.fontScale)
-    val iconSize = minOf(layout.tileHeight - labelHeight, layout.tileWidth, APP_ICON).value.toInt()
+    val fontScale = context.resources.configuration.fontScale
+    val bare = LocalTransparent.current
+    val labelHeight = appLabelHeight(fontScale, bare)
+    val padding = if (bare) 0.dp else appTilePadding(layout.tileHeight, fontScale)
+    val iconSize = appIconSize(layout.tileWidth, layout.tileHeight, fontScale, bare).value.toInt()
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .let { if (quick != null) it.clickable(quick, roundedRipple(R.drawable.widget_ripple_r20)) else it },
+            .let {
+                if (bare) it else it.roundedBackground(GlanceTheme.colors.surfaceVariant, R.dimen.widget_tile_radius, R.drawable.widget_shape_r20)
+            }
+            .let { if (quick != null) it.clickable(quick, roundedRipple(R.drawable.widget_ripple_r20)) else it }
+            .padding(horizontal = if (bare) 0.dp else SMALL_TILE_PADDING, vertical = padding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconWithReading(p, iconSize, reading, layout, hiddenText(p, name, name, reading), alone = null, overhang = 0.dp)
-        val gap = minOf(APP_GAP, layout.tileHeight - labelHeight - iconSize.dp + 2.dp)
-        if (LocalTransparent.current) {
+        val gap = minOf(APP_GAP, layout.tileHeight - padding * 2 - labelHeight - iconSize.dp + 2.dp)
+        if (bare) {
             // Glance's Text has no shadow, which keeps white readable over a light wallpaper.
             AndroidRemoteViews(
                 RemoteViews(context.packageName, R.layout.widget_app_label).apply {
@@ -814,12 +824,10 @@ private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: 
                 GlanceModifier.fillMaxWidth().wrapContentHeight(),
             )
         } else {
-            Text(
-                text = name,
-                maxLines = 1,
-                modifier = GlanceModifier.padding(top = gap),
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = APP_NAME_SIZE.sp, textAlign = TextAlign.Center),
-            )
+            // The icon and the name are in the middle of the tile, so there may be more room below them than the padding.
+            val below = (layout.tileHeight - iconSize.dp - gap - SMALL_NAME_LINE * fontScale) / 2
+            val inset = maxOf(cornerInset(layout.tileHeight, below, fontScale) - SMALL_TILE_PADDING, 0.dp)
+            Box(modifier = GlanceModifier.padding(start = inset, top = gap, end = inset)) { SmallTitle(name) }
         }
     }
 }
@@ -838,17 +846,18 @@ private fun IconWithReading(
         IconCircle(p, size, 0.dp, description, app)
         return
     }
+    val onTile = app && !LocalTransparent.current
     val badgeHeight = SMALL_STATE_LINE * LocalContext.current.resources.configuration.fontScale
     val out = minOf(overhang, badgeHeight / 2)
     val covered = badgeHeight - out
     if (size.dp - covered < MIN_ICON.dp) {
-        Badge(reading, layout.tileWidth, description = alone)
+        Badge(reading, layout.tileWidth, onTile, description = alone)
         return
     }
     Box(modifier = GlanceModifier.fillMaxWidth().height(size.dp + out * 2), contentAlignment = Alignment.Center) {
         IconCircle(p, size, covered, description, app)
         Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            Badge(reading, layout.tileWidth)
+            Badge(reading, layout.tileWidth, onTile)
         }
     }
 }
@@ -889,10 +898,12 @@ private fun IconCircle(p: Presentation, size: Int, covered: Dp, description: Str
 
 /** A sensor's reading over its icon's circle. On a narrow tile the room is the text's. */
 @Composable
-private fun Badge(text: String, tileWidth: Dp, description: String? = null) {
+private fun Badge(text: String, tileWidth: Dp, onTile: Boolean, description: String? = null) {
+    // On a tile of the usual fill it takes the widget's, to be seen.
+    val fill = if (onTile) GlanceTheme.colors.widgetBackground else GlanceTheme.colors.surfaceVariant
     Box(
         modifier = GlanceModifier
-            .roundedBackground(GlanceTheme.colors.surfaceVariant, R.dimen.widget_badge_radius, R.drawable.widget_shape_r8)
+            .roundedBackground(fill, R.dimen.widget_badge_radius, R.drawable.widget_shape_r8)
             .padding(horizontal = if (tileWidth < 56.dp) 2.dp else 4.dp),
     ) {
         Text(

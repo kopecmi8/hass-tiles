@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Tiles around icons like apps.** With **Tiles show** set to just the icon with its name, each one is now on a tile of its own, as in the other looks, so it's clear where one ends and the next begins. The names are a little smaller to fit there. With **Transparent background** on nothing changes: the icons stay right on the wallpaper, like the apps around them.
+
 ## v0.9.0
 
 - **Sign in with Home Assistant.** Instead of creating a token by hand, tap **Sign in with Home Assistant**: your Home Assistant's own login page opens in the browser, and after the login the app is connected. The app doesn't see your password. It creates a token of its own, listed in your profile as "Hass Tiles", and deletes it when you sign in again. Pasting a token still works.
