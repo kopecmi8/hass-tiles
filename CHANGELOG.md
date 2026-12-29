@@ -1,11 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **See-through tiles.** **Transparent background** in a widget's settings can now include the tiles: with **The widget and its tiles** the tiles, chips and the title look like tinted glass, light or dark by the phone's theme, with the icon, name and state on them. What is on has thicker glass in its color and a round icon in full color. Widgets with a transparent background stay as they are until you change it.
+
 ## v0.9.0
 
 - **Sign in with Home Assistant.** Instead of creating a token by hand, tap **Sign in with Home Assistant**: your Home Assistant's own login page opens in the browser, and after the login the app is connected. The app doesn't see your password. It creates a token of its own, listed in your profile as "Hass Tiles", and deletes it when you sign in again. Pasting a token still works.
 - **Alarm controls.** Tapping an alarm's tile opened just its state. Now it has the modes the alarm supports (home, away, night, vacation, custom) and disarming. When the alarm wants a code, the app asks for it and doesn't store it; with a default code set in Home Assistant it doesn't ask. While the alarm is arming, waiting for the code or going off, there is one large button to disarm it. If Home Assistant refuses, for example because of a wrong code, the app says so.
 - **A plus on a new widget.** For a day after you add a widget, the empty place beside its last tile has a plus that opens the widget's settings, so you can go on adding entities. Then it goes, so that it doesn't get in the way of taps. Widgets you already have don't show it.
-- **See-through tiles.** **Transparent background** in a widget's settings can now include the tiles: with **The widget and its tiles** the tiles, chips and the title look like tinted glass, light or dark by the phone's theme, with the icon, name and state on them. A round icon in full color says that something is on. Widgets with a transparent background stay as they are until you change it.
 
 ## v0.8.1
 

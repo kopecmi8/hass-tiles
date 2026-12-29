@@ -24,9 +24,13 @@ internal object Glass {
     /** How much of the wallpaper the glass covers. The shapes for before Android 12 have it too (widget_glass_r*.xml). */
     const val ALPHA = 0xB3
 
-    /** How much of the glass is the color of an entity that is on. */
-    private const val TINT = 0.2f
+    /** The same of a tile or chip that is on: thicker glass bears more color with the text still readable. */
+    const val ALPHA_ON = 0xD9
 
+    /** The most of the glass that is the color of an entity that is on. */
+    private const val MAX_TINT = 0.5f
+
+    private const val CONTRAST = 4.5
     private const val DARK_TEXT = 0xFF1D1B20.toInt()
 
     /** Fixed colors: the theme's texts are a little gray, which over glass is too little contrast. */
@@ -34,10 +38,20 @@ internal object Glass {
 
     val text: ColorProvider = ColorProvider(day = Color(textColor(night = false)), night = Color(textColor(night = true)))
 
-    /** The glass without its see-throughness, tinted by the color of an entity that is [on]. */
+    /** The glass without its see-throughness, tinted by the color of an entity that is [on] as much as its text allows. */
     fun color(on: Int?, night: Boolean): Int {
         val glass = if (night) AndroidColor.BLACK else AndroidColor.WHITE
-        return if (on == null) glass else ColorUtils.blendARGB(glass, on or OPAQUE, TINT)
+        if (on == null) return glass
+        // The wallpaper that takes the most from the text's contrast is as light, or dark, as the text.
+        val wallpaper = if (night) AndroidColor.WHITE else AndroidColor.BLACK
+        var tint = MAX_TINT
+        while (tint > 0) {
+            val color = ColorUtils.blendARGB(glass, on or OPAQUE, tint)
+            val seen = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(color, ALPHA_ON), wallpaper)
+            if (ColorUtils.calculateContrast(textColor(night), seen) >= CONTRAST) return color
+            tint -= 0.02f
+        }
+        return glass
     }
 
     /** The icon on a circle filled with [color]: white where it can be seen. */
@@ -47,14 +61,14 @@ internal object Glass {
     private const val OPAQUE = 0xFF shl 24
 }
 
-/** Like [roundedBackground], of glass; [legacyShape] is see-through and keeps that when tinted. */
+/** Like [roundedBackground], of glass; [legacyShape] is as see-through as the glass, and keeps that when tinted. */
 internal fun GlanceModifier.glassBackground(on: Int?, @DimenRes radius: Int, @DrawableRes legacyShape: Int): GlanceModifier {
     fun fill(alpha: Int) = ColorProvider(
         day = Color(ColorUtils.setAlphaComponent(Glass.color(on, night = false), alpha)),
         night = Color(ColorUtils.setAlphaComponent(Glass.color(on, night = true), alpha)),
     )
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        background(fill(Glass.ALPHA)).cornerRadius(radius)
+        background(fill(if (on != null) Glass.ALPHA_ON else Glass.ALPHA)).cornerRadius(radius)
     } else {
         background(ImageProvider(legacyShape), colorFilter = ColorFilter.tint(fill(0xFF)))
     }

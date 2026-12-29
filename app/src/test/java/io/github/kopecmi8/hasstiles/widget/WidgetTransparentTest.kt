@@ -82,7 +82,8 @@ class WidgetTransparentTest {
     fun `the wallpaper shows through glass tiles, chips and the title, but not through the icons' circles`() {
         val tiles = draw(WidgetConfig(items = TILES, transparentBackground = true, transparentTiles = true))
         assertEquals(0, tiles.alphaAt(WIDTH / 2, HEIGHT / 2))
-        for (x in listOf(WIDTH / 4, WIDTH * 3 / 4)) assertEquals(Glass.ALPHA, tiles.alphaAt(x, HEIGHT - 16))
+        assertEquals(Glass.ALPHA_ON, tiles.alphaAt(WIDTH / 4, HEIGHT - 16))
+        assertEquals(Glass.ALPHA, tiles.alphaAt(WIDTH * 3 / 4, HEIGHT - 16))
         // Left of the icon, in its 42dp circle: the light that is on, then the one that is off.
         assertEquals(255, tiles.alphaAt(10 + 12 + 5, HEIGHT / 2))
         assertEquals(255, tiles.alphaAt(WIDTH / 2 + 4 + 12 + 5, HEIGHT / 2))
@@ -91,7 +92,7 @@ class WidgetTransparentTest {
         val widget = draw(WidgetConfig("Home", chips, transparentBackground = true, transparentTiles = true))
         assertEquals(Glass.ALPHA, widget.alphaAt(WIDTH / 2, 14))
         // Before the first chip's circle.
-        assertEquals(Glass.ALPHA, widget.alphaAt(13, 10 + 30 + 17))
+        assertEquals(Glass.ALPHA_ON, widget.alphaAt(13, 10 + 30 + 17))
     }
 
     @Test

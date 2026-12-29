@@ -523,7 +523,7 @@ private fun Chip(chip: ChipView, states: Map<String, EntityState>, stretch: Dp) 
     Row(
         modifier = GlanceModifier
             .height(CHIP_HEIGHT)
-            .fill(p, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17, R.drawable.widget_glass_r17)
+            .fill(p, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17, if (p.highlight) R.drawable.widget_glass_on_r17 else R.drawable.widget_glass_r17)
             .padding(start = (if (LocalGlass.current) CHIP_START - CHIP_CIRCLE_EXTRA else CHIP_START) + stretch, end = CHIP_END + stretch)
             .let { if (action != null) it.clickable(action, roundedRipple(R.drawable.widget_ripple_r17)) else it },
         verticalAlignment = Alignment.CenterVertically,
@@ -683,7 +683,7 @@ private fun Tile(item: WidgetItem, p: Presentation, states: Map<String, EntitySt
     }
     val modifier = GlanceModifier
         .fillMaxSize()
-        .fill(p, R.dimen.widget_tile_radius, R.drawable.widget_shape_r20, R.drawable.widget_glass_r20)
+        .fill(p, R.dimen.widget_tile_radius, R.drawable.widget_shape_r20, if (p.highlight) R.drawable.widget_glass_on_r20 else R.drawable.widget_glass_r20)
         .let { if (body != null) it.clickable(body, roundedRipple(R.drawable.widget_ripple_r20)) else it }
     val nameStyle = TextStyle(color = textColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
     val stateStyle = TextStyle(color = quietColor(), fontSize = 13.sp)
@@ -739,7 +739,7 @@ private fun Tile(item: WidgetItem, p: Presentation, states: Map<String, EntitySt
 private fun TileIcon(p: Presentation, size: Int, description: String?, quick: Action?) {
     val context = LocalContext.current
     val glass = LocalGlass.current
-    // On glass a circle in the full color says that the entity is on: the tint of the glass alone is weak.
+    // On glass a circle in the full color says that the entity is on: the color of the glass gives way to the text.
     val solid = glass && p.highlight
     val off = glass && !p.highlight && !p.active
     val circle = when {

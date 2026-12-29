@@ -34,7 +34,7 @@ A tap on just an icon, also with its name, does what is set for the icon. Sensor
 | | |
 | --- | --- |
 | **Just the widget** | the wallpaper shows between the tiles; tiles, chips and the title keep a fill of their own |
-| **The widget and its tiles** | they look like tinted glass, light or dark by the phone's theme; a round icon in full color says that something is on |
+| **The widget and its tiles** | they look like tinted glass, light or dark by the phone's theme; what is on has thicker glass in its color and a round icon in full color |
 
 Text stays readable over any wallpaper with both.
 

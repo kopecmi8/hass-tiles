@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- See-through rounded rectangle, tinted at runtime: glass tiles and chips that are on before Android 12. As opaque as Glass.ALPHA_ON. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#D9FFFFFF" />
+    <corners android:radius="@dimen/widget_chip_radius" />
+</shape>
