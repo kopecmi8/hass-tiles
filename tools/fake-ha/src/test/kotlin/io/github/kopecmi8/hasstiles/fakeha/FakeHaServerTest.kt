@@ -143,9 +143,9 @@ class FakeHaServerTest {
         assertEquals("arming", state("alarm_control_panel.garage")["state"]!!.text)
         Thread.sleep(700)
         assertEquals("armed_home", state("alarm_control_panel.garage")["state"]!!.text)
-        // The refused calls are listed too, and the code is in no state.
+        // The refused calls are listed too, and the code is in no attribute (the times may have its digits by chance).
         assertEquals(5, get("/fake/calls").jsonArray.size)
-        assertTrue("1234" !in state("alarm_control_panel.garage").toString())
+        assertTrue("1234" !in state("alarm_control_panel.garage")["attributes"].toString())
     }
 
     @Test
