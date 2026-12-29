@@ -1,0 +1,3 @@
+• Sign in on your Home Assistant's own login page, without creating a token by hand. Pasting a token still works.
+• An alarm's controls have its modes and disarming, and ask for the code when the alarm wants one.
+• For a day after you add a widget, a plus beside its last tile opens the widget's settings.
