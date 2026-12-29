@@ -12,7 +12,7 @@
 
     <string name="server_url">Home address</string>
     <string name="server_token">Long-lived access token</string>
-    <string name="server_token_help">Create one in Home Assistant: your profile → Security.</string>
+    <string name="server_token_help">Create one in Home Assistant: your profile → Security → Long-lived access tokens. Safest is the token of a separate user without admin rights, made just for this app. Leave “Local access only” off for that user, or the widget won\'t work away from home.</string>
     <string name="sign_in">Sign in with Home Assistant</string>
     <!-- %1$s: the address of the app's web page, which Home Assistant's login page shows -->
     <string name="sign_in_help">You log in on your Home Assistant\'s own page, so the app doesn\'t see your password. The page names %1$s: that is Hass Tiles.</string>
@@ -228,7 +228,7 @@
     <string name="state_press">Press</string>
 
     <string name="server_remote_url">Address away from home (optional)</string>
-    <string name="server_urls_help">At home the app finds Home Assistant by itself.</string>
+    <string name="server_urls_help">Both are optional. At home the app finds Home Assistant on your network by itself and talks only to that instance; enter a home address only if that fails. Elsewhere it uses the away address, e.g. Nabu Casa or your own domain.</string>
     <string name="server_token_keep">Leave empty to keep the current token</string>
     <string name="server_home_unreachable">Saved. The home address isn\'t answering right now, which is fine if you\'re away from home.</string>
     <string name="server_saved_redirected">Saved, but the address %1$s redirects to %2$s, and the app doesn\'t send the token there. If that is your Home Assistant, enter it as the address.</string>
