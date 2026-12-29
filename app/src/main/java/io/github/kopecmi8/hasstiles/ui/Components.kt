@@ -494,6 +494,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                 Text(stringResource(R.string.server_token_reenter), style = MaterialTheme.typography.bodyMedium)
             }
         }
+        // What went wrong stands out next to the button to try again with; for a pasted token that is Connect.
+        (notice ?: error.takeIf { !pastesToken })?.let { WarningNotice(it) }
         Button(enabled = !busy, onClick = { connect(null, signIn = true) }) {
             if (busy && !pastesToken && !savesKept) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             else Text(stringResource(R.string.sign_in))
@@ -509,7 +511,6 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         if (pastesToken) {
             OutlinedTextField(
                 value = token,
@@ -535,8 +536,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         } else {
             TextButton(onClick = { pastesToken = true }) { Text(stringResource(R.string.paste_token)) }
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
         if (pastesToken) {
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             Button(enabled = !busy, onClick = { connect(null) }) {
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Text(stringResource(R.string.server_connect))
