@@ -207,6 +207,7 @@
     <string name="state_triggered">Poplach</string>
     <string name="state_arming">Zabezpečuje se</string>
     <string name="state_pending">Čeká</string>
+    <string name="state_disarming">Odjišťuje se</string>
     <string name="state_detected">Detekováno</string>
     <string name="state_clear">Klid</string>
     <string name="state_wet">Mokro</string>
@@ -294,6 +295,14 @@
     <string name="control_close">Zavřít</string>
     <string name="control_lock">Zamknout</string>
     <string name="control_unlock">Odemknout</string>
+    <string name="control_disarm">Odjistit</string>
+    <string name="control_arm">Zabezpečit</string>
+    <string name="alarm_mode_home">Doma</string>
+    <string name="alarm_mode_away">Mimo domov</string>
+    <string name="alarm_mode_night">Noc</string>
+    <string name="alarm_mode_vacation">Dovolená</string>
+    <string name="alarm_mode_custom">Vlastní</string>
+    <string name="alarm_code">Kód</string>
     <string name="control_activate">Aktivovat</string>
     <string name="control_run">Spustit</string>
     <string name="control_press">Stisknout</string>
@@ -333,6 +342,7 @@
     <string name="widget_offline">Offline</string>
     <string name="widget_offline_retry">Offline, zkusit znovu</string>
     <string name="toast_unreachable">Home Assistant je momentálně nedostupný.</string>
+    <string name="toast_alarm_refused">Home Assistant alarm nezměnil. Možná nesedí kód, nebo jsou otevřené dveře či okno.</string>
     <string name="toast_token_rejected">Home Assistant odmítl token. Otevři Hass Tiles a zadej nový.</string>
     <string name="toast_redirected">Adresa Home Assistantu přesměrovává jinam. Otevři Hass Tiles, uvidíš kam.</string>
     <string name="token_rejected_title">Home Assistant odmítl token</string>

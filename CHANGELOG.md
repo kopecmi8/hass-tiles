@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Alarm controls.** Tapping an alarm's tile opened just its state. Now it has the modes the alarm supports (home, away, night, vacation, custom) and disarming. When the alarm wants a code, the app asks for it and doesn't store it; with a default code set in Home Assistant it doesn't ask. While the alarm is arming, waiting for the code or going off, there is one large button to disarm it. If Home Assistant refuses, for example because of a wrong code, the app says so.
 - **A plus on a new widget.** For a day after you add a widget, the empty place beside its last tile has a plus that opens the widget's settings, so you can go on adding entities. Then it goes, so that it doesn't get in the way of taps. Widgets you already have don't show it.
 
 ## v0.8.1

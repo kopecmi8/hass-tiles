@@ -28,6 +28,7 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`.
 | Widget layout (Jetpack Glance) | `widget/HassTilesWidget.kt` |
 | Icons, colors and state texts per domain | `widget/EntityPresenter.kt` |
 | Control sheet (thermostat dial, light, cover, ... controls) | `ui/EntityControlActivity.kt`, `ui/Controls.kt` |
+| Alarm modes and code | `ui/AlarmControl.kt` |
 | Sensor history graph (history and long-term statistics) | `ui/SensorHistory.kt`, `ha/HaHistory.kt` |
 | Live connection (`subscribe_entities`) | `ha/HaLiveConnection.kt`, `ha/LiveUpdateService.kt` |
 | Home or away address, finding Home Assistant via mDNS | `ha/HaEndpoint.kt`, `ha/HaDiscovery.kt` |

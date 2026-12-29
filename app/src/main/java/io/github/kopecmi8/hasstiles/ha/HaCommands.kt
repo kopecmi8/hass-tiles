@@ -135,7 +135,9 @@ object HaCommands {
                     HaFailure.TOKEN_REJECTED -> TokenRejection.tellUser(context)
                     HaFailure.REDIRECTED -> TokenRejection.tellUser(context, R.string.toast_redirected)
                     HaFailure.UNREACHABLE -> TokenRejection.tellUser(context, R.string.toast_unreachable)
-                    HaFailure.SERVER_ERROR -> Unit
+                    // An alarm that stays as it was must not go unnoticed: a wrong code, an open window.
+                    HaFailure.SERVER_ERROR ->
+                        if (domain == "alarm_control_panel") TokenRejection.tellUser(context, R.string.toast_alarm_refused)
                 }
             }
             if (shown.isNotEmpty()) {
@@ -190,6 +192,9 @@ object HaCommands {
         val app = context.applicationContext
         return launchKept(app) { onDone(call(app, entityIds, domain, service, data, optimistic, afterLocalChange)) }
     }
+
+    /** Runs [block], which ends in a service call, to its end even if the screen that asked closes meanwhile. */
+    fun launchBefore(context: Context, block: suspend () -> Unit): Job = launchKept(context.applicationContext, block)
 
     /** [RefreshWorker.refresh] that goes on even if whoever asked stops waiting; [onDone] runs after it. */
     fun launchRefresh(context: Context, onDone: suspend () -> Unit): Job {

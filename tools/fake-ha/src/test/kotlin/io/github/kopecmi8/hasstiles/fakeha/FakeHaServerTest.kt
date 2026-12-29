@@ -118,6 +118,27 @@ class FakeHaServerTest {
     }
 
     @Test
+    fun alarmWantsItsCode() {
+        fun call(service: String, code: String?) = request("/api/services/alarm_control_panel/$service", buildJsonObject {
+            put("entity_id", "alarm_control_panel.garage")
+            code?.let { put("code", it) }
+        }).first
+        assertEquals(400, call("alarm_disarm", "0000"))
+        assertEquals(400, call("alarm_disarm", null))
+        assertEquals("armed_away", state("alarm_control_panel.garage")["state"]!!.text)
+        assertEquals(200, call("alarm_disarm", "1234"))
+        assertEquals("disarmed", state("alarm_control_panel.garage")["state"]!!.text)
+        assertEquals(400, call("alarm_arm_home", null))
+        assertEquals(200, call("alarm_arm_home", "1234"))
+        assertEquals("arming", state("alarm_control_panel.garage")["state"]!!.text)
+        Thread.sleep(700)
+        assertEquals("armed_home", state("alarm_control_panel.garage")["state"]!!.text)
+        // The refused calls are listed too, and the code is in no state.
+        assertEquals(5, get("/fake/calls").jsonArray.size)
+        assertTrue("1234" !in state("alarm_control_panel.garage").toString())
+    }
+
+    @Test
     fun vacuumReturnsToItsDock() {
         request("/api/services/vacuum/start", buildJsonObject { put("entity_id", "vacuum.robot") })
         assertEquals("Cleaning", state("vacuum.robot")["attributes"]!!.jsonObject["status"]!!.text)
