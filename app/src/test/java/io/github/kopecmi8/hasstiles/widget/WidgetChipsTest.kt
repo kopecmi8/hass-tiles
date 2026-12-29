@@ -33,7 +33,9 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import io.github.kopecmi8.hasstiles.ui.ConfigureActivity
 import io.github.kopecmi8.hasstiles.ui.EntityControlActivity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
@@ -370,7 +372,11 @@ class WidgetChipsTest {
         assertEquals(NetworkType.NOT_REQUIRED, work.constraints.requiredNetworkType)
 
         checkNotNull(WorkManagerTestInitHelper.getTestDriver(app)).setInitialDelayMet(work.id)
-        assertEquals(WorkInfo.State.SUCCEEDED, scheduled().single().state)
+        // It runs on a thread of its own, so it may still be drawing here.
+        val done = withTimeoutOrNull(10_000) {
+            WorkManager.getInstance(app).getWorkInfoByIdFlow(work.id).first { it?.state?.isFinished == true }
+        }
+        assertEquals(WorkInfo.State.SUCCEEDED, done?.state)
     }
 
     private fun View.tapEmptyPlace() {
