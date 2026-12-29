@@ -9,6 +9,7 @@ import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -50,6 +53,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import io.github.kopecmi8.hasstiles.HassTilesApp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ServerSettings
@@ -66,6 +74,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -86,11 +96,21 @@ fun MdiIcon(
 
 /** A warning that is hard to overlook: an icon and [text] on the theme's error color. */
 @Composable
-fun WarningNotice(text: String, modifier: Modifier = Modifier) {
+fun WarningNotice(text: String, modifier: Modifier = Modifier) = Notice(
+    text, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, modifier,
+)
+
+/** The same in amber: nothing failed, but there is something to do. The theme has no such color. */
+@Composable
+private fun AttentionNotice(text: String) =
+    if (isSystemInDarkTheme()) Notice(text, ComposeColor(0xFF4D3B00), ComposeColor(0xFFFFDF9B)) else Notice(text, ComposeColor(0xFFFFE8B3), ComposeColor(0xFF3F2E00))
+
+@Composable
+private fun Notice(text: String, container: ComposeColor, content: ComposeColor, modifier: Modifier = Modifier) {
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            containerColor = container,
+            contentColor = content,
         ),
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -148,6 +168,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     // asks for it again instead of quietly falling back to the saved one.
     var tokenTyped by rememberSaveable { mutableStateOf(false) }
     val tokenLost = tokenTyped && token.isEmpty()
+    // Signing in is the easier way; pasting a token is there for those who ask for it.
+    var pastesToken by rememberSaveable { mutableStateOf(false) }
     var clipboardCleared by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -176,9 +198,9 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     }
 
     /** The sign-in this form got an answer to and hasn't saved yet; from now on the caller's to finish. */
-    fun takeSignIn(): PendingSignIn? = PendingSignIn.current
-        ?.takeIf { it.formId == formId && it.token != null }
-        ?.also { PendingSignIn.current = null }
+    fun takeSignIn(): PendingSignIn? = PendingSignIn.of[formId]
+        ?.takeIf { it.token != null }
+        ?.also { PendingSignIn.of -= formId }
 
     /** The token of a sign-in that won't be saved shouldn't stay in Home Assistant, even one still being created. */
     fun discard(signIn: PendingSignIn?) {
@@ -277,6 +299,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                             home, instance, verifiedUuid,
                             // The password is worth as much care as the saved token.
                             asksFirst = usesKeptToken || signIn,
+                            // A login page can be faked by anyone who has the address on this network.
+                            asksWithoutInstance = signIn && HaEndpoint.needsVerification(home),
                             unconfirmed = ServerFormRules.homeUnconfirmed(existing, home),
                             agreed = question?.consent,
                             asTyped = ServerFormRules.homeAsTyped(existing, home),
@@ -305,7 +329,7 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                     if (signIn && login == null) {
                         val loginUrl = HaSignIn.findLogin(targets.values.toList())
                         val attempt = HaSignIn.Attempt(loginUrl, HaSignIn.redirectUri(context.packageName))
-                        openLogin(PendingSignIn(formId, attempt, home, remote, instance, decision, atHome))
+                        openLogin(PendingSignIn(attempt, home, remote, instance, decision, atHome))
                         return@reportingErrors
                     }
 
@@ -319,6 +343,9 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                         val known = kind == HaEndpoint.Kind.REMOTE || homeKnown
                         runCatching { HaRestClient(unchecked, fixedBaseUrl = url, recordsRejection = known).check() }
                     }
+                    // Caught above when the form is left meanwhile. Its token is being deleted then, so
+                    // it mustn't be saved.
+                    currentCoroutineContext().ensureActive()
                     val workingUrl = results.entries.firstOrNull { it.value.isSuccess }?.let { targets.getValue(it.key) }
                     val failures = results.values.mapNotNull { it.exceptionOrNull() }
                     if (failures.size == results.size) throw failures.firstOrNull { it is HaException } ?: failures.first()
@@ -385,28 +412,38 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         }
     }
 
+    // The sign-in to go on with, once in each form: a recreated one may find it already answered, or
+    // get the answer as soon as the launcher below is there.
+    var answered by remember { mutableStateOf(PendingSignIn.of[formId]?.takeIf { it.token != null }) }
+    val goesOnWith = answered
+    LaunchedEffect(goesOnWith) {
+        val pending = goesOnWith ?: return@LaunchedEffect
+        if (pending.home == home && pending.remote == remote) {
+            connect(null, pending.atHome, signIn = true, login = pending)
+        } else {
+            // Edited while the token was being checked: it isn't for these addresses.
+            discard(takeSignIn())
+            notice = resources.getString(R.string.sign_in_cancelled)
+        }
+    }
     val login = rememberLauncherForActivityResult(SignInActivity.Contract()) { returned ->
         busy = false
         // None when Android ended the app meanwhile.
-        val pending = PendingSignIn.current?.takeIf { it.formId == formId }
+        val pending = PendingSignIn.of[formId]
         val code = returned?.let { pending?.attempt?.codeFrom(it) }
         val app = context.applicationContext as? HassTilesApp
         if (pending == null || code == null || app == null || pending.home != home || pending.remote != remote) {
-            if (pending != null) PendingSignIn.current = null
+            PendingSignIn.of -= formId
             notice = resources.getString(R.string.sign_in_cancelled)
         } else {
             // Not in the form's scope: the code works once, and a token created while the form is
             // recreated would be lost.
             pending.token = app.appScope.async { HaSignIn.createToken(pending.attempt, code) }
-            connect(null, pending.atHome, signIn = true, login = pending)
+            answered = pending
         }
     }
-    LaunchedEffect(Unit) {
-        PendingSignIn.current?.takeIf { it.formId == formId && it.token != null }
-            ?.let { connect(null, it.atHome, signIn = true, login = it) }
-    }
     openLogin = {
-        PendingSignIn.current = it
+        PendingSignIn.of[formId] = it
         login.launch(it.attempt.pageUrl)
     }
 
@@ -467,54 +504,74 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(enabled = !busy, onClick = { connect(null, signIn = true) }) { Text(stringResource(R.string.sign_in)) }
+        val savesKept = keepsToken && !pastesToken && ServerFormRules.worthSaving(existing, remote)
+        if (savesKept) {
+            OutlinedButton(enabled = !busy, onClick = { connect(null) }) {
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(R.string.save))
+            }
+        }
+        // Said here rather than at the token, which someone who signed in has never seen. What went wrong
+        // comes first, next to the button to try again with; for a pasted token that is Connect.
+        val problem = notice ?: error.takeIf { !pastesToken }
+        when {
+            problem != null -> WarningNotice(problem)
+            token.isNotBlank() -> Unit
+            existing?.tokenRejected == true -> WarningNotice(stringResource(R.string.server_token_rejected))
+            existing?.isConfigured == true && addressChanged -> AttentionNotice(stringResource(R.string.server_token_reenter))
+        }
+        Button(enabled = !busy, onClick = { connect(null, signIn = true) }) {
+            if (busy && !pastesToken && !savesKept) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            else Text(stringResource(R.string.sign_in))
+        }
         Text(
-            text = stringResource(R.string.sign_in_help, HaSignIn.CLIENT_ID.removePrefix("https://").trimEnd('/')),
+            text = buildAnnotatedString {
+                append(stringResource(R.string.sign_in_help))
+                append(' ')
+                withLink(LinkAnnotation.Url(ACCESS_URL, TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary)))) {
+                    append(stringResource(R.string.sign_in_more))
+                }
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        Text(stringResource(R.string.sign_in_or_token), style = MaterialTheme.typography.titleSmall)
-        OutlinedTextField(
-            value = token,
-            onValueChange = { new ->
-                // The clipboard is read only on a paste, not on plain typing.
-                clipboardCleared = ServerFormRules.looksPasted(token, new) && clearClipboardIfIn(context, new)
-                tokenTyped = new.isNotEmpty()
-                token = new
-                error = null
-            },
-            label = { Text(stringResource(R.string.server_token)) },
-            placeholder = if (keepsToken) ({ Text(stringResource(R.string.server_token_keep)) }) else null,
-            supportingText = when {
-                clipboardCleared && token.isNotBlank() -> ({ Text(stringResource(R.string.server_token_clipboard_cleared)) })
-                tokenLost -> ({ Text(stringResource(R.string.server_token_lost), color = MaterialTheme.colorScheme.error) })
-                existing?.tokenRejected == true && token.isBlank() ->
-                    ({ Text(stringResource(R.string.server_token_rejected), color = MaterialTheme.colorScheme.error) })
-                existing?.isConfigured == true && addressChanged && token.isBlank() ->
-                    ({ Text(stringResource(R.string.server_token_reenter), color = MaterialTheme.colorScheme.error) })
-                else -> null
-            },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            text = stringResource(R.string.server_token_help),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-        Button(
-            enabled = !busy,
-            onClick = { connect(null) },
-        ) {
-            if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            else Text(stringResource(R.string.server_connect))
+        if (pastesToken) {
+            OutlinedTextField(
+                value = token,
+                onValueChange = { new ->
+                    // The clipboard is read only on a paste, not on plain typing.
+                    clipboardCleared = ServerFormRules.looksPasted(token, new) && clearClipboardIfIn(context, new)
+                    tokenTyped = new.isNotEmpty()
+                    token = new
+                    error = null
+                },
+                label = { Text(stringResource(R.string.server_token)) },
+                placeholder = if (keepsToken) ({ Text(stringResource(R.string.server_token_keep)) }) else null,
+                supportingText = when {
+                    clipboardCleared && token.isNotBlank() -> ({ Text(stringResource(R.string.server_token_clipboard_cleared)) })
+                    tokenLost -> ({ Text(stringResource(R.string.server_token_lost), color = MaterialTheme.colorScheme.error) })
+                    else -> ({ Text(stringResource(R.string.server_token_help)) })
+                },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            TextButton(onClick = { pastesToken = true }) { Text(stringResource(R.string.paste_token)) }
+        }
+        if (pastesToken) {
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            Button(enabled = !busy, onClick = { connect(null) }) {
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(R.string.server_connect))
+            }
         }
     }
 }
+
+/** What access the app needs and how it keeps it, with the advice to use a separate user. */
+private const val ACCESS_URL = "https://github.com/kopecmi8/hass-tiles/blob/main/docs/access-token.md"
 
 /**
  * Asks whether the token, or at a [signIn] the password, may go to [url], where no home instance has
@@ -553,9 +610,8 @@ private class DoubtfulAddress(
 /** Where the user is asked to send the token or, at a [signIn], the password, and the instance found there. */
 private class ConsentQuestion(val consent: ServerFormRules.Consent, val instance: HaDiscovery.Instance?, val signIn: Boolean)
 
-/** A sign-in of the form [formId], from opening the browser until its token is saved, with the form as it was. */
+/** A sign-in, from opening the browser until its token is saved, with the form as it was. */
 private class PendingSignIn(
-    val formId: String,
     val attempt: HaSignIn.Attempt,
     val home: String,
     val remote: String,
@@ -567,8 +623,11 @@ private class PendingSignIn(
     var token: Deferred<String>? = null
 
     companion object {
-        /** Kept outside the form, which starts anew when the phone is turned meanwhile. In memory only. */
-        var current: PendingSignIn? = null
+        /**
+         * By the form's id: two may be open, in the app and in a widget's settings. Kept outside the form,
+         * which starts anew when the phone is turned meanwhile. In memory only.
+         */
+        val of = mutableMapOf<String, PendingSignIn>()
     }
 }
 

@@ -99,6 +99,13 @@ class HaSignInTest {
     }
 
     @Test
+    fun `a mistyped address doesn't keep the login from being found at the other`() = runBlocking {
+        assertEquals(ha.url, HaSignIn.findLogin(listOf("https://ha.example.com:81234", ha.url)))
+        assertThrows(IOException::class.java) { runBlocking { HaSignIn.findLogin(listOf("https://ha.example.com:81234")) } }
+        Unit
+    }
+
+    @Test
     fun `the login of an older Home Assistant is found too`() {
         ha.oldProviders = true
         runBlocking { assertEquals(ha.url, HaSignIn.findLogin(listOf(ha.url))) }

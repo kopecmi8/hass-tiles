@@ -41,6 +41,8 @@ data class ScenarioEntity(
     val attributes: JsonObject,
     val registry: RegistryEntry,
     val history: HistoryShape,
+    /** The code an alarm wants. Home Assistant never tells it, so it is in no answer of the fake. */
+    val alarmCode: String? = null,
 )
 
 /** The home a fake starts with: config, areas, devices and entities. See README.md for the file format. */
@@ -91,6 +93,7 @@ data class Scenario(
                             history is JsonObject -> HistoryShape(amplitude = history.number("amplitude"))
                             else -> HistoryShape()
                         },
+                        alarmCode = e.string("alarm_code"),
                     )
                 },
             )

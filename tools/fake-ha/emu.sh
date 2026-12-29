@@ -227,6 +227,12 @@ cmd_connect() {
   # Only the obvious dummy: the fake accepts any token. Never put a real one here.
   adb_ shell input keyevent KEYCODE_BACK  # hide the keyboard
   sleep 0.5
+  # The token's field is behind this button (up to 0.8.1 it always showed).
+  if [ -z "$(find_node "Long-lived access token")" ]; then
+    reveal "Paste a token instead"
+    cmd_tap "Paste a token instead" >/dev/null
+    sleep 0.5
+  fi
   reveal "Long-lived access token"
   fill "Long-lived access token" "$DUMMY_TOKEN"
   adb_ shell input keyevent KEYCODE_BACK  # hide the keyboard

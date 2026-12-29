@@ -217,7 +217,7 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
         }
 
         if (state != null && state.state != "unavailable") {
-            Controls(state, call)
+            if (state.domain == "alarm_control_panel") AlarmControl(state, item, p.name, Color(p.color)) else Controls(state, call)
         }
 
         if (gone) Text(stringResource(R.string.control_missing_help), style = MaterialTheme.typography.bodyMedium)

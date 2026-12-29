@@ -261,6 +261,16 @@ class ServerFormRulesTest {
     }
 
     @Test
+    fun `the login page of an unverified address opens only with consent`() {
+        val typed = "http://192.168.1.10:8123"
+        fun login(uuid: String = "", instance: HaDiscovery.Instance? = null, agreed: Consent? = null) =
+            ServerFormRules.home(typed, instance, uuid, asksFirst = true, asksWithoutInstance = true, agreed = agreed)
+        assertEquals(Home.NeedsConsent(Consent(typed, "")), login())
+        assertEquals(Home.Test(typed), login(agreed = Consent(typed, "")))
+        assertEquals(Home.Test(home.url), login(uuid = "home-uuid", instance = home))
+    }
+
+    @Test
     fun `no address and nothing found means no home`() {
         assertEquals(Home.None, ServerFormRules.home("", null, "", asksFirst = false))
     }

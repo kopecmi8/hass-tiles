@@ -183,7 +183,7 @@ internal fun ConfirmTriggerDialog(name: String, onConfirm: () -> Unit, onDismiss
  * float over the home screen or the sheet with nothing setting it apart.
  */
 @Composable
-private fun DimBehind() {
+internal fun DimBehind() {
     val view = LocalView.current
     val window = ((view as? DialogWindowProvider) ?: (view.parent as? DialogWindowProvider))?.window
     SideEffect {

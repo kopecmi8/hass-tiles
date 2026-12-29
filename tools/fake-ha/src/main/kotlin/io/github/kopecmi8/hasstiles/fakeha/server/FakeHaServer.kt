@@ -3,6 +3,7 @@ package io.github.kopecmi8.hasstiles.fakeha.server
 import io.github.kopecmi8.hasstiles.fakeha.home.EntityState
 import io.github.kopecmi8.hasstiles.fakeha.home.FakeHome
 import io.github.kopecmi8.hasstiles.fakeha.home.ServiceCall
+import io.github.kopecmi8.hasstiles.fakeha.home.ServiceRefused
 import io.github.kopecmi8.hasstiles.fakeha.home.StateChange
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -170,8 +171,11 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
             if (data !is JsonObject) {
                 json(400, HaJson.message("Invalid JSON specified."))
             } else {
-                val changed = callService(path[1], path[2], data)
-                json(200, HaJson.states(changed))
+                try {
+                    json(200, HaJson.states(callService(path[1], path[2], data)))
+                } catch (e: ServiceRefused) {
+                    json(400, HaJson.message(e.message.orEmpty()))
+                }
             }
         }
         else -> notFound()
@@ -179,9 +183,7 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
 
     private fun callService(domain: String, service: String, data: JsonObject): List<EntityState> {
         if (!options.delay.isZero) Thread.sleep(options.delay.toMillis())
-        val (call, changed) = home.callService(domain, service, data)
-        record(call)
-        return changed
+        return home.callService(domain, service, data, ::record)
     }
 
     private fun record(call: ServiceCall) {
@@ -321,7 +323,12 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
                 "call_service" -> {
                     val data = (msg["service_data"] as? JsonObject).orEmpty().toMutableMap()
                     (msg["target"] as? JsonObject)?.get("entity_id")?.let { data["entity_id"] = it }
-                    callService(msg.string("domain").orEmpty(), msg.string("service").orEmpty(), JsonObject(data))
+                    try {
+                        callService(msg.string("domain").orEmpty(), msg.string("service").orEmpty(), JsonObject(data))
+                    } catch (e: ServiceRefused) {
+                        error("service_validation_error", e.message.orEmpty())
+                        return
+                    }
                     ok(buildJsonObject { putJsonObject("context") { put("id", "fake") } })
                 }
                 else -> error("unknown_command", "Unknown command: $type")

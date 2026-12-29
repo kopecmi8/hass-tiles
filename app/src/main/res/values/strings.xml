@@ -15,8 +15,9 @@
     <string name="server_token_help">Create one in Home Assistant: your profile → Security → Long-lived access tokens. Safest is the token of a separate user without admin rights, made just for this app. Leave “Local access only” off for that user, or the widget won\'t work away from home.</string>
     <string name="sign_in">Sign in with Home Assistant</string>
     <!-- %1$s: the address of the app's web page, which Home Assistant's login page shows -->
-    <string name="sign_in_help">Opens your own Home Assistant\'s login page in the browser. The app doesn\'t see your password, and you can take its access away in your profile at any time. The page will say that %1$s gets access: that is Hass Tiles. Safest is to sign in as a separate user without admin rights.</string>
-    <string name="sign_in_or_token">Or paste a token</string>
+    <string name="sign_in_help">Your Home Assistant\'s login page opens. The app doesn\'t see your password.</string>
+    <string name="paste_token">Paste a token instead</string>
+    <string name="sign_in_more">More about access</string>
     <string name="sign_in_cancelled">You didn\'t finish signing in. If the page showed an error, paste a token instead.</string>
     <string name="error_sign_in">Home Assistant refused the sign-in: %1$s. Try again, or paste a token instead.</string>
     <string name="home_consent_sign_in">The app will open the login page at %1$s on this network and remember it as your home Home Assistant. Don\'t confirm this on someone else\'s network: they could get your password.</string>
@@ -213,6 +214,7 @@
     <string name="state_triggered">Triggered</string>
     <string name="state_arming">Arming</string>
     <string name="state_pending">Pending</string>
+    <string name="state_disarming">Disarming</string>
     <string name="state_detected">Detected</string>
     <string name="state_clear">Clear</string>
     <string name="state_wet">Wet</string>
@@ -227,7 +229,7 @@
     <string name="state_press">Press</string>
 
     <string name="server_remote_url">Address away from home (optional)</string>
-    <string name="server_urls_help">Both are optional. At home the app finds Home Assistant on your network by itself and talks only to that instance; enter a home address only if that fails. Elsewhere it uses the away address, e.g. Nabu Casa or your own domain.</string>
+    <string name="server_urls_help">You can leave the home address empty: the app finds Home Assistant on your home network by itself. The away address is for connecting from elsewhere, e.g. Nabu Casa or your own domain.</string>
     <string name="server_token_keep">Leave empty to keep the current token</string>
     <string name="server_home_unreachable">Saved. The home address isn\'t answering right now, which is fine if you\'re away from home.</string>
     <string name="server_saved_redirected">Saved, but the address %1$s redirects to %2$s, and the app doesn\'t send the token there. If that is your Home Assistant, enter it as the address.</string>
@@ -241,7 +243,7 @@
     <string name="server_home_verified">Home: %1$s · verified</string>
     <string name="server_home_missing">Home: not set up yet. Save the settings again when you\'re at home.</string>
     <string name="server_remote_http_warning">Over http the token would cross the internet unencrypted. Use https if you can.</string>
-    <string name="server_token_reenter">You changed an address, so sign in or paste the token again. The saved one is only used with the addresses it was saved with.</string>
+    <string name="server_token_reenter">The address changed, so sign in again.</string>
     <string name="server_token_clipboard_cleared">Pasted. The token was removed from the clipboard.</string>
     <string name="error_home_not_here">Your Home Assistant isn\'t on this network, so there\'s nothing to connect to. Save again at home, or add an away address.</string>
     <string name="server_home_unconfirmed">Saved, but Home Assistant didn\'t answer at the home address %1$s, so the app won\'t use it for now: on another network a different device could have that address and get the token. When you\'re at home, check it and save the settings again.</string>
@@ -300,6 +302,14 @@
     <string name="control_close">Close</string>
     <string name="control_lock">Lock</string>
     <string name="control_unlock">Unlock</string>
+    <string name="control_disarm">Disarm</string>
+    <string name="control_arm">Arm</string>
+    <string name="alarm_mode_home">Home</string>
+    <string name="alarm_mode_away">Away</string>
+    <string name="alarm_mode_night">Night</string>
+    <string name="alarm_mode_vacation">Vacation</string>
+    <string name="alarm_mode_custom">Custom</string>
+    <string name="alarm_code">Code</string>
     <string name="control_activate">Activate</string>
     <string name="control_run">Run</string>
     <string name="control_press">Press</string>
@@ -339,12 +349,13 @@
     <string name="widget_offline">Offline</string>
     <string name="widget_offline_retry">Offline, try again</string>
     <string name="toast_unreachable">Home Assistant is unavailable right now.</string>
+    <string name="toast_alarm_refused">Home Assistant didn\'t change the alarm. The code may be wrong, or a door or window open.</string>
     <string name="toast_token_rejected">Home Assistant rejected the token. Open Hass Tiles and sign in again.</string>
     <string name="toast_redirected">Your Home Assistant address redirects elsewhere. Open Hass Tiles to see where.</string>
     <string name="token_rejected_title">Home Assistant rejected the token</string>
     <string name="token_rejected_text">If this happens only away from home, the token\'s user probably has “Local access only” turned on in Home Assistant (Settings → People): turn it off, then tap Try again. Otherwise the token was probably deleted or revoked: sign in again, or create a new one (your profile → Security → Long-lived access tokens). Until then the app sends nothing to Home Assistant, so repeated failed logins don\'t get the phone\'s IP address banned.</string>
     <string name="token_rejected_new">Sign in again</string>
-    <string name="server_token_rejected">Home Assistant rejected the saved token. Sign in again or paste a new one.</string>
+    <string name="server_token_rejected">Home Assistant rejected the saved token. Sign in again.</string>
     <string name="error_token_rejected_saved">Home Assistant rejected the saved token: it was probably deleted or revoked. Change the server settings and sign in again.</string>
     <string name="history_token_rejected">Couldn\'t load the history: Home Assistant rejected the token</string>
 

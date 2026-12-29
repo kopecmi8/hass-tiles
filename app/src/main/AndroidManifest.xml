@@ -53,7 +53,7 @@
             android:theme="@style/Theme.HassTiles.Sheet" />
 
         <!-- Where Home Assistant's login page returns to, in browsers that open it like any link. The
-             address is also in docs/index.html, where Home Assistant looks up what it may return to. -->
+             address is also in docs/android/index.html, where Home Assistant looks up what it may return to. -->
         <activity
             android:name=".ui.SignInReturnActivity"
             android:exported="true"

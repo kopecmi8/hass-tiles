@@ -153,7 +153,7 @@ object EntityPresenter {
         "media_player" -> INDIGO
         "alarm_control_panel" -> when (s.state) {
             "triggered" -> RED
-            "arming", "pending" -> ORANGE
+            "arming", "pending", "disarming" -> ORANGE
             else -> GREEN
         }
         "vacuum" -> TEAL
@@ -447,6 +447,7 @@ object EntityPresenter {
             "triggered" -> R.string.state_triggered
             "arming" -> R.string.state_arming
             "pending" -> R.string.state_pending
+            "disarming" -> R.string.state_disarming
             else -> return state
         }
         return str(id)

@@ -100,6 +100,9 @@ object HaSignIn {
                 redirected = e
             } catch (e: IOException) {
                 failure = e
+            } catch (e: IllegalArgumentException) {
+                // Not an address at all, such as a port of 81234.
+                failure = IOException(e.message, e)
             }
         }
         throw redirected ?: failure ?: IOException("No Home Assistant address set")
