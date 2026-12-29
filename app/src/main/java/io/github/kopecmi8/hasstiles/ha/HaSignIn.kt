@@ -92,7 +92,9 @@ object HaSignIn {
         for (url in urls.sortedByDescending { it.startsWith("https://", ignoreCase = true) }) {
             try {
                 val answer = send(Request.Builder().url("$url/auth/providers").build(), HaEndpoint.probeClient)
-                if ((answer.json as? JsonObject)?.get("providers") is JsonArray) return url
+                // Just the list up to Home Assistant 2024.1.
+                val providers = (answer.json as? JsonObject)?.get("providers") ?: answer.json
+                if (providers is JsonArray) return url
                 failure = IOException("Not Home Assistant: HTTP ${answer.code}")
             } catch (e: HaException.Redirected) {
                 redirected = e

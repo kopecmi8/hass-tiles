@@ -99,6 +99,12 @@ class HaSignInTest {
     }
 
     @Test
+    fun `the login of an older Home Assistant is found too`() {
+        ha.oldProviders = true
+        runBlocking { assertEquals(ha.url, HaSignIn.findLogin(listOf(ha.url))) }
+    }
+
+    @Test
     fun `each token has a name of its own`() = assertTrue(
         HaSignIn.tokenName(LocalDateTime.of(2027, 1, 2, 3, 4, 5)).let { it.startsWith("Hass Tiles (") && it.endsWith("2027-01-02 03:04:05") },
     )

@@ -63,7 +63,12 @@ import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.Presentation
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 
 /** A Material Design Icon in the current content color. */
 @Composable
@@ -149,6 +154,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     var consent by remember { mutableStateOf<ConsentQuestion?>(null) }
     var doubtful by remember { mutableStateOf<DoubtfulAddress?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    // Which sign-in is this form's, also after it is recreated.
+    val formId = rememberSaveable { UUID.randomUUID().toString() }
     LaunchedEffect(homeUrl) { error = null }
     val home = Settings.normalizeUrl(homeUrl)
     val remote = Settings.normalizeUrl(remoteUrl, defaultScheme = "https")
@@ -168,15 +175,32 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         (context.applicationContext as? HassTilesApp)?.appScope?.launch { block() }
     }
 
-    /** A token just created by a sign-in that won't be saved: it shouldn't stay in Home Assistant. */
-    fun discard(server: ServerSettings, workingUrl: String?) {
-        if (server.tokenFromSignIn && server.token != existing?.token && workingUrl != null) {
-            inBackground { HaSignIn.deleteToken(workingUrl, server.token) }
-        }
+    /** The sign-in this form got an answer to and hasn't saved yet; from now on the caller's to finish. */
+    fun takeSignIn(): PendingSignIn? = PendingSignIn.current
+        ?.takeIf { it.formId == formId && it.token != null }
+        ?.also { PendingSignIn.current = null }
+
+    /** The token of a sign-in that won't be saved shouldn't stay in Home Assistant, even one still being created. */
+    fun discard(signIn: PendingSignIn?) {
+        val created = signIn?.token ?: return
+        inBackground { runCatching { created.await() }.getOrNull()?.let { HaSignIn.deleteToken(signIn.attempt.baseUrl, it) } }
     }
 
-    suspend fun save(server: ServerSettings, note: String?, workingUrl: String?) {
-        Settings.saveServer(context, server)
+    // A form recreated when the phone is turned goes on with the sign-in; one that is left gives it up.
+    DisposableEffect(activity) {
+        onDispose { if (activity?.isChangingConfigurations != true) discard(takeSignIn()) }
+    }
+
+    // Finished even when the form closes meanwhile: the settings may be written by then, and their
+    // token must not be deleted.
+    suspend fun save(server: ServerSettings, note: String?, workingUrl: String?) = withContext(NonCancellable) {
+        val signIn = takeSignIn()
+        try {
+            Settings.saveServer(context, server)
+        } catch (e: Exception) {
+            discard(signIn)
+            throw e
+        }
         if (existing?.tokenFromSignIn == true && existing.token != server.token && workingUrl != null) {
             inBackground { HaSignIn.deleteToken(workingUrl, existing.token, signedInWith = server.token) }
         }
@@ -191,7 +215,15 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         error = null
         notice = null
         try {
-            block()
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Whatever goes wrong before it is saved, the token isn't left behind.
+                discard(takeSignIn())
+                throw e
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: HaException.Unauthorized) {
@@ -214,8 +246,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
 
     // [question]: what the user was asked below, null on the first try. [atHome]: their answer; when
     // they aren't, the home address is saved without sending anything there. [signIn]: gets its token
-    // from Home Assistant's login page, which it opens and is called again with the [login] from there.
-    fun connect(question: ConsentQuestion?, atHome: Boolean = true, signIn: Boolean = false, login: Login? = null) {
+    // from Home Assistant's login page, which it opens and is called again with the answered [login].
+    fun connect(question: ConsentQuestion?, atHome: Boolean = true, signIn: Boolean = false, login: PendingSignIn? = null) {
         // Decided now, not after the network search below: typing into the field meanwhile
         // must not turn the kept token into a "new" one that may go anywhere.
         val usesKeptToken = !signIn && token.isBlank() && keepsToken
@@ -227,7 +259,10 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                 reportingErrors {
                     // Look for the home instance by mDNS first; that sends no token. A local
                     // http address then only ever gets the token from this instance.
-                    val instance = if (question != null) {
+                    val instance = if (login != null) {
+                        // Decided before the login; asking again could end in another login.
+                        login.instance
+                    } else if (question != null) {
                         // The one the user agreed to; another search might miss it.
                         question.instance
                     } else if (HaEndpoint.needsVerification(home)) {
@@ -235,7 +270,7 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                     } else {
                         null
                     }
-                    val decision = if (!atHome) {
+                    val decision = login?.decision ?: if (!atHome) {
                         ServerFormRules.Home.None
                     } else {
                         ServerFormRules.home(
@@ -270,89 +305,80 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                     if (signIn && login == null) {
                         val loginUrl = HaSignIn.findLogin(targets.values.toList())
                         val attempt = HaSignIn.Attempt(loginUrl, HaSignIn.redirectUri(context.packageName))
-                        val asked = question ?: (decision as? ServerFormRules.Home.Test)
-                            ?.let { ConsentQuestion(ServerFormRules.Consent(it.url, instance?.uuid.orEmpty()), instance, signIn = true) }
-                        openLogin(PendingSignIn(attempt, home, remote, asked, atHome))
+                        openLogin(PendingSignIn(formId, attempt, home, remote, instance, decision, atHome))
                         return@reportingErrors
                     }
 
-                    val newToken = login?.let { HaSignIn.createToken(it.attempt, it.code) }
+                    val newToken = login?.token?.await()
                     val unchecked = ServerSettings(
                         homeUrl = home, remoteUrl = remote, token = newToken ?: finalToken,
                         tokenFromSignIn = newToken != null || (usesKeptToken && existing.tokenFromSignIn == true),
                     )
-                    // Until it is saved: whatever goes wrong before, the token isn't left behind.
-                    var unsaved = newToken != null
-                    try {
-                        val homeKnown = ServerFormRules.homeKnown(home, verifiedUuid)
-                        val results = targets.mapValues { (kind, url) ->
-                            val known = kind == HaEndpoint.Kind.REMOTE || homeKnown
-                            runCatching { HaRestClient(unchecked, fixedBaseUrl = url, recordsRejection = known).check() }
-                        }
-                        val workingUrl = results.entries.firstOrNull { it.value.isSuccess }?.let { targets.getValue(it.key) }
-                        val failures = results.values.mapNotNull { it.exceptionOrNull() }
-                        if (failures.size == results.size) throw failures.firstOrNull { it is HaException } ?: failures.first()
-                        fun refused(kind: HaEndpoint.Kind) = results[kind]?.exceptionOrNull() is HaException.Unauthorized
-                        val tokenRefused = ServerFormRules.tokenRefused(
-                            homeRefused = refused(HaEndpoint.Kind.HOME),
-                            remoteRefused = refused(HaEndpoint.Kind.REMOTE),
-                            remoteWorks = results[HaEndpoint.Kind.REMOTE]?.isSuccess == true,
-                            homeKnown = homeKnown,
-                        )
-                        if (tokenRefused) throw HaException.Unauthorized()
+                    val homeKnown = ServerFormRules.homeKnown(home, verifiedUuid)
+                    val results = targets.mapValues { (kind, url) ->
+                        val known = kind == HaEndpoint.Kind.REMOTE || homeKnown
+                        runCatching { HaRestClient(unchecked, fixedBaseUrl = url, recordsRejection = known).check() }
+                    }
+                    val workingUrl = results.entries.firstOrNull { it.value.isSuccess }?.let { targets.getValue(it.key) }
+                    val failures = results.values.mapNotNull { it.exceptionOrNull() }
+                    if (failures.size == results.size) throw failures.firstOrNull { it is HaException } ?: failures.first()
+                    fun refused(kind: HaEndpoint.Kind) = results[kind]?.exceptionOrNull() is HaException.Unauthorized
+                    val tokenRefused = ServerFormRules.tokenRefused(
+                        homeRefused = refused(HaEndpoint.Kind.HOME),
+                        remoteRefused = refused(HaEndpoint.Kind.REMOTE),
+                        remoteWorks = results[HaEndpoint.Kind.REMOTE]?.isSuccess == true,
+                        homeKnown = homeKnown,
+                    )
+                    if (tokenRefused) throw HaException.Unauthorized()
 
-                        val homeWorks = results[HaEndpoint.Kind.HOME]?.isSuccess == true
-                        // The verified instance isn't here (keepVerifiedHome) counts as not working: it stays verified.
-                        // An instance found on another machine than the one tested isn't known to be the
-                        // same one. Asking it would take sending it the token.
-                        val homeInstance = instance?.takeIf { !typedElsewhere || it.runsAt(home) }
-                        val trust = ServerFormRules.homeTrust(existing, home, homeInstance, works = homeWorks, refused = refused(HaEndpoint.Kind.HOME))
-                        val server = unchecked.copy(homeUuid = trust.uuid, homeAsTyped = trust.asTyped, homeUnconfirmed = trust.unconfirmed)
-                        fun redirect(kind: HaEndpoint.Kind) = results[kind]?.exceptionOrNull() as? HaException.Redirected
-                        fun redirectNote(kind: HaEndpoint.Kind) =
-                            redirect(kind)?.let { resources.getString(R.string.server_saved_redirected, it.from, it.to) }
-                        val homeNote = when {
-                            keepVerifiedHome && instance != null && !usesKeptToken ->
-                                resources.getString(R.string.server_home_other_instance)
-                            keepVerifiedHome -> resources.getString(R.string.server_home_unreachable)
-                            !atHome -> when {
-                                trust.unconfirmed -> resources.getString(R.string.server_home_unconfirmed_label)
-                                home.isBlank() -> resources.getString(R.string.server_home_missing)
-                                else -> null
-                            }
-                            homeTarget == null -> resources.getString(R.string.server_home_not_found)
-                            trust.unconfirmed -> listOfNotNull(
-                                redirectNote(HaEndpoint.Kind.HOME),
-                                resources.getString(R.string.server_home_unconfirmed, home),
-                            ).joinToString(" ")
-                            !homeWorks -> redirectNote(HaEndpoint.Kind.HOME) ?: resources.getString(R.string.server_home_unreachable)
+                    val homeWorks = results[HaEndpoint.Kind.HOME]?.isSuccess == true
+                    // The verified instance isn't here (keepVerifiedHome) counts as not working: it stays verified.
+                    // An instance found on another machine than the one tested isn't known to be the
+                    // same one. Asking it would take sending it the token.
+                    val homeInstance = instance?.takeIf { !typedElsewhere || it.runsAt(home) }
+                    val trust = ServerFormRules.homeTrust(existing, home, homeInstance, works = homeWorks, refused = refused(HaEndpoint.Kind.HOME))
+                    val server = unchecked.copy(homeUuid = trust.uuid, homeAsTyped = trust.asTyped, homeUnconfirmed = trust.unconfirmed)
+                    fun redirect(kind: HaEndpoint.Kind) = results[kind]?.exceptionOrNull() as? HaException.Redirected
+                    fun redirectNote(kind: HaEndpoint.Kind) =
+                        redirect(kind)?.let { resources.getString(R.string.server_saved_redirected, it.from, it.to) }
+                    val homeNote = when {
+                        keepVerifiedHome && instance != null && !usesKeptToken ->
+                            resources.getString(R.string.server_home_other_instance)
+                        keepVerifiedHome -> resources.getString(R.string.server_home_unreachable)
+                        !atHome -> when {
+                            trust.unconfirmed -> resources.getString(R.string.server_home_unconfirmed_label)
+                            home.isBlank() -> resources.getString(R.string.server_home_missing)
                             else -> null
                         }
-                        val httpNote = when {
-                            !server.homeIsUnverifiedHttp -> null
-                            HaEndpoint.needsVerification(server.homeUrl) -> resources.getString(R.string.server_home_unverified, server.homeUrl)
-                            else -> resources.getString(R.string.server_home_http_internet, server.homeUrl)
-                        }
-                        val remoteNote = if (results[HaEndpoint.Kind.REMOTE]?.isFailure == true) {
-                            redirectNote(HaEndpoint.Kind.REMOTE) ?: resources.getString(R.string.server_remote_unreachable)
-                        } else {
-                            null
-                        }
-                        val note = listOfNotNull(homeNote, httpNote, remoteNote).joinToString(" ").ifEmpty { null }
-                        if (ServerFormRules.asksAboutHome(existing, home, homeTarget != null, homeWorks, trust.unconfirmed)) {
-                            doubtful = DoubtfulAddress(
-                                server, note, workingUrl, home = true,
-                                redirect = redirect(HaEndpoint.Kind.HOME),
-                                foundUrl = instance?.url?.takeIf { typedElsewhere },
-                            )
-                        } else if (ServerFormRules.asksAboutRemote(existing, remote, works = results[HaEndpoint.Kind.REMOTE]?.isSuccess == true)) {
-                            doubtful = DoubtfulAddress(server, note, workingUrl, home = false, redirect = redirect(HaEndpoint.Kind.REMOTE))
-                        } else {
-                            save(server, note, workingUrl)
-                        }
-                        unsaved = false
-                    } finally {
-                        if (unsaved) discard(unchecked, login?.attempt?.baseUrl)
+                        homeTarget == null -> resources.getString(R.string.server_home_not_found)
+                        trust.unconfirmed -> listOfNotNull(
+                            redirectNote(HaEndpoint.Kind.HOME),
+                            resources.getString(R.string.server_home_unconfirmed, home),
+                        ).joinToString(" ")
+                        !homeWorks -> redirectNote(HaEndpoint.Kind.HOME) ?: resources.getString(R.string.server_home_unreachable)
+                        else -> null
+                    }
+                    val httpNote = when {
+                        !server.homeIsUnverifiedHttp -> null
+                        HaEndpoint.needsVerification(server.homeUrl) -> resources.getString(R.string.server_home_unverified, server.homeUrl)
+                        else -> resources.getString(R.string.server_home_http_internet, server.homeUrl)
+                    }
+                    val remoteNote = if (results[HaEndpoint.Kind.REMOTE]?.isFailure == true) {
+                        redirectNote(HaEndpoint.Kind.REMOTE) ?: resources.getString(R.string.server_remote_unreachable)
+                    } else {
+                        null
+                    }
+                    val note = listOfNotNull(homeNote, httpNote, remoteNote).joinToString(" ").ifEmpty { null }
+                    if (ServerFormRules.asksAboutHome(existing, home, homeTarget != null, homeWorks, trust.unconfirmed)) {
+                        doubtful = DoubtfulAddress(
+                            server, note, workingUrl, home = true,
+                            redirect = redirect(HaEndpoint.Kind.HOME),
+                            foundUrl = instance?.url?.takeIf { typedElsewhere },
+                        )
+                    } else if (ServerFormRules.asksAboutRemote(existing, remote, works = results[HaEndpoint.Kind.REMOTE]?.isSuccess == true)) {
+                        doubtful = DoubtfulAddress(server, note, workingUrl, home = false, redirect = redirect(HaEndpoint.Kind.REMOTE))
+                    } else {
+                        save(server, note, workingUrl)
                     }
                 }
             }
@@ -361,14 +387,23 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
 
     val login = rememberLauncherForActivityResult(SignInActivity.Contract()) { returned ->
         busy = false
-        val pending = PendingSignIn.current ?: return@rememberLauncherForActivityResult
-        PendingSignIn.current = null
-        val code = returned?.let(pending.attempt::codeFrom)
-        if (code == null || pending.home != home || pending.remote != remote) {
+        // None when Android ended the app meanwhile.
+        val pending = PendingSignIn.current?.takeIf { it.formId == formId }
+        val code = returned?.let { pending?.attempt?.codeFrom(it) }
+        val app = context.applicationContext as? HassTilesApp
+        if (pending == null || code == null || app == null || pending.home != home || pending.remote != remote) {
+            if (pending != null) PendingSignIn.current = null
             notice = resources.getString(R.string.sign_in_cancelled)
         } else {
-            connect(pending.question, pending.atHome, signIn = true, Login(pending.attempt, code))
+            // Not in the form's scope: the code works once, and a token created while the form is
+            // recreated would be lost.
+            pending.token = app.appScope.async { HaSignIn.createToken(pending.attempt, code) }
+            connect(null, pending.atHome, signIn = true, login = pending)
         }
+    }
+    LaunchedEffect(Unit) {
+        PendingSignIn.current?.takeIf { it.formId == formId && it.token != null }
+            ?.let { connect(null, it.atHome, signIn = true, login = it) }
     }
     openLogin = {
         PendingSignIn.current = it
@@ -393,12 +428,12 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             redirect = asked.redirect,
             foundUrl = asked.foundUrl,
             // Only fills the field: the token goes there when the user connects again.
-            onUseFound = { discard(asked.server, asked.workingUrl); doubtful = null; homeField.setTextAndPlaceCursorAtEnd(it) },
+            onUseFound = { discard(takeSignIn()); doubtful = null; homeField.setTextAndPlaceCursorAtEnd(it) },
             onSaveAnyway = {
                 doubtful = null
                 scope.launch { reportingErrors { save(asked.server, asked.note, asked.workingUrl) } }
             },
-            onDismiss = { discard(asked.server, asked.workingUrl); doubtful = null },
+            onDismiss = { discard(takeSignIn()); doubtful = null },
         )
     }
 
@@ -518,17 +553,19 @@ private class DoubtfulAddress(
 /** Where the user is asked to send the token or, at a [signIn], the password, and the instance found there. */
 private class ConsentQuestion(val consent: ServerFormRules.Consent, val instance: HaDiscovery.Instance?, val signIn: Boolean)
 
-/** The [code] the login page gave for [attempt]. */
-private class Login(val attempt: HaSignIn.Attempt, val code: String)
-
-/** A sign-in waiting for the browser, with the form as it was. */
+/** A sign-in of the form [formId], from opening the browser until its token is saved, with the form as it was. */
 private class PendingSignIn(
+    val formId: String,
     val attempt: HaSignIn.Attempt,
     val home: String,
     val remote: String,
-    val question: ConsentQuestion?,
+    val instance: HaDiscovery.Instance?,
+    val decision: ServerFormRules.Home,
     val atHome: Boolean,
 ) {
+    /** Being created since the browser returned. */
+    var token: Deferred<String>? = null
+
     companion object {
         /** Kept outside the form, which starts anew when the phone is turned meanwhile. In memory only. */
         var current: PendingSignIn? = null

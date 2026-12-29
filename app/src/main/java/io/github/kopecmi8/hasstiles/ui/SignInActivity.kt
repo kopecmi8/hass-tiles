@@ -23,6 +23,9 @@ class SignInActivity : ComponentActivity() {
 
     private var opened = false
 
+    /** The browser has covered this activity since. */
+    private var covered = false
+
     private val authTab = AuthTabIntent.registerActivityResultLauncher(this) { result ->
         // Closed or not supported: onResume decides, as the answer may yet come the other way.
         result.resultUri?.let { finishWith(it.toString()) }
@@ -31,6 +34,7 @@ class SignInActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         opened = savedInstanceState?.getBoolean(KEY_OPENED) ?: false
+        covered = opened
         waiting = WeakReference(this)
     }
 
@@ -42,8 +46,9 @@ class SignInActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (opened) {
-            // Back from the browser without an answer: the user closed it.
-            finish()
+            // Back from the browser without an answer: the user closed it. A browser in a task of its own
+            // counts as closed at once, and this resumes before the browser even shows: go on waiting.
+            if (covered) finish()
             return
         }
         opened = true
@@ -54,6 +59,11 @@ class SignInActivity : ComponentActivity() {
             Log.w(TAG, "No browser", e)
             finish()
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        covered = opened
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -88,9 +98,13 @@ class SignInActivity : ComponentActivity() {
         /** The one waiting for the browser, to be found from [SignInReturnActivity], which may run in another task. */
         private var waiting: WeakReference<SignInActivity>? = null
 
-        /** Closes the browser's tab above the waiting activity and gives it [returned]. False when none waits. */
+        /**
+         * Closes the browser's tab above the waiting activity and gives it [returned]. False when none
+         * waits. An answer to another sign-in is dropped, so that it can't end this one.
+         */
         internal fun deliver(returned: String): Boolean {
             val activity = waiting?.get()?.takeIf { !it.isFinishing && !it.isDestroyed } ?: return false
+            if (stateIn(returned) != activity.intent.getStringExtra(EXTRA_PAGE)?.let(::stateIn)) return true
             activity.startActivity(
                 Intent(activity, SignInActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -98,6 +112,9 @@ class SignInActivity : ComponentActivity() {
             )
             return true
         }
+
+        private fun stateIn(address: String): String? =
+            address.toUri().takeIf { it.isHierarchical }?.getQueryParameter("state")
     }
 }
 

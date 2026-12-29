@@ -230,7 +230,8 @@ private fun ConfigureScreen(
     onDiscard: () -> Unit,
     onAreasLoaded: (List<Area>) -> Unit,
 ) {
-    var editingServer by remember { mutableStateOf(false) }
+    // Saved, so an answer from the login page finds the form that asked for it.
+    var editingServer by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     // A warning about the home address, which a snackbar would let slip by.
@@ -285,7 +286,7 @@ private fun ConfigureScreen(
                             note?.let { scope.launch { snackbar.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) } }
                         }
                     },
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                 )
                 else -> EntityEditor(
                     server, editor, onSave, onSaveGroup, onSaveGroupToList, onCancelGroup, onSaveItem, onSaveMember, onAreasLoaded,

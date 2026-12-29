@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -36,6 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
+import java.util.concurrent.CountDownLatch
 
 /** Signing in from the server form, up to the browser and from its answer on. */
 @RunWith(AndroidJUnit4::class)
@@ -81,13 +83,14 @@ class SignInTest {
     private fun shows(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
     /** Taps the button and returns the intent that opens the login page. */
-    private fun signIn(existing: ServerSettings): Intent {
+    private fun signIn(existing: ServerSettings, away: String? = null): Intent {
         FormActivity.content = {
             HassTilesTheme {
                 ServerForm(existing, onSaved = { server, _ -> saved = server }, Modifier.verticalScroll(rememberScrollState()))
             }
         }
         controller = Robolectric.buildActivity(FormActivity::class.java).setup()
+        away?.let { compose.onNodeWithText(app.getString(R.string.server_remote_url)).performTextInput(it) }
         compose.onNodeWithText(app.getString(R.string.sign_in)).performScrollTo().performClick()
         var opened: Intent? = null
         await {
@@ -170,5 +173,72 @@ class SignInTest {
         opened.answer()
         await { saved != null }
         assertEquals(ha.token, saved!!.token)
+    }
+
+    @Test
+    fun `a form recreated while the token is being created goes on with it`() {
+        val opened = signIn(home())
+        ha.holdToken = CountDownLatch(1)
+        opened.answer()
+        await { ha.created.isNotEmpty() }
+        controller.recreate()
+        ha.holdToken!!.countDown()
+        await { saved != null }
+        assertEquals(ha.token, saved!!.token)
+        assertEquals(1, ha.created.size)
+        assertTrue(ha.deleted.isEmpty())
+    }
+
+    @Test
+    fun `the question about an address stays when the form is recreated`() {
+        val question = app.getString(R.string.address_doubtful_save)
+        // Home works, the away address doesn't.
+        signIn(home(), away = "http://127.0.0.1:1").answer()
+        await { shows(question) }
+        controller.recreate()
+        await { shows(question) }
+        assertTrue(ha.deleted.isEmpty())
+        compose.onNodeWithText(question).performClick()
+        await { saved != null }
+        assertEquals(ha.token, saved!!.token)
+        assertEquals(1, ha.created.size)
+    }
+
+    @Test
+    fun `leaving the form deletes a created token that wasn't saved`() {
+        signIn(home(), away = "http://127.0.0.1:1").answer()
+        await { shows(app.getString(R.string.address_doubtful_save)) }
+        controller.pause().stop().destroy()
+        await { ha.deleted.isNotEmpty() }
+        assertEquals(listOf(ha.token to "token-id"), ha.deleted)
+        assertNull(saved)
+        controller = Robolectric.buildActivity(FormActivity::class.java).setup()
+    }
+
+    private fun waitingForBrowser(state: String): ActivityController<SignInActivity> = Robolectric.buildActivity(
+        SignInActivity::class.java,
+        SignInActivity.Contract().createIntent(app, "https://ha.example/auth/authorize?state=$state"),
+    ).setup()
+
+    @Test
+    fun `only leaving for the browser and coming back counts as closing it`() {
+        controller = Robolectric.buildActivity(FormActivity::class.java).setup()
+        val waiting = waitingForBrowser("mine")
+        waiting.pause().resume()
+        assertFalse(waiting.get().isFinishing)
+        waiting.pause().stop().start().resume()
+        assertTrue(waiting.get().isFinishing)
+    }
+
+    @Test
+    fun `an answer with another state leaves the waiting login alone`() {
+        controller = Robolectric.buildActivity(FormActivity::class.java).setup()
+        val waiting = waitingForBrowser("mine")
+        while (shadowOf(waiting.get()).nextStartedActivity != null) Unit
+        assertTrue(SignInActivity.deliver("app://auth-callback?code=abc&state=other"))
+        assertTrue(SignInActivity.deliver("app:opaque"))
+        assertNull(shadowOf(waiting.get()).nextStartedActivity)
+        assertTrue(SignInActivity.deliver("app://auth-callback?code=abc&state=mine"))
+        assertEquals("app://auth-callback?code=abc&state=mine", shadowOf(waiting.get()).nextStartedActivity.getStringExtra("returned"))
     }
 }

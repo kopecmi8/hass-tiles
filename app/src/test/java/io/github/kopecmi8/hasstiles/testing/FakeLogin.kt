@@ -10,6 +10,8 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** The part of Home Assistant a sign-in talks to; it also answers REST calls with [token]. */
 class FakeLogin : AutoCloseable {
@@ -20,6 +22,12 @@ class FakeLogin : AutoCloseable {
 
     var refuseCode = false
     var refuseToken = false
+
+    /** Answers like Home Assistant up to 2024.1. */
+    var oldProviders = false
+
+    /** Holds back a created token until it is counted down. */
+    var holdToken: CountDownLatch? = null
 
     /** Answers REST calls with 401 whatever the token. */
     var rejectAll = false
@@ -50,7 +58,7 @@ class FakeLogin : AutoCloseable {
         }
         return when (path) {
             "/api/websocket" -> MockResponse.Builder().webSocketUpgrade(Socket()).build()
-            "/auth/providers" -> json(200, """{"providers":[{"type":"homeassistant"}]}""")
+            "/auth/providers" -> json(200, """[{"type":"homeassistant"}]""".let { if (oldProviders) it else """{"providers":$it}""" })
             "/auth/token" ->
                 if (refuseCode) json(403, """{"error":"access_denied","error_description":"User cannot authenticate remotely"}""")
                 else json(200, """{"access_token":"session","refresh_token":"refresh","expires_in":1800}""")
@@ -81,6 +89,7 @@ class FakeLogin : AutoCloseable {
                     webSocket.send("""{"id":1,"type":"result","success":false,"error":{"code":"unknown_error","message":"Unknown error"}}""")
                 } else {
                     created += field("client_name")
+                    holdToken?.await(10, TimeUnit.SECONDS)
                     webSocket.send("""{"id":1,"type":"result","success":true,"result":"$token"}""")
                 }
                 "auth/delete_refresh_token" -> {
