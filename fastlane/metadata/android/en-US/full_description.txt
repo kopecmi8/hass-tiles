@@ -14,6 +14,8 @@ Home-screen widgets for your Home Assistant: many entities in one widget, update
 • Any mdi: icon, exactly as in Home Assistant, picked from a searchable grid, plus your own names. Drag and drop to reorder.
 • Material You colors, light and dark mode. English and Czech.
 
+Website with pictures: https://hasstiles.app
+
 You need your own Home Assistant server and sign in on its own login page. A long-lived access token works too.
 
 Privacy: the app talks only to your Home Assistant. No analytics, no ads, no accounts, no servers of the developer's. The token is stored encrypted on your phone.

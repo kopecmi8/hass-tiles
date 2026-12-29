@@ -14,6 +14,8 @@ Widgety na plochu pro váš Home Assistant: víc entit v jednom widgetu, aktuali
 • Libovolná ikona mdi: přesně jako v Home Assistantu, vybraná z mřížky s vyhledáváním, a vlastní názvy. Pořadí změníte přetažením.
 • Barvy Material You, světlý a tmavý režim. Čeština a angličtina.
 
+Víc o aplikaci s obrázky (anglicky): https://hasstiles.app
+
 Potřebujete vlastní server Home Assistant, přihlásíte se na jeho vlastní přihlašovací stránce. Funguje i dlouhodobý přístupový token.
 
 Soukromí: aplikace komunikuje jen s vaším Home Assistantem. Žádná analytika, reklamy, účty ani servery vývojáře. Token je v telefonu uložený šifrovaně.
