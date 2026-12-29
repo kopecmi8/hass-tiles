@@ -47,9 +47,9 @@ object HaSignIn {
 
     /**
      * The app's web page, by which Home Assistant knows it and which it shows when signing in. Home
-     * Assistant reads there which address it may return to (docs/index.html), so both change together.
+     * Assistant reads there which address it may return to (docs/android/index.html), so both change together.
      */
-    const val CLIENT_ID = "https://kopecmi8.github.io/hass-tiles/"
+    const val CLIENT_ID = "https://hasstiles.app/android/"
 
     private const val TAG = "HaSignIn"
     private const val CALLBACK_HOST = "auth-callback"

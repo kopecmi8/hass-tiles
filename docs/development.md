@@ -39,5 +39,9 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`.
 | Tap actions (run another entity, do nothing) | `data/WidgetConfig.kt` (`ItemAction`), `widget/HassTilesWidget.kt`, `ui/EditItemDialog.kt` |
 | Attribute shown instead of the state (values, units, names) | `widget/AttributeText.kt`, `ui/ContentField.kt` |
 | Show only when (visibility conditions) | `data/Visibility.kt`, `ui/VisibilityEditor.kt`, `ha/ConnectionPlace.kt` |
-| Signing in on Home Assistant's login page | `ha/HaSignIn.kt`, `ui/SignInActivity.kt`; [`index.html`](index.html), served by GitHub Pages |
+| Signing in on Home Assistant's login page | `ha/HaSignIn.kt`, `ui/SignInActivity.kt`; [`android/index.html`](android/index.html), which GitHub Pages serve as <https://hasstiles.app/android/> |
 | Token encryption (Android Keystore) | `data/TokenCipher.kt`, `data/Settings.kt` |
+
+## Website
+
+GitHub Pages serve `docs/` as <https://hasstiles.app/> (`docs/CNAME` holds the domain). [`index.html`](index.html) is the app's website and can change freely; its pictures are in `docs/images/site/`. [`android/index.html`](android/index.html) is the page Home Assistant reads at sign-in: keep its address and its `redirect_uri` links, or signing in stops working in the released app.

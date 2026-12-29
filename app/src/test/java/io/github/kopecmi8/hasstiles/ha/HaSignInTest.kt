@@ -105,7 +105,7 @@ class HaSignInTest {
 
     @Test
     fun `the web page allows the addresses the builds return to, near its top`() {
-        val page = File("../docs/index.html").readText().take(10_000)
+        val page = File("../docs/android/index.html").readText().take(10_000)
         for (id in listOf("io.github.kopecmi8.hasstiles", "io.github.kopecmi8.hasstiles.debug")) {
             assertTrue(id, """<link rel="redirect_uri" href="${HaSignIn.redirectUri(id)}">""" in page)
         }
