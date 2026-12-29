@@ -21,6 +21,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -32,6 +33,8 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Base64
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.logging.Level
 import java.util.logging.Logger
@@ -98,6 +101,7 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
         }
         val response = when {
             path.firstOrNull() == "fake" -> fake(request, path.drop(1))
+            path.firstOrNull() == "auth" -> auth(request, path.drop(1))
             !authorized(request) -> json(401, HaJson.message("Invalid authentication"))
             path.firstOrNull() == "api" -> api(request, path.drop(1), url)
             else -> notFound()
@@ -109,6 +113,41 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
     private fun authorized(request: RecordedRequest): Boolean {
         val auth = request.headers["Authorization"].orEmpty()
         return !options.rejectToken && auth.startsWith("Bearer ") && auth.removePrefix("Bearer ").isNotBlank()
+    }
+
+    // ---- Signing in. The login page has only a button: like any token, any user will do. ----
+
+    private fun auth(request: RecordedRequest, path: List<String>): MockResponse = when {
+        path == listOf("providers") && request.method == "GET" ->
+            json(200, Json.parseToJsonElement("""{"providers":[{"name":"Fake","id":null,"type":"homeassistant"}],"preselect_remember_me":true}"""))
+        path == listOf("authorize") && request.method == "GET" -> {
+            val redirect = request.url.queryParameter("redirect_uri").orEmpty()
+            val query = "http://fake/".toHttpUrl().newBuilder()
+                .addQueryParameter("code", UUID.randomUUID().toString())
+                .addQueryParameter("state", request.url.queryParameter("state"))
+                .build().encodedQuery
+            val back = "$redirect?$query".replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;")
+            MockResponse.Builder().code(200).addHeader("Content-Type", "text/html; charset=utf-8")
+                .body("""<!DOCTYPE html><meta name="viewport" content="width=device-width"><h1>Fake Home Assistant</h1><p><a href="$back">Log in</a></p>""")
+                .build()
+        }
+        path == listOf("token") && request.method == "POST" -> json(
+            200,
+            buildJsonObject {
+                put("access_token", "fake-session")
+                put("token_type", "Bearer")
+                put("refresh_token", "fake-refresh")
+                put("expires_in", 1800)
+            },
+        )
+        path == listOf("revoke") && request.method == "POST" -> text("")
+        else -> notFound()
+    }
+
+    /** Shaped like a real one, which carries its id as the issuer. */
+    private fun newToken(): String {
+        fun part(json: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+        return listOf(part("""{"alg":"HS256"}"""), part("""{"iss":"${UUID.randomUUID()}"}"""), "fake").joinToString(".")
     }
 
     private fun api(request: RecordedRequest, path: List<String>, url: HttpUrl): MockResponse = when {
@@ -261,6 +300,8 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
                 }
                 "get_states" -> ok(HaJson.states(home.states()))
                 "get_config" -> ok(home.config)
+                "auth/long_lived_access_token" -> ok(JsonPrimitive(newToken()))
+                "auth/delete_refresh_token" -> ok(JsonObject(emptyMap()))
                 "config/entity_registry/list_for_display" -> ok(HaJson.entityRegistryForDisplay(home.registry()))
                 "config/device_registry/list" -> ok(JsonArray(home.devices.map(HaJson::device)))
                 "config/area_registry/list" -> ok(JsonArray(home.areas.map(HaJson::areaRegistryEntry)))

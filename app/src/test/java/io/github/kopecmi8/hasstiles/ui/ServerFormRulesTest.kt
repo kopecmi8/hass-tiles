@@ -124,7 +124,7 @@ class ServerFormRulesTest {
     @Test
     fun `an IP address typed without its port means the instance there`() {
         assertFalse(ServerFormRules.typedElsewhere("http://192.168.1.10", home, ""))
-        assertEquals(Home.Test(home.url), ServerFormRules.home("http://192.168.1.10", home, "", usesKeptToken = false))
+        assertEquals(Home.Test(home.url), ServerFormRules.home("http://192.168.1.10", home, "", asksFirst = false))
     }
 
     @Test
@@ -161,36 +161,36 @@ class ServerFormRulesTest {
 
     @Test
     fun `the verified instance gets the token`() {
-        assertEquals(Home.Test(home.url), ServerFormRules.home("", home, "home-uuid", usesKeptToken = true))
-        assertEquals(Home.Test(home.url), ServerFormRules.home("", home, "home-uuid", usesKeptToken = false))
+        assertEquals(Home.Test(home.url), ServerFormRules.home("", home, "home-uuid", asksFirst = true))
+        assertEquals(Home.Test(home.url), ServerFormRules.home("", home, "home-uuid", asksFirst = false))
     }
 
     @Test
     fun `another instance never gets the token while one is verified, even a token entered again`() {
-        assertEquals(Home.KeepVerified, ServerFormRules.home("", stranger, "home-uuid", usesKeptToken = true))
-        assertEquals(Home.KeepVerified, ServerFormRules.home("", stranger, "home-uuid", usesKeptToken = false))
+        assertEquals(Home.KeepVerified, ServerFormRules.home("", stranger, "home-uuid", asksFirst = true))
+        assertEquals(Home.KeepVerified, ServerFormRules.home("", stranger, "home-uuid", asksFirst = false))
     }
 
     @Test
     fun `nothing found leaves the typed http address out while one is verified`() {
-        assertEquals(Home.KeepVerified, ServerFormRules.home("http://192.168.1.10:8123", null, "home-uuid", usesKeptToken = false))
+        assertEquals(Home.KeepVerified, ServerFormRules.home("http://192.168.1.10:8123", null, "home-uuid", asksFirst = false))
     }
 
     @Test
     fun `an https home address is trusted through its certificate`() {
         assertEquals(
             Home.Test("https://ha.example.com"),
-            ServerFormRules.home("https://ha.example.com", null, "home-uuid", usesKeptToken = true),
+            ServerFormRules.home("https://ha.example.com", null, "home-uuid", asksFirst = true),
         )
     }
 
     @Test
     fun `the saved token goes to a first-time instance only with consent`() {
         val consent = Consent(stranger.url, stranger.uuid)
-        assertEquals(Home.NeedsConsent(consent), ServerFormRules.home("", stranger, "", usesKeptToken = true))
+        assertEquals(Home.NeedsConsent(consent), ServerFormRules.home("", stranger, "", asksFirst = true))
         // Not even to one that answers at the typed address.
-        assertEquals(Home.NeedsConsent(consent), ServerFormRules.home(stranger.url, stranger, "", usesKeptToken = true))
-        assertEquals(Home.Test(stranger.url), ServerFormRules.home("", stranger, "", usesKeptToken = true, agreed = consent))
+        assertEquals(Home.NeedsConsent(consent), ServerFormRules.home(stranger.url, stranger, "", asksFirst = true))
+        assertEquals(Home.Test(stranger.url), ServerFormRules.home("", stranger, "", asksFirst = true, agreed = consent))
     }
 
     @Test
@@ -198,26 +198,26 @@ class ServerFormRulesTest {
         val consent = Consent(home.url, home.uuid)
         assertEquals(
             Home.NeedsConsent(Consent(stranger.url, stranger.uuid)),
-            ServerFormRules.home("", stranger, "", usesKeptToken = true, agreed = consent),
+            ServerFormRules.home("", stranger, "", asksFirst = true, agreed = consent),
         )
         assertEquals(
             Home.NeedsConsent(Consent(test.url, test.uuid)),
-            ServerFormRules.home("", test, "", usesKeptToken = true, agreed = consent),
+            ServerFormRules.home("", test, "", asksFirst = true, agreed = consent),
         )
         // Nor does it reach past an instance verified before.
-        assertEquals(Home.KeepVerified, ServerFormRules.home("", stranger, "home-uuid", usesKeptToken = true, agreed = Consent(stranger.url, stranger.uuid)))
+        assertEquals(Home.KeepVerified, ServerFormRules.home("", stranger, "home-uuid", asksFirst = true, agreed = Consent(stranger.url, stranger.uuid)))
     }
 
     @Test
     fun `the saved token goes to an address that never worked only with consent`() {
         val typed = "http://192.168.1.250:8123"
         val alone = Consent(typed, "")
-        assertEquals(Home.NeedsConsent(alone), ServerFormRules.home(typed, null, "", usesKeptToken = true, unconfirmed = true))
-        assertEquals(Home.Test(typed), ServerFormRules.home(typed, null, "", usesKeptToken = true, unconfirmed = true, agreed = alone))
+        assertEquals(Home.NeedsConsent(alone), ServerFormRules.home(typed, null, "", asksFirst = true, unconfirmed = true))
+        assertEquals(Home.Test(typed), ServerFormRules.home(typed, null, "", asksFirst = true, unconfirmed = true, agreed = alone))
         // The question names the typed address, which is tested, not the one of the instance found.
         assertEquals(
             Home.NeedsConsent(Consent(typed, home.uuid)),
-            ServerFormRules.home(typed, home, "", usesKeptToken = true, unconfirmed = true),
+            ServerFormRules.home(typed, home, "", asksFirst = true, unconfirmed = true),
         )
     }
 
@@ -225,8 +225,8 @@ class ServerFormRulesTest {
     fun `a new token goes to a saved address that never worked only with consent too`() {
         val typed = "http://192.168.1.250:8123"
         val alone = Consent(typed, "")
-        assertEquals(Home.NeedsConsent(alone), ServerFormRules.home(typed, null, "", usesKeptToken = false, unconfirmed = true))
-        assertEquals(Home.Test(typed), ServerFormRules.home(typed, null, "", usesKeptToken = false, unconfirmed = true, agreed = alone))
+        assertEquals(Home.NeedsConsent(alone), ServerFormRules.home(typed, null, "", asksFirst = false, unconfirmed = true))
+        assertEquals(Home.Test(typed), ServerFormRules.home(typed, null, "", asksFirst = false, unconfirmed = true, agreed = alone))
         // Only for the address that was saved so: one typed just now is the user's own try.
         val existing = saved(typed).copy(homeUnconfirmed = true)
         assertTrue(ServerFormRules.homeUnconfirmed(existing, typed))
@@ -237,32 +237,32 @@ class ServerFormRulesTest {
     @Test
     fun `a port that was verified as typed is tested again, not the announced one`() {
         val proxy = "http://192.168.1.10:8080"
-        assertEquals(Home.Test(proxy), ServerFormRules.home(proxy, home, "home-uuid", usesKeptToken = true, asTyped = true))
-        assertEquals(Home.Test(home.url), ServerFormRules.home(proxy, home, "home-uuid", usesKeptToken = true))
+        assertEquals(Home.Test(proxy), ServerFormRules.home(proxy, home, "home-uuid", asksFirst = true, asTyped = true))
+        assertEquals(Home.Test(home.url), ServerFormRules.home(proxy, home, "home-uuid", asksFirst = true))
     }
 
     @Test
     fun `a typed address the instance doesn't announce is the one tested`() {
         val typed = "http://192.168.1.250:8123"
-        assertEquals(Home.Test(typed), ServerFormRules.home(typed, home, "", usesKeptToken = false))
+        assertEquals(Home.Test(typed), ServerFormRules.home(typed, home, "", asksFirst = false))
     }
 
     @Test
     fun `a token entered now may verify a first-time instance`() {
-        assertEquals(Home.Test(stranger.url), ServerFormRules.home("", stranger, "", usesKeptToken = false))
+        assertEquals(Home.Test(stranger.url), ServerFormRules.home("", stranger, "", asksFirst = false))
     }
 
     @Test
     fun `an unverified typed address is used as typed`() {
         assertEquals(
             Home.Test("http://192.168.1.10:8123"),
-            ServerFormRules.home("http://192.168.1.10:8123", null, "", usesKeptToken = true),
+            ServerFormRules.home("http://192.168.1.10:8123", null, "", asksFirst = true),
         )
     }
 
     @Test
     fun `no address and nothing found means no home`() {
-        assertEquals(Home.None, ServerFormRules.home("", null, "", usesKeptToken = false))
+        assertEquals(Home.None, ServerFormRules.home("", null, "", asksFirst = false))
     }
 
     // Paste detection and the clipboard

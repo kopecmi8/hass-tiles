@@ -49,11 +49,9 @@ The app is in English and Czech. The [guide](docs/guide.md) goes through everyth
 
 ## Setup
 
-1. **Create a long-lived access token in Home Assistant**, best for a separate user without admin rights, so that the token can't change your Home Assistant even if it ever leaks:
-   1. **Settings** → **People** → **Add person**: turn on **Allow login**, leave **Administrator** and **Local access only** off. With **Local access only** on, the widget would work only at home.
-   2. Log in as that user, open its profile → **Security** → **Long-lived access tokens** and create the token.
+1. **Create a separate user in Home Assistant** (recommended), so that the app can't change your Home Assistant: **Settings** → **People** → **Add person**, turn on **Allow login**, leave **Administrator** and **Local access only** off. With **Local access only** on, the widget would work only at home.
 2. **Add the widget:** long-press the home screen → **Widgets** → **Hass Tiles**.
-3. **Connect:** paste the token, preferably while you're at home. Both addresses are optional:
+3. **Sign in**, preferably while you're at home: your Home Assistant's login page opens in the browser. Or paste a long-lived access token (profile → **Security**). Both addresses are optional:
    - **Home address:** left empty, the app uses `http://homeassistant.local:8123`. Enter yours if it differs, e.g. `http://192.168.1.10:8123`.
    - **Away address:** your Nabu Casa or own-domain URL (`https://`), so that the widget works when you're out. The app switches between the two by itself.
 4. **Pick entities:** search by name, area or type, such as "kitchen lights", and drag them into order. Tap one to change its name, icon and what a tap does.

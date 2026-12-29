@@ -91,15 +91,15 @@ internal object ServerFormRules {
     /**
      * Where the token may go to reach the home instance. Over https the certificate proves who
      * answers. Over plain http only the verified instance gets it; without one, the instance found
-     * now (or the address typed in by hand) does. The saved token goes to a first-time instance,
-     * and any token to a saved address that never worked ([unconfirmed]), only once the user [agreed]
+     * now (or the address typed in by hand) does. What [asksFirst], the saved token or a password,
+     * goes to a first-time instance, and any token to a saved address that never worked ([unconfirmed]), only once the user [agreed]
      * to exactly that: the network may be a stranger's. [asTyped]: see [ServerSettings.homeAsTyped].
      */
     fun home(
         home: String,
         instance: HaDiscovery.Instance?,
         verifiedUuid: String,
-        usesKeptToken: Boolean,
+        asksFirst: Boolean,
         unconfirmed: Boolean = false,
         agreed: Consent? = null,
         asTyped: Boolean = false,
@@ -114,7 +114,7 @@ internal object ServerFormRules {
         }
         val url = found ?: home.ifBlank { null } ?: return Home.None
         val consent = Consent(url, instance?.uuid.orEmpty())
-        val asks = verifiedUuid.isBlank() && (unconfirmed || (usesKeptToken && instance != null))
+        val asks = verifiedUuid.isBlank() && (unconfirmed || (asksFirst && instance != null))
         return if (asks && agreed != consent) Home.NeedsConsent(consent) else Home.Test(url)
     }
 

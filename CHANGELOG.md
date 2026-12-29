@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Sign in with Home Assistant.** Instead of creating a token by hand, tap **Sign in with Home Assistant**: your Home Assistant's own login page opens in the browser, and after the login the app is connected. The app doesn't see your password. It creates a token of its own, listed in your profile as "Hass Tiles", and deletes it when you sign in again. Pasting a token still works.
 - **A plus on a new widget.** For a day after you add a widget, the empty place beside its last tile has a plus that opens the widget's settings, so you can go on adding entities. Then it goes, so that it doesn't get in the way of taps. Widgets you already have don't show it.
 
 ## v0.8.1

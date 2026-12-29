@@ -39,4 +39,5 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`.
 | Tap actions (run another entity, do nothing) | `data/WidgetConfig.kt` (`ItemAction`), `widget/HassTilesWidget.kt`, `ui/EditItemDialog.kt` |
 | Attribute shown instead of the state (values, units, names) | `widget/AttributeText.kt`, `ui/ContentField.kt` |
 | Show only when (visibility conditions) | `data/Visibility.kt`, `ui/VisibilityEditor.kt`, `ha/ConnectionPlace.kt` |
+| Signing in on Home Assistant's login page | `ha/HaSignIn.kt`, `ui/SignInActivity.kt`; [`index.html`](index.html), served by GitHub Pages |
 | Token encryption (Android Keystore) | `data/TokenCipher.kt`, `data/Settings.kt` |
