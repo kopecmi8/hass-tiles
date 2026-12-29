@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.9.0
 
 - **Sign in with Home Assistant.** Instead of creating a token by hand, tap **Sign in with Home Assistant**: your Home Assistant's own login page opens in the browser, and after the login the app is connected. The app doesn't see your password. It creates a token of its own, listed in your profile as "Hass Tiles", and deletes it when you sign in again. Pasting a token still works.
 - **Alarm controls.** Tapping an alarm's tile opened just its state. Now it has the modes the alarm supports (home, away, night, vacation, custom) and disarming. When the alarm wants a code, the app asks for it and doesn't store it; with a default code set in Home Assistant it doesn't ask. While the alarm is arming, waiting for the code or going off, there is one large button to disarm it. If Home Assistant refuses, for example because of a wrong code, the app says so.

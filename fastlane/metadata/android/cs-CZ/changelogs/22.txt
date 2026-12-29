@@ -1,0 +1,3 @@
+• Přihlásíte se na přihlašovací stránce svého Home Assistantu, token už nemusíte vytvářet ručně. Vložit ho jde i dál.
+• Ovládání alarmu má jeho režimy a vypnutí a zeptá se na kód, když ho alarm chce.
+• Den po přidání widgetu je vedle poslední dlaždice plus, které otevře nastavení widgetu.
