@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -59,5 +60,14 @@ class ServerFormFieldsTest {
         compose.waitForIdle()
         compose.onNodeWithText(ServerSettings.DEFAULT_HOME_URL, useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText(app.getString(R.string.server_token_reenter), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `putting the address back takes the note about signing in again away`() {
+        val note = app.getString(R.string.server_token_reenter)
+        homeField().performTextInput("192.168.1.10")
+        compose.onNodeWithText(note).assertExists()
+        homeField().performTextClearance()
+        compose.onNodeWithText(note).assertDoesNotExist()
     }
 }

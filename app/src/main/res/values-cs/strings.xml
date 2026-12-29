@@ -241,7 +241,7 @@
     <string name="server_home_verified">Doma: %1$s · ověřeno</string>
     <string name="server_home_missing">Doma: zatím nenastaveno. Až budeš doma, ulož nastavení znovu.</string>
     <string name="server_remote_http_warning">Přes http by token šel internetem nešifrovaně. Pokud to jde, použij https.</string>
-    <string name="server_token_reenter">Adresa se změnila, proto se přihlas nebo vlož token znovu. Uložený token se používá jen s adresami, se kterými byl uložen.</string>
+    <string name="server_token_reenter">Adresa se změnila, proto se znovu přihlas, nebo níž vlož token. Ten uložený aplikace z bezpečnostních důvodů na jiné adresy neposílá. Když vrátíš ty původní, platí dál.</string>
     <string name="server_token_clipboard_cleared">Vloženo. Token jsem ze schránky odstranil.</string>
     <string name="error_home_not_here">Tvůj Home Assistant v této síti není, takže není kam se připojit. Ulož nastavení znovu doma, nebo přidej adresu mimo domov.</string>
     <string name="server_home_unconfirmed">Uloženo, ale na domácí adrese %1$s Home Assistant neodpověděl, takže ji aplikace zatím nepoužívá: v jiné síti může stejnou adresu mít cizí zařízení a token by šel k němu. Až budeš doma, zkontroluj ji a ulož nastavení znovu.</string>

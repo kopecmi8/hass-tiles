@@ -467,6 +467,10 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // Not an error: said here, where both ways to get in again follow.
+        if (existing?.isConfigured == true && addressChanged && token.isBlank()) {
+            Text(stringResource(R.string.server_token_reenter), style = MaterialTheme.typography.bodyMedium)
+        }
         Button(enabled = !busy, onClick = { connect(null, signIn = true) }) { Text(stringResource(R.string.sign_in)) }
         Text(
             text = stringResource(R.string.sign_in_help, HaSignIn.CLIENT_ID.removePrefix("https://").trimEnd('/')),
@@ -491,8 +495,6 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                 tokenLost -> ({ Text(stringResource(R.string.server_token_lost), color = MaterialTheme.colorScheme.error) })
                 existing?.tokenRejected == true && token.isBlank() ->
                     ({ Text(stringResource(R.string.server_token_rejected), color = MaterialTheme.colorScheme.error) })
-                existing?.isConfigured == true && addressChanged && token.isBlank() ->
-                    ({ Text(stringResource(R.string.server_token_reenter), color = MaterialTheme.colorScheme.error) })
                 else -> null
             },
             singleLine = true,

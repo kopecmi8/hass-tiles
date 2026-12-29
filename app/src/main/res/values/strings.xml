@@ -241,7 +241,7 @@
     <string name="server_home_verified">Home: %1$s · verified</string>
     <string name="server_home_missing">Home: not set up yet. Save the settings again when you\'re at home.</string>
     <string name="server_remote_http_warning">Over http the token would cross the internet unencrypted. Use https if you can.</string>
-    <string name="server_token_reenter">You changed an address, so sign in or paste the token again. The saved one is only used with the addresses it was saved with.</string>
+    <string name="server_token_reenter">You changed an address, so sign in again or paste a token below. For safety, the saved token isn\'t sent to other addresses. Put the old ones back and it still works.</string>
     <string name="server_token_clipboard_cleared">Pasted. The token was removed from the clipboard.</string>
     <string name="error_home_not_here">Your Home Assistant isn\'t on this network, so there\'s nothing to connect to. Save again at home, or add an away address.</string>
     <string name="server_home_unconfirmed">Saved, but Home Assistant didn\'t answer at the home address %1$s, so the app won\'t use it for now: on another network a different device could have that address and get the token. When you\'re at home, check it and save the settings again.</string>
