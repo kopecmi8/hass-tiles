@@ -26,6 +26,14 @@ internal object ServerFormRules {
         existing != null && (homeChanged(existing, home) || (remote.isNotBlank() && remote != existing.remoteUrl))
 
     /**
+     * Whether saving with the saved token, without signing in again, would do anything: the away address
+     * was removed, or the home one is still to be found or tried at home.
+     */
+    fun worthSaving(existing: ServerSettings, remote: String): Boolean =
+        remote != existing.remoteUrl || existing.homeUnconfirmed || existing.homeIsUnverifiedHttp ||
+            (existing.homeUrl.isBlank() && existing.homeUuid.isBlank())
+
+    /**
      * The home instance verified before, which still stands while the home address is the same,
      * whether the token is kept or entered again. A changed home address starts over.
      */

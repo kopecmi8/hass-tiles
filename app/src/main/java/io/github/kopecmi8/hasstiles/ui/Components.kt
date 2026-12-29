@@ -27,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -474,6 +475,13 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        val savesKept = keepsToken && !pastesToken && ServerFormRules.worthSaving(existing, remote)
+        if (savesKept) {
+            OutlinedButton(enabled = !busy, onClick = { connect(null) }) {
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(R.string.save))
+            }
+        }
         // Said here rather than at the token, which someone who signed in has never seen.
         if (token.isBlank()) {
             if (existing?.tokenRejected == true) {
@@ -486,10 +494,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                 Text(stringResource(R.string.server_token_reenter), style = MaterialTheme.typography.bodyMedium)
             }
         }
-        // Also without the token's field while the saved one is kept: an address can be removed or tried again.
-        val connects = pastesToken || keepsToken
         Button(enabled = !busy, onClick = { connect(null, signIn = true) }) {
-            if (busy && !connects) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            if (busy && !pastesToken && !savesKept) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             else Text(stringResource(R.string.sign_in))
         }
         Text(
@@ -530,7 +536,7 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             TextButton(onClick = { pastesToken = true }) { Text(stringResource(R.string.paste_token)) }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-        if (connects) {
+        if (pastesToken) {
             Button(enabled = !busy, onClick = { connect(null) }) {
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Text(stringResource(R.string.server_connect))

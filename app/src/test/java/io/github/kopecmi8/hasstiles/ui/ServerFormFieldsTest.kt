@@ -80,11 +80,33 @@ class ServerFormFieldsTest {
         compose.onNode(field).assertExists()
     }
 
+    private fun reopen(existing: ServerSettings) {
+        controller.pause().stop().destroy()
+        controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        controller.get().setContent { HassTilesTheme { ServerForm(existing, onSaved = { _, _ -> }) } }
+        compose.waitForIdle()
+    }
+
     @Test
-    fun `without a token to keep only signing in is offered`() {
+    fun `with nothing to save only signing in is offered until a token is to be pasted`() {
         val connect = app.getString(R.string.server_connect)
-        compose.onNodeWithText(connect).assertExists()
-        homeField().performTextInput("192.168.1.10")
+        reopen(ServerSettings("http://192.168.1.10:8123", "https://ha.example.com", "saved-token", homeUuid = "id"))
         compose.onNodeWithText(connect).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.save)).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.paste_token)).performClick()
+        compose.onNodeWithText(connect).assertExists()
+    }
+
+    @Test
+    fun `removing the away address can be saved without signing in`() {
+        reopen(ServerSettings("http://192.168.1.10:8123", "https://ha.example.com", "saved-token", homeUuid = "id"))
+        compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.server_remote_url))).performTextClearance()
+        compose.onNodeWithText(app.getString(R.string.save)).assertExists()
+    }
+
+    @Test
+    fun `a home address still to be tried can be saved again`() {
+        reopen(ServerSettings("http://192.168.1.10:8123", "", "saved-token", homeUnconfirmed = true))
+        compose.onNodeWithText(app.getString(R.string.save)).assertExists()
     }
 }

@@ -228,7 +228,7 @@
     <string name="state_press">Stisknout</string>
 
     <string name="server_remote_url">Adresa mimo domov (nepovinné)</string>
-    <string name="server_urls_help">Obě jsou nepovinné. Doma si aplikace Home Assistant v síti najde sama a mluví jen s ním. Domácí adresu zadej, jen když se to nepovede. Jinde použije adresu mimo domov, třeba Nabu Casa nebo vlastní doménu.</string>
+    <string name="server_urls_help">Doma si aplikace Home Assistant v síti najde sama a mluví jen s ním. Domácí adresu zadej, jen když se to nepovede. Jinde použije adresu mimo domov, třeba Nabu Casa nebo vlastní doménu.</string>
     <string name="server_token_keep">Nech prázdné a zůstane současný token</string>
     <string name="server_home_unreachable">Uloženo. Domácí adresa teď neodpovídá, což je v pořádku, pokud nejsi doma.</string>
     <string name="server_saved_redirected">Uloženo, ale adresa %1$s přesměrovává na %2$s a tam aplikace token neposílá. Pokud je to tvůj Home Assistant, zadej tuhle adresu.</string>
