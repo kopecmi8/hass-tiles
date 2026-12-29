@@ -50,6 +50,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import io.github.kopecmi8.hasstiles.HassTilesApp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ServerSettings
@@ -148,6 +153,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     // asks for it again instead of quietly falling back to the saved one.
     var tokenTyped by rememberSaveable { mutableStateOf(false) }
     val tokenLost = tokenTyped && token.isEmpty()
+    // Signing in is the easier way; pasting a token is there for those who ask for it.
+    var pastesToken by rememberSaveable { mutableStateOf(false) }
     var clipboardCleared by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -467,56 +474,73 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // Not an error: said here, where both ways to get in again follow.
-        if (existing?.isConfigured == true && addressChanged && token.isBlank()) {
-            Text(stringResource(R.string.server_token_reenter), style = MaterialTheme.typography.bodyMedium)
+        // Said here rather than at the token, which someone who signed in has never seen.
+        if (token.isBlank()) {
+            if (existing?.tokenRejected == true) {
+                Text(
+                    stringResource(R.string.server_token_rejected),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else if (existing?.isConfigured == true && addressChanged) {
+                Text(stringResource(R.string.server_token_reenter), style = MaterialTheme.typography.bodyMedium)
+            }
         }
-        Button(enabled = !busy, onClick = { connect(null, signIn = true) }) { Text(stringResource(R.string.sign_in)) }
+        // Also without the token's field while the saved one is kept: an address can be removed or tried again.
+        val connects = pastesToken || keepsToken
+        Button(enabled = !busy, onClick = { connect(null, signIn = true) }) {
+            if (busy && !connects) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            else Text(stringResource(R.string.sign_in))
+        }
         Text(
-            text = stringResource(R.string.sign_in_help, HaSignIn.CLIENT_ID.removePrefix("https://").trimEnd('/')),
+            text = buildAnnotatedString {
+                append(stringResource(R.string.sign_in_help, HaSignIn.CLIENT_ID.removePrefix("https://").trimEnd('/')))
+                append(' ')
+                withLink(LinkAnnotation.Url(ACCESS_URL, TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary)))) {
+                    append(stringResource(R.string.sign_in_more))
+                }
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        Text(stringResource(R.string.sign_in_or_token), style = MaterialTheme.typography.titleSmall)
-        OutlinedTextField(
-            value = token,
-            onValueChange = { new ->
-                // The clipboard is read only on a paste, not on plain typing.
-                clipboardCleared = ServerFormRules.looksPasted(token, new) && clearClipboardIfIn(context, new)
-                tokenTyped = new.isNotEmpty()
-                token = new
-                error = null
-            },
-            label = { Text(stringResource(R.string.server_token)) },
-            placeholder = if (keepsToken) ({ Text(stringResource(R.string.server_token_keep)) }) else null,
-            supportingText = when {
-                clipboardCleared && token.isNotBlank() -> ({ Text(stringResource(R.string.server_token_clipboard_cleared)) })
-                tokenLost -> ({ Text(stringResource(R.string.server_token_lost), color = MaterialTheme.colorScheme.error) })
-                existing?.tokenRejected == true && token.isBlank() ->
-                    ({ Text(stringResource(R.string.server_token_rejected), color = MaterialTheme.colorScheme.error) })
-                else -> null
-            },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            text = stringResource(R.string.server_token_help),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (pastesToken) {
+            OutlinedTextField(
+                value = token,
+                onValueChange = { new ->
+                    // The clipboard is read only on a paste, not on plain typing.
+                    clipboardCleared = ServerFormRules.looksPasted(token, new) && clearClipboardIfIn(context, new)
+                    tokenTyped = new.isNotEmpty()
+                    token = new
+                    error = null
+                },
+                label = { Text(stringResource(R.string.server_token)) },
+                placeholder = if (keepsToken) ({ Text(stringResource(R.string.server_token_keep)) }) else null,
+                supportingText = when {
+                    clipboardCleared && token.isNotBlank() -> ({ Text(stringResource(R.string.server_token_clipboard_cleared)) })
+                    tokenLost -> ({ Text(stringResource(R.string.server_token_lost), color = MaterialTheme.colorScheme.error) })
+                    else -> ({ Text(stringResource(R.string.server_token_help)) })
+                },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            TextButton(onClick = { pastesToken = true }) { Text(stringResource(R.string.paste_token)) }
+        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-        Button(
-            enabled = !busy,
-            onClick = { connect(null) },
-        ) {
-            if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            else Text(stringResource(R.string.server_connect))
+        if (connects) {
+            Button(enabled = !busy, onClick = { connect(null) }) {
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(R.string.server_connect))
+            }
         }
     }
 }
+
+/** What access the app needs and how it keeps it, with the advice to use a separate user. */
+private const val ACCESS_URL = "https://github.com/kopecmi8/hass-tiles/blob/main/docs/access-token.md"
 
 /**
  * Asks whether the token, or at a [signIn] the password, may go to [url], where no home instance has

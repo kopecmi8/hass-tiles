@@ -89,7 +89,10 @@ class HomeConsentTest {
                 ServerForm(existing, onSaved = { server, _ -> saved = server }, Modifier.verticalScroll(rememberScrollState()))
             }
         }
-        newToken?.let { compose.onNodeWithText(app.getString(R.string.server_token)).performScrollTo().performTextInput(it) }
+        newToken?.let {
+            compose.onNodeWithText(app.getString(R.string.paste_token)).performScrollTo().performClick()
+            compose.onNodeWithText(app.getString(R.string.server_token)).performScrollTo().performTextInput(it)
+        }
         compose.onNodeWithText(app.getString(R.string.server_connect)).performScrollTo().performClick()
         await {
             compose.onAllNodes(hasText(app.getString(R.string.home_consent_title))).fetchSemanticsNodes().isNotEmpty()

@@ -47,7 +47,7 @@ When you're done, `emu.sh stop` shuts the emulator down.
 
 ## How the app is pointed at it
 
-On the emulator the app always uses the home address `http://localhost:8765`. `adb reverse` takes that to the fake on this computer (`FAKE_HA_PORT`, default 8765). `emu.sh connect` fills in the server form with that address and the token `fake-token`. The fake accepts any non-empty token, so never type a real one here. To do it by hand, enter both in the form and press Connect.
+On the emulator the app always uses the home address `http://localhost:8765`. `adb reverse` takes that to the fake on this computer (`FAKE_HA_PORT`, default 8765). `emu.sh connect` fills in the server form with that address and the token `fake-token`. The fake accepts any non-empty token, so never type a real one here. To do it by hand, enter the address, tap **Paste a token instead**, enter the token and tap **Connect**.
 
 The app shows the home address as "Not verified". That's expected: the fake doesn't announce itself over mDNS, so the app can't tie the address to an instance.
 

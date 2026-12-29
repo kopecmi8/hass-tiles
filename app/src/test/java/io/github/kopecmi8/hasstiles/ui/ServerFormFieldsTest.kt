@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -69,5 +70,21 @@ class ServerFormFieldsTest {
         compose.onNodeWithText(note).assertExists()
         homeField().performTextClearance()
         compose.onNodeWithText(note).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the token's field shows only when asked for`() {
+        val field = hasSetTextAction() and hasText(app.getString(R.string.server_token))
+        compose.onNode(field).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.paste_token)).performClick()
+        compose.onNode(field).assertExists()
+    }
+
+    @Test
+    fun `without a token to keep only signing in is offered`() {
+        val connect = app.getString(R.string.server_connect)
+        compose.onNodeWithText(connect).assertExists()
+        homeField().performTextInput("192.168.1.10")
+        compose.onNodeWithText(connect).assertDoesNotExist()
     }
 }
