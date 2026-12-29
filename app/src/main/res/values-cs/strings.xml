@@ -16,8 +16,8 @@
     <string name="sign_in_help">Přihlásíš se na stránce svého Home Assistantu, takže heslo aplikace neuvidí. Stránka uvede %1$s: to je Hass Tiles.</string>
     <string name="paste_token">Vložit token ručně</string>
     <string name="sign_in_more">Více o přístupu</string>
-    <string name="sign_in_cancelled">Přihlášení nebylo dokončeno. Pokud stránka ukázala chybu, vlož místo toho token.</string>
-    <string name="error_sign_in">Home Assistant přihlášení odmítl: %1$s. Zkus to znovu, nebo vlož token.</string>
+    <string name="sign_in_cancelled">Přihlášení nebylo dokončeno. Pokud stránka ukázala chybu, vlož místo toho token ručně.</string>
+    <string name="error_sign_in">Home Assistant přihlášení odmítl: %1$s. Zkus to znovu, nebo vlož token ručně.</string>
     <string name="home_consent_sign_in">Aplikace otevře přihlašovací stránku na adrese %1$s v této síti a zapamatuje si ji jako tvůj domácí Home Assistant. V cizí síti to nepotvrzuj, někdo jiný by mohl získat tvé heslo.</string>
     <string name="server_connect">Připojit</string>
     <string name="error_token_missing">Přihlas se, nebo vlož dlouhodobý přístupový token.</string>
