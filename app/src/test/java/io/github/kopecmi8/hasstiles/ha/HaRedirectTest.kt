@@ -3,7 +3,11 @@ package io.github.kopecmi8.hasstiles.ha
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import io.github.kopecmi8.hasstiles.data.ServerSettings
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -23,9 +27,12 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlin.coroutines.CoroutineContext
 
 /** Redirects and reused connections, against a minimal HTTP/1.1 server that checks the token like HA. */
 @RunWith(RobolectricTestRunner::class)
@@ -172,6 +179,35 @@ class HaRedirectTest {
         // The other address works: nothing to report.
         assertEquals(target.url, runBlocking { HaEndpoint.resolve(settings.copy(remoteUrl = target.url)) })
         assertNull(HaEndpoint.redirected.value)
+    }
+
+    @Test
+    fun `a caller whose thread ends while an address is tried doesn't keep others from getting one`() {
+        HaEndpoint.init(ApplicationProvider.getApplicationContext())
+        // Runs what is given to it until it is over, as the main thread of a test does.
+        val main = Executors.newSingleThreadExecutor()
+        val over = AtomicBoolean()
+        val dispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                if (!over.get()) main.execute(block)
+            }
+        }
+        // Takes the connection and doesn't answer.
+        val silent = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        val caller = CoroutineScope(dispatcher).launch {
+            HaEndpoint.resolve(ServerSettings(homeUrl = "http://127.0.0.1:${silent.localPort}", token = "t"))
+        }
+        val asked = silent.accept()
+        over.set(true)
+        caller.cancel()
+        asked.close()
+        silent.close()
+
+        val s = server()
+        val url = runBlocking { withTimeoutOrNull(10_000) { HaEndpoint.resolve(ServerSettings(homeUrl = s.url, token = "t")) } }
+
+        assertEquals(s.url, url)
+        main.shutdown()
     }
 
     @Test
