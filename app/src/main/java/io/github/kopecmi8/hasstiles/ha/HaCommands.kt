@@ -193,6 +193,9 @@ object HaCommands {
         return launchKept(app) { onDone(call(app, entityIds, domain, service, data, optimistic, afterLocalChange)) }
     }
 
+    /** Runs [block], which ends in a service call, to its end even if the screen that asked closes meanwhile. */
+    fun launchBefore(context: Context, block: suspend () -> Unit): Job = launchKept(context.applicationContext, block)
+
     /** [RefreshWorker.refresh] that goes on even if whoever asked stops waiting; [onDone] runs after it. */
     fun launchRefresh(context: Context, onDone: suspend () -> Unit): Job {
         val app = context.applicationContext

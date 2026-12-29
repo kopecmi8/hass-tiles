@@ -18,11 +18,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Answer
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
+import java.net.ServerSocket
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -52,7 +56,7 @@ class AlarmControlTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()
     private var controller: ActivityController<EntityControlActivity>? = null
-    private val sent = mutableListOf<Trigger>()
+    private val sent = CopyOnWriteArrayList<Trigger>()
     private val realSend: (Context, Trigger, suspend () -> Unit, suspend (Boolean) -> Unit) -> Unit = Triggers.send
 
     @Before
@@ -117,6 +121,42 @@ class AlarmControlTest {
             await { !exists(hasSetTextAction()) }
         }
         assertEquals(emptyList<Trigger>(), sent)
+    }
+
+    @Test
+    fun `arming by mistake can be taken back before Home Assistant answers`() {
+        Triggers.send = { _, trigger, _, _ -> sent += trigger }
+        open(alarm("disarmed"))
+        compose.onNodeWithText(string(R.string.alarm_mode_away)).performClick()
+        compose.onNode(hasText(string(R.string.state_disarmed)) and hasClickAction()).performClick()
+        await { sent.size == 2 }
+        assertEquals(listOf("alarm_arm_away", "alarm_disarm"), sent.map { it.service })
+    }
+
+    @Test
+    fun `an alarm that hasn't reported the new mode yet can be disarmed`() {
+        open(alarm("disarmed"))
+        compose.onNodeWithText(string(R.string.alarm_mode_away)).performClick()
+        await { sent.size == 1 }
+        compose.onNode(hasText(string(R.string.state_disarmed)) and hasClickAction()).performClick()
+        await { sent.size == 2 }
+        assertEquals("alarm_disarm", sent.last().service)
+    }
+
+    @Test
+    fun `closing the sheet while the default code is looked up still sends the call`() {
+        // Takes the connection and never answers, like a phone with hardly any signal.
+        ServerSocket(0).use { silent ->
+            runBlocking { Settings.saveServer(app, ServerSettings("http://127.0.0.1:${silent.localPort}", "", "made-up-token")) }
+            open(alarm("disarmed", codeFormat = "number", armRequired = true))
+            compose.onNodeWithText(string(R.string.alarm_mode_away)).performClick()
+            compose.waitForIdle()
+            controller?.pause()?.stop()?.destroy()
+            controller = null
+            val until = System.currentTimeMillis() + 5_000
+            while (sent.isEmpty() && System.currentTimeMillis() < until) Thread.sleep(20)
+            assertEquals("alarm_arm_away", sent.single().service)
+        }
     }
 
     @Test

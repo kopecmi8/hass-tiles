@@ -32,11 +32,11 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,10 +62,11 @@ import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.LiveStatus
 import io.github.kopecmi8.hasstiles.ha.LiveStatusHolder
+import io.github.kopecmi8.hasstiles.ha.TokenRejection
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
-import kotlinx.coroutines.async
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -108,52 +109,73 @@ private val ALARM_BUSY = setOf("arming", "pending", "triggered", "disarming")
 internal fun AlarmControl(s: EntityState, item: WidgetItem, name: String, color: Color) {
     val context = LocalContext.current
     val confirmations = LocalConfirmations.current
-    val scope = rememberCoroutineScope()
     /** The mode asked for, until Home Assistant answers. */
     var sending by remember(s.entityId) { mutableStateOf<AlarmMode?>(null) }
+    /** Whether a mode was sent that the alarm hasn't reported yet: many do so only seconds after the answer. */
+    var unreported by remember(s.entityId, s.state) { mutableStateOf(false) }
     // Kept over rotation; the code typed so far isn't, so that it is never saved anywhere.
     var asking by rememberSaveable(s.entityId) { mutableStateOf<AlarmMode?>(null) }
 
     val hasCode = s.attributes.string("code_format") != null
-    val defaultCode = remember(s.entityId, hasCode) {
-        if (hasCode) scope.async { HaRegistry.alarmHasDefaultCode(Settings.server(context), s.entityId) } else null
+    // Asked for when the sheet opens, so that it is mostly known by the time of a tap.
+    val defaultCode = remember(s.entityId, hasCode) { CompletableDeferred<Boolean?>() }
+    LaunchedEffect(defaultCode) {
+        try {
+            if (hasCode) defaultCode.complete(HaRegistry.alarmHasDefaultCode(Settings.server(context), s.entityId))
+        } finally {
+            // Closed before the answer: nobody waits for it any more.
+            defaultCode.complete(null)
+        }
     }
+    /** Whether the sheet is gone: a call on its way still goes out, but there is nowhere left to ask for a code. */
+    val closed = remember { AtomicBoolean(false) }
+    // After the effect above, so that it is set before that one ends.
+    DisposableEffect(Unit) { onDispose { closed.set(true) } }
 
     fun send(mode: AlarmMode, code: String?) {
         sending = mode
         val data = JsonObject(if (code == null) emptyMap() else mapOf("code" to JsonPrimitive(code)))
-        confirmations.run(item, Trigger(name, listOf(s.entityId), s.domain, mode.service, data)) {
+        confirmations.run(item, Trigger(name, listOf(s.entityId), s.domain, mode.service, data)) { ok ->
+            if (ok) unreported = true
             // Unless another mode was asked for meanwhile: disarming doesn't wait for a slow arming.
             if (sending == mode) sending = null
         }
     }
 
     fun pick(mode: AlarmMode) {
-        if (mode.state == s.state || mode == sending) return
+        if (mode == sending) return
+        // The state shown may be about to change: then even the mode it shows can be asked for.
+        if (mode.state == s.state && sending == null && !unreported) return
         if (!alarmNeedsCode(s, mode)) return send(mode, null)
         sending = mode
-        scope.launch {
+        HaCommands.launchBefore(context) {
             // Home Assistant fills its default code in by itself. Not known soon enough, the user is
-            // asked: a code typed in works either way.
-            val known = withTimeoutOrNull(DEFAULT_CODE_WAIT_MS) { defaultCode?.await() }
-            if (sending != mode) return@launch
-            if (known == true) {
-                send(mode, null)
-            } else {
-                sending = null
-                asking = mode
+            // asked: a code typed in works either way. With the sheet closed Home Assistant decides,
+            // and if it refuses, a message says so.
+            val known = withTimeoutOrNull(DEFAULT_CODE_WAIT_MS) { defaultCode.await() }
+            when {
+                sending != mode -> Unit
+                known == true || known == null && closed.get() -> send(mode, null)
+                closed.get() -> TokenRejection.tellUser(context, R.string.toast_alarm_refused)
+                else -> {
+                    sending = null
+                    asking = mode
+                }
             }
         }
     }
 
-    if (s.state in ALARM_BUSY) {
-        // Without live updates nothing else would bring the end of the exit or entry delay.
-        LaunchedEffect(s.entityId) {
+    val busy = s.state in ALARM_BUSY
+    if (busy || unreported) {
+        // Without live updates nothing else would bring the mode sent, or the end of the exit or entry delay.
+        LaunchedEffect(s.entityId, busy) {
             while (true) {
-                delay(BUSY_REFRESH_MS)
+                delay(REFRESH_MS)
                 if (LiveStatusHolder.status.value != LiveStatus.CONNECTED) HaCommands.refresh(context, s.entityId)
             }
         }
+    }
+    if (busy) {
         AlarmBusy(s, color, sending == AlarmMode.DISARMED) { pick(AlarmMode.DISARMED) }
     } else {
         Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -266,4 +288,4 @@ private fun AlarmCodeDialog(mode: AlarmMode, number: Boolean, onCode: (String) -
 }
 
 private const val DEFAULT_CODE_WAIT_MS = 2_000L
-private const val BUSY_REFRESH_MS = 3_000L
+private const val REFRESH_MS = 3_000L
