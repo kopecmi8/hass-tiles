@@ -74,6 +74,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -196,9 +198,9 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     }
 
     /** The sign-in this form got an answer to and hasn't saved yet; from now on the caller's to finish. */
-    fun takeSignIn(): PendingSignIn? = PendingSignIn.current
-        ?.takeIf { it.formId == formId && it.token != null }
-        ?.also { PendingSignIn.current = null }
+    fun takeSignIn(): PendingSignIn? = PendingSignIn.of[formId]
+        ?.takeIf { it.token != null }
+        ?.also { PendingSignIn.of -= formId }
 
     /** The token of a sign-in that won't be saved shouldn't stay in Home Assistant, even one still being created. */
     fun discard(signIn: PendingSignIn?) {
@@ -297,6 +299,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                             home, instance, verifiedUuid,
                             // The password is worth as much care as the saved token.
                             asksFirst = usesKeptToken || signIn,
+                            // A login page can be faked by anyone who has the address on this network.
+                            asksWithoutInstance = signIn && HaEndpoint.needsVerification(home),
                             unconfirmed = ServerFormRules.homeUnconfirmed(existing, home),
                             agreed = question?.consent,
                             asTyped = ServerFormRules.homeAsTyped(existing, home),
@@ -325,7 +329,7 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                     if (signIn && login == null) {
                         val loginUrl = HaSignIn.findLogin(targets.values.toList())
                         val attempt = HaSignIn.Attempt(loginUrl, HaSignIn.redirectUri(context.packageName))
-                        openLogin(PendingSignIn(formId, attempt, home, remote, instance, decision, atHome))
+                        openLogin(PendingSignIn(attempt, home, remote, instance, decision, atHome))
                         return@reportingErrors
                     }
 
@@ -339,6 +343,9 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                         val known = kind == HaEndpoint.Kind.REMOTE || homeKnown
                         runCatching { HaRestClient(unchecked, fixedBaseUrl = url, recordsRejection = known).check() }
                     }
+                    // Caught above when the form is left meanwhile. Its token is being deleted then, so
+                    // it mustn't be saved.
+                    currentCoroutineContext().ensureActive()
                     val workingUrl = results.entries.firstOrNull { it.value.isSuccess }?.let { targets.getValue(it.key) }
                     val failures = results.values.mapNotNull { it.exceptionOrNull() }
                     if (failures.size == results.size) throw failures.firstOrNull { it is HaException } ?: failures.first()
@@ -405,28 +412,38 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         }
     }
 
+    // The sign-in to go on with, once in each form: a recreated one may find it already answered, or
+    // get the answer as soon as the launcher below is there.
+    var answered by remember { mutableStateOf(PendingSignIn.of[formId]?.takeIf { it.token != null }) }
+    val goesOnWith = answered
+    LaunchedEffect(goesOnWith) {
+        val pending = goesOnWith ?: return@LaunchedEffect
+        if (pending.home == home && pending.remote == remote) {
+            connect(null, pending.atHome, signIn = true, login = pending)
+        } else {
+            // Edited while the token was being checked: it isn't for these addresses.
+            discard(takeSignIn())
+            notice = resources.getString(R.string.sign_in_cancelled)
+        }
+    }
     val login = rememberLauncherForActivityResult(SignInActivity.Contract()) { returned ->
         busy = false
         // None when Android ended the app meanwhile.
-        val pending = PendingSignIn.current?.takeIf { it.formId == formId }
+        val pending = PendingSignIn.of[formId]
         val code = returned?.let { pending?.attempt?.codeFrom(it) }
         val app = context.applicationContext as? HassTilesApp
         if (pending == null || code == null || app == null || pending.home != home || pending.remote != remote) {
-            if (pending != null) PendingSignIn.current = null
+            PendingSignIn.of -= formId
             notice = resources.getString(R.string.sign_in_cancelled)
         } else {
             // Not in the form's scope: the code works once, and a token created while the form is
             // recreated would be lost.
             pending.token = app.appScope.async { HaSignIn.createToken(pending.attempt, code) }
-            connect(null, pending.atHome, signIn = true, login = pending)
+            answered = pending
         }
     }
-    LaunchedEffect(Unit) {
-        PendingSignIn.current?.takeIf { it.formId == formId && it.token != null }
-            ?.let { connect(null, it.atHome, signIn = true, login = it) }
-    }
     openLogin = {
-        PendingSignIn.current = it
+        PendingSignIn.of[formId] = it
         login.launch(it.attempt.pageUrl)
     }
 
@@ -593,9 +610,8 @@ private class DoubtfulAddress(
 /** Where the user is asked to send the token or, at a [signIn], the password, and the instance found there. */
 private class ConsentQuestion(val consent: ServerFormRules.Consent, val instance: HaDiscovery.Instance?, val signIn: Boolean)
 
-/** A sign-in of the form [formId], from opening the browser until its token is saved, with the form as it was. */
+/** A sign-in, from opening the browser until its token is saved, with the form as it was. */
 private class PendingSignIn(
-    val formId: String,
     val attempt: HaSignIn.Attempt,
     val home: String,
     val remote: String,
@@ -607,8 +623,11 @@ private class PendingSignIn(
     var token: Deferred<String>? = null
 
     companion object {
-        /** Kept outside the form, which starts anew when the phone is turned meanwhile. In memory only. */
-        var current: PendingSignIn? = null
+        /**
+         * By the form's id: two may be open, in the app and in a widget's settings. Kept outside the form,
+         * which starts anew when the phone is turned meanwhile. In memory only.
+         */
+        val of = mutableMapOf<String, PendingSignIn>()
     }
 }
 

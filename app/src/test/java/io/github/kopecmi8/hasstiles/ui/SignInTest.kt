@@ -11,6 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -37,6 +40,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 
 /** Signing in from the server form, up to the browser and from its answer on. */
@@ -50,16 +55,20 @@ class SignInTest {
     private val ha = FakeLogin()
     private lateinit var controller: ActivityController<FormActivity>
     private var saved: ServerSettings? = null
+    private var saves = 0
 
     /** Shows the form again by itself when it is recreated. */
     class FormActivity : ComponentActivity() {
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
-            setContent { content() }
+            setContent { if (ready) content() }
         }
 
         companion object {
             var content: @Composable () -> Unit = {}
+
+            /** Off while the settings load, as in the app. */
+            var ready by mutableStateOf(true)
         }
     }
 
@@ -72,6 +81,7 @@ class SignInTest {
     @After
     fun tearDown() {
         controller.pause().stop().destroy()
+        FormActivity.ready = true
         ha.close()
     }
 
@@ -86,12 +96,16 @@ class SignInTest {
     private fun signIn(existing: ServerSettings, away: String? = null): Intent {
         FormActivity.content = {
             HassTilesTheme {
-                ServerForm(existing, onSaved = { server, _ -> saved = server }, Modifier.verticalScroll(rememberScrollState()))
+                ServerForm(existing, onSaved = { server, _ -> saved = server; saves++ }, Modifier.verticalScroll(rememberScrollState()))
             }
         }
         controller = Robolectric.buildActivity(FormActivity::class.java).setup()
         away?.let { compose.onNodeWithText(app.getString(R.string.server_remote_url)).performTextInput(it) }
         compose.onNodeWithText(app.getString(R.string.sign_in)).performScrollTo().performClick()
+        // The address isn't known to be home's, so nothing opens before the answer.
+        await { shows(app.getString(R.string.home_consent_title)) }
+        assertNull(shadowOf(controller.get()).nextStartedActivity)
+        compose.onNodeWithText(app.getString(R.string.home_consent_ok)).performClick()
         var opened: Intent? = null
         await {
             shadowOf(controller.get()).nextStartedActivity?.let { opened = it }
@@ -190,6 +204,35 @@ class SignInTest {
     }
 
     @Test
+    fun `an answer that waits for the recreated form is used once`() {
+        val opened = signIn(home())
+        FormActivity.ready = false
+        controller.recreate()
+        opened.answer()
+        FormActivity.ready = true
+        await { saved != null }
+        Thread.sleep(300)
+        compose.waitForIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, saves)
+        assertTrue(ha.deleted.isEmpty())
+    }
+
+    @Test
+    fun `a recreated form with another address doesn't get the token`() {
+        val opened = signIn(home())
+        ha.holdToken = CountDownLatch(1)
+        opened.answer()
+        await { ha.created.isNotEmpty() }
+        compose.onNodeWithText(app.getString(R.string.server_remote_url)).performScrollTo().performTextInput("https://elsewhere.example")
+        controller.recreate()
+        ha.holdToken!!.countDown()
+        await { ha.deleted.isNotEmpty() && shows(app.getString(R.string.sign_in_cancelled)) }
+        assertEquals(listOf(ha.token to "token-id"), ha.deleted)
+        assertNull(saved)
+    }
+
+    @Test
     fun `the question about an address stays when the form is recreated`() {
         val question = app.getString(R.string.address_doubtful_save)
         // Home works, the away address doesn't.
@@ -212,6 +255,25 @@ class SignInTest {
         await { ha.deleted.isNotEmpty() }
         assertEquals(listOf(ha.token to "token-id"), ha.deleted)
         assertNull(saved)
+        controller = Robolectric.buildActivity(FormActivity::class.java).setup()
+    }
+
+    @Test
+    fun `leaving the form while the away address is tested saves nothing`() {
+        // Takes the connection and never answers.
+        ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { silent ->
+            // Saved before, so nothing is asked about it.
+            signIn(home().copy(remoteUrl = "http://127.0.0.1:${silent.localPort}")).answer()
+            await { ha.checks.get() > 0 }
+            Thread.sleep(300)
+            controller.pause().stop().destroy()
+            await { ha.deleted.isNotEmpty() }
+        }
+        // Closed by now, so the test of the away address ends, too.
+        Thread.sleep(500)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf(ha.token to "token-id"), ha.deleted)
+        assertEquals(0, saves)
         controller = Robolectric.buildActivity(FormActivity::class.java).setup()
     }
 

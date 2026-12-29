@@ -12,6 +12,7 @@ import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The part of Home Assistant a sign-in talks to; it also answers REST calls with [token]. */
 class FakeLogin : AutoCloseable {
@@ -31,6 +32,9 @@ class FakeLogin : AutoCloseable {
 
     /** Answers REST calls with 401 whatever the token. */
     var rejectAll = false
+
+    /** REST calls that got through with [token]. */
+    val checks = AtomicInteger()
 
     /** Forms posted: the path and the fields. */
     val forms = CopyOnWriteArrayList<Pair<String, Map<String, String?>>>()
@@ -64,7 +68,7 @@ class FakeLogin : AutoCloseable {
                 else json(200, """{"access_token":"session","refresh_token":"refresh","expires_in":1800}""")
             "/auth/revoke" -> MockResponse(200)
             else ->
-                if (!rejectAll && request.headers["Authorization"] == "Bearer $token") json(200, """{"location_name":"Home"}""")
+                if (!rejectAll && request.headers["Authorization"] == "Bearer $token") json(200, """{"location_name":"Home"}""").also { checks.incrementAndGet() }
                 else json(401, "{}")
         }
     }
