@@ -502,7 +502,7 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
         }
         Text(
             text = buildAnnotatedString {
-                append(stringResource(R.string.sign_in_help, HaSignIn.CLIENT_ID.removePrefix("https://").trimEnd('/')))
+                append(stringResource(R.string.sign_in_help))
                 append(' ')
                 withLink(LinkAnnotation.Url(ACCESS_URL, TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary)))) {
                     append(stringResource(R.string.sign_in_more))

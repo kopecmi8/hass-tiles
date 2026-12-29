@@ -13,7 +13,7 @@
     <string name="server_token">Dlouhodobý přístupový token</string>
     <string name="server_token_help">Vytvoříš ho v Home Assistantu: tvůj profil → Zabezpečení → Dlouhodobé přístupové tokeny. Nejbezpečnější je token samostatného uživatele bez práv administrátora, založeného jen pro tuto aplikaci. Nezapínej u něj „Jen místní přístup“, jinak widget nebude fungovat mimo domov.</string>
     <string name="sign_in">Přihlásit se přes Home Assistant</string>
-    <string name="sign_in_help">Přihlásíš se na stránce svého Home Assistantu, takže heslo aplikace neuvidí. Stránka uvede %1$s: to je Hass Tiles.</string>
+    <string name="sign_in_help">Otevře se přihlašovací stránka tvého Home Assistantu. Heslo aplikace neuvidí.</string>
     <string name="paste_token">Vložit token ručně</string>
     <string name="sign_in_more">Více o přístupu</string>
     <string name="sign_in_cancelled">Přihlášení nebylo dokončeno. Pokud stránka ukázala chybu, vlož místo toho token ručně.</string>

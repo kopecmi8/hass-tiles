@@ -15,7 +15,7 @@
     <string name="server_token_help">Create one in Home Assistant: your profile → Security → Long-lived access tokens. Safest is the token of a separate user without admin rights, made just for this app. Leave “Local access only” off for that user, or the widget won\'t work away from home.</string>
     <string name="sign_in">Sign in with Home Assistant</string>
     <!-- %1$s: the address of the app's web page, which Home Assistant's login page shows -->
-    <string name="sign_in_help">You log in on your Home Assistant\'s own page, so the app doesn\'t see your password. The page names %1$s: that is Hass Tiles.</string>
+    <string name="sign_in_help">Your Home Assistant\'s login page opens. The app doesn\'t see your password.</string>
     <string name="paste_token">Paste a token instead</string>
     <string name="sign_in_more">More about access</string>
     <string name="sign_in_cancelled">You didn\'t finish signing in. If the page showed an error, paste a token instead.</string>
