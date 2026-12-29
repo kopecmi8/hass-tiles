@@ -225,6 +225,16 @@ class FakeHaServerTest {
     }
 
     @Test
+    fun onOffSensorHasChanges() {
+        val start = Instant.now().minus(Duration.ofDays(1)).toString()
+        val states = get("/api/history/period/$start?filter_entity_id=binary_sensor.bedroom_window&minimal_response")
+            .jsonArray[0].jsonArray.map { it.jsonObject["state"]!!.text }
+        assertTrue(states.size > 10)
+        assertEquals(setOf("on", "off"), states.toSet())
+        assertEquals("off", states.last())
+    }
+
+    @Test
     fun groupMembersOfAnArea() {
         val members = get("/fake/areas/hallway").jsonObject["members"]!!.jsonArray.map { it.text }
         assertTrue("vacuum.robot" in members) // through its device

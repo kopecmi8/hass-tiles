@@ -1,6 +1,7 @@
 package io.github.kopecmi8.hasstiles.ha
 
 import android.util.Log
+import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.double
@@ -27,22 +28,33 @@ import java.time.OffsetDateTime
 /** One point of a sensor's history: its value at [time] (epoch ms), or a period's mean with its range. */
 data class HistoryPoint(val time: Long, val value: Double, val min: Double? = null, val max: Double? = null)
 
+/** One change of an entity's recorded state: to [state] at [time] (epoch ms). */
+data class RecordedState(val time: Long, val state: String)
+
 /**
- * A numeric sensor's past, the way Home Assistant's own graphs get it: recorded states for short
- * periods, long-term statistics (hourly mean, min and max) for longer ones. Statistics are much
- * smaller, but only sensors with a state_class have them.
+ * A sensor's past, the way Home Assistant's own graphs get it: recorded states for short periods,
+ * long-term statistics (hourly mean, min and max) for a numeric sensor's longer ones. Statistics
+ * are much smaller, but only sensors with a state_class have them.
  */
 object HaHistory {
     private const val TAG = "HaHistory"
 
-    /** Recorded states between [start] and [end], non-numeric ones (unavailable, unknown) left out. */
+    /** Recorded numbers between [start] and [end], other states (unavailable, unknown) left out. */
     suspend fun states(server: ServerSettings, entityId: String, start: Instant, end: Instant): List<HistoryPoint> =
+        changes(server, entityId, start, end).mapNotNull { r -> r.state.toDoubleOrNull()?.let { HistoryPoint(r.time, it) } }
+
+    /** Recorded states between [start] and [end], whatever they are. One at [start] may have begun before it. */
+    suspend fun changes(server: ServerSettings, entityId: String, start: Instant, end: Instant): List<RecordedState> =
         HaRestClient(server).history(entityId, start, end).mapNotNull { element ->
             val o = element as? JsonObject ?: return@mapNotNull null
-            val value = o.string("state")?.toDoubleOrNull() ?: return@mapNotNull null
+            val state = o.string("state") ?: return@mapNotNull null
             val time = o.string("last_changed")?.let(::parseTime) ?: return@mapNotNull null
-            HistoryPoint(time.coerceAtLeast(start.toEpochMilli()), value)
+            RecordedState(time.coerceAtLeast(start.toEpochMilli()), state)
         }
+
+    /** When [s] got its state (epoch ms): REST sends an ISO time, the WebSocket seconds since the epoch. */
+    fun changedAt(s: EntityState): Long? =
+        s.lastChanged?.let { at -> at.toDoubleOrNull()?.let { (it * 1000).toLong() } ?: parseTime(at) }
 
     /**
      * Hourly statistics between [start] and [end]; empty when the sensor has none, null when they
