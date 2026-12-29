@@ -90,3 +90,4 @@ footer p { margin-top: 10px; max-width: 46em; }
   .ways, .states { grid-template-columns: 1fr; }
 }
 @media (max-width: 1000px) { .states ul { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { nav { column-gap: 14px; font-size: 15px; } nav .name { gap: 8px; font-size: 17px; } nav img { width: 30px; } }
