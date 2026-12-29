@@ -327,7 +327,6 @@
     <string name="history_max">Maximum</string>
     <string name="history_total">Celkem</string>
     <string name="history_longest">Nejdéle</string>
-    <string name="history_older">Zobrazit starší</string>
     <string name="history_unchanged">Za toto období beze změny</string>
     <string name="history_failed">Historii se nepodařilo načíst</string>
     <string name="history_empty">Za toto období nejsou data</string>

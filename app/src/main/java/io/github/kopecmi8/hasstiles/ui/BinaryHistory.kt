@@ -14,18 +14,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,9 +44,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.Settings
@@ -54,6 +61,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Date
 import kotlin.math.max
+import kotlinx.coroutines.delay
 
 /** A time the sensor stayed in one [state], in epoch ms; [begun] is false when it was in it before the period. */
 internal data class StateSpan(val state: String, val start: Long, val end: Long, val begun: Boolean) {
@@ -63,11 +71,21 @@ internal data class StateSpan(val state: String, val start: Long, val end: Long,
 /** How many [times] the sensor was on, for how long in [total] and at the [longest] (ms). */
 internal data class OnSummary(val times: Int, val total: Long, val longest: Long)
 
+/** What Home Assistant has recorded since [start]. */
+private class Recorded(val start: Instant, val states: List<RecordedState>)
+
 private class BinaryHistory(val range: HistoryRange, val start: Instant, val end: Instant, val spans: List<StateSpan>)
+
+/** Home Assistant's recorder writes every 5 seconds unless set otherwise; by this long (ms) it surely has. */
+private const val RECORDER_DELAY = 10_000L
 
 /**
  * An on/off sensor's history in the manner of [SensorControl]: a timeline in place of the graph,
  * how many times and for how long it was on, and its changes, the newest first.
+ *
+ * The record is loaded once; changes that come while the sheet is open are added to it here. The
+ * recorder writes late, so asking again right after a change would miss it, and a sensor that
+ * changes all the time would never stop asking.
  */
 @Composable
 fun BinarySensorControl(s: EntityState) {
@@ -75,10 +93,38 @@ fun BinarySensorControl(s: EntityState) {
     // The color it has when on, so the history looks the same whatever the sensor says now.
     val color = Color(EntityPresenter.present(context, WidgetItem(s.entityId), s.copy(state = "on")).color)
     var range by rememberSaveable { mutableStateOf(HistoryRange.DAY) }
-    // Whole seconds: the same change comes more precise from one of HA's APIs than from the other.
-    val changed = HaHistory.changedAt(s)?.div(1000)
-    val loaded = rememberHistory(s.entityId, range, revision = s.state to changed) { load(context, s, range) }
-    val history = loaded.shown?.takeIf { it.spans.isNotEmpty() && !loaded.failed }
+    var revision by remember(s.entityId) { mutableIntStateOf(0) }
+    // With the screen off no changes come, so the record is loaded again for those in between.
+    LifecycleStartEffect(s.entityId) { onStopOrDispose { revision++ } }
+
+    val seen = remember(s.entityId) { mutableStateListOf<RecordedState>() }
+    val changed = HaHistory.changedAt(s)
+    LaunchedEffect(s.entityId, s.state, changed) {
+        seen += RecordedState(changed ?: System.currentTimeMillis(), s.state)
+    }
+    LaunchedEffect(s.entityId) {
+        // Opened right after a change: the one before it may not be recorded yet either.
+        if (changed != null && System.currentTimeMillis() - changed < RECORDER_DELAY) {
+            delay(RECORDER_DELAY)
+            revision++
+        }
+    }
+
+    val loaded = rememberHistory(s.entityId, range, revision) { load(context, s, range) }
+    val shown = loaded.shown?.takeUnless { loaded.failed }
+    val changes = remember(shown, seen.size) { shown?.let { (_, r) -> joinChanges(r.states, seen, r.start.toEpochMilli()) }.orEmpty() }
+    // The state it is in now goes on: its time, the total and the end of the timeline with it.
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(changes) {
+        while (true) {
+            now = Instant.now()
+            val lasts = now.toEpochMilli() - (changes.lastOrNull()?.time ?: 0)
+            delay(if (lasts < 60_000) 1_000 else 10_000)
+        }
+    }
+    val history = if (shown == null || changes.isEmpty()) null else remember(shown, changes, now) {
+        BinaryHistory(shown.first, shown.second.start, now, stateSpans(changes, shown.second.start.toEpochMilli(), now.toEpochMilli()))
+    }
 
     HistoryRanges(range, color) { range = it }
     Spacer(Modifier.height(16.dp))
@@ -110,8 +156,8 @@ fun BinarySensorControl(s: EntityState) {
 }
 
 private const val TIMELINE_HEIGHT = 64
-private const val CHANGES_SHOWN = 5
-private const val CHANGES_MORE = 20
+private const val CHANGES_SHOWN = 5.5f
+private val ROW_PADDING = 6.dp
 
 @Composable
 private fun offColor() = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.24f)
@@ -141,7 +187,7 @@ private fun Timeline(history: BinaryHistory, color: Color, modifier: Modifier) {
             }
         }
         Spacer(Modifier.height(4.dp))
-        val format = remember(history) { axisFormat(context, history.range) }
+        val format = remember(history.range) { axisFormat(context, history.range) }
         val times = remember(history) { axisTimes(history.range, history.start, history.end, ZoneId.systemDefault()) }
         Layout(content = {
             times.forEach {
@@ -159,44 +205,50 @@ private fun Timeline(history: BinaryHistory, color: Color, modifier: Modifier) {
     }
 }
 
-/** The changes, the newest first, with how long each state lasted; a few at first, older ones on request. */
+/**
+ * The changes, the newest first, with how long each state lasted. They scroll on their own, so the
+ * sheet stays as it is however many there are; half a row at the bottom tells that there are more.
+ */
 @Composable
 private fun Changes(s: EntityState, history: BinaryHistory, color: Color, modifier: Modifier) {
-    val context = LocalContext.current
     val changes = remember(history) { history.spans.filter { it.begun }.asReversed() }
-    var shown by rememberSaveable(s.entityId, history.range) { mutableIntStateOf(CHANGES_SHOWN) }
-    val today = remember(history) { timeFormat(context, "Hm") }
-    val earlier = remember(history) { timeFormat(context, "dMHm") }
+    if (changes.isEmpty()) {
+        HistoryMessage(stringResource(R.string.history_unchanged))
+        return
+    }
     val zone = ZoneId.systemDefault()
     val midnight = history.end.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
-    Column(modifier.fillMaxWidth()) {
-        if (changes.isEmpty()) HistoryMessage(stringResource(R.string.history_unchanged))
-        changes.take(shown).forEach { span ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).background(if (span.state == "on") color else offColor(), CircleShape))
-                Spacer(Modifier.width(12.dp))
-                Row(Modifier.weight(1f)) {
-                    Text(stateText(context, s, span.state), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        duration(context, span.duration),
-                        Modifier.alignByBaseline(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    (if (span.start >= midnight) today else earlier).format(Date(span.start)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    val style = MaterialTheme.typography.bodyMedium
+    val row = with(LocalDensity.current) { style.lineHeight.toDp() } + ROW_PADDING * 2
+    // Another period starts at its newest change again.
+    val scroll = rememberSaveable(s.entityId, history.range, saver = LazyListState.Saver) { LazyListState() }
+    LazyColumn(modifier.fillMaxWidth().heightIn(max = row * CHANGES_SHOWN), scroll) {
+        items(changes) { Change(s, it, color, today = it.start >= midnight) }
+    }
+}
+
+@Composable
+private fun Change(s: EntityState, span: StateSpan, color: Color, today: Boolean) {
+    val context = LocalContext.current
+    val format = remember(today) { timeFormat(context, if (today) "Hm" else "dMHm") }
+    Row(Modifier.fillMaxWidth().padding(vertical = ROW_PADDING), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).background(if (span.state == "on") color else offColor(), CircleShape))
+        Spacer(Modifier.width(12.dp))
+        Row(Modifier.weight(1f)) {
+            Text(stateText(context, s, span.state), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                duration(context, span.duration),
+                Modifier.alignByBaseline(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        if (changes.size > shown) {
-            TextButton(onClick = { shown += CHANGES_MORE }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(stringResource(R.string.history_older))
-            }
-        }
+        Text(
+            format.format(Date(span.start)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -230,17 +282,26 @@ internal fun axisTimes(range: HistoryRange, start: Instant, end: Instant, zone: 
 }
 
 /**
- * [recorded] states as spans up to [end], repeated states joined. The recorder writes a few seconds
- * late, so [current], in its state [since], is added when it is newer than all of them.
+ * [recorded] states and those [seen] since [start] in order, repeated ones joined. Nothing without a
+ * record: Home Assistant doesn't keep this sensor's history.
  */
-internal fun stateSpans(recorded: List<RecordedState>, current: String, since: Long?, start: Long, end: Long): List<StateSpan> {
+internal fun joinChanges(recorded: List<RecordedState>, seen: List<RecordedState>, start: Long): List<RecordedState> {
     if (recorded.isEmpty()) return emptyList()
-    val sorted = recorded.sortedBy { it.time }
-    val all = if (since != null && since > sorted.last().time) sorted + RecordedState(since, current) else sorted
     val changes = ArrayList<RecordedState>()
-    all.forEach { r -> if (changes.lastOrNull()?.state != r.state) changes += r.copy(time = r.time.coerceIn(start, end)) }
-    return changes.mapIndexed { i, r -> StateSpan(r.state, r.time, changes.getOrNull(i + 1)?.time ?: end, begun = i > 0 || r.time > start) }
+    // One seen that began before the period is in the record as the state at its start.
+    (recorded + seen.filter { it.time > start }).sortedBy { it.time }
+        .forEach { if (changes.lastOrNull()?.state != it.state) changes += it }
+    return changes
 }
+
+/** [changes] as spans up to [end]; with the phone's clock behind, one may be yet to happen by it. */
+internal fun stateSpans(changes: List<RecordedState>, start: Long, end: Long): List<StateSpan> =
+    changes.mapIndexed { i, r ->
+        StateSpan(
+            r.state, r.time.coerceAtMost(end), (changes.getOrNull(i + 1)?.time ?: end).coerceAtMost(end),
+            begun = i > 0 || r.time > start,
+        )
+    }
 
 /** Being on, then unavailable for a while (Home Assistant restarting) and on again counts as once. */
 internal fun onSummary(spans: List<StateSpan>): OnSummary {
@@ -263,12 +324,8 @@ internal fun onSummary(spans: List<StateSpan>): OnSummary {
     return OnSummary(times, total, longest)
 }
 
-private suspend fun load(context: Context, s: EntityState, range: HistoryRange): BinaryHistory {
-    val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+private suspend fun load(context: Context, s: EntityState, range: HistoryRange): Pair<HistoryRange, Recorded> {
+    val now = Instant.now()
     val start = range.start(now, ZoneId.systemDefault())
-    val recorded = HaHistory.changes(Settings.server(context), s.entityId, start, now)
-    return BinaryHistory(
-        range, start, now,
-        stateSpans(recorded, s.state, HaHistory.changedAt(s), start.toEpochMilli(), now.toEpochMilli()),
-    )
+    return range to Recorded(start, HaHistory.changes(Settings.server(context), s.entityId, start, now))
 }

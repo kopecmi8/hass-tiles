@@ -117,7 +117,8 @@ internal class LoadedHistory<T : Any>(val shown: T?, val loading: Boolean, val f
 
 /**
  * Loads [entityId]'s history for [range] with [load] and keeps the ranges already loaded. A new
- * [revision] means the entity has changed since: they are loaded again, quietly for the one on screen.
+ * [revision] means they may lack something: they are loaded again, quietly for the one on screen,
+ * which stays when that fails.
  */
 @Composable
 internal fun <T : Any> rememberHistory(
@@ -148,8 +149,8 @@ internal fun <T : Any> rememberHistory(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            failed = true
             tokenRejected = TokenRules.of(e) == HaFailure.TOKEN_REJECTED
+            failed = tokenRejected || shown?.first != range
         }
         // Not when cancelled: another load is running by then.
         loading = false

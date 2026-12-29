@@ -327,7 +327,6 @@
     <string name="history_max">Max</string>
     <string name="history_total">Total</string>
     <string name="history_longest">Longest</string>
-    <string name="history_older">Show older</string>
     <string name="history_unchanged">No change in this period</string>
     <string name="history_failed">Couldn\'t load the history</string>
     <string name="history_empty">No history for this period</string>

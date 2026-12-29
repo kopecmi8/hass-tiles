@@ -2,11 +2,10 @@ package io.github.kopecmi8.hasstiles.ui
 
 import android.app.Application
 import android.icu.util.MeasureUnit
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
@@ -21,6 +20,8 @@ import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.util.Date
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -30,6 +31,7 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -50,6 +52,7 @@ class BinaryHistoryTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val server = MockWebServer()
     private var controller: ActivityController<EntityControlActivity>? = null
+    private val historyRequests = AtomicInteger()
     @Volatile private var recorded = "[]"
 
     @Before
@@ -59,7 +62,10 @@ class BinaryHistoryTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.url.encodedPath
                 return when {
-                    path.startsWith("/api/history/") -> MockResponse(body = recorded)
+                    path.startsWith("/api/history/") -> {
+                        historyRequests.incrementAndGet()
+                        if (recorded == "broken") MockResponse(code = 500) else MockResponse(body = recorded)
+                    }
                     path == "/api/" -> MockResponse(body = """{"message": "API running."}""")
                     else -> MockResponse(code = 404)
                 }
@@ -77,35 +83,34 @@ class BinaryHistoryTest {
 
     @Test
     fun `repeated states are one span and the one at the start is not a change`() {
-        val spans = stateSpans(listOf(r(0, "off"), r(10, "off"), r(20, "on"), r(30, "on"), r(50, "off")), "off", 50, 0, 100)
         assertEquals(
             listOf(StateSpan("off", 0, 20, begun = false), StateSpan("on", 20, 50, begun = true), StateSpan("off", 50, 100, begun = true)),
-            spans,
+            spans(r(0, "off"), r(10, "off"), r(20, "on"), r(30, "on"), r(50, "off")),
         )
     }
 
     @Test
-    fun `a change the recorder hasn't written yet is added`() {
-        assertEquals(StateSpan("on", 90, 100, begun = true), stateSpans(listOf(r(0, "off")), "on", 90, 0, 100).last())
+    fun `changes seen but not recorded yet are added`() {
+        val seen = listOf(r(-5, "off"), r(90, "on"), r(93, "off"))
+        assertEquals(listOf(r(0, "off"), r(90, "on"), r(93, "off")), joinChanges(listOf(r(0, "off")), seen, 0))
+        // Recorded by now, a little more precisely.
+        assertEquals(listOf(r(0, "off"), r(90, "on"), r(93, "off")), joinChanges(listOf(r(0, "off"), r(91, "on"), r(94, "off")), seen, 0))
         // By a phone with its clock behind, it is yet to happen.
-        assertEquals(StateSpan("on", 100, 100, begun = true), stateSpans(listOf(r(0, "off")), "on", 130, 0, 100).last())
-        // The app's state is the older one: the record wins.
-        assertEquals("on", stateSpans(listOf(r(0, "off"), r(40, "on")), "off", 0, 0, 100).last().state)
+        assertEquals(StateSpan("on", 100, 100, begun = true), stateSpans(listOf(r(0, "off"), r(130, "on")), 0, 100).last())
     }
 
     @Test
     fun `without a record there is nothing, not a guess from the current state`() {
-        assertEquals(emptyList<StateSpan>(), stateSpans(emptyList(), "on", 90, 0, 100))
+        assertEquals(emptyList<RecordedState>(), joinChanges(emptyList(), listOf(r(90, "on")), 0))
     }
 
     @Test
     fun `the summary counts being on, once across a restart of Home Assistant`() {
-        val spans = stateSpans(
-            listOf(r(0, "on"), r(10, "off"), r(20, "on"), r(40, "unavailable"), r(45, "on"), r(60, "off"), r(70, "unavailable"), r(80, "off")),
-            "off", 80, 0, 100,
+        val spans = spans(
+            r(0, "on"), r(10, "off"), r(20, "on"), r(40, "unavailable"), r(45, "on"), r(60, "off"), r(70, "unavailable"), r(80, "off"),
         )
         assertEquals(OnSummary(times = 2, total = 45, longest = 35), onSummary(spans))
-        assertEquals(OnSummary(0, 0, 0), onSummary(stateSpans(listOf(r(0, "off")), "off", 0, 0, 100)))
+        assertEquals(OnSummary(0, 0, 0), onSummary(spans(r(0, "off"))))
     }
 
     @Test
@@ -134,7 +139,7 @@ class BinaryHistoryTest {
     }
 
     @Test
-    fun `the sheet lists the changes and older ones on request, and follows a new one`() {
+    fun `older changes scroll without growing the sheet, and new ones are added`() {
         val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
         fun ago(minutes: Long) = now.minus(minutes, ChronoUnit.MINUTES)
         // Open for a minute eight times.
@@ -143,13 +148,31 @@ class BinaryHistoryTest {
         open(door("off", ago(59)))
 
         await { compose.onAllNodesWithText("8×").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(2, count("Open"))
-        compose.onNodeWithText(app.getString(R.string.history_older)).performScrollTo().performClick()
-        await { count("Open") == 8 }
-        compose.onNodeWithText(app.getString(R.string.history_older)).assertDoesNotExist()
+        val list = compose.onNode(hasScrollToIndexAction())
+        val height = list.fetchSemanticsNode().size.height
+        val oldest = time(ago(480))
+        assertFalse(exists(oldest))
+        list.performScrollToIndex(15)
+        await { exists(oldest) }
+        assertEquals(height, list.fetchSemanticsNode().size.height)
+        list.performScrollToIndex(0)
 
+        // A short opening the record doesn't have stays, and Home Assistant isn't asked again.
+        val asked = historyRequests.get()
         StateRepository.upsert(door("on", now))
-        await { compose.onAllNodesWithText("9×").fetchSemanticsNodes().isNotEmpty() }
+        await { exists("9×") }
+        StateRepository.upsert(door("off", now.plusMillis(700)))
+        // The list begins with this closing and the opening before it.
+        await { compose.onAllNodesWithText(time(now)).fetchSemanticsNodes().size == 2 }
+        assertTrue(exists("9×"))
+        assertEquals(asked, historyRequests.get())
+
+        // Back after the screen was off, with Home Assistant out of reach: what was loaded stays.
+        recorded = "broken"
+        controller!!.pause().stop().start().resume()
+        await { historyRequests.get() > asked }
+        compose.waitForIdle()
+        assertTrue(exists("9×"))
     }
 
     @Test
@@ -158,8 +181,16 @@ class BinaryHistoryTest {
         await { compose.onAllNodesWithText(app.getString(R.string.history_empty)).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    /** The changes to [state] listed; one more is the summary's label. */
-    private fun count(state: String) = compose.onAllNodesWithText(state).fetchSemanticsNodes().size - 1
+    /** [at] as the list writes it. */
+    private fun time(at: Instant): String {
+        val zone = ZoneId.systemDefault()
+        val today = at.atZone(zone).toLocalDate() == Instant.now().atZone(zone).toLocalDate()
+        return timeFormat(app, if (today) "Hm" else "dMHm").format(Date.from(at))
+    }
+
+    private fun exists(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    private fun spans(vararg recorded: RecordedState) = stateSpans(joinChanges(recorded.toList(), emptyList(), 0), 0, 100)
 
     private fun r(time: Long, state: String) = RecordedState(time, state)
 

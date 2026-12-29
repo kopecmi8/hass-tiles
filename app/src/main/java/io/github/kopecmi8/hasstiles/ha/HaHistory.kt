@@ -7,6 +7,8 @@ import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.data.string
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -44,13 +46,18 @@ object HaHistory {
         changes(server, entityId, start, end).mapNotNull { r -> r.state.toDoubleOrNull()?.let { HistoryPoint(r.time, it) } }
 
     /** Recorded states between [start] and [end], whatever they are. One at [start] may have begun before it. */
-    suspend fun changes(server: ServerSettings, entityId: String, start: Instant, end: Instant): List<RecordedState> =
-        HaRestClient(server).history(entityId, start, end).mapNotNull { element ->
-            val o = element as? JsonObject ?: return@mapNotNull null
-            val state = o.string("state") ?: return@mapNotNull null
-            val time = o.string("last_changed")?.let(::parseTime) ?: return@mapNotNull null
-            RecordedState(time.coerceAtLeast(start.toEpochMilli()), state)
+    suspend fun changes(server: ServerSettings, entityId: String, start: Instant, end: Instant): List<RecordedState> {
+        val history = HaRestClient(server).history(entityId, start, end)
+        // A busy sensor's month is thousands of times to parse: not on the caller's main thread.
+        return withContext(Dispatchers.Default) {
+            history.mapNotNull { element ->
+                val o = element as? JsonObject ?: return@mapNotNull null
+                val state = o.string("state") ?: return@mapNotNull null
+                val time = o.string("last_changed")?.let(::parseTime) ?: return@mapNotNull null
+                RecordedState(time.coerceAtLeast(start.toEpochMilli()), state)
+            }
         }
+    }
 
     /** When [s] got its state (epoch ms): REST sends an ISO time, the WebSocket seconds since the epoch. */
     fun changedAt(s: EntityState): Long? =
