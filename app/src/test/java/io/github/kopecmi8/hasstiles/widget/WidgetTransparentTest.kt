@@ -24,12 +24,14 @@ import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TileContent
+import io.github.kopecmi8.hasstiles.data.Transparency
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -115,11 +117,25 @@ class WidgetTransparentTest {
         // In the circle beside the icon, then beside the circle, where a tile would be filled.
         assertEquals(255, drawn.alphaAt(85 / 2 - 24, 34))
         assertEquals(0, drawn.alphaAt(7, 48))
+        // With see-through tiles too there is no glass around it.
+        assertEquals(0, render(one.withTransparency(Transparency.TILES), 85, 95).drawn().alphaAt(7, 48))
         assertEquals(listOf("21", "sensor.t"), render(config("sensor.t", TileContent.APP), 85, 95).texts())
         assertEquals(2, render(config("light.on", TileContent.STATE), 85, 95).texts().size)
         // A space at the end would push the name off the middle.
         val spaced = one.copy(items = listOf(WidgetItem("light.on", name = "Kitchen ")))
         assertEquals(listOf("Kitchen"), render(spaced, 85, 95).texts())
+    }
+
+    @Test
+    fun `on a widget with a background each tile like an app has the same fill, on or off, and gaps between them`() {
+        val widget = draw(WidgetConfig(items = TILES, tileContent = TileContent.APP))
+        val gap = widget.getPixel(WIDTH / 2, HEIGHT / 2)
+        val on = widget.getPixel(20, HEIGHT / 2)
+        val off = widget.getPixel(WIDTH - 20, HEIGHT / 2)
+
+        assertEquals(widget.getPixel(WIDTH / 2, 4), gap)
+        assertNotEquals(gap, on)
+        assertEquals(on, off)
     }
 
     @Test
