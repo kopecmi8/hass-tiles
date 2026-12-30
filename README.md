@@ -75,7 +75,7 @@ The app has no servers, no analytics and no accounts. Your token is encrypted wi
 
 ## Contributing
 
-Bugs and ideas are welcome in [issues](https://github.com/kopecmi8/hass-tiles/issues). To build the app, open the repository in Android Studio and press **Run**; no Home Assistant is needed, there's a [fake one](tools/fake-ha/README.md) to try it against. [Development](docs/development.md) has the rest, with a map of the code.
+Found a bug? Please [report it](https://github.com/kopecmi8/hass-tiles/issues/new?template=bug_report.yml). Ideas are welcome in [issues](https://github.com/kopecmi8/hass-tiles/issues) too. To build the app, open the repository in Android Studio and press **Run**; no Home Assistant is needed, there's a [fake one](tools/fake-ha/README.md) to try it against. [Development](docs/development.md) has the rest, with a map of the code.
 
 ## Credits
 
