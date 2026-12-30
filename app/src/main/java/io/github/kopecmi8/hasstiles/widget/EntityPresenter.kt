@@ -74,6 +74,13 @@ object EntityPresenter {
         "light", "switch", "input_boolean", "fan", "cover", "valve", "climate", "media_player", "vacuum",
         "humidifier", "siren", "alarm_control_panel",
     )
+    /** Domains whose state says nothing: they are there to be run. */
+    private val STATELESS_DOMAINS = setOf("scene", "script", "button", "input_button")
+
+    /** Whether only the icon shows the state of an entity whose text is its name: the tint doesn't, as for a lock. */
+    internal fun iconTellsState(entityId: String): Boolean =
+        entityId.substringBefore('.').let { it !in HIGHLIGHT_DOMAINS && it !in STATELESS_DOMAINS }
+
     private val ALERT_DEVICE_CLASSES = setOf(
         "door", "window", "garage_door", "opening", "moisture", "smoke", "gas", "carbon_monoxide",
         "problem", "safety", "tamper",

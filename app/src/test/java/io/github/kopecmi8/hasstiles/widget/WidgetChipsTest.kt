@@ -22,6 +22,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.ServerSettings
@@ -255,6 +256,25 @@ class WidgetChipsTest {
         fun images(id: String, icon: String?) = show(listOf(WidgetItem(id, icon = icon, style = ItemStyle.CHIP))).images()
 
         for (id in listOf("sensor.gone", "sensor.empty")) assertEquals(id, images(id, icon = null), images(id, WidgetItem.NO_ICON))
+    }
+
+    @Test
+    fun `a lock's chip without an icon says its state, which its color doesn't`() {
+        fun named(id: String, state: String, name: String) = EntityState(id, state, buildJsonObject { put("friendly_name", JsonPrimitive(name)) })
+        StateRepository.upsertAll(listOf(named("lock.door", "locked", "Door"), named("light.lamp", "on", "Lamp"), named("scene.film", "2026-12-20T10:00:00+00:00", "Film")))
+        fun text(item: WidgetItem, width: Int = WIDTH) = show(listOf(item), width = width).texts().single()
+        val lock = WidgetItem("lock.door", style = ItemStyle.CHIP)
+
+        assertEquals("Door", text(lock))
+        val bare = lock.copy(icon = WidgetItem.NO_ICON)
+        assertEquals("Door · Locked", text(bare))
+        assertEquals("Front · Locked", text(bare.copy(name = "Front")))
+        assertEquals("Locked", text(bare.copy(name = "Front door of the house"), width = 120))
+        // The group stands for the lock.
+        val group = WidgetItem.group("Hall", WidgetItem.NO_ICON, listOf("lock.door")).copy(style = ItemStyle.CHIP, groupTile = GroupTile().withMain("lock.door"))
+        assertEquals("Hall · Locked", text(group))
+        // What is on is tinted, and a scene has no state to tell.
+        for ((id, name) in listOf("light.lamp" to "Lamp", "scene.film" to "Film")) assertEquals(name, text(bare.copy(entityId = id)))
     }
 
     @Test

@@ -70,6 +70,7 @@ import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.Presentation
 import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import io.github.kopecmi8.hasstiles.widget.TapAction
+import io.github.kopecmi8.hasstiles.widget.chipName
 import io.github.kopecmi8.hasstiles.widget.chipText
 import io.github.kopecmi8.hasstiles.widget.withOwnName
 import kotlinx.coroutines.launch
@@ -325,7 +326,7 @@ private fun MemberChip(member: WidgetItem, ownName: String?, state: EntityState?
  * one; its name when that is nothing, or it is [missing].
  */
 internal fun groupChipText(p: Presentation, member: WidgetItem, reading: String?, missing: Boolean, ownName: String? = null): String =
-    if (missing) p.name else withOwnName(reading ?: chipText(p, member), ownName).ifBlank { p.name }
+    if (missing) p.name else withOwnName(reading ?: chipText(p, member), chipName(p, member, ownName)).ifBlank { p.name }
 
 /**
  * A chip that looks like the widget's: the icon of [p], unless it is to have no [icon], and [text],
