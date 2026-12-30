@@ -20,6 +20,8 @@ internal data class GridLayout(
      * and one for the state in each tile would be too much text.
      */
     val states: Boolean = tileWidth >= MIN_ROW_WIDTH,
+    /** The gap between two rows. */
+    val rowGap: Dp = TILE_GAP,
 )
 
 private fun isOneCellWide(columns: Int, tileWidth: Dp) = columns == 1 && tileWidth < MIN_ROW_WIDTH
@@ -249,6 +251,9 @@ private val MIN_APP_ICON_ROW = 15.dp
 internal val APP_GAP = 8.dp
 private val MIN_APP_GAP = 2.dp
 
+/** The gap between rows of them, for a name not to be next to what is below it. It gets smaller, down to [TILE_GAP], before the icons do. */
+private val APP_ROW_GAP = 16.dp
+
 /** The size of the name below the icon in sp, also in widget_app_label.xml, and the height of its line. */
 internal const val APP_NAME_SIZE = 14f
 private val APP_NAME_LINE = 19.3.dp
@@ -288,16 +293,18 @@ internal fun appIconSize(tileWidth: Dp, tileHeight: Dp, fontScale: Float): Dp =
  */
 internal fun appLayout(count: Int, width: Dp, height: Dp, fontScale: Float): GridLayout {
     val label = appLabelHeight(fontScale)
-    fun layout(columns: Int, tileHeight: Dp, fits: Boolean): GridLayout {
+    fun layout(columns: Int, tileHeight: Dp, fits: Boolean, rowGap: Dp): GridLayout {
         val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
-        return GridLayout(columns, tileHeight, TileLook.APP, fits, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth, states = false)
+        return GridLayout(columns, tileHeight, TileLook.APP, fits, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth, states = false, rowGap)
     }
     // Names have room for a few letters at least, unless the widget itself is narrower.
     val minWidth = minOf(MIN_LABEL_WIDTH, width)
     fun icon(layout: GridLayout) = appIconSize(layout.tileWidth, layout.tileHeight, fontScale)
     val fitting = (1..count.coerceIn(1, MAX_COLUMNS)).mapNotNull { columns ->
         val rows = (count + columns - 1) / columns
-        layout(columns, (height - TILE_GAP * (rows - 1)) / rows, fits = true)
+        val gaps = maxOf(rows - 1, 1)
+        val rowGap = ((height - (APP_ICON + label) * rows) / gaps).coerceIn(TILE_GAP, APP_ROW_GAP)
+        layout(columns, (height - rowGap * (rows - 1)) / rows, fits = true, rowGap)
             .takeIf { rows <= MAX_FIXED_ROWS && it.tileWidth >= minWidth && it.tileHeight >= (if (rows == 1) MIN_APP_ICON_ROW else MIN_APP_ICON) + label }
     }
     val largest = fitting.maxOfOrNull { icon(it) } ?: 0.dp
@@ -308,6 +315,7 @@ internal fun appLayout(count: Int, width: Dp, height: Dp, fontScale: Float): Gri
         // Low enough to see a whole tile at once, name included.
         tileHeight = if (height >= MIN_APP_ICON + label) minOf(APP_ICON + label, height) else APP_ICON + label,
         fits = false,
+        rowGap = APP_ROW_GAP,
     )
 }
 

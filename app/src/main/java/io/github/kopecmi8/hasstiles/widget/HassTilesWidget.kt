@@ -567,7 +567,7 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
             rows.forEachIndexed { index, row ->
                 TileRow(
                     row, states, layout, add, GlanceModifier.fillMaxWidth().defaultWeight(),
-                    above = gapBefore(index, rows.size), below = gapAfter(index, rows.size),
+                    above = gapBefore(index, rows.size, layout.rowGap), below = gapAfter(index, rows.size, layout.rowGap),
                 )
             }
         }
@@ -596,7 +596,7 @@ private fun ScrollingChipsAndTiles(
 
 private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<String, EntityState>, layout: GridLayout, add: Action?) {
     itemsIndexed(rows) { index, row ->
-        val gap = if (index < rows.lastIndex) TILE_GAP else 0.dp
+        val gap = if (index < rows.lastIndex) layout.rowGap else 0.dp
         TileRow(
             row, states, layout, add, GlanceModifier.fillMaxWidth().height(layout.tileHeight + gap),
             above = 0.dp, below = gap,
@@ -609,8 +609,8 @@ private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<Str
  * weight: spacers would count towards the 10 children a Column or Row can have. Each gets the same
  * share of the gaps, so the tiles are all as large.
  */
-private fun gapBefore(index: Int, count: Int): Dp = TILE_GAP * index / count
-private fun gapAfter(index: Int, count: Int): Dp = TILE_GAP * (count - 1 - index) / count
+private fun gapBefore(index: Int, count: Int, gap: Dp = TILE_GAP): Dp = gap * index / count
+private fun gapAfter(index: Int, count: Int, gap: Dp = TILE_GAP): Dp = gap * (count - 1 - index) / count
 
 /** A row of tiles with the gaps [above] and [below] it. */
 @Composable
@@ -633,8 +633,8 @@ private fun TileRow(
                 val item = row.getOrNull(column)
                 if (lines) {
                     // Also at the empty places of the last row: a whole grid looks calmer than one with lines missing.
-                    GapLine(start, end, across = above to below, vertical = true)
-                    GapLine(above, below, across = start to end, vertical = false)
+                    GapLine(TILE_GAP, start, end, across = above to below, vertical = true)
+                    GapLine(layout.rowGap, above, below, across = start to end, vertical = false)
                 }
                 Box(modifier = GlanceModifier.fillMaxSize().padding(start = start, top = above, end = end, bottom = below)) {
                     if (item == null) {
@@ -654,13 +654,13 @@ private fun TileRow(
 }
 
 /**
- * The thin line in the middle of the gap between two places of icons without tiles. The gap is split between
+ * The thin line in the middle of the [gap] between two places of icons without tiles. The gap is split between
  * them, [start] and [end] are this one's shares of the gaps on its sides, and the one whose share has the
  * middle draws the line. [across]: the shares of the gaps at the ends of the line.
  */
 @Composable
-private fun GapLine(start: Dp, end: Dp, across: Pair<Dp, Dp>, vertical: Boolean) {
-    val middle = TILE_GAP / 2
+private fun GapLine(gap: Dp, start: Dp, end: Dp, across: Pair<Dp, Dp>, vertical: Boolean) {
+    val middle = gap / 2
     @Composable
     fun line(first: Boolean, inset: Dp) {
         val (from, to) = across.first + LINE_INSET to across.second + LINE_INSET
@@ -875,9 +875,8 @@ private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Act
 }
 
 /**
- * [TileLook.APP]: like the launcher's app icons, the icon's circle with the name below it. The circle's
- * color says that it is on, and all of it does what the icon does. Like an app
- * it has no tile around it.
+ * [TileLook.APP]: like the launcher's app icons, the icon's circle with the name below it and no
+ * tile around it. The circle's color says that it is on, and all of it does what the icon does.
  */
 @Composable
 private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
@@ -966,8 +965,7 @@ private fun IconCircle(p: Presentation, size: Int, covered: Dp, description: Str
         provider = ImageProvider(
             MdiIcons.render(
                 context, p.icon, p.color, dpToPx(context, size), circle, dpToPx(context, covered.value.roundToInt()),
-                // Apps' pictures fill more of their circles.
-                even = app,
+                even = true,
             )
         ),
         contentDescription = description,

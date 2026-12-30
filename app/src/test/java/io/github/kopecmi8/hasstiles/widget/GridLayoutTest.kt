@@ -180,6 +180,15 @@ class GridLayoutTest {
     }
 
     @Test
+    fun `rows of icons with names are further apart, as long as the icons don't get smaller for it`() {
+        val roomy = tileLayout(4, 353.dp, 180.dp, TileContent.APP, 1f)
+        assertEquals(16.dp, roomy.rowGap)
+        assertEquals(APP_ICON, appIconSize(roomy.tileWidth, roomy.tileHeight, 1f))
+        assertEquals(TILE_GAP, tileLayout(26, 353.dp, 390.dp, TileContent.APP, 1f).rowGap)
+        assertEquals(180.dp, roomy.tileHeight * 2 + roomy.rowGap)
+    }
+
+    @Test
     fun `just an icon grows with its tile too`() {
         assertEquals(40.dp, loneIconSize(167.dp, 40.dp))
         assertEquals(LONE_ICON, loneIconSize(80.dp, 100.dp))
