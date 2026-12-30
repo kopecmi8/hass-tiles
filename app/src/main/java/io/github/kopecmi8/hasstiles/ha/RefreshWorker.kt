@@ -55,9 +55,9 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             val ids = WidgetConfigStore.allEntityIds(context)
             if (ids.isEmpty()) return true
             return try {
-                val all = HaRestClient(server).states()
-                val fetched = all.filter { it.entityId in ids }
-                StateRepository.loadedAll(ids, all.map { it.entityId }.toSet())
+                val loaded = HaRestClient(server).states()
+                val fetched = loaded.all.filter { it.entityId in ids }
+                if (loaded.complete) StateRepository.loadedAll(ids, loaded.all.map { it.entityId }.toSet())
                 StateRepository.upsertAll(HaCommands.withoutCallsInFlight(fetched))
                 if (fetched.any { it.domain == "climate" }) HaRestClient(server).loadTemperatureUnit()
                 true
