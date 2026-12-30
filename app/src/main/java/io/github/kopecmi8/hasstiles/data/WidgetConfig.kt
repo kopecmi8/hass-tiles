@@ -644,7 +644,10 @@ enum class TileContent {
     APP,
 
     /** Just the icon on its circle, a sensor's with its reading. */
-    ICON,
+    ICON;
+
+    /** Whether there are tiles around the icons. */
+    val hasTiles: Boolean get() = this != APP && this != ICON
 }
 
 /** What of a widget the wallpaper shows through. */
@@ -682,6 +685,9 @@ data class WidgetConfig(
             transparentTiles -> Transparency.TILES
             else -> Transparency.WIDGET
         }
+
+    /** Whether the widget is drawn as [Transparency.TILES]. Without tiles it isn't, but the choice is kept for when they are back. */
+    val seeThroughTiles: Boolean get() = transparentBackground && transparentTiles && tileContent.hasTiles
 
     fun withTransparency(transparency: Transparency): WidgetConfig =
         copy(transparentBackground = transparency != Transparency.NONE, transparentTiles = transparency == Transparency.TILES)

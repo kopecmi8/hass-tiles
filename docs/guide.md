@@ -36,7 +36,7 @@ On a widget with a background, lines divide the icons. A tap on one does what is
 | | |
 | --- | --- |
 | **Just the widget** | the wallpaper shows between the tiles; tiles, chips and the title keep a fill of their own |
-| **The widget and its tiles** | they look like tinted glass, light or dark by the phone's theme; what is on has thicker glass in its color and a round icon in full color |
+| **The widget and its tiles** (not with icons, which have none) | they look like tinted glass, light or dark by the phone's theme; what is on has thicker glass in its color and a round icon in full color |
 
 Text stays readable over any wallpaper with both.
 

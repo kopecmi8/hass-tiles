@@ -7,7 +7,7 @@
 - **Clearer names of the looks.** **Tiles show** in a widget's settings is now **Show as**, and its choices say whether you get tiles or icons: **Icons with names** is the one that was "Just the icon with its name, like apps". What your widgets are set to stays.
 - **Lines between icons.** With **Icons with names** or **Just icons**, thin lines now show where one ends and the next begins. They are a part of the widget's background, so with **Transparent background** on there are none.
 - **Larger icons on large tiles.** With **Icons with names** or **Just icons**, the icons grow with their tiles, and so do those names. In one cell they are still as large as the apps around them. **Just icons** also fill more of their circles, as those with names do.
-- **See-through tiles.** **Transparent background** in a widget's settings can now include the tiles: with **The widget and its tiles** the tiles, chips and the title look like tinted glass, light or dark by the phone's theme, with the icon, name and state on them. What is on has thicker glass in its color and a round icon in full color. Widgets with a transparent background stay as they are until you change it.
+- **See-through tiles.** **Transparent background** in a widget's settings can now include the tiles: with **The widget and its tiles** the tiles, chips and the title look like tinted glass, light or dark by the phone's theme, with the icon, name and state on them. What is on has thicker glass in its color and a round icon in full color. It is offered when the widget shows tiles, as icons have none around them. Widgets with a transparent background stay as they are until you change it.
 
 ## v0.9.0
 

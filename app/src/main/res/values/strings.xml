@@ -40,7 +40,8 @@
     <string name="tile_content_icon">Just icons</string>
     <string name="tile_content_help">Tiles and icons get smaller so that all of them fit. What you pick here stays; if there is no room for it, the widget scrolls. Icons have no tile around them, and a tap on one does what is set for the icon. Sensors always show their reading.</string>
     <string name="transparent_background">Transparent background</string>
-    <string name="transparent_background_help">With the tiles too, they look like tinted glass, light or dark by the phone\'s theme, and what is on is in color.</string>
+    <string name="transparent_background_help">The wallpaper shows in place of the widget\'s background.</string>
+    <string name="transparent_tiles_help">With \"The widget and its tiles\" it shows through the tiles too. They look like tinted glass, light or dark by the phone\'s theme, and those that are on are in color.</string>
     <string name="transparent_none">Off</string>
     <string name="transparent_widget">Just the widget</string>
     <string name="transparent_tiles">The widget and its tiles</string>

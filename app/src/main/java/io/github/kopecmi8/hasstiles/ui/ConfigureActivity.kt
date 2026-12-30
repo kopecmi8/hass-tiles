@@ -454,7 +454,7 @@ private fun EntityEditor(
             }
             if (!narrowed) item(key = "tile_content") { TileContentRow(editor.tileContent) { editor.tileContent = it } }
             if (!narrowed) item(key = "transparent_background") {
-                TransparencyRow(editor.transparency) { editor.transparency = it }
+                TransparencyRow(editor.transparency, editor.tileContent.hasTiles) { editor.transparency = it }
             }
             if (!narrowed) item(key = "selected_header") { SectionHeader(stringResource(R.string.configure_selected)) }
             if (!narrowed && items.isEmpty()) {
@@ -651,21 +651,23 @@ internal fun LeaveDialog(onDiscard: () -> Unit, onStay: () -> Unit) {
 /** How much the widget's tiles show. */
 @Composable
 private fun TileContentRow(content: TileContent, onContent: (TileContent) -> Unit) = ChoiceRow(
-    "view-grid-outline", R.string.tile_content, R.string.tile_content_help, TileContent.entries, ::tileContentLabel, content, onContent,
+    "view-grid-outline", R.string.tile_content, stringResource(R.string.tile_content_help), TileContent.entries, ::tileContentLabel, content, onContent,
     Modifier.padding(top = 8.dp),
 )
 
-/** What of the widget the wallpaper shows through. */
+/** What of the widget the wallpaper shows through. See-through tiles are offered only when it [hasTiles]. */
 @Composable
-private fun TransparencyRow(transparency: Transparency, onTransparency: (Transparency) -> Unit) = ChoiceRow(
-    "image-outline", R.string.transparent_background, R.string.transparent_background_help,
-    Transparency.entries, ::transparencyLabel, transparency, onTransparency,
+private fun TransparencyRow(transparency: Transparency, hasTiles: Boolean, onTransparency: (Transparency) -> Unit) = ChoiceRow(
+    "image-outline", R.string.transparent_background,
+    stringResource(R.string.transparent_background_help) + if (hasTiles) " " + stringResource(R.string.transparent_tiles_help) else "",
+    if (hasTiles) Transparency.entries else Transparency.entries - Transparency.TILES, ::transparencyLabel,
+    if (transparency == Transparency.TILES && !hasTiles) Transparency.WIDGET else transparency, onTransparency,
 )
 
 /** A setting of the widget with a few choices: a row with the [chosen] one, which opens a dialog to change it. */
 @Composable
 private fun <T> ChoiceRow(
-    icon: String, @StringRes title: Int, @StringRes help: Int, choices: List<T>, label: (T) -> Int, chosen: T, onChoice: (T) -> Unit,
+    icon: String, @StringRes title: Int, help: String, choices: List<T>, label: (T) -> Int, chosen: T, onChoice: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Saved, so the dialog stays when the screen is rotated.
@@ -690,7 +692,7 @@ private fun <T> ChoiceRow(
                     }
                 }
                 Text(
-                    stringResource(help),
+                    help,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
@@ -58,6 +59,7 @@ import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -212,7 +214,7 @@ private fun WidgetContent(
     } else {
         GlanceModifier.roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_radius, R.drawable.widget_shape_r24)
     }
-    CompositionLocalProvider(LocalTransparent provides transparent, LocalGlass provides (transparent && config.transparentTiles)) {
+    CompositionLocalProvider(LocalTransparent provides transparent, LocalGlass provides (transparent && config.seeThroughTiles)) {
         Box(
             modifier = GlanceModifier.fillMaxSize().then(background),
             // At the bottom the badge would be over the last icon's name.
@@ -623,20 +625,15 @@ private fun TileRow(
     above: Dp,
     below: Dp,
 ) {
-    // Lines are a part of the widget's background: without it there are none.
-    val lines = layout.look >= TileLook.ICON && !LocalTransparent.current
-    Row(modifier = modifier) {
-        for (column in 0 until layout.columns) {
-            val start = gapBefore(column, layout.columns)
-            val end = gapAfter(column, layout.columns)
-            Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
-                val item = row.getOrNull(column)
-                if (lines) {
-                    // Also at the empty places of the last row: a whole grid looks calmer than one with lines missing.
-                    GapLine(TILE_GAP, start, end, across = above to below, vertical = true)
-                    GapLine(layout.rowGap, above, below, across = start to end, vertical = false)
-                }
-                Box(modifier = GlanceModifier.fillMaxSize().padding(start = start, top = above, end = end, bottom = below)) {
+    val tiles = @Composable { rowModifier: GlanceModifier ->
+        Row(modifier = rowModifier) {
+            for (column in 0 until layout.columns) {
+                Box(
+                    modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(
+                        start = gapBefore(column, layout.columns), top = above, end = gapAfter(column, layout.columns), bottom = below,
+                    )
+                ) {
+                    val item = row.getOrNull(column)
                     if (item == null) {
                         if (add != null && column == row.size) AddPlace(add, layout)
                     } else {
@@ -651,40 +648,80 @@ private fun TileRow(
             }
         }
     }
+    // Lines are a part of the widget's background: without it there are none.
+    if (layout.look >= TileLook.ICON && !LocalTransparent.current) {
+        // The gap to the next row is split between the two, and the one whose share has the middle draws the line.
+        val middle = layout.rowGap / 2
+        val onTop = above > middle
+        Box(modifier = modifier, contentAlignment = if (onTop) Alignment.TopStart else Alignment.BottomStart) {
+            if (layout.columns > 1) {
+                Lines(layout, between = true, GlanceModifier.fillMaxSize().padding(top = above + LINE_INSET, bottom = below + LINE_INSET))
+            }
+            if (onTop) {
+                val inset = wholePixels(above - middle - 0.5.dp)
+                Lines(layout, between = false, GlanceModifier.fillMaxWidth().height(inset + wholePixels(1.dp)).padding(top = inset))
+            } else if (below >= middle) {
+                val inset = wholePixels((below - middle - 0.5.dp).coerceAtLeast(0.dp))
+                Lines(layout, between = false, GlanceModifier.fillMaxWidth().height(inset + wholePixels(1.dp)).padding(bottom = inset))
+            }
+            tiles(GlanceModifier.fillMaxSize())
+        }
+    } else {
+        tiles(modifier)
+    }
 }
 
 /**
- * The thin line in the middle of the [gap] between two places of icons without tiles. The gap is split between
- * them, [start] and [end] are this one's shares of the gaps on its sides, and the one whose share has the
- * middle draws the line. [across]: the shares of the gaps at the ends of the line.
+ * The thin lines of a whole row of icons without tiles: those [between] its places, or the ones along them. Also at
+ * the empty places of the last row: a whole grid looks calmer than one with lines missing.
+ *
+ * All are one picture, a pixel high and stretched, because a widget can have only so many views (Glance throws from
+ * 500), which views for each icon's lines used up in a widget with 40 or 50 icons.
  */
 @Composable
-private fun GapLine(gap: Dp, start: Dp, end: Dp, across: Pair<Dp, Dp>, vertical: Boolean) {
-    val middle = gap / 2
-    @Composable
-    fun line(first: Boolean, inset: Dp) {
-        val (from, to) = across.first + LINE_INSET to across.second + LINE_INSET
-        Box(
-            modifier = GlanceModifier.fillMaxSize().let {
-                when {
-                    vertical && first -> it.padding(start = inset, top = from, bottom = to)
-                    vertical -> it.padding(end = inset, top = from, bottom = to)
-                    first -> it.padding(top = inset, start = from, end = to)
-                    else -> it.padding(bottom = inset, start = from, end = to)
+private fun Lines(layout: GridLayout, between: Boolean, modifier: GlanceModifier) {
+    val density = LocalContext.current.resources.displayMetrics.density
+    val picture = remember(layout.columns, layout.tileWidth, between, density) {
+        val place = layout.tileWidth + TILE_GAP
+        createBitmap(((place * layout.columns - TILE_GAP).value * density).roundToInt().coerceAtLeast(1), 1).apply {
+            fun line(from: Dp, to: Dp) {
+                val start = (from.value * density).roundToInt()
+                for (x in start until start + ((to - from).value * density).roundToInt().coerceAtLeast(1)) {
+                    if (x in 0 until width) setPixel(x, 0, LINE_ALPHA shl 24)
                 }
-            },
-            contentAlignment = if (first) Alignment.TopStart else Alignment.BottomEnd,
-        ) {
-            Box(modifier = (if (vertical) GlanceModifier.width(1.dp).fillMaxHeight() else GlanceModifier.height(1.dp).fillMaxWidth()).background(LINE_COLOR)) {}
+            }
+            for (column in 0 until layout.columns) {
+                val start = place * column
+                if (!between) {
+                    line(start + LINE_INSET, start + layout.tileWidth - LINE_INSET)
+                } else if (column > 0) {
+                    line(start - TILE_GAP / 2 - 0.5.dp, start - TILE_GAP / 2 + 0.5.dp)
+                }
+            }
         }
     }
-    if (start > middle) line(first = true, start - middle - 0.5.dp)
-    if (end >= middle) line(first = false, end - middle - 0.5.dp)
+    Image(
+        provider = ImageProvider(picture),
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.FillBounds,
+        colorFilter = ColorFilter.tint(LINE_COLOR),
+    )
+}
+
+/** [size] in whole pixels, and a bit so that it doesn't get rounded down: the lines are all as thick. */
+@Composable
+private fun wholePixels(size: Dp): Dp {
+    val density = LocalContext.current.resources.displayMetrics.density
+    return (((size.value * density).roundToInt() + 0.1f) / density).dp
 }
 
 /** How much shorter than the icon's place a line is at each end. */
 private val LINE_INSET = 8.dp
-private val LINE_COLOR = DayNightColorProvider(day = Color.Black.copy(alpha = 0.16f), night = Color.White.copy(alpha = 0.2f))
+
+/** The picture is see-through, not its tint: before Android 12 a see-through tint wouldn't make it so. */
+private const val LINE_ALPHA = 46
+private val LINE_COLOR = DayNightColorProvider(day = Color.Black, night = Color.White)
 
 /**
  * The first empty place in the last row of a widget added lately: a plus that opens its settings, to add

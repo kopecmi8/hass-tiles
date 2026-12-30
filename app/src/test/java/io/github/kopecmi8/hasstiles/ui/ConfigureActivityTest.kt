@@ -55,6 +55,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -151,6 +152,29 @@ class ConfigureActivityTest {
 
         await { stored().transparency == Transparency.TILES }
         assertEquals(listOf(KITCHEN, LAMP), stored().items)
+    }
+
+    @Test
+    fun `see-through tiles are offered only with tiles, and kept for when they are back`() {
+        launch(fromLauncher())
+        listShown()
+        fun pick(setting: Int, choice: Int) {
+            compose.onNodeWithText(string(setting)).performClick()
+            compose.onNodeWithText(string(choice)).performClick()
+        }
+        pick(R.string.transparent_background, R.string.transparent_tiles)
+        pick(R.string.tile_content, R.string.tile_content_app)
+        assertTrue(exists(hasText(string(R.string.transparent_widget))))
+        compose.onNodeWithText(string(R.string.transparent_background)).performClick()
+        assertTrue(exists(hasText(string(R.string.transparent_none))))
+        assertFalse(exists(hasText(string(R.string.transparent_tiles))))
+        compose.onNodeWithText(string(R.string.cancel)).performClick()
+        pick(R.string.tile_content, R.string.tile_content_name)
+        assertTrue(exists(hasText(string(R.string.transparent_tiles))))
+
+        clickSave()
+
+        await { stored().transparency == Transparency.TILES }
     }
 
     @Test

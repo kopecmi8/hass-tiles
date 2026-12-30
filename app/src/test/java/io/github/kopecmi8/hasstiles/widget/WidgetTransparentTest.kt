@@ -155,6 +155,16 @@ class WidgetTransparentTest {
     }
 
     @Test
+    fun `lines leave room for a lot of icons, as a widget can have only so many views`() {
+        val lights = List(70) { WidgetItem(if (it % 2 == 0) "light.on" else "light.off") }
+        val sensors = List(24) { WidgetItem("sensor.t") }
+        for (content in listOf(TileContent.APP, TileContent.ICON)) for (items in listOf(lights, sensors)) {
+            val drawn = runCatching { render(WidgetConfig(items = items, tileContent = content), 373, 410) }
+            assertEquals("$content, ${items.size} of ${items.first().entityId}", null, drawn.exceptionOrNull())
+        }
+    }
+
+    @Test
     fun `the launcher leaves its corners alone, which would cut into the names`() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         // Launchers skip a widget with a single view marked as its background that clips to its own outline.
