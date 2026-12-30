@@ -1,0 +1,20 @@
+name: Idea
+description: Something you miss in the app or would like to work differently
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Issues are public, so please leave out your access token and your Home Assistant's address, also in screenshots.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What do you miss, and what would you use it for?
+      description: An example from your home helps the most. If you have more ideas, please open an issue for each.
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Pictures or examples
+      description: A screenshot, a sketch or another app that does it well. You can paste pictures here.
