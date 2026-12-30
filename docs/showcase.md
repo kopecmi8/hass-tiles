@@ -10,13 +10,13 @@ Live Android home-screen widgets for Home Assistant: many entities in one widget
 
 **Your home at a glance.** Many entities in one widget: compact chips on top, tiles with a round colored icon below. While the screen is on, a WebSocket to Home Assistant keeps every tile up to date.
 
-**Tiles like your apps.** Set **Tiles show** to just the icon with its name, and the tiles look like the apps around them: a round icon, colored when it's on, with the name below it. A sensor has its reading on a badge, and a tap switches the light or runs the scene.
+**Tiles like your apps.** Set **Show as** to **Icons with names**, and they look like the apps around them: a round icon, colored when it's on, with the name below it. A sensor has its reading on a badge, and a tap switches the light or runs the scene.
 
 **Your wallpaper shows through.** One switch takes the widget's background away. Tiles, chips and the title keep a fill of their own, so they stay readable over any wallpaper.
 
 <p align="center">
   <a href="../fastlane/metadata/android/en-US/images/phoneScreenshots/4.png"><img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="270" alt="Every tile fits: three widgets of different sizes with all of their tiles in view"></a>
-  <a href="images/settings-tiles-show.png"><img src="images/settings-tiles-show.png" width="270" alt="What tiles show: automatic, with the state, with the name, like apps, or just the icon"></a>
+  <a href="images/settings-tiles-show.png"><img src="images/settings-tiles-show.png" width="270" alt="What the widget shows: automatic, tiles with the state, tiles with the name, icons with names, or just icons"></a>
 </p>
 
 **Every tile fits.** Tiles get smaller so that all of them are in view: first the state goes, then the name, down to just an icon. A widget can be a single row, or one cell wide.

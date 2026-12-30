@@ -71,6 +71,9 @@ class WidgetConfigTest {
         assertEquals(tiles, background.withEdits(background, tiles))
         assertEquals(tiles.copy(title = "A"), tiles.withEdits(background, background.copy(title = "A")))
         assertEquals(WidgetConfig(items = tiles.items), tiles.withTransparency(Transparency.NONE))
+        // Icons without tiles have none to be see-through; the choice stays saved.
+        assertEquals(listOf(true, true, true, false, false), TileContent.entries.map { tiles.copy(tileContent = it).seeThroughTiles })
+        assertEquals(Transparency.TILES, tiles.copy(tileContent = TileContent.ICON).transparency)
     }
 
     @Test

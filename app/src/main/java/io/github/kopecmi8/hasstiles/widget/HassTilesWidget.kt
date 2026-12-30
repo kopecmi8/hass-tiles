@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
@@ -58,6 +59,7 @@ import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -212,7 +214,7 @@ private fun WidgetContent(
     } else {
         GlanceModifier.roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_radius, R.drawable.widget_shape_r24)
     }
-    CompositionLocalProvider(LocalTransparent provides transparent, LocalGlass provides (transparent && config.transparentTiles)) {
+    CompositionLocalProvider(LocalTransparent provides transparent, LocalGlass provides (transparent && config.seeThroughTiles)) {
         Box(
             modifier = GlanceModifier.fillMaxSize().then(background),
             // At the bottom the badge would be over the last icon's name.
@@ -256,10 +258,8 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 val height = LocalSize.current.height - topPadding(config) - bottomPadding(config) -
                     (if (config.shownTitle != null) HEADER_HEIGHT else 0.dp)
                 val chipsHeight = if (chipLines.isEmpty()) 0.dp else chipLinesHeight(chipLines.size) + TILE_GAP
-                val bareApps = LocalTransparent.current
                 fun layoutIn(room: Dp) = tileLayout(
                     tiles.size, width, room, config.tileContent, context.resources.configuration.fontScale,
-                    bareApps,
                 )
                 val layout = layoutIn(height - chipsHeight)
                 val add = configure.takeIf { isNew }
@@ -568,9 +568,8 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
         Column(modifier = GlanceModifier.fillMaxSize()) {
             rows.forEachIndexed { index, row ->
                 TileRow(
-                    row, states, layout, add,
-                    GlanceModifier.fillMaxWidth().defaultWeight()
-                        .padding(top = gapBefore(index, rows.size), bottom = gapAfter(index, rows.size)),
+                    row, states, layout, add, GlanceModifier.fillMaxWidth().defaultWeight(),
+                    above = gapBefore(index, rows.size, layout.rowGap), below = gapAfter(index, rows.size, layout.rowGap),
                 )
             }
         }
@@ -599,10 +598,10 @@ private fun ScrollingChipsAndTiles(
 
 private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<String, EntityState>, layout: GridLayout, add: Action?) {
     itemsIndexed(rows) { index, row ->
-        val gap = if (index < rows.lastIndex) TILE_GAP else 0.dp
+        val gap = if (index < rows.lastIndex) layout.rowGap else 0.dp
         TileRow(
-            row, states, layout, add,
-            GlanceModifier.fillMaxWidth().height(layout.tileHeight + gap).padding(bottom = gap),
+            row, states, layout, add, GlanceModifier.fillMaxWidth().height(layout.tileHeight + gap),
+            above = 0.dp, below = gap,
         )
     }
 }
@@ -612,9 +611,10 @@ private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<Str
  * weight: spacers would count towards the 10 children a Column or Row can have. Each gets the same
  * share of the gaps, so the tiles are all as large.
  */
-private fun gapBefore(index: Int, count: Int): Dp = TILE_GAP * index / count
-private fun gapAfter(index: Int, count: Int): Dp = TILE_GAP * (count - 1 - index) / count
+private fun gapBefore(index: Int, count: Int, gap: Dp = TILE_GAP): Dp = gap * index / count
+private fun gapAfter(index: Int, count: Int, gap: Dp = TILE_GAP): Dp = gap * (count - 1 - index) / count
 
+/** A row of tiles with the gaps [above] and [below] it. */
 @Composable
 private fun TileRow(
     row: List<WidgetItem>,
@@ -622,26 +622,106 @@ private fun TileRow(
     layout: GridLayout,
     add: Action?,
     modifier: GlanceModifier,
+    above: Dp,
+    below: Dp,
 ) {
-    Row(modifier = modifier) {
-        for (column in 0 until layout.columns) {
-            val gaps = GlanceModifier.padding(start = gapBefore(column, layout.columns), end = gapAfter(column, layout.columns))
-            Box(modifier = gaps.defaultWeight().fillMaxHeight()) {
-                val item = row.getOrNull(column)
-                if (item == null) {
-                    if (add != null && column == row.size) AddPlace(add, layout)
-                } else {
-                    val p = shownItem(item)
-                    if (layout.look >= TileLook.ICON) {
-                        Tile(item, p, states, layout)
+    val tiles = @Composable { rowModifier: GlanceModifier ->
+        Row(modifier = rowModifier) {
+            for (column in 0 until layout.columns) {
+                Box(
+                    modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(
+                        start = gapBefore(column, layout.columns), top = above, end = gapAfter(column, layout.columns), bottom = below,
+                    )
+                ) {
+                    val item = row.getOrNull(column)
+                    if (item == null) {
+                        if (add != null && column == row.size) AddPlace(add, layout)
                     } else {
-                        Backed(p, R.dimen.widget_tile_radius) { Tile(item, p, states, layout) }
+                        val p = shownItem(item)
+                        if (layout.look >= TileLook.ICON) {
+                            Tile(item, p, states, layout)
+                        } else {
+                            Backed(p, R.dimen.widget_tile_radius) { Tile(item, p, states, layout) }
+                        }
                     }
                 }
             }
         }
     }
+    // Lines are a part of the widget's background: without it there are none.
+    if (layout.look >= TileLook.ICON && !LocalTransparent.current) {
+        // The gap to the next row is split between the two, and the one whose share has the middle draws the line.
+        val middle = layout.rowGap / 2
+        val onTop = above > middle
+        Box(modifier = modifier, contentAlignment = if (onTop) Alignment.TopStart else Alignment.BottomStart) {
+            if (layout.columns > 1) {
+                Lines(layout, between = true, GlanceModifier.fillMaxSize().padding(top = above + LINE_INSET, bottom = below + LINE_INSET))
+            }
+            if (onTop) {
+                val inset = wholePixels(above - middle - 0.5.dp)
+                Lines(layout, between = false, GlanceModifier.fillMaxWidth().height(inset + wholePixels(1.dp)).padding(top = inset))
+            } else if (below >= middle) {
+                val inset = wholePixels((below - middle - 0.5.dp).coerceAtLeast(0.dp))
+                Lines(layout, between = false, GlanceModifier.fillMaxWidth().height(inset + wholePixels(1.dp)).padding(bottom = inset))
+            }
+            tiles(GlanceModifier.fillMaxSize())
+        }
+    } else {
+        tiles(modifier)
+    }
 }
+
+/**
+ * The thin lines of a whole row of icons without tiles: those [between] its places, or the ones along them. Also at
+ * the empty places of the last row: a whole grid looks calmer than one with lines missing.
+ *
+ * All are one picture, a pixel high and stretched, because a widget can have only so many views (Glance throws from
+ * 500), which views for each icon's lines used up in a widget with 40 or 50 icons.
+ */
+@Composable
+private fun Lines(layout: GridLayout, between: Boolean, modifier: GlanceModifier) {
+    val density = LocalContext.current.resources.displayMetrics.density
+    val picture = remember(layout.columns, layout.tileWidth, between, density) {
+        val place = layout.tileWidth + TILE_GAP
+        createBitmap(((place * layout.columns - TILE_GAP).value * density).roundToInt().coerceAtLeast(1), 1).apply {
+            fun line(from: Dp, to: Dp) {
+                val start = (from.value * density).roundToInt()
+                for (x in start until start + ((to - from).value * density).roundToInt().coerceAtLeast(1)) {
+                    if (x in 0 until width) setPixel(x, 0, LINE_ALPHA shl 24)
+                }
+            }
+            for (column in 0 until layout.columns) {
+                val start = place * column
+                if (!between) {
+                    line(start + LINE_INSET, start + layout.tileWidth - LINE_INSET)
+                } else if (column > 0) {
+                    line(start - TILE_GAP / 2 - 0.5.dp, start - TILE_GAP / 2 + 0.5.dp)
+                }
+            }
+        }
+    }
+    Image(
+        provider = ImageProvider(picture),
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.FillBounds,
+        colorFilter = ColorFilter.tint(LINE_COLOR),
+    )
+}
+
+/** [size] in whole pixels, and a bit so that it doesn't get rounded down: the lines are all as thick. */
+@Composable
+private fun wholePixels(size: Dp): Dp {
+    val density = LocalContext.current.resources.displayMetrics.density
+    return (((size.value * density).roundToInt() + 0.1f) / density).dp
+}
+
+/** How much shorter than the icon's place a line is at each end. */
+private val LINE_INSET = 8.dp
+
+/** The picture is see-through, not its tint: before Android 12 a see-through tint wouldn't make it so. */
+private const val LINE_ALPHA = 46
+private val LINE_COLOR = DayNightColorProvider(day = Color.Black, night = Color.White)
 
 /**
  * The first empty place in the last row of a widget added lately: a plus that opens its settings, to add
@@ -810,14 +890,14 @@ private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Ac
 }
 
 /**
- * [TileLook.ICON]: just the icon on its circle, as large as fits, with no tile around it. A sensor's has
+ * [TileLook.ICON]: just the icon on its circle, see [loneIconSize], with no tile around it. A sensor's has
  * its reading on a badge over the bottom of the circle, so all circles are as large and in one line.
  * With nothing else to tap, all of its room does what the icon does.
  */
 @Composable
 private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
     val reading = if (showsReading(item)) p.stateText else null
-    val iconSize = minOf(minOf(layout.tileHeight, layout.tileWidth).value, 64f).toInt()
+    val iconSize = loneIconSize(layout.tileWidth, layout.tileHeight).value.toInt()
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -832,46 +912,46 @@ private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Act
 }
 
 /**
- * [TileLook.APP]: like the launcher's app icons, the icon's circle with the name below it. The circle's
- * color says that it is on, and all of it does what the icon does. On the widget's background it has a tile
- * around it, always a neutral one, to tell it from the next; on the wallpaper it has none, as apps don't.
+ * [TileLook.APP]: like the launcher's app icons, the icon's circle with the name below it and no
+ * tile around it. The circle's color says that it is on, and all of it does what the icon does.
  */
 @Composable
 private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
     val context = LocalContext.current
     val reading = if (showsReading(item)) p.stateText else null
     val fontScale = context.resources.configuration.fontScale
-    val bare = LocalTransparent.current
-    val labelHeight = appLabelHeight(fontScale, bare)
-    val padding = if (bare) 0.dp else appTilePadding(layout.tileHeight, fontScale)
-    val iconSize = appIconSize(layout.tileWidth, layout.tileHeight, fontScale, bare).value.toInt()
+    val labelHeight = appLabelHeight(fontScale)
+    val iconSize = appIconSize(layout.tileWidth, layout.tileHeight, fontScale).value.toInt()
+    val growth = appNameGrowth(iconSize.dp)
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .let {
-                if (bare) it else it.roundedBackground(GlanceTheme.colors.surfaceVariant, R.dimen.widget_tile_radius, R.drawable.widget_shape_r20)
-            }
-            .let { if (quick != null) it.clickable(quick, roundedRipple(R.drawable.widget_ripple_r20)) else it }
-            .padding(horizontal = if (bare) 0.dp else SMALL_TILE_PADDING, vertical = padding),
+            .let { if (quick != null) it.clickable(quick, roundedRipple(R.drawable.widget_ripple_r20)) else it },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconWithReading(p, iconSize, reading, layout, hiddenText(p, name, name, reading), alone = null, overhang = 0.dp)
-        val gap = minOf(APP_GAP, layout.tileHeight - padding * 2 - labelHeight - iconSize.dp + 2.dp)
-        if (bare) {
+        val gap = minOf(APP_GAP, layout.tileHeight - labelHeight - iconSize.dp + 2.dp)
+        if (LocalTransparent.current) {
             // Glance's Text has no shadow, which keeps white readable over a light wallpaper.
             AndroidRemoteViews(
                 RemoteViews(context.packageName, R.layout.widget_app_label).apply {
                     setTextViewText(R.id.widget_app_label, name)
+                    setTextViewTextSize(R.id.widget_app_label, TypedValue.COMPLEX_UNIT_SP, APP_NAME_SIZE + growth)
                     setViewPadding(R.id.widget_app_label, dpToPx(context, 2), dpToPx(context, gap.value.toInt()), dpToPx(context, 2), 0)
                 },
                 GlanceModifier.fillMaxWidth().wrapContentHeight(),
             )
         } else {
-            // The icon and the name are in the middle of the tile, so there may be more room below them than the padding.
-            val below = (layout.tileHeight - iconSize.dp - gap - SMALL_NAME_LINE * fontScale) / 2
-            val inset = maxOf(cornerInset(layout.tileHeight, below, fontScale) - SMALL_TILE_PADDING, 0.dp)
-            Box(modifier = GlanceModifier.padding(start = inset, top = gap, end = inset)) { SmallTitle(name) }
+            // Close to the bottom of a small widget its rounded corners would cut a long name off.
+            val below = (layout.tileHeight - iconSize.dp - gap - (labelHeight - 2.dp)) / 2 + verticalPadding()
+            val inset = maxOf(cornerInset(LocalSize.current.height, below, fontScale) - sidePadding(), 0.dp)
+            Text(
+                text = name,
+                maxLines = 1,
+                modifier = GlanceModifier.padding(start = inset, top = gap, end = inset),
+                style = TextStyle(color = textColor(), fontSize = (APP_NAME_SIZE + growth).sp, textAlign = TextAlign.Center),
+            )
         }
     }
 }
@@ -890,18 +970,17 @@ private fun IconWithReading(
         IconCircle(p, size, 0.dp, description, app)
         return
     }
-    val onTile = app && !LocalTransparent.current
     val badgeHeight = SMALL_STATE_LINE * LocalContext.current.resources.configuration.fontScale
     val out = minOf(overhang, badgeHeight / 2)
     val covered = badgeHeight - out
     if (size.dp - covered < MIN_ICON.dp) {
-        Badge(reading, layout.tileWidth, onTile, description = alone)
+        Badge(reading, layout.tileWidth, description = alone)
         return
     }
     Box(modifier = GlanceModifier.fillMaxWidth().height(size.dp + out * 2), contentAlignment = Alignment.Center) {
         IconCircle(p, size, covered, description, app)
         Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            Badge(reading, layout.tileWidth, onTile)
+            Badge(reading, layout.tileWidth)
         }
     }
 }
@@ -923,8 +1002,7 @@ private fun IconCircle(p: Presentation, size: Int, covered: Dp, description: Str
         provider = ImageProvider(
             MdiIcons.render(
                 context, p.icon, p.color, dpToPx(context, size), circle, dpToPx(context, covered.value.roundToInt()),
-                // Apps' pictures fill more of their circles.
-                even = app,
+                even = true,
             )
         ),
         contentDescription = description,
@@ -938,12 +1016,10 @@ private fun IconCircle(p: Presentation, size: Int, covered: Dp, description: Str
 
 /** A sensor's reading over its icon's circle. On a narrow tile the room is the text's. */
 @Composable
-private fun Badge(text: String, tileWidth: Dp, onTile: Boolean, description: String? = null) {
-    // On a tile of the usual fill it takes the widget's, to be seen.
-    val fill = if (onTile) GlanceTheme.colors.widgetBackground else GlanceTheme.colors.surfaceVariant
+private fun Badge(text: String, tileWidth: Dp, description: String? = null) {
     Box(
         modifier = GlanceModifier
-            .roundedBackground(fill, R.dimen.widget_badge_radius, R.drawable.widget_shape_r8)
+            .roundedBackground(GlanceTheme.colors.surfaceVariant, R.dimen.widget_badge_radius, R.drawable.widget_shape_r8)
             .padding(horizontal = if (tileWidth < 56.dp) 2.dp else 4.dp),
     ) {
         Text(

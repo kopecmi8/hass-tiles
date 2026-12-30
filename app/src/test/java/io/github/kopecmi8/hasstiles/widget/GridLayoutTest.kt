@@ -162,32 +162,49 @@ class GridLayoutTest {
     }
 
     @Test
-    fun `a tile around an icon like an app's takes its padding from the icon, down to the smallest one`() {
-        assertEquals(APP_ICON, appIconSize(90.dp, 100.dp, 1f, bare = false))
-        assertEquals(APP_ICON, appIconSize(77.dp, 87.dp, 1f, bare = true))
-        assertTrue(appIconSize(77.dp, 82.dp, 1f, bare = false) < APP_ICON)
-        // One cell of a phone on its side has no height to spare.
-        assertEquals(0.dp, appTilePadding(43.dp, 1f))
-        assertTrue(appIconSize(107.dp, 43.dp, 1f, bare = false) >= appIconSize(107.dp, 43.dp, 1f, bare = true))
-        // The tiles make none scroll that wouldn't without them.
-        for (count in 1..12) for (height in listOf(43.dp, 82.dp, 180.dp, 290.dp)) {
-            val bare = tileLayout(count, 353.dp, height, TileContent.APP, 1f, bareApps = true)
-            if (bare.fits) assertTrue("$count in $height", tileLayout(count, 353.dp, height, TileContent.APP, 1f, bareApps = false).fits)
-        }
-        val scrolls = tileLayout(12, 353.dp, 0.dp, TileContent.APP, 1f, bareApps = false)
-        assertEquals(APP_ICON, appIconSize(scrolls.tileWidth, scrolls.tileHeight, 1f, bare = false))
+    fun `an icon like an app's grows with its tile`() {
+        // A widget of 2x2 with a single one.
+        val large = appIconSize(167.dp, 188.dp, 1f)
+        assertTrue("$large", large > 78.dp && large < 90.dp)
+        // Its name grows too, but less.
+        assertEquals(2, appNameGrowth(large))
+        assertEquals(0, appNameGrowth(APP_ICON))
+        assertEquals(0, appNameGrowth(30.dp))
+        assertEquals(MAX_GROWN_ICON, appIconSize(400.dp, 400.dp, 1f))
+        // The columns are those that make the icons the largest.
+        assertEquals(2, tileLayout(3, 353.dp, 350.dp, TileContent.APP, 1f).columns)
+        // Two rows of two rather than four high tiles with an icon larger by half a dp.
+        assertEquals(2, tileLayout(4, 353.dp, 180.dp, TileContent.APP, 1f).columns)
+        // Small icons are as large as they can be: a little less would leave no room for a sensor's icon above its reading.
+        assertEquals(5, tileLayout(26, 353.dp, 390.dp, TileContent.APP, 1f).columns)
     }
 
     @Test
-    fun `text near the bottom of a tile stays out of its rounded corners`() {
-        assertEquals(0.dp, cornerInset(100.dp, below = 20.dp, 1f))
-        assertTrue(cornerInset(100.dp, below = 0.dp, 1f) > cornerInset(100.dp, below = 4.dp, 1f))
-        assertTrue(cornerInset(100.dp, below = 0.dp, 1f) < 20.dp)
+    fun `rows of icons with names are further apart, as long as the icons don't get smaller for it`() {
+        val roomy = tileLayout(4, 353.dp, 180.dp, TileContent.APP, 1f)
+        assertEquals(16.dp, roomy.rowGap)
+        assertEquals(APP_ICON, appIconSize(roomy.tileWidth, roomy.tileHeight, 1f))
+        assertEquals(TILE_GAP, tileLayout(26, 353.dp, 390.dp, TileContent.APP, 1f).rowGap)
+        assertEquals(180.dp, roomy.tileHeight * 2 + roomy.rowGap)
     }
 
-    /** Tiles like apps are those without a tile around them, as on a transparent widget. */
+    @Test
+    fun `just an icon grows with its tile too`() {
+        assertEquals(40.dp, loneIconSize(167.dp, 40.dp))
+        assertEquals(LONE_ICON, loneIconSize(80.dp, 100.dp))
+        assertEquals(83.5.dp, loneIconSize(167.dp, 188.dp))
+        assertEquals(MAX_GROWN_ICON, loneIconSize(400.dp, 400.dp))
+    }
+
+    @Test
+    fun `text near the bottom of a widget stays out of its rounded corners`() {
+        assertEquals(0.dp, cornerInset(100.dp, below = 22.dp, 1f))
+        assertTrue(cornerInset(100.dp, below = 0.dp, 1f) > cornerInset(100.dp, below = 4.dp, 1f))
+        assertTrue(cornerInset(100.dp, below = 0.dp, 1f) < 24.dp)
+    }
+
     private fun shown(content: TileContent, count: Int, width: Dp = 353.dp, height: Dp = 82.dp) =
-        tileLayout(count, width, height, content, fontScale = 1f, bareApps = true)
+        tileLayout(count, width, height, content, fontScale = 1f)
 
     @Test
     fun `a widget set to show names has no states and keeps the usual grid`() {

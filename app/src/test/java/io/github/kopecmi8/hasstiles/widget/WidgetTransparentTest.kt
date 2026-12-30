@@ -31,7 +31,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -127,15 +127,41 @@ class WidgetTransparentTest {
     }
 
     @Test
-    fun `on a widget with a background each tile like an app has the same fill, on or off, and gaps between them`() {
+    fun `on a widget with a background too, icons like apps have no tiles`() {
         val widget = draw(WidgetConfig(items = TILES, tileContent = TileContent.APP))
-        val gap = widget.getPixel(WIDTH / 2, HEIGHT / 2)
-        val on = widget.getPixel(20, HEIGHT / 2)
-        val off = widget.getPixel(WIDTH - 20, HEIGHT / 2)
 
-        assertEquals(widget.getPixel(WIDTH / 2, 4), gap)
-        assertNotEquals(gap, on)
-        assertEquals(on, off)
+        assertEquals(widget.getPixel(WIDTH / 2, 4), widget.getPixel(20, HEIGHT / 2))
+        assertEquals(widget.getPixel(WIDTH / 2, 4), widget.getPixel(WIDTH - 20, HEIGHT / 2))
+    }
+
+    @Test
+    fun `lines divide icons without tiles on a widget with a background`() {
+        // The line is a pixel wide, in the middle of the gap or beside it.
+        fun View.middle() = drawn().let { bitmap -> (-2..2).map { bitmap.getPixel(WIDTH / 2 + it, HEIGHT / 2) }.toSet() }
+        fun lined(config: WidgetConfig) = render(config, WIDTH, HEIGHT).middle().size > 1
+        for (content in listOf(TileContent.APP, TileContent.ICON)) {
+            val icons = WidgetConfig(items = TILES, tileContent = content)
+            assertTrue("$content", lined(icons))
+            // It is a part of the background.
+            assertFalse("$content", lined(icons.withTransparency(Transparency.WIDGET)))
+            // A single one has nothing to be divided from.
+            val single = draw(icons.copy(items = TILES.take(1)))
+            for (x in listOf(12, WIDTH - 12)) assertEquals("$content at $x", single.getPixel(WIDTH / 2, 4), single.getPixel(x, HEIGHT / 2))
+        }
+        assertFalse(lined(WidgetConfig(items = TILES, tileContent = TileContent.NAME)))
+        // Three in two rows: the line goes on beside the empty place.
+        val three = render(WidgetConfig(items = TILES + WidgetItem("sensor.t"), tileContent = TileContent.ICON), WIDTH, 300).drawn()
+        for (y in listOf(75, 225)) assertTrue("at $y", (-2..2).map { three.getPixel(WIDTH / 2 + it, y) }.toSet().size > 1)
+    }
+
+    @Test
+    fun `lines leave room for a lot of icons, as a widget can have only so many views`() {
+        val lights = List(70) { WidgetItem(if (it % 2 == 0) "light.on" else "light.off") }
+        val sensors = List(24) { WidgetItem("sensor.t") }
+        for (content in listOf(TileContent.APP, TileContent.ICON)) for (items in listOf(lights, sensors)) {
+            val drawn = runCatching { render(WidgetConfig(items = items, tileContent = content), 373, 410) }
+            assertEquals("$content, ${items.size} of ${items.first().entityId}", null, drawn.exceptionOrNull())
+        }
     }
 
     @Test
