@@ -19,6 +19,8 @@ internal data class GridLayout(
      * and one for the state in each tile would be too much text.
      */
     val states: Boolean = tileWidth >= MIN_ROW_WIDTH,
+    /** Whether a [TileLook.APP] has no tile around it. */
+    val bare: Boolean = false,
 )
 
 private fun isOneCellWide(columns: Int, tileWidth: Dp) = columns == 1 && tileWidth < MIN_ROW_WIDTH
@@ -48,7 +50,7 @@ internal enum class TileLook {
 
     /**
      * The icon on its circle with the name below it, like an app: only when the widget is set to it
-     * ([TileContent.APP]). On a widget with a background it is on a tile, so it's clear where each one ends.
+     * ([TileContent.APP]). On a widget with a background and more of them each is on a tile, so it's clear where it ends.
      */
     APP,
 }
@@ -115,14 +117,15 @@ private const val MAX_COLUMNS = 10
 
 /**
  * The layout of [count] tiles that show [content], see [shrunkLayout], [iconLayout] and [appLayout].
- * [bareApps]: whether those like apps have no tile around them.
+ * [bareApps]: whether those like apps have no tile around them. A single one never has: there is nothing to
+ * tell it from, and in the widget's background it would be a frame in a frame.
  */
 internal fun tileLayout(
     count: Int, width: Dp, height: Dp, content: TileContent, fontScale: Float, bareApps: Boolean = false,
 ): GridLayout =
     when (content) {
         TileContent.ICON -> iconLayout(count, width, height)
-        TileContent.APP -> appLayout(count, width, height, fontScale, bareApps)
+        TileContent.APP -> appLayout(count, width, height, fontScale, bare = bareApps || count == 1)
         else -> shrunkLayout(count, width, height, fontScale, content)
     }.let {
         when (content) {
@@ -240,7 +243,8 @@ private val MIN_APP_ICON_ROW = 15.dp
 internal val APP_GAP = 8.dp
 private val MIN_APP_GAP = 2.dp
 
-/** The height of the line of the name below the icon, 14sp in widget_app_label.xml. */
+/** The size of the name below the icon in sp, also in widget_app_label.xml, and the height of its line. */
+internal const val APP_NAME_SIZE = 14f
 private val APP_NAME_LINE = 19.3.dp
 
 /**
@@ -295,7 +299,7 @@ internal fun appLayout(count: Int, width: Dp, height: Dp, fontScale: Float, bare
     val whole = APP_ICON + label + if (bare) 0.dp else SMALL_TILE_PADDING * 2
     fun layout(columns: Int, tileHeight: Dp, fits: Boolean): GridLayout {
         val tileWidth = (width - TILE_GAP * (columns - 1)) / columns
-        return GridLayout(columns, tileHeight, TileLook.APP, fits, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth, states = false)
+        return GridLayout(columns, tileHeight, TileLook.APP, fits, narrow = tileWidth < ROOMY_TILE_WIDTH, tileWidth, states = false, bare)
     }
     // Names have room for a few letters at least, unless the widget itself is narrower.
     val minWidth = minOf(MIN_LABEL_WIDTH, width)

@@ -834,14 +834,14 @@ private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Act
 /**
  * [TileLook.APP]: like the launcher's app icons, the icon's circle with the name below it. The circle's
  * color says that it is on, and all of it does what the icon does. On the widget's background it has a tile
- * around it, always a neutral one, to tell it from the next; on the wallpaper it has none, as apps don't.
+ * around it, always a neutral one, to tell it from the next; alone, or on the wallpaper as apps are, it has none.
  */
 @Composable
 private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
     val context = LocalContext.current
     val reading = if (showsReading(item)) p.stateText else null
     val fontScale = context.resources.configuration.fontScale
-    val bare = LocalTransparent.current
+    val bare = layout.bare
     val labelHeight = appLabelHeight(fontScale, bare)
     val padding = if (bare) 0.dp else appTilePadding(layout.tileHeight, fontScale)
     val iconSize = appIconSize(layout.tileWidth, layout.tileHeight, fontScale, bare).value.toInt()
@@ -858,7 +858,7 @@ private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: 
     ) {
         IconWithReading(p, iconSize, reading, layout, hiddenText(p, name, name, reading), alone = null, overhang = 0.dp)
         val gap = minOf(APP_GAP, layout.tileHeight - padding * 2 - labelHeight - iconSize.dp + 2.dp)
-        if (bare) {
+        if (LocalTransparent.current) {
             // Glance's Text has no shadow, which keeps white readable over a light wallpaper.
             AndroidRemoteViews(
                 RemoteViews(context.packageName, R.layout.widget_app_label).apply {
@@ -866,6 +866,13 @@ private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: 
                     setViewPadding(R.id.widget_app_label, dpToPx(context, 2), dpToPx(context, gap.value.toInt()), dpToPx(context, 2), 0)
                 },
                 GlanceModifier.fillMaxWidth().wrapContentHeight(),
+            )
+        } else if (bare) {
+            Text(
+                text = name,
+                maxLines = 1,
+                modifier = GlanceModifier.padding(top = gap),
+                style = TextStyle(color = textColor(), fontSize = APP_NAME_SIZE.sp, textAlign = TextAlign.Center),
             )
         } else {
             // The icon and the name are in the middle of the tile, so there may be more room below them than the padding.
@@ -890,7 +897,7 @@ private fun IconWithReading(
         IconCircle(p, size, 0.dp, description, app)
         return
     }
-    val onTile = app && !LocalTransparent.current
+    val onTile = app && !layout.bare
     val badgeHeight = SMALL_STATE_LINE * LocalContext.current.resources.configuration.fontScale
     val out = minOf(overhang, badgeHeight / 2)
     val covered = badgeHeight - out

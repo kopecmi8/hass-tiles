@@ -139,6 +139,13 @@ class WidgetTransparentTest {
     }
 
     @Test
+    fun `a single tile like an app has no tile in the widget's background, which would be a frame in a frame`() {
+        val widget = render(WidgetConfig(items = TILES.take(1), tileContent = TileContent.APP), 85, 95).drawn()
+
+        assertEquals(widget.getPixel(85 / 2, 4), widget.getPixel(7, 48))
+    }
+
+    @Test
     fun `the launcher leaves its corners alone, which would cut into the names`() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         // Launchers skip a widget with a single view marked as its background that clips to its own outline.

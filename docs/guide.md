@@ -26,7 +26,7 @@ Tiles fill the widget, and get smaller until all of them fit. When there isn't r
 | --- | --- |
 | **Automatic** | as much as the widget's size allows |
 | **Icon, name and state** or **Icon and name** | these are never left out; the widget scrolls when there's no room |
-| **Just the icon with its name, like apps** | round icons that look like the apps around them; on a widget with a background each is on a tile of its own |
+| **Just the icon with its name, like apps** | round icons that look like the apps around them; on a widget with a background each is on a tile of its own, unless there is just one |
 | **Just the icon** | the most entities in the least space |
 
 A tap on just an icon, also with its name, does what is set for the icon. Sensors always show their reading.
