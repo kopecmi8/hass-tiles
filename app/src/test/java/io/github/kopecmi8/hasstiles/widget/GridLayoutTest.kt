@@ -182,12 +182,16 @@ class GridLayoutTest {
     fun `an icon like an app's grows with its tile, but not among apps`() {
         // A widget of 2x2 with a single one.
         val large = appIconSize(167.dp, 188.dp, 1f, bare = true, grows = true)
-        assertTrue("$large", large > 90.dp && large < 120.dp)
+        assertTrue("$large", large > 78.dp && large < 90.dp)
+        // Its name grows too, but less.
+        assertEquals(2, appNameGrowth(large))
+        assertEquals(0, appNameGrowth(APP_ICON))
+        assertEquals(0, appNameGrowth(30.dp))
         assertEquals(APP_ICON, appIconSize(167.dp, 188.dp, 1f, bare = true, grows = false))
         assertEquals(MAX_APP_ICON, appIconSize(400.dp, 400.dp, 1f, bare = true, grows = true))
         // The columns are those that make the icons the largest.
-        assertEquals(2, tileLayout(3, 353.dp, 290.dp, TileContent.APP, 1f).columns)
-        assertEquals(1, tileLayout(3, 353.dp, 290.dp, TileContent.APP, 1f, bareApps = true).columns)
+        assertEquals(2, tileLayout(3, 353.dp, 350.dp, TileContent.APP, 1f).columns)
+        assertEquals(1, tileLayout(3, 353.dp, 350.dp, TileContent.APP, 1f, bareApps = true).columns)
         // Two rows of two rather than four high tiles with an icon larger by half a dp.
         assertEquals(2, tileLayout(4, 353.dp, 180.dp, TileContent.APP, 1f).columns)
     }

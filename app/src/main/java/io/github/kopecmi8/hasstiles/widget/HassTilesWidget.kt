@@ -845,6 +845,7 @@ private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: 
     val labelHeight = appLabelHeight(fontScale, bare)
     val padding = if (bare) 0.dp else appTilePadding(layout.tileHeight, fontScale)
     val iconSize = appIconSize(layout.tileWidth, layout.tileHeight, fontScale, bare, grows = !LocalTransparent.current).value.toInt()
+    val growth = appNameGrowth(iconSize.dp)
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -872,13 +873,14 @@ private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: 
                 text = name,
                 maxLines = 1,
                 modifier = GlanceModifier.padding(top = gap),
-                style = TextStyle(color = textColor(), fontSize = APP_NAME_SIZE.sp, textAlign = TextAlign.Center),
+                style = TextStyle(color = textColor(), fontSize = (APP_NAME_SIZE + growth).sp, textAlign = TextAlign.Center),
             )
         } else {
             // The icon and the name are in the middle of the tile, so there may be more room below them than the padding.
-            val below = (layout.tileHeight - iconSize.dp - gap - SMALL_NAME_LINE * fontScale) / 2
+            val line = SMALL_NAME_LINE * ((SMALL_NAME_SIZE + growth) / SMALL_NAME_SIZE)
+            val below = (layout.tileHeight - iconSize.dp - gap - line * fontScale) / 2
             val inset = maxOf(cornerInset(layout.tileHeight, below, fontScale) - SMALL_TILE_PADDING, 0.dp)
-            Box(modifier = GlanceModifier.padding(start = inset, top = gap, end = inset)) { SmallTitle(name) }
+            Box(modifier = GlanceModifier.padding(start = inset, top = gap, end = inset)) { SmallTitle(name, size = SMALL_NAME_SIZE + growth) }
         }
     }
 }
@@ -963,11 +965,11 @@ private fun Badge(text: String, tileWidth: Dp, onTile: Boolean, description: Str
 }
 
 @Composable
-private fun SmallTitle(text: String, maxLines: Int = 1) {
+private fun SmallTitle(text: String, maxLines: Int = 1, size: Float = SMALL_NAME_SIZE) {
     Text(
         text = text,
         maxLines = maxLines,
-        style = TextStyle(color = textColor(), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+        style = TextStyle(color = textColor(), fontSize = size.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
     )
 }
 

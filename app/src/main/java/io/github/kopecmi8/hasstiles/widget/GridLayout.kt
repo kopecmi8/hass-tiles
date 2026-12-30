@@ -3,6 +3,7 @@ package io.github.kopecmi8.hasstiles.widget
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.data.TileContent
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** How the tiles are laid out for the current widget size and number of tiles. */
@@ -105,6 +106,9 @@ internal val SMALL_TILE_PADDING = 4.dp
 /** The heights of their lines of text (12sp and 11sp) at the default font size. */
 internal val SMALL_NAME_LINE = 16.5.dp
 internal val SMALL_STATE_LINE = 15.dp
+
+/** The size of the name in them in sp. */
+internal const val SMALL_NAME_SIZE = 12f
 
 /** The name and state of a [TileLook.ROW] (15sp and 13sp) at the default font size. */
 internal val ROW_TEXT = 37.5.dp
@@ -236,8 +240,8 @@ internal fun iconLayout(count: Int, width: Dp, height: Dp): GridLayout {
 internal val APP_ICON = 60.dp
 
 /** On the widget's background, not among apps, the icon gets larger than [APP_ICON] with this share of the room for it. */
-private const val GROWN_APP_ICON = 0.65f
-internal val MAX_APP_ICON = 120.dp
+private const val GROWN_APP_ICON = 0.5f
+internal val MAX_APP_ICON = 96.dp
 
 private val MIN_APP_ICON = 24.dp
 
@@ -268,6 +272,12 @@ private val PADDED_APP_ICON = 32.dp
  */
 internal fun appTilePadding(tileHeight: Dp, fontScale: Float): Dp =
     ((tileHeight - appLabelHeight(fontScale, bare = false) - PADDED_APP_ICON) / 2).coerceIn(0.dp, SMALL_TILE_PADDING)
+
+/**
+ * How many sp larger than usual the name below an icon of this size is. It grows less than the icon, so
+ * that a long one still fits; the half of the room that a grown icon leaves is enough for the line.
+ */
+internal fun appNameGrowth(icon: Dp): Int = ((icon - APP_ICON) / 12.dp).roundToInt().coerceAtLeast(0)
 
 /** R.dimen.widget_tile_radius: keep them in step. */
 private val TILE_RADIUS = 20.dp
