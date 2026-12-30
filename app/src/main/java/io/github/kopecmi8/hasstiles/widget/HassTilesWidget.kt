@@ -246,7 +246,7 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                     val named = item.entityId in missing
                     val text = if (named) p.name else chipText(p, item)
                     // A name too long for the widget would leave no room for the reading behind it.
-                    val withName = if (named) text else withOwnName(text, chipName(p, item, item.name))
+                    val withName = if (named) text else withOwnName(text, item.name)
                     // The icon is what marks a missing entity, and all there is to a chip with nothing to say.
                     val icon = !item.hidesIcon || named || item.tile.main in missing || text.isBlank()
                     ChipView(item, p, withName.takeIf { chipWidth(context, it, icon) <= width } ?: text, icon)
@@ -411,21 +411,11 @@ internal val NAMED_CHIP_DOMAINS = setOf(
 
 /**
  * The name for things you switch (the tint says if they're on) and groups, the reading for sensors.
- * One set to show something for its state shows just that: a chip has no room for both. A lock and the
- * like without its icon says its state, after its name ([chipName]).
+ * One set to show something for its state shows just that: a chip has no room for both.
  */
 internal fun chipText(p: Presentation, item: WidgetItem): String =
-    (if (!item.saysStateForIcon && (item.isGroup || item.shownContent == null && item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS)) p.name else p.stateText)
+    (if (item.isGroup || (item.shownContent == null && item.entityId.substringBefore('.') in NAMED_CHIP_DOMAINS)) p.name else p.stateText)
         .replace(Regex("\\s+"), " ")
-
-/** Whether this chip has no icon and nothing else would show its state, or that of the entity its group stands for. */
-private val WidgetItem.saysStateForIcon: Boolean
-    get() = hidesIcon && shownContent == null && (if (isGroup) tile.main else entityId)?.let {
-        EntityPresenter.iconTellsState(it) && (isGroup || it.substringBefore('.') in NAMED_CHIP_DOMAINS)
-    } == true
-
-/** The name in front of what the chip says: [ownName], or any it has when the state is there for its icon. */
-internal fun chipName(p: Presentation, item: WidgetItem, ownName: String?): String? = if (item.saysStateForIcon) p.name else ownName
 
 /**
  * What a chip says with the name the user gave it, [ownName], in front: "Solar · 3.2 kW". Only that one, as

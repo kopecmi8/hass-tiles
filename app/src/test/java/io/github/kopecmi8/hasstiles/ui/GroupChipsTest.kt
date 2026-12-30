@@ -150,10 +150,6 @@ class GroupChipsTest {
         val p = EntityPresenter.present(app, WidgetItem("sensor.co2", name = "CO2"), states.first { it.entityId == "sensor.co2" })
         assertEquals("CO2 · 640 ppm", groupChipText(p, WidgetItem("sensor.co2"), "640 ppm", missing = false, ownName = "CO2"))
         assertEquals("640 ppm", groupChipText(p, WidgetItem("sensor.co2"), "640 ppm", missing = false))
-        // A lock without its icon says its state, after the name it goes by here.
-        val lock = WidgetItem("lock.door", icon = WidgetItem.NO_ICON, style = ItemStyle.CHIP)
-        val door = EntityPresenter.present(app, lock, state("lock.door", "locked", "Door"))
-        assertEquals("Door · Locked", groupChipText(door, lock, reading = null, missing = false))
     }
 
     @Test
