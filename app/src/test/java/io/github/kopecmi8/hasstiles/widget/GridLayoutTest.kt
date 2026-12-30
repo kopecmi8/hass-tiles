@@ -163,19 +163,33 @@ class GridLayoutTest {
 
     @Test
     fun `a tile around an icon like an app's takes its padding from the icon, down to the smallest one`() {
-        assertEquals(APP_ICON, appIconSize(90.dp, 100.dp, 1f, bare = false))
-        assertEquals(APP_ICON, appIconSize(77.dp, 87.dp, 1f, bare = true))
-        assertTrue(appIconSize(77.dp, 82.dp, 1f, bare = false) < APP_ICON)
+        assertEquals(APP_ICON, appIconSize(90.dp, 100.dp, 1f, bare = false, grows = true))
+        assertEquals(APP_ICON, appIconSize(77.dp, 87.dp, 1f, bare = true, grows = false))
+        assertTrue(appIconSize(77.dp, 82.dp, 1f, bare = false, grows = true) < APP_ICON)
         // One cell of a phone on its side has no height to spare.
         assertEquals(0.dp, appTilePadding(43.dp, 1f))
-        assertTrue(appIconSize(107.dp, 43.dp, 1f, bare = false) >= appIconSize(107.dp, 43.dp, 1f, bare = true))
+        assertTrue(appIconSize(107.dp, 43.dp, 1f, bare = false, grows = true) >= appIconSize(107.dp, 43.dp, 1f, bare = true, grows = false))
         // The tiles make none scroll that wouldn't without them.
         for (count in 1..12) for (height in listOf(43.dp, 82.dp, 180.dp, 290.dp)) {
             val bare = tileLayout(count, 353.dp, height, TileContent.APP, 1f, bareApps = true)
             if (bare.fits) assertTrue("$count in $height", tileLayout(count, 353.dp, height, TileContent.APP, 1f, bareApps = false).fits)
         }
         val scrolls = tileLayout(12, 353.dp, 0.dp, TileContent.APP, 1f, bareApps = false)
-        assertEquals(APP_ICON, appIconSize(scrolls.tileWidth, scrolls.tileHeight, 1f, bare = false))
+        assertEquals(APP_ICON, appIconSize(scrolls.tileWidth, scrolls.tileHeight, 1f, bare = false, grows = true))
+    }
+
+    @Test
+    fun `an icon like an app's grows with its tile, but not among apps`() {
+        // A widget of 2x2 with a single one.
+        val large = appIconSize(167.dp, 188.dp, 1f, bare = true, grows = true)
+        assertTrue("$large", large > 90.dp && large < 120.dp)
+        assertEquals(APP_ICON, appIconSize(167.dp, 188.dp, 1f, bare = true, grows = false))
+        assertEquals(MAX_APP_ICON, appIconSize(400.dp, 400.dp, 1f, bare = true, grows = true))
+        // The columns are those that make the icons the largest.
+        assertEquals(2, tileLayout(3, 353.dp, 290.dp, TileContent.APP, 1f).columns)
+        assertEquals(1, tileLayout(3, 353.dp, 290.dp, TileContent.APP, 1f, bareApps = true).columns)
+        // Two rows of two rather than four high tiles with an icon larger by half a dp.
+        assertEquals(2, tileLayout(4, 353.dp, 180.dp, TileContent.APP, 1f).columns)
     }
 
     @Test

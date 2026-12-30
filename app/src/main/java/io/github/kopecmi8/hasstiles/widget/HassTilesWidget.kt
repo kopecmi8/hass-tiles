@@ -844,7 +844,7 @@ private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: 
     val bare = layout.bare
     val labelHeight = appLabelHeight(fontScale, bare)
     val padding = if (bare) 0.dp else appTilePadding(layout.tileHeight, fontScale)
-    val iconSize = appIconSize(layout.tileWidth, layout.tileHeight, fontScale, bare).value.toInt()
+    val iconSize = appIconSize(layout.tileWidth, layout.tileHeight, fontScale, bare, grows = !LocalTransparent.current).value.toInt()
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
