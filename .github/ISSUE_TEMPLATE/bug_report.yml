@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in the app or a widget doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it! Issues are public, so please leave out your access token and your Home Assistant's address, also in screenshots. Report security problems [privately](https://github.com/kopecmi8/hass-tiles/security/advisories/new).
+  # The ids of the fields can be used in a link to fill them in, as in ?template=bug_report.yml&app-version=0.9.0
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what happened instead. Screenshots help, you can paste them here.
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Hass Tiles version
+      description: At the bottom of the app's main screen, under About.
+      placeholder: 0.9.0
+    validations:
+      required: true
+  - type: input
+    id: ha-version
+    attributes:
+      label: Home Assistant version
+      description: In Home Assistant under Settings → About, the line Core.
+      placeholder: 2026.12.1
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version
+      description: In the phone's settings under About phone.
+      placeholder: "16"
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone
+      description: Launchers differ between phones, so the model helps with problems of widgets. Add your launcher if you installed another one.
+      placeholder: Pixel 9, Nova Launcher
