@@ -1,0 +1,6 @@
+• See-through tiles: with a transparent background, tiles can look like tinted glass.
+• Icons without tiles grow with the widget and have thin lines between them. "Tiles show" is now "Show as".
+• Door, motion and other on/off sensors have a history: a timeline and a list of changes.
+• A widget's name can be just for the app's list.
+• Chips can do without an icon.
+• Forms stay clear of the keyboard.

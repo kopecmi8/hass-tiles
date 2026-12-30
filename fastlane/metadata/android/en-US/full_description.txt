@@ -2,10 +2,10 @@ Home-screen widgets for your Home Assistant: many entities in one widget, update
 
 • Pick any entities per widget and put several widgets on your home screen, each with its own set.
 • Tiles with a round colored icon, name and state, sized to fill the widget and getting smaller so that all of them fit. Things that are on get a tile tinted in their color, RGB lights in their own color.
-• Your look: tiles with states, names only, or round icons with names that sit among your apps like one of them. With a transparent background your wallpaper shows between the tiles.
+• Your look: tiles with states, names only, or round icons with names that sit among your apps like one of them. With a transparent background your wallpaper shows between the tiles, or through them too, like tinted glass.
 • Compact chips in rows above the tiles: the name for lights and switches, the reading for sensors like temperature.
 • Real-time: while the screen is on, the app keeps a live connection to Home Assistant, so a light switched anywhere changes on the widget at once. It disconnects when the screen turns off and refreshes every 15 minutes.
-• Tap a tile to open its controls over the home screen: a thermostat dial with modes, brightness, color temperature and colors for lights, fan speed, cover and valve position, lock and unlock, alarm modes and disarming, robot vacuum commands, media buttons and volume, and a history graph for sensors.
+• Tap a tile to open its controls over the home screen: a thermostat dial with modes, brightness, color temperature and colors for lights, fan speed, cover and valve position, lock and unlock, alarm modes and disarming, robot vacuum commands, media buttons and volume, and the history of sensors: a graph, or a timeline for doors and motion.
 • Tap a tile's icon to toggle lights, switches and fans, run scenes and scripts, press buttons. Locks and alarms have no one-tap action, so a stray tap can't unlock a door.
 • A tap can run another entity: a garage door's sensor shows whether the door is open, and tapping it presses the button or runs the script that opens it. Anything that triggers something can ask before it does.
 • Groups: one tile sums up the entities you pick, like how many lights are on, the temperature and the humidity, or shows the state of one main entity, such as the garage door. Tap it for a panel with the group's chips and entities, or tap its icon to switch its lights or the main entity. Fill a group in from a Home Assistant area.

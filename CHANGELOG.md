@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.10.0
 
 - **A name just for the list.** A widget's title in its settings is now its **Name**, and once you fill it in, **Show on the widget** below it can be turned off. The widget then has the name only under **Your widgets** in the app, instead of "Widget 71", and its tiles get the title's room. Widgets with a title keep showing it.
 - **Chips without an icon.** A chip can be just its text, "Solar · 3.2 kW", so more of them fit on a line. Tap the entity, then its **Icon**, and pick **No icon**. It works for a group's chips too. A chip whose entity is missing in Home Assistant still shows the warning icon.
@@ -8,6 +8,8 @@
 - **Lines between icons.** With **Icons with names** or **Just icons**, thin lines now show where one ends and the next begins. They are a part of the widget's background, so with **Transparent background** on there are none.
 - **Larger icons on large tiles.** With **Icons with names** or **Just icons**, the icons grow with their tiles, and so do those names. In one cell they are still as large as the apps around them. **Just icons** also fill more of their circles, as those with names do.
 - **See-through tiles.** **Transparent background** in a widget's settings can now include the tiles: with **The widget and its tiles** the tiles, chips and the title look like tinted glass, light or dark by the phone's theme, with the icon, name and state on them. What is on has thicker glass in its color and a round icon in full color. It is offered when the widget shows tiles, as icons have none around them. Widgets with a transparent background stay as they are until you change it.
+- **History of on/off sensors.** The details of a door, motion or another on/off sensor had just its state. Now they have a timeline of the last day, week or month, how many times and for how long the sensor was on, and a list of its changes.
+- **Forms clear of the keyboard.** The server settings can be scrolled above the keyboard, the widget's and a group's settings no longer leave an empty strip above it, and with the phone on its side the icon picker stays clear of the camera and the navigation bar.
 
 ## v0.9.0
 
