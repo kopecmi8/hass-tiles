@@ -48,6 +48,19 @@ class WidgetConfigTest {
     }
 
     @Test
+    fun `see-through tiles are saved beside the transparent background, which older versions know`() {
+        val background = WidgetConfig(items = listOf(WidgetItem("light.x")), transparentBackground = true)
+        assertEquals(Transparency.WIDGET, background.transparency)
+        assertEquals(false, "transparentTiles" in WidgetConfigStore.encode(background))
+        val tiles = background.withTransparency(Transparency.TILES)
+        assertEquals(true, tiles.transparentBackground)
+        assertEquals(tiles, decode(WidgetConfigStore.encode(tiles)))
+        assertEquals(tiles, background.withEdits(background, tiles))
+        assertEquals(tiles.copy(title = "A"), tiles.withEdits(background, background.copy(title = "A")))
+        assertEquals(WidgetConfig(items = tiles.items), tiles.withTransparency(Transparency.NONE))
+    }
+
+    @Test
     fun `a widget saved by 0_1 reads back`() {
         // HaJson writes defaults, so 0.1 saved every field it had; tap came in 0.2.
         val saved = """{"title":"Living room","items":[""" +

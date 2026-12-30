@@ -11,6 +11,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +33,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,7 +49,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -73,7 +72,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -86,6 +84,7 @@ import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TileContent
+import io.github.kopecmi8.hasstiles.data.Transparency
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
@@ -441,7 +440,7 @@ private fun EntityEditor(
             }
             if (!narrowed) item(key = "tile_content") { TileContentRow(editor.tileContent) { editor.tileContent = it } }
             if (!narrowed) item(key = "transparent_background") {
-                TransparentBackgroundRow(editor.transparentBackground) { editor.transparentBackground = it }
+                TransparencyRow(editor.transparency) { editor.transparency = it }
             }
             if (!narrowed) item(key = "selected_header") { SectionHeader(stringResource(R.string.configure_selected)) }
             if (!narrowed && items.isEmpty()) {
@@ -635,32 +634,49 @@ internal fun LeaveDialog(onDiscard: () -> Unit, onStay: () -> Unit) {
     )
 }
 
-/** How much the widget's tiles show: a row with the choice, which opens a dialog to change it. */
+/** How much the widget's tiles show. */
 @Composable
-private fun TileContentRow(content: TileContent, onContent: (TileContent) -> Unit) {
+private fun TileContentRow(content: TileContent, onContent: (TileContent) -> Unit) = ChoiceRow(
+    "view-grid-outline", R.string.tile_content, R.string.tile_content_help, TileContent.entries, ::tileContentLabel, content, onContent,
+    Modifier.padding(top = 8.dp),
+)
+
+/** What of the widget the wallpaper shows through. */
+@Composable
+private fun TransparencyRow(transparency: Transparency, onTransparency: (Transparency) -> Unit) = ChoiceRow(
+    "image-outline", R.string.transparent_background, R.string.transparent_background_help,
+    Transparency.entries, ::transparencyLabel, transparency, onTransparency,
+)
+
+/** A setting of the widget with a few choices: a row with the [chosen] one, which opens a dialog to change it. */
+@Composable
+private fun <T> ChoiceRow(
+    icon: String, @StringRes title: Int, @StringRes help: Int, choices: List<T>, label: (T) -> Int, chosen: T, onChoice: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     // Saved, so the dialog stays when the screen is rotated.
     var picking by rememberSaveable { mutableStateOf(false) }
     ListItem(
-        modifier = Modifier.padding(top = 8.dp).clickable { picking = true },
-        leadingContent = { MdiIcon("view-grid-outline", null) },
-        headlineContent = { Text(stringResource(R.string.tile_content)) },
-        supportingContent = { Text(stringResource(tileContentLabel(content))) },
+        modifier = modifier.clickable { picking = true },
+        leadingContent = { MdiIcon(icon, null) },
+        headlineContent = { Text(stringResource(title)) },
+        supportingContent = { Text(stringResource(label(chosen))) },
     )
     if (picking) AlertDialog(
         onDismissRequest = { picking = false },
-        title = { Text(stringResource(R.string.tile_content)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Column(Modifier.selectableGroup()) {
-                    TileContent.entries.forEach { choice ->
-                        RadioRow(stringResource(tileContentLabel(choice)), selected = choice == content) {
-                            onContent(choice)
+                    choices.forEach { choice ->
+                        RadioRow(stringResource(label(choice)), selected = choice == chosen) {
+                            onChoice(choice)
                             picking = false
                         }
                     }
                 }
                 Text(
-                    stringResource(R.string.tile_content_help),
+                    stringResource(help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),
@@ -672,16 +688,10 @@ private fun TileContentRow(content: TileContent, onContent: (TileContent) -> Uni
     )
 }
 
-@Composable
-private fun TransparentBackgroundRow(on: Boolean, onChange: (Boolean) -> Unit) {
-    ListItem(
-        // The whole row is the switch, so a screen reader reads it as one.
-        modifier = Modifier.toggleable(value = on, role = Role.Switch, onValueChange = onChange),
-        leadingContent = { MdiIcon("image-outline", null) },
-        headlineContent = { Text(stringResource(R.string.transparent_background)) },
-        supportingContent = { Text(stringResource(R.string.transparent_background_help)) },
-        trailingContent = { Switch(checked = on, onCheckedChange = null) },
-    )
+private fun transparencyLabel(transparency: Transparency): Int = when (transparency) {
+    Transparency.NONE -> R.string.transparent_none
+    Transparency.WIDGET -> R.string.transparent_widget
+    Transparency.TILES -> R.string.transparent_tiles
 }
 
 private fun tileContentLabel(content: TileContent): Int = when (content) {

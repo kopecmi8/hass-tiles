@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **See-through tiles.** **Transparent background** in a widget's settings can now include the tiles: with **The widget and its tiles** the tiles, chips and the title look like tinted glass, light or dark by the phone's theme, with the icon, name and state on them. What is on has thicker glass in its color and a round icon in full color. Widgets with a transparent background stay as they are until you change it.
+
 ## v0.9.0
 
 - **Sign in with Home Assistant.** Instead of creating a token by hand, tap **Sign in with Home Assistant**: your Home Assistant's own login page opens in the browser, and after the login the app is connected. The app doesn't see your password. It creates a token of its own, listed in your profile as "Hass Tiles", and deletes it when you sign in again. Pasting a token still works.

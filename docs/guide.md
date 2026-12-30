@@ -29,7 +29,14 @@ Tiles fill the widget, and get smaller until all of them fit. When there isn't r
 
 A tap on just an icon, also with its name, does what is set for the icon. Sensors always show their reading.
 
-**Transparent background** lets the wallpaper show between the tiles. Tiles, chips and the title keep a fill of their own, so they stay readable.
+**Transparent background** lets the wallpaper show through:
+
+| | |
+| --- | --- |
+| **Just the widget** | the wallpaper shows between the tiles; tiles, chips and the title keep a fill of their own |
+| **The widget and its tiles** | they look like tinted glass, light or dark by the phone's theme; what is on has thicker glass in its color and a round icon in full color |
+
+Text stays readable over any wallpaper with both.
 
 ## What it shows
 
