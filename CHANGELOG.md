@@ -4,6 +4,7 @@
 
 - **A name just for the list.** A widget's title in its settings is now its **Name**, and once you fill it in, **Show on the widget** below it can be turned off. The widget then has the name only under **Your widgets** in the app, instead of "Widget 71", and its tiles get the title's room. Widgets with a title keep showing it.
 - **Chips without an icon.** A chip can be just its text, "Solar · 3.2 kW", so more of them fit on a line. Tap the entity, then its **Icon**, and pick **No icon**. It works for a group's chips too. A chip whose entity is missing in Home Assistant still shows the warning icon.
+- **Lines between icons.** With **Tiles show** set to just the icon, or the icon with its name like an app, thin lines now show where one ends and the next begins. They are a part of the widget's background, so with **Transparent background** on there are none.
 - **Larger icons on large tiles.** With **Tiles show** set to just the icon, or the icon with its name like an app, the icons grow with their tiles, and so do those names. In one cell they are still as large as the apps around them.
 - **See-through tiles.** **Transparent background** in a widget's settings can now include the tiles: with **The widget and its tiles** the tiles, chips and the title look like tinted glass, light or dark by the phone's theme, with the icon, name and state on them. What is on has thicker glass in its color and a round icon in full color. Widgets with a transparent background stay as they are until you change it.
 

@@ -31,6 +31,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -131,6 +132,23 @@ class WidgetTransparentTest {
 
         assertEquals(widget.getPixel(WIDTH / 2, 4), widget.getPixel(20, HEIGHT / 2))
         assertEquals(widget.getPixel(WIDTH / 2, 4), widget.getPixel(WIDTH - 20, HEIGHT / 2))
+    }
+
+    @Test
+    fun `lines divide icons without tiles on a widget with a background`() {
+        // The line is a pixel wide, in the middle of the gap or beside it.
+        fun View.middle() = drawn().let { bitmap -> (-2..2).map { bitmap.getPixel(WIDTH / 2 + it, HEIGHT / 2) }.toSet() }
+        fun lined(config: WidgetConfig) = render(config, WIDTH, HEIGHT).middle().size > 1
+        for (content in listOf(TileContent.APP, TileContent.ICON)) {
+            val icons = WidgetConfig(items = TILES, tileContent = content)
+            assertTrue("$content", lined(icons))
+            // It is a part of the background.
+            assertFalse("$content", lined(icons.withTransparency(Transparency.WIDGET)))
+            // A single one has nothing to be divided from.
+            val single = draw(icons.copy(items = TILES.take(1)))
+            for (x in listOf(12, WIDTH - 12)) assertEquals("$content at $x", single.getPixel(WIDTH / 2, 4), single.getPixel(x, HEIGHT / 2))
+        }
+        assertFalse(lined(WidgetConfig(items = TILES, tileContent = TileContent.NAME)))
     }
 
     @Test

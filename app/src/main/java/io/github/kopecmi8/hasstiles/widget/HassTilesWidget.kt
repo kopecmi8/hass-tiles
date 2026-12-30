@@ -566,9 +566,8 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
         Column(modifier = GlanceModifier.fillMaxSize()) {
             rows.forEachIndexed { index, row ->
                 TileRow(
-                    row, states, layout, add,
-                    GlanceModifier.fillMaxWidth().defaultWeight()
-                        .padding(top = gapBefore(index, rows.size), bottom = gapAfter(index, rows.size)),
+                    row, states, layout, add, GlanceModifier.fillMaxWidth().defaultWeight(),
+                    above = gapBefore(index, rows.size), below = gapAfter(index, rows.size), next = rows.getOrNull(index + 1)?.size ?: 0,
                 )
             }
         }
@@ -599,8 +598,8 @@ private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<Str
     itemsIndexed(rows) { index, row ->
         val gap = if (index < rows.lastIndex) TILE_GAP else 0.dp
         TileRow(
-            row, states, layout, add,
-            GlanceModifier.fillMaxWidth().height(layout.tileHeight + gap).padding(bottom = gap),
+            row, states, layout, add, GlanceModifier.fillMaxWidth().height(layout.tileHeight + gap),
+            above = 0.dp, below = gap, next = rows.getOrNull(index + 1)?.size ?: 0,
         )
     }
 }
@@ -613,6 +612,7 @@ private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<Str
 private fun gapBefore(index: Int, count: Int): Dp = TILE_GAP * index / count
 private fun gapAfter(index: Int, count: Int): Dp = TILE_GAP * (count - 1 - index) / count
 
+/** A row of tiles with the gaps [above] and [below] it, and [next] tiles in the row below. */
 @Composable
 private fun TileRow(
     row: List<WidgetItem>,
@@ -620,26 +620,72 @@ private fun TileRow(
     layout: GridLayout,
     add: Action?,
     modifier: GlanceModifier,
+    above: Dp,
+    below: Dp,
+    next: Int,
 ) {
+    // Lines are a part of the widget's background: without it there are none.
+    val lines = layout.look >= TileLook.ICON && !LocalTransparent.current
     Row(modifier = modifier) {
         for (column in 0 until layout.columns) {
-            val gaps = GlanceModifier.padding(start = gapBefore(column, layout.columns), end = gapAfter(column, layout.columns))
-            Box(modifier = gaps.defaultWeight().fillMaxHeight()) {
+            val start = gapBefore(column, layout.columns)
+            val end = gapAfter(column, layout.columns)
+            Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
                 val item = row.getOrNull(column)
-                if (item == null) {
-                    if (add != null && column == row.size) AddPlace(add, layout)
-                } else {
-                    val p = shownItem(item)
-                    if (layout.look >= TileLook.ICON) {
-                        Tile(item, p, states, layout)
+                if (lines && item != null) {
+                    GapLine(start, end, before = column > 0, after = column < row.lastIndex, across = above to below, vertical = true)
+                    GapLine(above, below, before = above > 0.dp, after = column < next, across = start to end, vertical = false)
+                }
+                Box(modifier = GlanceModifier.fillMaxSize().padding(start = start, top = above, end = end, bottom = below)) {
+                    if (item == null) {
+                        if (add != null && column == row.size) AddPlace(add, layout)
                     } else {
-                        Backed(p, R.dimen.widget_tile_radius) { Tile(item, p, states, layout) }
+                        val p = shownItem(item)
+                        if (layout.look >= TileLook.ICON) {
+                            Tile(item, p, states, layout)
+                        } else {
+                            Backed(p, R.dimen.widget_tile_radius) { Tile(item, p, states, layout) }
+                        }
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * The thin line in the middle of the gap between two icons without tiles. The gap is split between the two
+ * places, [start] and [end] are this one's shares of the gaps on its sides, and the one whose share has the
+ * middle draws the line. [before] and [after]: whether there is an icon on that side. [across]: the shares
+ * of the gaps at the ends of the line.
+ */
+@Composable
+private fun GapLine(start: Dp, end: Dp, before: Boolean, after: Boolean, across: Pair<Dp, Dp>, vertical: Boolean) {
+    val middle = TILE_GAP / 2
+    @Composable
+    fun line(first: Boolean, inset: Dp) {
+        val (from, to) = across.first + LINE_INSET to across.second + LINE_INSET
+        Box(
+            modifier = GlanceModifier.fillMaxSize().let {
+                when {
+                    vertical && first -> it.padding(start = inset, top = from, bottom = to)
+                    vertical -> it.padding(end = inset, top = from, bottom = to)
+                    first -> it.padding(top = inset, start = from, end = to)
+                    else -> it.padding(bottom = inset, start = from, end = to)
+                }
+            },
+            contentAlignment = if (first) Alignment.TopStart else Alignment.BottomEnd,
+        ) {
+            Box(modifier = (if (vertical) GlanceModifier.width(1.dp).fillMaxHeight() else GlanceModifier.height(1.dp).fillMaxWidth()).background(LINE_COLOR)) {}
+        }
+    }
+    if (before && start > middle) line(first = true, start - middle - 0.5.dp)
+    if (after && end >= middle) line(first = false, end - middle - 0.5.dp)
+}
+
+/** How much shorter than the icon's place a line is at each end. */
+private val LINE_INSET = 8.dp
+private val LINE_COLOR = DayNightColorProvider(day = Color.Black.copy(alpha = 0.16f), night = Color.White.copy(alpha = 0.2f))
 
 /**
  * The first empty place in the last row of a widget added lately: a plus that opens its settings, to add
