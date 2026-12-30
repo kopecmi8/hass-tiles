@@ -83,6 +83,11 @@ object HaRegistry {
         }
     }
 
+    /** The states of all entities (`get_states`), for [HaRestClient.states]; null if they can't be read. */
+    internal suspend fun states(server: ServerSettings): JsonArray? =
+        // All of them at once can be megabytes, so they get longer.
+        ask(server, listOf(buildJsonObject { put("type", "get_states") }), timeoutMs = 30_000)?.firstOrNull()?.result as? JsonArray
+
     /**
      * The areas [entityId], a vacuum, can clean: its entity registry entry (`config/entity_registry/get`,
      * open to non-admin users too) keeps which of its segments are in which area, under
@@ -134,9 +139,13 @@ object HaRegistry {
     /**
      * Sends [commands] over a WebSocket of its own and returns their answers in the same order;
      * null for one that got none, as when the connection drops partway (what did come is kept)
-     * or the login fails (nothing came). Null in all when there's no address or it takes over 10 s.
+     * or the login fails (nothing came). Null in all when there's no address or it takes over [timeoutMs].
      */
-    private suspend fun ask(server: ServerSettings, commands: List<JsonObject>): List<Answer?>? = withTimeoutOrNull(10_000) {
+    private suspend fun ask(
+        server: ServerSettings,
+        commands: List<JsonObject>,
+        timeoutMs: Long = 10_000,
+    ): List<Answer?>? = withTimeoutOrNull(timeoutMs) {
         if (commands.isEmpty()) return@withTimeoutOrNull emptyList()
         if (server.tokenRejected) return@withTimeoutOrNull null
         val baseUrl = runCatching { HaEndpoint.resolve(server) }.getOrNull() ?: return@withTimeoutOrNull null

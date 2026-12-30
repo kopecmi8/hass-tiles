@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import okhttp3.HttpUrl
@@ -195,9 +196,19 @@ class HaRestClient(
         }
     }
 
-    suspend fun states(): List<EntityState> = execute("/api/states") { body ->
-        (HaJson.parseToJsonElement(body) as JsonArray).mapNotNull { (it as? JsonObject)?.toEntityState() }
+    /**
+     * The states of all entities. When an integration gives one entity data Home Assistant can't turn
+     * into JSON, its REST API answers the whole request with a 500. Its WebSocket API leaves out just
+     * that entity, so then they are read there.
+     */
+    suspend fun states(): LoadedStates = try {
+        LoadedStates(execute("/api/states") { body -> HaJson.parseToJsonElement(body).toEntityStates() }, complete = true)
+    } catch (e: HaException.Http) {
+        val states = if (e.code == 500) HaRegistry.states(server) else null
+        LoadedStates(states?.toEntityStates() ?: throw e, complete = false)
     }
+
+    private fun JsonElement.toEntityStates() = (this as JsonArray).mapNotNull { (it as? JsonObject)?.toEntityState() }
 
     /** One entity's current state, or null when Home Assistant doesn't know it. */
     suspend fun state(entityId: String): EntityState? = try {
@@ -229,6 +240,9 @@ class HaRestClient(
         }
     }
 }
+
+/** What [HaRestClient.states] loaded; not [complete] when Home Assistant may have left out an entity it does have. */
+class LoadedStates(val all: List<EntityState>, val complete: Boolean)
 
 /** The unit of temperature in Home Assistant's [config], as both of its APIs send it. */
 internal fun temperatureUnit(config: JsonObject?): String? =

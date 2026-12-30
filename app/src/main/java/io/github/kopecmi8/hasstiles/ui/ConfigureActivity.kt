@@ -338,8 +338,9 @@ private fun EntityEditor(
     fun load() = scope.launch {
         loadError = null
         try {
-            val list = HaRestClient(server).states().sortedBy { it.friendlyName.lowercase() }
-            StateRepository.loadedAll(WidgetConfigStore.allEntityIds(context), list.map { it.entityId }.toSet())
+            val loaded = HaRestClient(server).states()
+            val list = loaded.all.sortedBy { it.friendlyName.lowercase() }
+            if (loaded.complete) StateRepository.loadedAll(WidgetConfigStore.allEntityIds(context), list.map { it.entityId }.toSet())
             StateRepository.upsertAll(list)
             all = list
             // Also for thermostats not on a widget yet, which the refreshes don't ask for.
