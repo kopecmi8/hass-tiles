@@ -236,12 +236,22 @@ internal fun iconLayout(count: Int, width: Dp, height: Dp): GridLayout {
     )
 }
 
+/** The icon of the [TileLook.ICON] look where there is room for it. */
+internal val LONE_ICON = 64.dp
+
+/** The size of a [TileLook.ICON] icon in a tile of this size. One that [grows] is larger in a large tile, see [grownIcon]. */
+internal fun loneIconSize(tileWidth: Dp, tileHeight: Dp, grows: Boolean): Dp {
+    val room = minOf(tileWidth, tileHeight)
+    return minOf(room, if (grows) grownIcon(room, LONE_ICON) else LONE_ICON)
+}
+
 /** The icon of the [TileLook.APP] look where there is room for it: about as large as the Pixel Launcher's. */
 internal val APP_ICON = 60.dp
 
-/** On the widget's background, not among apps, the icon gets larger than [APP_ICON] with this share of the room for it. */
-private const val GROWN_APP_ICON = 0.5f
-internal val MAX_APP_ICON = 96.dp
+/** On the widget's background, not among apps, an icon gets larger than its [usual] size with half of the [room] for it. */
+private fun grownIcon(room: Dp, usual: Dp): Dp = (room / 2).coerceIn(usual, MAX_GROWN_ICON)
+
+internal val MAX_GROWN_ICON = 96.dp
 
 private val MIN_APP_ICON = 24.dp
 
@@ -303,7 +313,7 @@ internal fun appIconSize(tileWidth: Dp, tileHeight: Dp, fontScale: Float, bare: 
     val beside = if (bare) 0.dp else SMALL_TILE_PADDING
     val above = if (bare) 0.dp else appTilePadding(tileHeight, fontScale)
     val room = minOf(tileHeight - appLabelHeight(fontScale, bare) - above * 2, tileWidth - beside * 2)
-    val largest = if (grows) (room * GROWN_APP_ICON).coerceIn(APP_ICON, MAX_APP_ICON) else APP_ICON
+    val largest = if (grows) grownIcon(room, APP_ICON) else APP_ICON
     return minOf(room, largest)
 }
 

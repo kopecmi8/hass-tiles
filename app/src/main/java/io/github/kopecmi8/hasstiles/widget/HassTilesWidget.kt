@@ -810,14 +810,14 @@ private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Ac
 }
 
 /**
- * [TileLook.ICON]: just the icon on its circle, as large as fits, with no tile around it. A sensor's has
+ * [TileLook.ICON]: just the icon on its circle, see [loneIconSize], with no tile around it. A sensor's has
  * its reading on a badge over the bottom of the circle, so all circles are as large and in one line.
  * With nothing else to tap, all of its room does what the icon does.
  */
 @Composable
 private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
     val reading = if (showsReading(item)) p.stateText else null
-    val iconSize = minOf(minOf(layout.tileHeight, layout.tileWidth).value, 64f).toInt()
+    val iconSize = loneIconSize(layout.tileWidth, layout.tileHeight, grows = !LocalTransparent.current).value.toInt()
     Box(
         modifier = GlanceModifier
             .fillMaxSize()

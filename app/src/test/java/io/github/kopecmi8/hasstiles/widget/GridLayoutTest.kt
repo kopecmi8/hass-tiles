@@ -188,12 +188,21 @@ class GridLayoutTest {
         assertEquals(0, appNameGrowth(APP_ICON))
         assertEquals(0, appNameGrowth(30.dp))
         assertEquals(APP_ICON, appIconSize(167.dp, 188.dp, 1f, bare = true, grows = false))
-        assertEquals(MAX_APP_ICON, appIconSize(400.dp, 400.dp, 1f, bare = true, grows = true))
+        assertEquals(MAX_GROWN_ICON, appIconSize(400.dp, 400.dp, 1f, bare = true, grows = true))
         // The columns are those that make the icons the largest.
         assertEquals(2, tileLayout(3, 353.dp, 350.dp, TileContent.APP, 1f).columns)
         assertEquals(1, tileLayout(3, 353.dp, 350.dp, TileContent.APP, 1f, bareApps = true).columns)
         // Two rows of two rather than four high tiles with an icon larger by half a dp.
         assertEquals(2, tileLayout(4, 353.dp, 180.dp, TileContent.APP, 1f).columns)
+    }
+
+    @Test
+    fun `just an icon grows with its tile too, but not on the wallpaper`() {
+        assertEquals(40.dp, loneIconSize(167.dp, 40.dp, grows = true))
+        assertEquals(LONE_ICON, loneIconSize(80.dp, 100.dp, grows = true))
+        assertEquals(83.5.dp, loneIconSize(167.dp, 188.dp, grows = true))
+        assertEquals(LONE_ICON, loneIconSize(167.dp, 188.dp, grows = false))
+        assertEquals(MAX_GROWN_ICON, loneIconSize(400.dp, 400.dp, grows = true))
     }
 
     @Test
