@@ -4,3 +4,4 @@
 • Název widgetu může být jen v seznamu v aplikaci.
 • Čip může být bez ikony.
 • Formuláře nezakrývá klávesnice.
+• Entity se načtou, i když je jedna z nich v Home Assistantu vadná („HTTP 500“).

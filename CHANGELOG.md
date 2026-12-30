@@ -10,6 +10,7 @@
 - **See-through tiles.** **Transparent background** in a widget's settings can now include the tiles: with **The widget and its tiles** the tiles, chips and the title look like tinted glass, light or dark by the phone's theme, with the icon, name and state on them. What is on has thicker glass in its color and a round icon in full color. It is offered when the widget shows tiles, as icons have none around them. Widgets with a transparent background stay as they are until you change it.
 - **History of on/off sensors.** The details of a door, motion or another on/off sensor had just its state. Now they have a timeline of the last day, week or month, how many times and for how long the sensor was on, and a list of its changes.
 - **Forms clear of the keyboard.** The server settings can be scrolled above the keyboard, the widget's and a group's settings no longer leave an empty strip above it, and with the phone on its side the icon picker stays clear of the camera and the navigation bar.
+- **Entities load even when one of them is broken.** When an integration gives an entity data Home Assistant can't send, the list for adding entities ended with "HTTP 500". Now all the others load.
 
 ## v0.9.0
 
