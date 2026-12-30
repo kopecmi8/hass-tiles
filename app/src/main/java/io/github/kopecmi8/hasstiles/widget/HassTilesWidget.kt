@@ -817,7 +817,7 @@ private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Ac
 @Composable
 private fun IconTile(item: WidgetItem, p: Presentation, name: String, quick: Action?, layout: GridLayout) {
     val reading = if (showsReading(item)) p.stateText else null
-    val iconSize = loneIconSize(layout.tileWidth, layout.tileHeight, grows = !LocalTransparent.current).value.toInt()
+    val iconSize = loneIconSize(layout.tileWidth, layout.tileHeight).value.toInt()
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -844,7 +844,7 @@ private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: 
     val bare = layout.bare
     val labelHeight = appLabelHeight(fontScale, bare)
     val padding = if (bare) 0.dp else appTilePadding(layout.tileHeight, fontScale)
-    val iconSize = appIconSize(layout.tileWidth, layout.tileHeight, fontScale, bare, grows = !LocalTransparent.current).value.toInt()
+    val iconSize = appIconSize(layout.tileWidth, layout.tileHeight, fontScale, bare).value.toInt()
     val growth = appNameGrowth(iconSize.dp)
     Column(
         modifier = GlanceModifier
@@ -864,15 +864,19 @@ private fun AppIconTile(item: WidgetItem, p: Presentation, name: String, quick: 
             AndroidRemoteViews(
                 RemoteViews(context.packageName, R.layout.widget_app_label).apply {
                     setTextViewText(R.id.widget_app_label, name)
+                    setTextViewTextSize(R.id.widget_app_label, TypedValue.COMPLEX_UNIT_SP, APP_NAME_SIZE + growth)
                     setViewPadding(R.id.widget_app_label, dpToPx(context, 2), dpToPx(context, gap.value.toInt()), dpToPx(context, 2), 0)
                 },
                 GlanceModifier.fillMaxWidth().wrapContentHeight(),
             )
         } else if (bare) {
+            // Close to the bottom of a small widget its rounded corners would cut a long name off.
+            val below = (layout.tileHeight - iconSize.dp - gap - (labelHeight - 2.dp)) / 2 + verticalPadding()
+            val inset = maxOf(cornerInset(LocalSize.current.height, below, fontScale, WIDGET_RADIUS) - sidePadding(), 0.dp)
             Text(
                 text = name,
                 maxLines = 1,
-                modifier = GlanceModifier.padding(top = gap),
+                modifier = GlanceModifier.padding(start = inset, top = gap, end = inset),
                 style = TextStyle(color = textColor(), fontSize = (APP_NAME_SIZE + growth).sp, textAlign = TextAlign.Center),
             )
         } else {

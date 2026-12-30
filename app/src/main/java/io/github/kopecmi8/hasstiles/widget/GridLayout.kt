@@ -129,7 +129,7 @@ internal fun tileLayout(
 ): GridLayout =
     when (content) {
         TileContent.ICON -> iconLayout(count, width, height)
-        TileContent.APP -> appLayout(count, width, height, fontScale, bare = bareApps || count == 1, grows = !bareApps)
+        TileContent.APP -> appLayout(count, width, height, fontScale, bare = bareApps || count == 1)
         else -> shrunkLayout(count, width, height, fontScale, content)
     }.let {
         when (content) {
@@ -239,17 +239,14 @@ internal fun iconLayout(count: Int, width: Dp, height: Dp): GridLayout {
 /** The icon of the [TileLook.ICON] look where there is room for it. */
 internal val LONE_ICON = 64.dp
 
-/** The size of a [TileLook.ICON] icon in a tile of this size. One that [grows] is larger in a large tile, see [grownIcon]. */
-internal fun loneIconSize(tileWidth: Dp, tileHeight: Dp, grows: Boolean): Dp {
-    val room = minOf(tileWidth, tileHeight)
-    return minOf(room, if (grows) grownIcon(room, LONE_ICON) else LONE_ICON)
-}
+/** The size of a [TileLook.ICON] icon in a tile of this size, larger in a large one, see [grownIcon]. */
+internal fun loneIconSize(tileWidth: Dp, tileHeight: Dp): Dp = grownIcon(minOf(tileWidth, tileHeight), LONE_ICON)
 
 /** The icon of the [TileLook.APP] look where there is room for it: about as large as the Pixel Launcher's. */
 internal val APP_ICON = 60.dp
 
-/** On the widget's background, not among apps, an icon gets larger than its [usual] size with half of the [room] for it. */
-private fun grownIcon(room: Dp, usual: Dp): Dp = (room / 2).coerceIn(usual, MAX_GROWN_ICON)
+/** An icon has its [usual] size, or half of the [room] for it where that is more, up to [MAX_GROWN_ICON]. */
+private fun grownIcon(room: Dp, usual: Dp): Dp = minOf(room, (room / 2).coerceIn(usual, MAX_GROWN_ICON))
 
 internal val MAX_GROWN_ICON = 96.dp
 
@@ -289,39 +286,39 @@ internal fun appTilePadding(tileHeight: Dp, fontScale: Float): Dp =
  */
 internal fun appNameGrowth(icon: Dp): Int = ((icon - APP_ICON) / 12.dp).roundToInt().coerceAtLeast(0)
 
-/** R.dimen.widget_tile_radius: keep them in step. */
+/** R.dimen.widget_tile_radius and R.dimen.widget_radius: keep them in step. */
 private val TILE_RADIUS = 20.dp
+internal val WIDGET_RADIUS = 24.dp
 
 /** From the baseline to the bottom of the line [SMALL_NAME_LINE], with a little to spare for rounding. */
 private val SMALL_NAME_DESCENT = 2.5.dp
 
 /**
- * How far from the sides of its tile a line of small text has to stay for the rounded corners not to cut
- * it off, when the line ends [below] above the bottom.
+ * How far from the sides of its tile, or of the widget with its [corner], a line of small text has to stay
+ * for the rounded corners not to cut it off, when the line ends [below] above the bottom.
  */
-internal fun cornerInset(tileHeight: Dp, below: Dp, fontScale: Float): Dp {
-    val radius = minOf(TILE_RADIUS, tileHeight / 2).value
+internal fun cornerInset(tileHeight: Dp, below: Dp, fontScale: Float, corner: Dp = TILE_RADIUS): Dp {
+    val radius = minOf(corner, tileHeight / 2).value
     val up = (radius - (below + SMALL_NAME_DESCENT * fontScale).value).coerceIn(0f, radius)
     return (radius - sqrt(radius * radius - up * up)).dp
 }
 
 /**
  * The size of a [TileLook.APP] icon in a tile of this size, with the name below it and, unless it is
- * [bare], the padding of the tile around them. One that [grows] is larger in a large tile.
+ * [bare], the padding of the tile around them. It is larger in a large tile, see [grownIcon].
  */
-internal fun appIconSize(tileWidth: Dp, tileHeight: Dp, fontScale: Float, bare: Boolean, grows: Boolean): Dp {
+internal fun appIconSize(tileWidth: Dp, tileHeight: Dp, fontScale: Float, bare: Boolean): Dp {
     val beside = if (bare) 0.dp else SMALL_TILE_PADDING
     val above = if (bare) 0.dp else appTilePadding(tileHeight, fontScale)
     val room = minOf(tileHeight - appLabelHeight(fontScale, bare) - above * 2, tileWidth - beside * 2)
-    val largest = if (grows) grownIcon(room, APP_ICON) else APP_ICON
-    return minOf(room, largest)
+    return grownIcon(room, APP_ICON)
 }
 
 /**
  * The layout of a widget whose tiles look like app icons: in as few columns as make the icons the
  * largest, see [appIconSize]. More of them than fit scroll. [bare] ones have no tile around them.
  */
-internal fun appLayout(count: Int, width: Dp, height: Dp, fontScale: Float, bare: Boolean, grows: Boolean): GridLayout {
+internal fun appLayout(count: Int, width: Dp, height: Dp, fontScale: Float, bare: Boolean): GridLayout {
     val label = appLabelHeight(fontScale, bare)
     val whole = APP_ICON + label + if (bare) 0.dp else SMALL_TILE_PADDING * 2
     fun layout(columns: Int, tileHeight: Dp, fits: Boolean): GridLayout {
@@ -330,15 +327,15 @@ internal fun appLayout(count: Int, width: Dp, height: Dp, fontScale: Float, bare
     }
     // Names have room for a few letters at least, unless the widget itself is narrower.
     val minWidth = minOf(MIN_LABEL_WIDTH, width)
-    fun icon(layout: GridLayout) = appIconSize(layout.tileWidth, layout.tileHeight, fontScale, bare, grows)
+    fun icon(layout: GridLayout) = appIconSize(layout.tileWidth, layout.tileHeight, fontScale, bare)
     val fitting = (1..count.coerceIn(1, MAX_COLUMNS)).mapNotNull { columns ->
         val rows = (count + columns - 1) / columns
         layout(columns, (height - TILE_GAP * (rows - 1)) / rows, fits = true)
             .takeIf { rows <= MAX_FIXED_ROWS && it.tileWidth >= minWidth && it.tileHeight >= (if (rows == 1) MIN_APP_ICON_ROW else MIN_APP_ICON) + label }
     }
     val largest = fitting.maxOfOrNull { icon(it) } ?: 0.dp
-    // On tiles, wide ones look better than high ones with an icon that is hardly larger.
-    val spare = if (grows) 2.dp else 0.dp
+    // Wide tiles look better than high ones with an icon that is hardly larger. Small icons need all they can get.
+    val spare = if (largest >= APP_ICON) 2.dp else 0.dp
     return fitting.firstOrNull { icon(it) >= largest - spare } ?: layout(
         columns = ((width + TILE_GAP) / (APP_ICON + 16.dp + TILE_GAP)).toInt().coerceIn(1, minOf(maxOf(count, 1), MAX_COLUMNS)),
         // Low enough to see a whole tile at once, name included.
