@@ -190,8 +190,16 @@ object HaEndpoint {
     /**
      * The address to use now; probes the candidates when none is known yet. Throws [OnlyAtHome]
      * when there is nothing to try until the phone changes network.
+     *
+     * Not on the caller's thread: the lock is let go only once the probe comes back to the thread it
+     * was called from, and a caller that ended meanwhile may have none (a test's screen, whose
+     * main thread is reset after it). Nobody would get an address any more.
      */
-    suspend fun resolve(server: ServerSettings): String = mutex.withLock {
+    suspend fun resolve(server: ServerSettings): String = withContext(Dispatchers.IO) {
+        mutex.withLock { resolveLocked(server) }
+    }
+
+    private suspend fun resolveLocked(server: ServerSettings): String {
         // Another request probed while this one waited for the lock, and HA rejected the token.
         if (TokenRejection.isKnownRejected(server.token)) throw HaException.Unauthorized()
         _active.value?.takeIf { activeFor == server }?.let { return it.url }
