@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.10.0
+## v0.9.1
 
 - **A name just for the list.** A widget's title in its settings is now its **Name**, and once you fill it in, **Show on the widget** below it can be turned off. The widget then has the name only under **Your widgets** in the app, instead of "Widget 71", and its tiles get the title's room. Widgets with a title keep showing it.
 - **Chips without an icon.** A chip can be just its text, "Solar · 3.2 kW", so more of them fit on a line. Tap the entity, then its **Icon**, and pick **No icon**. It works for a group's chips too. A chip whose entity is missing in Home Assistant still shows the warning icon.
