@@ -31,6 +31,9 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     /** The title as typed; saved trimmed, and blank as none. */
     var title by mutableStateOf(edited.title.orEmpty())
 
+    /** Whether the widget doesn't show the title; without one it is saved as not hidden. */
+    var titleHidden by mutableStateOf(edited.titleHidden)
+
     /** What the tiles show. */
     var tileContent by mutableStateOf(edited.tileContent)
 
@@ -49,8 +52,12 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         private set
 
     /** The widget as it would be saved now. */
-    fun edited(): WidgetConfig = base.copy(title = title.trim().ifBlank { null }, items = items.toList(), tileContent = tileContent)
-        .withTransparency(transparency)
+    fun edited(): WidgetConfig = base.copy(
+        title = title.trim().ifBlank { null },
+        titleHidden = titleHidden && title.isNotBlank(),
+        items = items.toList(),
+        tileContent = tileContent,
+    ).withTransparency(transparency)
 
     /** Whether saving would change anything, or a group's editor is open. */
     val hasEdits: Boolean get() = edited() != base || group?.hasEdits == true
@@ -94,6 +101,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         val rebased = saved.withEdits(base, edited)
         base = saved
         if (rebased.title != edited.title) title = rebased.title.orEmpty()
+        if (rebased.titleHidden != edited.titleHidden) titleHidden = rebased.titleHidden
         tileContent = rebased.tileContent
         transparency = rebased.transparency
         if (rebased.items != edited.items) {

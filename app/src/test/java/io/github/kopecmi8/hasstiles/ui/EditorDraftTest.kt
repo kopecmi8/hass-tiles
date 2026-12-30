@@ -53,6 +53,27 @@ class EditorDraftTest {
     }
 
     @Test
+    fun `hiding the name is an edit, kept when the widget is saved elsewhere, and goes with the name`() {
+        val named = saved.copy(title = "Solar")
+        val draft = EditorDraft.open(named, null)
+        draft.titleHidden = true
+        assertTrue(draft.hasEdits)
+        draft.rebase(named.copy(items = listOf(coffee)))
+        assertEquals(named.copy(items = listOf(coffee), titleHidden = true), draft.edited())
+        draft.title = " "
+        assertEquals(saved.copy(title = null, items = listOf(coffee)), draft.edited())
+    }
+
+    @Test
+    fun `hiding the name elsewhere shows in the editor`() {
+        val named = saved.copy(title = "Solar")
+        val draft = EditorDraft.open(named, null)
+        draft.rebase(named.copy(titleHidden = true))
+        assertTrue(draft.titleHidden)
+        assertFalse(draft.hasEdits)
+    }
+
+    @Test
     fun `a title being typed is left as typed when the title wasn't changed elsewhere`() {
         val draft = EditorDraft.open(saved, null)
         draft.title = "Home "

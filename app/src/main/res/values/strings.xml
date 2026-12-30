@@ -30,7 +30,8 @@
     <string name="error_only_at_home">You\'re not on your home network, and no away address is set.</string>
 
     <string name="configure_title">Widget</string>
-    <string name="configure_widget_title">Title (optional)</string>
+    <string name="configure_widget_title">Name (optional)</string>
+    <string name="configure_title_shown">Show on the widget</string>
     <string name="tile_content">Tiles show</string>
     <string name="tile_content_auto">Automatic, by the widget\'s size</string>
     <string name="tile_content_state">Icon, name and state</string>

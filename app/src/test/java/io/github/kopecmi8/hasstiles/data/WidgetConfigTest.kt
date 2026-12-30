@@ -35,6 +35,19 @@ class WidgetConfigTest {
     }
 
     @Test
+    fun `a hidden name is saved only when set, isn't shown, and an edit elsewhere keeps it`() {
+        val named = WidgetConfig("Solar", listOf(WidgetItem("light.x")))
+        assertEquals("Solar", named.shownTitle)
+        assertEquals(false, "titleHidden" in WidgetConfigStore.encode(named))
+        val hidden = named.copy(titleHidden = true)
+        assertEquals(null, hidden.shownTitle)
+        assertEquals(hidden, decode(WidgetConfigStore.encode(hidden)))
+        assertEquals(hidden, named.withEdits(named, hidden))
+        assertEquals(hidden.copy(title = "A"), hidden.withEdits(named, named.copy(title = "A")))
+        assertEquals(named, hidden.withEdits(hidden, named))
+    }
+
+    @Test
     fun `a widget is new for a day, which edits don't change`() {
         val old = WidgetConfig(items = listOf(WidgetItem("light.x")))
         assertEquals(false, "createdAt" in WidgetConfigStore.encode(old))
