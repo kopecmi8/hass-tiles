@@ -567,7 +567,7 @@ private fun TileGrid(tiles: List<WidgetItem>, states: Map<String, EntityState>, 
             rows.forEachIndexed { index, row ->
                 TileRow(
                     row, states, layout, add, GlanceModifier.fillMaxWidth().defaultWeight(),
-                    above = gapBefore(index, rows.size), below = gapAfter(index, rows.size), next = rows.getOrNull(index + 1)?.size ?: 0,
+                    above = gapBefore(index, rows.size), below = gapAfter(index, rows.size),
                 )
             }
         }
@@ -599,7 +599,7 @@ private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<Str
         val gap = if (index < rows.lastIndex) TILE_GAP else 0.dp
         TileRow(
             row, states, layout, add, GlanceModifier.fillMaxWidth().height(layout.tileHeight + gap),
-            above = 0.dp, below = gap, next = rows.getOrNull(index + 1)?.size ?: 0,
+            above = 0.dp, below = gap,
         )
     }
 }
@@ -612,7 +612,7 @@ private fun LazyListScope.tileRows(rows: List<List<WidgetItem>>, states: Map<Str
 private fun gapBefore(index: Int, count: Int): Dp = TILE_GAP * index / count
 private fun gapAfter(index: Int, count: Int): Dp = TILE_GAP * (count - 1 - index) / count
 
-/** A row of tiles with the gaps [above] and [below] it, and [next] tiles in the row below. */
+/** A row of tiles with the gaps [above] and [below] it. */
 @Composable
 private fun TileRow(
     row: List<WidgetItem>,
@@ -622,7 +622,6 @@ private fun TileRow(
     modifier: GlanceModifier,
     above: Dp,
     below: Dp,
-    next: Int,
 ) {
     // Lines are a part of the widget's background: without it there are none.
     val lines = layout.look >= TileLook.ICON && !LocalTransparent.current
@@ -632,9 +631,10 @@ private fun TileRow(
             val end = gapAfter(column, layout.columns)
             Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
                 val item = row.getOrNull(column)
-                if (lines && item != null) {
-                    GapLine(start, end, before = column > 0, after = column < row.lastIndex, across = above to below, vertical = true)
-                    GapLine(above, below, before = above > 0.dp, after = column < next, across = start to end, vertical = false)
+                if (lines) {
+                    // Also at the empty places of the last row: a whole grid looks calmer than one with lines missing.
+                    GapLine(start, end, across = above to below, vertical = true)
+                    GapLine(above, below, across = start to end, vertical = false)
                 }
                 Box(modifier = GlanceModifier.fillMaxSize().padding(start = start, top = above, end = end, bottom = below)) {
                     if (item == null) {
@@ -654,13 +654,12 @@ private fun TileRow(
 }
 
 /**
- * The thin line in the middle of the gap between two icons without tiles. The gap is split between the two
- * places, [start] and [end] are this one's shares of the gaps on its sides, and the one whose share has the
- * middle draws the line. [before] and [after]: whether there is an icon on that side. [across]: the shares
- * of the gaps at the ends of the line.
+ * The thin line in the middle of the gap between two places of icons without tiles. The gap is split between
+ * them, [start] and [end] are this one's shares of the gaps on its sides, and the one whose share has the
+ * middle draws the line. [across]: the shares of the gaps at the ends of the line.
  */
 @Composable
-private fun GapLine(start: Dp, end: Dp, before: Boolean, after: Boolean, across: Pair<Dp, Dp>, vertical: Boolean) {
+private fun GapLine(start: Dp, end: Dp, across: Pair<Dp, Dp>, vertical: Boolean) {
     val middle = TILE_GAP / 2
     @Composable
     fun line(first: Boolean, inset: Dp) {
@@ -679,8 +678,8 @@ private fun GapLine(start: Dp, end: Dp, before: Boolean, after: Boolean, across:
             Box(modifier = (if (vertical) GlanceModifier.width(1.dp).fillMaxHeight() else GlanceModifier.height(1.dp).fillMaxWidth()).background(LINE_COLOR)) {}
         }
     }
-    if (before && start > middle) line(first = true, start - middle - 0.5.dp)
-    if (after && end >= middle) line(first = false, end - middle - 0.5.dp)
+    if (start > middle) line(first = true, start - middle - 0.5.dp)
+    if (end >= middle) line(first = false, end - middle - 0.5.dp)
 }
 
 /** How much shorter than the icon's place a line is at each end. */

@@ -149,6 +149,9 @@ class WidgetTransparentTest {
             for (x in listOf(12, WIDTH - 12)) assertEquals("$content at $x", single.getPixel(WIDTH / 2, 4), single.getPixel(x, HEIGHT / 2))
         }
         assertFalse(lined(WidgetConfig(items = TILES, tileContent = TileContent.NAME)))
+        // Three in two rows: the line goes on beside the empty place.
+        val three = render(WidgetConfig(items = TILES + WidgetItem("sensor.t"), tileContent = TileContent.ICON), WIDTH, 300).drawn()
+        for (y in listOf(75, 225)) assertTrue("at $y", (-2..2).map { three.getPixel(WIDTH / 2 + it, y) }.toSet().size > 1)
     }
 
     @Test
