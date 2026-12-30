@@ -164,6 +164,7 @@ class EntityPresenterTest {
     fun `icons come from the widget, then from Home Assistant, then by domain`() {
         val s = entity("light.x", "on", """{"icon": "mdi:ceiling-light"}""")
         assertEquals("sofa", present(s, WidgetItem("light.x", icon = "mdi:sofa")).icon)
+        assertEquals("ceiling-light", present(s, WidgetItem("light.x", icon = WidgetItem.NO_ICON)).icon)
         assertEquals("ceiling-light", present(s).icon)
         assertEquals("lightbulb", present(entity("light.x", "on", """{"icon": "hass:ceiling-light"}""")).icon)
         assertEquals("lightbulb-off", present(entity("light.x", "off")).icon)

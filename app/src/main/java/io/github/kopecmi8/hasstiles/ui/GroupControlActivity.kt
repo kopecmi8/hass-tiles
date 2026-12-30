@@ -317,7 +317,7 @@ private fun MemberChip(member: WidgetItem, ownName: String?, state: EntityState?
     val press = rememberPressState()
     val presses = state?.domain in PRESS_DOMAINS && taps.quick != null && member.effectiveTapAction.action == ActionType.QUICK_ACTION
     val onClick = if (presses) ({ press.press { onDone -> taps.runQuick { onDone(it) } } }) else taps.onTap(member.effectiveTapAction)
-    GroupChip(p, text, done = press.done, onClick)
+    GroupChip(p, text, icon = !member.hidesIcon || missing, done = press.done, onClick)
 }
 
 /**
@@ -328,17 +328,19 @@ internal fun groupChipText(p: Presentation, member: WidgetItem, reading: String?
     if (missing) p.name else withOwnName(reading ?: chipText(p, member), ownName).ifBlank { p.name }
 
 /**
- * A chip that looks like the widget's: the icon of [p] and [text], tinted while it is on; a check
- * mark for the icon while [done], when a press has just gone through.
+ * A chip that looks like the widget's: the icon of [p], unless it is to have no [icon], and [text],
+ * tinted while it is on; a check mark for the icon while [done], when a press has just gone through.
  */
 @Composable
-private fun GroupChip(p: Presentation, text: String, done: Boolean, onClick: (() -> Unit)?) {
+private fun GroupChip(p: Presentation, text: String, icon: Boolean, done: Boolean, onClick: (() -> Unit)?) {
     val color = if (p.highlight) Color(MdiIcons.tileTint(p.color)) else MaterialTheme.colorScheme.surfaceVariant
     val shape = RoundedCornerShape(17.dp)
     val content = @Composable {
         Row(Modifier.height(34.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            MdiIcon(if (done) "check" else p.icon, null, size = 18.dp, tint = Color(p.color))
-            Spacer(Modifier.width(6.dp))
+            if (icon || done) {
+                MdiIcon(if (done) "check" else p.icon, null, size = 18.dp, tint = Color(p.color))
+                Spacer(Modifier.width(6.dp))
+            }
             val pressed = stringResource(R.string.state_pressed)
             // A reading doesn't say what of, nor a name whether it is on: TalkBack reads both.
             // The text has its spaces collapsed, as on the widget.

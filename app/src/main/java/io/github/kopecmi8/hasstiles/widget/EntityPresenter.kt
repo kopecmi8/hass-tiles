@@ -91,7 +91,7 @@ object EntityPresenter {
     /** [present] with string resources looked up by [str], so it can be unit tested. */
     internal fun present(item: WidgetItem, s: EntityState?, str: (Int) -> String, missing: Boolean = false): Presentation {
         val name = item.name?.takeIf { it.isNotBlank() } ?: s?.friendlyName ?: item.entityId
-        val customIcon = item.icon?.takeIf { it.isNotBlank() }?.removePrefix("mdi:")
+        val customIcon = item.iconName
         if (s == null) {
             return Presentation(
                 name,

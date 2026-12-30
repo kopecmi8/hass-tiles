@@ -229,7 +229,7 @@ object GroupPresenter {
     fun icon(item: WidgetItem): String = ownIcon(item) ?: DEFAULT_ICON
 
     private fun ownIcon(item: WidgetItem): String? =
-        (item.icon?.takeIf { it.isNotBlank() } ?: item.areaIcon?.takeIf { it.isNotBlank() })?.removePrefix("mdi:")
+        item.iconName ?: item.areaIcon?.takeIf { it.isNotBlank() }?.removePrefix("mdi:")
 
     /** Whether the group's icon does something: it has lights to switch, or an entity to run. */
     fun hasQuickAction(item: WidgetItem): Boolean = when (item.tile.iconAction) {

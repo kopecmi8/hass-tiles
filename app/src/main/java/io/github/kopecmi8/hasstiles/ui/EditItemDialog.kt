@@ -61,7 +61,6 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.widget.AttributeText
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
-import io.github.kopecmi8.hasstiles.widget.MdiIcons
 
 /**
  * An entity's own name, icon, what it shows for its state, what tapping it does, whether triggering
@@ -111,7 +110,7 @@ internal fun EditItemDialog(
         iconTarget.takeIf { iconChoice == IconChoice.ENTITY && item.style == ItemStyle.TILE },
     )
     val confirmable = WidgetItem.confirmable(item.entityId) || runs.any { WidgetItem.confirmable(it) }
-    val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
+    val iconValid = isIconValid(icon)
     val context = LocalContext.current
     // Only this entity's state: the dialog isn't redrawn for every other entity's.
     val states by StateRepository.states.collectAsState()
@@ -144,6 +143,7 @@ internal fun EditItemDialog(
                         value = icon,
                         onValueChange = { icon = it },
                         defaultIcon = defaultIcon,
+                        canHide = item.style == ItemStyle.CHIP,
                         suggestions = {
                             IconSuggestions.forEntity(item.entityId.substringBefore('.'), state?.deviceClass, name.ifBlank { defaultName })
                         },

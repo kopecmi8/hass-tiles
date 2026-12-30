@@ -64,7 +64,6 @@ import io.github.kopecmi8.hasstiles.ha.Area
 import io.github.kopecmi8.hasstiles.ha.ConnectionPlace
 import io.github.kopecmi8.hasstiles.ha.Registry
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
-import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.GroupPresenter
 import io.github.kopecmi8.hasstiles.widget.hasQuickAction
 import kotlinx.coroutines.launch
@@ -112,7 +111,7 @@ internal fun GroupEditor(
     val states by StateRepository.states.collectAsState()
     // Home or away as the widget has it, for the conditions that ask.
     val home by ConnectionPlace.home.collectAsState()
-    val iconValid = icon.isBlank() || MdiIcons.has(icon.trim())
+    val iconValid = isIconValid(icon)
     // Without an icon of its own the group shows its area's: as HA has it now, until the areas
     // load as it was last read.
     val linkedArea = registry.areas.firstOrNull { it.id == draft.areaId }
@@ -216,6 +215,7 @@ internal fun GroupEditor(
                         value = icon,
                         onValueChange = { icon = it },
                         defaultIcon = areaIcon?.removePrefix("mdi:") ?: GroupPresenter.DEFAULT_ICON,
+                        canHide = draft.base?.style == ItemStyle.CHIP,
                         suggestions = { IconSuggestions.forGroup(name) },
                         modifier = Modifier.fillMaxWidth(),
                     )
