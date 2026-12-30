@@ -1,0 +1,7 @@
+• Průhledné dlaždice: s průhledným pozadím můžou vypadat jako tónované sklo.
+• Ikony bez dlaždic rostou s widgetem a dělí je tenké čáry. „Dlaždice ukazují“ je teď „Zobrazit jako“.
+• Senzory dveří, pohybu a další mají historii: časovou osu a seznam změn.
+• Název widgetu může být jen v seznamu v aplikaci.
+• Čip může být bez ikony.
+• Formuláře nezakrývá klávesnice.
+• Entity se načtou, i když je jedna z nich v Home Assistantu vadná („HTTP 500“).
