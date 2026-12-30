@@ -31,7 +31,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     /** The title as typed; saved trimmed, and blank as none. */
     var title by mutableStateOf(edited.title.orEmpty())
 
-    /** Whether the widget doesn't show the title; without one it is saved as not hidden. */
+    /** Whether the widget doesn't show the title. Kept also without one, for the next one typed. */
     var titleHidden by mutableStateOf(edited.titleHidden)
 
     /** What the tiles show. */
@@ -54,7 +54,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     /** The widget as it would be saved now. */
     fun edited(): WidgetConfig = base.copy(
         title = title.trim().ifBlank { null },
-        titleHidden = titleHidden && title.isNotBlank(),
+        titleHidden = titleHidden,
         items = items.toList(),
         tileContent = tileContent,
     ).withTransparency(transparency)
