@@ -2,7 +2,9 @@ package io.github.kopecmi8.hasstiles.ui
 
 import android.app.Application
 import android.icu.util.MeasureUnit
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollToIndex
@@ -162,8 +164,10 @@ class BinaryHistoryTest {
         StateRepository.upsert(door("on", now))
         await { exists("9×") }
         StateRepository.upsert(door("off", now.plusMillis(700)))
-        // The list begins with this closing and the opening before it.
-        await { compose.onAllNodesWithText(time(now)).fetchSemanticsNodes().size == 2 }
+        // The list begins with this closing and the opening before it. Just the list: in the first minute
+        // of an hour the timeline's axis has the same time.
+        val atNow = hasText(time(now)) and hasAnyAncestor(hasScrollToIndexAction())
+        await { compose.onAllNodes(atNow).fetchSemanticsNodes().size == 2 }
         assertTrue(exists("9×"))
         assertEquals(asked, historyRequests.get())
 

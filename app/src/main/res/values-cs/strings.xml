@@ -28,7 +28,8 @@
     <string name="error_only_at_home">Nejsi v domácí síti a adresa mimo domov není nastavená.</string>
 
     <string name="configure_title">Widget</string>
-    <string name="configure_widget_title">Nadpis (nepovinný)</string>
+    <string name="configure_widget_title">Název (nepovinný)</string>
+    <string name="configure_title_shown">Zobrazit na widgetu</string>
     <string name="tile_content">Dlaždice ukazují</string>
     <string name="tile_content_auto">Automaticky podle velikosti</string>
     <string name="tile_content_state">Ikonu, název a stav</string>

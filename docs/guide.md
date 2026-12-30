@@ -16,6 +16,8 @@ To change a widget, open the Hass Tiles app and pick it under **Your widgets**. 
 
 ## How a widget looks
 
+A widget's **Name** is its title, and what it is called under **Your widgets**. To have it just there, turn off **Show on the widget** below it, which is there once the name is filled in.
+
 Tiles fill the widget, and get smaller until all of them fit. When there isn't room for everything, the state goes first, then the name, down to just an icon. Only when even icons wouldn't fit does the widget scroll. Chips that take up most of the widget scroll together with the tiles. A widget can be as small as one cell.
 
 **Tiles show** in the widget's settings decides it for you:

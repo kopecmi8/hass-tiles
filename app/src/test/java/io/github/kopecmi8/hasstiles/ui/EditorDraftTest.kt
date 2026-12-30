@@ -53,6 +53,44 @@ class EditorDraftTest {
     }
 
     @Test
+    fun `hiding the name is an edit, kept when the widget is saved elsewhere and when the name is cleared`() {
+        val named = saved.copy(title = "Solar")
+        val draft = EditorDraft.open(named, null)
+        draft.titleHidden = true
+        assertTrue(draft.hasEdits)
+        draft.rebase(named.copy(items = listOf(coffee)))
+        assertEquals(named.copy(items = listOf(coffee), titleHidden = true), draft.edited())
+        draft.title = " "
+        assertEquals(saved.copy(title = null, items = listOf(coffee), titleHidden = true), draft.edited())
+
+        // The app is killed with the field empty: the next name typed is still hidden.
+        val restored = EditorDraft.restore(draft.snapshot())
+        restored.title = "Garden"
+        assertEquals(null, restored.edited().shownTitle)
+    }
+
+    @Test
+    fun `a hidden name changed here stays hidden when it is cleared elsewhere`() {
+        val hidden = saved.copy(title = "Solar", titleHidden = true)
+        val draft = EditorDraft.open(hidden, null)
+        draft.title = "Solar 2"
+        val other = EditorDraft.open(hidden, null)
+        other.title = ""
+        draft.rebase(other.edited())
+        assertEquals("Solar 2", draft.edited().title)
+        assertEquals(null, draft.edited().shownTitle)
+    }
+
+    @Test
+    fun `hiding the name elsewhere shows in the editor`() {
+        val named = saved.copy(title = "Solar")
+        val draft = EditorDraft.open(named, null)
+        draft.rebase(named.copy(titleHidden = true))
+        assertTrue(draft.titleHidden)
+        assertFalse(draft.hasEdits)
+    }
+
+    @Test
     fun `a title being typed is left as typed when the title wasn't changed elsewhere`() {
         val draft = EditorDraft.open(saved, null)
         draft.title = "Home "
