@@ -20,16 +20,16 @@ A widget's **Name** is its title, and what it is called under **Your widgets**. 
 
 Tiles fill the widget, and get smaller until all of them fit. When there isn't room for everything, the state goes first, then the name, down to just an icon. Only when even icons wouldn't fit does the widget scroll. Chips that take up most of the widget scroll together with the tiles. A widget can be as small as one cell.
 
-**Tiles show** in the widget's settings decides it for you:
+**Show as** in the widget's settings decides it for you:
 
 | | |
 | --- | --- |
 | **Automatic** | as much as the widget's size allows |
-| **Icon, name and state** or **Icon and name** | these are never left out; the widget scrolls when there's no room |
-| **Just the icon with its name, like apps** | round icons that look like the apps around them |
-| **Just the icon** | the most entities in the least space |
+| **Tiles with icon, name and state** or **Tiles with icon and name** | these are never left out; the widget scrolls when there's no room |
+| **Icons with names** | round icons with no tiles around them; with a transparent background they look like the apps around them |
+| **Just icons** | the most entities in the least space |
 
-A tap on just an icon, also with its name, does what is set for the icon. Sensors always show their reading.
+On a widget with a background, lines divide the icons. A tap on one does what is set for the icon. Sensors always show their reading.
 
 **Transparent background** lets the wallpaper show through:
 
