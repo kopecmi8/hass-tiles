@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.ListView
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
@@ -176,10 +177,10 @@ class WidgetChipsTest {
     }
 
     /** The number of lines the chips with [readings] take, none of them cut off. */
-    private fun chipLines(readings: List<String>): Int {
+    private fun chipLines(readings: List<String>, icon: String? = null): Int {
         val ids = CHIPS.take(readings.size)
         StateRepository.upsertAll(ids.zip(readings) { id, reading -> EntityState(id, reading) })
-        val views = widget(ids, TILES.take(2), height = 400).let { w -> readings.map { w.find(it) as TextView } }
+        val views = widget(ids, TILES.take(2), height = 400, icon = icon).let { w -> readings.map { w.find(it) as TextView } }
 
         views.forEach { assertEquals("${it.text} is cut off", 0, it.layout.getEllipsisCount(0)) }
         return views.map { v -> Rect().also { v.getGlobalVisibleRect(it) }.top }.distinct().size
@@ -220,6 +221,40 @@ class WidgetChipsTest {
         assertTrue(text(), text().startsWith("Solar panels · "))
         RuntimeEnvironment.setFontScale(1.5f)
         assertFalse(text(), text().startsWith("Solar"))
+    }
+
+    @Test
+    fun `a chip set to have no icon is just its text, and narrower`() {
+        StateRepository.upsertAll(listOf(EntityState("sensor.room", "21.5")))
+        val chip = WidgetItem("sensor.room", name = "Room", style = ItemStyle.CHIP)
+        fun chipOf(item: WidgetItem): View {
+            val text = checkNotNull(show(listOf(item)).find("Room · 21.5"))
+            return generateSequence(text) { it.parent as? View }.first { it.hasOnClickListeners() }
+        }
+        val with = chipOf(chip)
+        val without = chipOf(chip.copy(icon = WidgetItem.NO_ICON))
+
+        // The chip's fill is an image too.
+        assertEquals(1, with.images() - without.images())
+        // The icon with its gap, 22dp, and the text's own padding of 10dp for the icon's of 8dp.
+        assertEquals(20f, (with.width - without.width) / app.resources.displayMetrics.density, 1f)
+    }
+
+    @Test
+    fun `more chips fit on a line without their icons`() {
+        val readings = listOf("52,3 %", "19,7 °C", "V doku", "5,6 °C", "48 %")
+
+        assertEquals(2, chipLines(readings))
+        assertEquals(1, chipLines(readings, icon = WidgetItem.NO_ICON))
+    }
+
+    @Test
+    fun `a chip without an icon has one when its entity is missing or it has nothing to say`() {
+        StateRepository.remove("sensor.gone")
+        StateRepository.upsertAll(listOf(EntityState("sensor.empty", "")))
+        fun images(id: String, icon: String?) = show(listOf(WidgetItem(id, icon = icon, style = ItemStyle.CHIP))).images()
+
+        for (id in listOf("sensor.gone", "sensor.empty")) assertEquals(id, images(id, icon = null), images(id, WidgetItem.NO_ICON))
     }
 
     @Test
@@ -434,8 +469,8 @@ class WidgetChipsTest {
 
     private fun widget(
         chips: List<String>, tiles: List<String>, height: Int, title: String? = null, width: Int = WIDTH,
-        content: TileContent = TileContent.AUTO, createdAt: Long? = null, tile: (String) -> WidgetItem = { WidgetItem(it) },
-    ): View = show(chips.map { WidgetItem(it, style = ItemStyle.CHIP) } + tiles.map(tile), height, title, width, content, createdAt)
+        content: TileContent = TileContent.AUTO, createdAt: Long? = null, icon: String? = null, tile: (String) -> WidgetItem = { WidgetItem(it) },
+    ): View = show(chips.map { WidgetItem(it, icon = icon, style = ItemStyle.CHIP) } + tiles.map(tile), height, title, width, content, createdAt)
 
     private fun show(
         items: List<WidgetItem>, height: Int = HEIGHT_4X2, title: String? = null, width: Int = WIDTH, content: TileContent = TileContent.AUTO,
@@ -480,6 +515,8 @@ class WidgetChipsTest {
         takeIf { it is TextView && it.text.toString() == text } ?: children().firstNotNullOfOrNull { it.find(text) }
 
     private fun View.children(): List<View> = (this as? ViewGroup)?.let { g -> List(g.childCount) { g.getChildAt(it) } }.orEmpty()
+
+    private fun View.images(): Int = (if (this is ImageView) 1 else 0) + children().sumOf { it.images() }
 
     private fun View.list(): ListView? = this as? ListView ?: children().firstNotNullOfOrNull { it.list() }
 

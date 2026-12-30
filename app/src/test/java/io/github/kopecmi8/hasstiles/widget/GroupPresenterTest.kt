@@ -53,6 +53,8 @@ class GroupPresenterTest {
         assertEquals("fridge", present(fromArea.copy(icon = "mdi:fridge")).icon)
         assertEquals(GroupPresenter.DEFAULT_ICON, present(fromArea.copy(areaIcon = null)).icon)
         assertEquals(GroupPresenter.DEFAULT_ICON, present(group("light.a", icon = " ")).icon)
+        // Set to have none as a chip, it has the same one where an icon shows anyway.
+        assertEquals("countertop", present(fromArea.copy(icon = WidgetItem.NO_ICON)).icon)
     }
 
     @Test

@@ -165,6 +165,33 @@ class IconPickerTest {
     }
 
     @Test
+    fun `a chip can have no icon, and go back to the default one`() {
+        value = ""
+        show { IconField(value = value, onValueChange = { value = it }, defaultIcon = "lightbulb", suggestions = { emptyList() }, canHide = true) }
+        field(string(R.string.item_icon_default)).performClick()
+
+        compose.onNodeWithText(string(R.string.icon_hidden)).performClick()
+        compose.onNodeWithText(string(R.string.icon_hidden_help)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.icon_select)).performClick()
+
+        assertEquals(WidgetItem.NO_ICON, value)
+        field(string(R.string.icon_hidden)).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error)).performClick()
+        compose.onNodeWithText(string(R.string.icon_use_default)).performClick()
+        compose.onNodeWithText(string(R.string.icon_select)).performClick()
+        assertEquals("", value)
+    }
+
+    @Test
+    fun `a tile isn't offered to have no icon, and one that was a chip without it shows the default`() {
+        showField(WidgetItem.NO_ICON)
+
+        field(string(R.string.item_icon_default)).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error)).performClick()
+
+        compose.onNodeWithText(string(R.string.icon_hidden)).assertDoesNotExist()
+        compose.onNodeWithText("lightbulb").assertIsDisplayed()
+    }
+
+    @Test
     fun `an icon name the font doesn't have is shown as an error`() {
         showField("mdi:no-such-icon-here")
 

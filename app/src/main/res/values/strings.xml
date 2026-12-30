@@ -72,6 +72,8 @@
     <string name="icon_results">Matching icons</string>
     <string name="icon_none">No icon matches. Icon names are in English.</string>
     <string name="icon_use_default">Default icon</string>
+    <string name="icon_hidden">No icon</string>
+    <string name="icon_hidden_help">The chip is just its text</string>
     <string name="icon_select">Select</string>
     <string name="item_icon_unknown">There\'s no icon with that name</string>
     <string name="item_tap_controls">Opens the controls</string>

@@ -241,12 +241,15 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 val width = LocalSize.current.width - sidePadding() * 2
                 val chipViews = chips.map { item ->
                     val p = shownItem(item)
+                    val missing = LocalWidgetStates.current.missing
                     // Without a reading to show, a missing sensor's chip says which one it is.
-                    val named = item.entityId in LocalWidgetStates.current.missing
+                    val named = item.entityId in missing
                     val text = if (named) p.name else chipText(p, item)
                     // A name too long for the widget would leave no room for the reading behind it.
                     val withName = if (named) text else withOwnName(text, item.name)
-                    ChipView(item, p, withName.takeIf { chipWidth(context, it) <= width } ?: text)
+                    // The icon is what marks a missing entity, and all there is to a chip with nothing to say.
+                    val icon = !item.hidesIcon || named || item.tile.main in missing || text.isBlank()
+                    ChipView(item, p, withName.takeIf { chipWidth(context, it, icon) <= width } ?: text, icon)
                 }
                 val chipLines = wrapChips(context, chipViews, width)
                 // Widget height minus padding and title row.
@@ -398,7 +401,7 @@ private fun OfflineBadge(small: Boolean) {
     }
 }
 
-private data class ChipView(val item: WidgetItem, val p: Presentation, val text: String)
+private data class ChipView(val item: WidgetItem, val p: Presentation, val text: String, val icon: Boolean)
 
 /** Domains whose state ("On · 65 %") says little without a name; their chips show the name. */
 internal val NAMED_CHIP_DOMAINS = setOf(
@@ -449,7 +452,7 @@ internal val Configuration.boldText: Int
  * and may do so in a slightly wider font, so there is a little to spare: a chip that doesn't fit
  * its line would be cut off.
  */
-private fun chipWidth(context: Context, text: String): Dp {
+private fun chipWidth(context: Context, text: String, icon: Boolean): Dp {
     val metrics = context.resources.displayMetrics
     val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     val bold = context.resources.configuration.boldText
@@ -461,7 +464,9 @@ private fun chipWidth(context: Context, text: String): Dp {
         }
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, CHIP_TEXT_SP, metrics)
     }
-    return CHIP_START + CHIP_ICON + CHIP_ICON_GAP + CHIP_END + (paint.measureText(text) * 1.04f / metrics.density).dp
+    // Without an icon the text has the same padding on both sides.
+    val start = if (icon) CHIP_START + CHIP_ICON + CHIP_ICON_GAP else CHIP_END
+    return start + CHIP_END + (paint.measureText(text) * 1.04f / metrics.density).dp
 }
 
 /**
@@ -472,7 +477,7 @@ private fun wrapChips(context: Context, chips: List<ChipView>, width: Dp): List<
     val lines = mutableListOf<MutableList<ChipView>>()
     var used = 0.dp
     for (chip in chips) {
-        val w = minOf(chipWidth(context, chip.text), width)
+        val w = minOf(chipWidth(context, chip.text, chip.icon), width)
         val line = lines.lastOrNull()
         if (line == null || line.size == 5 || used + CHIP_GAP + w > width) {
             lines += mutableListOf(chip)
@@ -496,7 +501,7 @@ private fun ChipLines(lines: List<List<ChipView>>, states: Map<String, EntitySta
 }
 
 private fun chipLineWidth(context: Context, line: List<ChipView>): Dp =
-    line.fold(CHIP_GAP * (line.size - 1)) { width, chip -> width + chipWidth(context, chip.text) }
+    line.fold(CHIP_GAP * (line.size - 1)) { width, chip -> width + chipWidth(context, chip.text, chip.icon) }
 
 /** A nearly full line of chips ends in line with the tiles: its chips are a little wider. Shorter ones stay as they are. */
 @Composable
@@ -520,27 +525,32 @@ private fun ChipLine(line: List<ChipView>, states: Map<String, EntityState>, mod
 @Composable
 private fun Chip(chip: ChipView, states: Map<String, EntityState>, stretch: Dp) {
     val context = LocalContext.current
-    val (item, p, text) = chip
+    val (item, p, text, icon) = chip
+    val start = when {
+        !icon -> CHIP_END
+        LocalGlass.current -> CHIP_START - CHIP_CIRCLE_EXTRA
+        else -> CHIP_START
+    }
     val action = itemAction(context, item, p, states, item.effectiveTapAction)
     Row(
         modifier = GlanceModifier
             .height(CHIP_HEIGHT)
             .fill(p, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17, if (p.highlight) R.drawable.widget_glass_on_r17 else R.drawable.widget_glass_r17)
-            .padding(start = (if (LocalGlass.current) CHIP_START - CHIP_CIRCLE_EXTRA else CHIP_START) + stretch, end = CHIP_END + stretch)
+            .padding(start = start + stretch, end = CHIP_END + stretch)
             .let { if (action != null) it.clickable(action, roundedRipple(R.drawable.widget_ripple_r17)) else it },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (LocalGlass.current) {
+        if (icon && LocalGlass.current) {
             // A bare icon gets lost on glass. Its circle takes some of the padding's room, so the chip is as wide.
             TileIcon(p, (CHIP_ICON + CHIP_CIRCLE_EXTRA).value.toInt(), null, null)
-        } else {
+        } else if (icon) {
             Image(
                 provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, CHIP_ICON.value.toInt()), null)),
                 contentDescription = null,
                 modifier = GlanceModifier.size(CHIP_ICON),
             )
         }
-        Spacer(GlanceModifier.width(CHIP_ICON_GAP))
+        if (icon) Spacer(GlanceModifier.width(CHIP_ICON_GAP))
         Text(
             text = text,
             maxLines = 1,

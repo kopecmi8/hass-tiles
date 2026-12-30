@@ -4,7 +4,7 @@ Back to the [README](../README.md) · [All screenshots](showcase.md) · [Guide t
 
 ## Tiles and chips
 
-A **tile** has a round colored icon, a name and a state. A **chip** is smaller and sits in the rows above the tiles: it shows the name of a light or a switch, and the reading of a sensor, after its name if you give it one in its settings ("Solar · 3.2 kW"). Turn on **Chip** at an entity to make it one.
+A **tile** has a round colored icon, a name and a state. A **chip** is smaller and sits in the rows above the tiles: it shows the name of a light or a switch, and the reading of a sensor, after its name if you give it one in its settings ("Solar · 3.2 kW"). Turn on **Chip** at an entity to make it one. To save more room, a chip can do without its icon: tap the entity, then **Icon**, and pick **No icon**.
 
 Entities that are on (a light shining, a door open) get a tile tinted in their color, RGB lights in the light's own.
 

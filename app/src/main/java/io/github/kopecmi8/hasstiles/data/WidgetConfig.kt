@@ -175,6 +175,15 @@ data class WidgetItem(
     /** The icon picked for this item itself; null when it shows its area's, or the default. */
     val ownIcon: String? get() = icon.takeUnless { followsArea }
 
+    /** The name of the icon set for this item, without `mdi:`; null for the default one, also when it is set to have none. */
+    val iconName: String? get() = icon?.trim()?.removePrefix("mdi:")?.takeUnless { it.isBlank() || it == NO_ICON }
+
+    /**
+     * Whether this chip is set to be just its text ([NO_ICON]). Only a chip can be: one made a tile again
+     * has the default icon there, and stays without one if it is a chip later.
+     */
+    val hidesIcon: Boolean get() = style == ItemStyle.CHIP && icon == NO_ICON
+
     /** This item as saved now: a group that shows its area's icon has it as its icon, marked so. */
     internal fun withAreaIconSaved(): WidgetItem = when {
         followsArea -> if (icon == areaIcon && iconFromArea) this else copy(icon = areaIcon, iconFromArea = true)
@@ -446,6 +455,9 @@ data class WidgetItem(
          * it is in every saved group's id, so never change it.
          */
         const val GROUP_PREFIX = "hasstiles_room."
+
+        /** What [icon] is for a chip without an icon; no Material Design Icon has this name. */
+        const val NO_ICON = "none"
 
         fun group(name: String, icon: String?, members: List<String>): WidgetItem =
             WidgetItem(GROUP_PREFIX + UUID.randomUUID().toString().take(8), name = name, icon = icon, members = members)

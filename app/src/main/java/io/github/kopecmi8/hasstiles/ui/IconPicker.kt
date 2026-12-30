@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -70,6 +71,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -77,7 +79,8 @@ import kotlinx.coroutines.withContext
 /**
  * The icon of an item or group, as it will look, opening [IconPickerDialog] when tapped. [value] is
  * what is stored: `mdi:name`, a bare name from older versions, or blank for [defaultIcon].
- * [suggestions] are worked out when the picker opens.
+ * [suggestions] are worked out when the picker opens. With [canHide], for a chip, there can also be
+ * no icon ([WidgetItem.NO_ICON]); without it that shows as the default.
  */
 @Composable
 internal fun IconField(
@@ -86,13 +89,19 @@ internal fun IconField(
     defaultIcon: String,
     suggestions: () -> List<String>,
     modifier: Modifier = Modifier,
+    canHide: Boolean = false,
 ) {
     // Saved, so the picker stays open when the screen is rotated, with what was searched and picked.
     var picking by rememberSaveable { mutableStateOf(false) }
-    val name = value.trim().removePrefix("mdi:")
-    val valid = name.isEmpty() || MdiIcons.has(name)
+    val hidden = canHide && value == WidgetItem.NO_ICON
+    val name = if (value == WidgetItem.NO_ICON) "" else value.trim().removePrefix("mdi:")
+    val valid = isIconValid(value)
     val label = stringResource(R.string.item_icon)
-    val shown = if (name.isEmpty()) stringResource(R.string.item_icon_default) else name
+    val shown = when {
+        hidden -> stringResource(R.string.icon_hidden)
+        name.isEmpty() -> stringResource(R.string.item_icon_default)
+        else -> name
+    }
     val unknown = stringResource(R.string.item_icon_unknown)
     Box(modifier) {
         OutlinedTextField(
@@ -100,7 +109,7 @@ internal fun IconField(
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
-            leadingIcon = { MdiIcon(if (name.isEmpty() || !valid) defaultIcon else name, null) },
+            leadingIcon = if (hidden) null else ({ MdiIcon(if (name.isEmpty() || !valid) defaultIcon else name, null) }),
             trailingIcon = { MdiIcon("chevron-right", null) },
             isError = !valid,
             supportingText = if (valid) null else ({ Text(unknown) }),
@@ -123,27 +132,34 @@ internal fun IconField(
     }
     if (picking) {
         IconPickerDialog(
-            current = name.takeIf { valid && it.isNotEmpty() },
+            current = if (hidden) WidgetItem.NO_ICON else name.takeIf { valid && it.isNotEmpty() },
             defaultIcon = defaultIcon,
             suggestions = remember { suggestions() },
+            canHide = canHide,
             onDismiss = { picking = false },
             onPick = { picked ->
-                onValueChange(picked?.let { "mdi:$it" }.orEmpty())
+                onValueChange(if (picked == WidgetItem.NO_ICON) picked else picked?.let { "mdi:$it" }.orEmpty())
                 picking = false
             },
         )
     }
 }
 
+/** Whether [value] is an icon as stored: one the font has, the default (blank) or none. */
+internal fun isIconValid(value: String): Boolean =
+    value.isBlank() || value == WidgetItem.NO_ICON || MdiIcons.has(value.trim().removePrefix("mdi:"))
+
 /**
  * Picks one of all the Material Design Icons: searched by name, alias or everyday word, with
- * [suggestions] first. [onPick] gets the icon's name, or null to go back to [defaultIcon].
+ * [suggestions] first. [onPick] gets the icon's name, null to go back to [defaultIcon], or
+ * [WidgetItem.NO_ICON] for no icon, offered with [canHide].
  */
 @Composable
 internal fun IconPickerDialog(
     current: String?,
     defaultIcon: String,
     suggestions: List<String>,
+    canHide: Boolean = false,
     onDismiss: () -> Unit,
     onPick: (String?) -> Unit,
 ) {
@@ -226,7 +242,7 @@ internal fun IconPickerDialog(
                         iconCells("r", results, selected) { selected = it }
                     } else {
                         header("default") {
-                            Box {
+                            FlowRow {
                                 FilterChip(
                                     selected = selected == null,
                                     onClick = { selected = null },
@@ -234,6 +250,14 @@ internal fun IconPickerDialog(
                                     leadingIcon = { MdiIcon(defaultIcon, null, size = 18.dp) },
                                     modifier = Modifier.padding(horizontal = 4.dp),
                                 )
+                                if (canHide) {
+                                    FilterChip(
+                                        selected = selected == WidgetItem.NO_ICON,
+                                        onClick = { selected = WidgetItem.NO_ICON },
+                                        label = { Text(stringResource(R.string.icon_hidden)) },
+                                        modifier = Modifier.padding(horizontal = 4.dp),
+                                    )
+                                }
                             }
                         }
                         if (suggested.isNotEmpty()) {
@@ -307,7 +331,8 @@ private fun PickerBar(icon: String, selected: String?, onSelect: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Box(
+            val hidden = selected == WidgetItem.NO_ICON
+            if (!hidden) Box(
                 Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
@@ -315,13 +340,13 @@ private fun PickerBar(icon: String, selected: String?, onSelect: () -> Unit) {
             }
             Column(Modifier.weight(1f)) {
                 Text(
-                    selected ?: stringResource(R.string.icon_use_default),
+                    if (hidden) stringResource(R.string.icon_hidden) else selected ?: stringResource(R.string.icon_use_default),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (selected == null) icon else "mdi:$selected",
+                    if (hidden) stringResource(R.string.icon_hidden_help) else if (selected == null) icon else "mdi:$selected",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
