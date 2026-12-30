@@ -124,6 +124,23 @@ class ConfigureActivityTest {
     }
 
     @Test
+    fun `a name can be kept off the widget, which is offered only once there is one`() {
+        launch(fromLauncher())
+        listShown()
+        titleField().performTextReplacement("")
+        await { !exists(hasText(string(R.string.configure_title_shown))) }
+        titleField().performTextReplacement("Solar")
+        await { exists(hasText(string(R.string.configure_title_shown))) }
+        compose.onNodeWithText(string(R.string.configure_title_shown)).performClick()
+
+        clickSave()
+
+        await { stored().titleHidden }
+        assertEquals("Solar", stored().title)
+        assertEquals(null, stored().shownTitle)
+    }
+
+    @Test
     fun `see-through tiles are picked in a dialog and saved with the widget`() {
         launch(fromLauncher())
         listShown()

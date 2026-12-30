@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,6 +50,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -74,6 +76,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -436,6 +439,17 @@ private fun EntityEditor(
                     label = { Text(stringResource(R.string.configure_widget_title)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+            }
+            // Only with a name to show or not.
+            if (!narrowed && title.isNotBlank()) item(key = "title_shown") {
+                ListItem(
+                    modifier = Modifier.toggleable(
+                        value = !editor.titleHidden, role = Role.Switch, onValueChange = { editor.titleHidden = !it },
+                    ),
+                    leadingContent = { MdiIcon("format-title", null) },
+                    headlineContent = { Text(stringResource(R.string.configure_title_shown)) },
+                    trailingContent = { Switch(checked = !editor.titleHidden, onCheckedChange = null) },
                 )
             }
             if (!narrowed) item(key = "tile_content") { TileContentRow(editor.tileContent) { editor.tileContent = it } }

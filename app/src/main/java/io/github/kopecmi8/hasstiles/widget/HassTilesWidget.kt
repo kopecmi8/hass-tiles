@@ -201,7 +201,7 @@ private fun WidgetContent(
 
     // The title row says that the widget is offline. Without one a badge over the corner does:
     // a row of its own would push the tiles around each time the phone leaves home.
-    val badge = LocalWidgetStates.current.offline && config.title.isNullOrBlank() &&
+    val badge = LocalWidgetStates.current.offline && config.shownTitle == null &&
         server.isConfigured && !server.tokenRejected && config.items.isNotEmpty()
     // A widget with just a message (not connected, nothing to show) keeps its background, to be read and found.
     val transparent = config.transparentBackground && server.isConfigured && !server.tokenRejected && shown.isNotEmpty()
@@ -236,7 +236,7 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 val chips = shown.filter { it.style == ItemStyle.CHIP }
                 val tiles = shown.filter { it.style == ItemStyle.TILE }
 
-                if (!config.title.isNullOrBlank()) Header(config.title, configure)
+                config.shownTitle?.let { Header(it, configure) }
                 if (shown.isEmpty()) Message(context.getString(R.string.widget_all_hidden), configure)
                 val width = LocalSize.current.width - sidePadding() * 2
                 val chipViews = chips.map { item ->
@@ -251,7 +251,7 @@ private fun WidgetBody(config: WidgetConfig, shown: List<WidgetItem>, server: Se
                 val chipLines = wrapChips(context, chipViews, width)
                 // Widget height minus padding and title row.
                 val height = LocalSize.current.height - topPadding(config) - bottomPadding(config) -
-                    (if (!config.title.isNullOrBlank()) HEADER_HEIGHT else 0.dp)
+                    (if (config.shownTitle != null) HEADER_HEIGHT else 0.dp)
                 val chipsHeight = if (chipLines.isEmpty()) 0.dp else chipLinesHeight(chipLines.size) + TILE_GAP
                 val bareApps = LocalTransparent.current
                 fun layoutIn(room: Dp) = tileLayout(

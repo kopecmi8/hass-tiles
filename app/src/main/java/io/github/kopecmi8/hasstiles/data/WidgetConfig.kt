@@ -648,6 +648,7 @@ enum class Transparency {
 
 @Serializable
 data class WidgetConfig(
+    /** The widget's name: in the app's list, and on the widget unless [titleHidden]. */
     val title: String? = null,
     val items: List<WidgetItem> = emptyList(),
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tileContent: TileContent = TileContent.AUTO,
@@ -657,7 +658,12 @@ data class WidgetConfig(
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val createdAt: Long? = null,
     /** It shows through them too. Of its own, so that 0.8.0, which knows just the background, still reads the rest. */
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val transparentTiles: Boolean = false,
+    /** The [title] is just for the app's list, the widget doesn't show it. */
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val titleHidden: Boolean = false,
 ) {
+    /** The title the widget shows; null for none. */
+    val shownTitle: String? get() = title?.takeUnless { titleHidden || it.isBlank() }
+
     val transparency: Transparency
         get() = when {
             !transparentBackground -> Transparency.NONE
@@ -693,7 +699,7 @@ data class WidgetConfig(
      * - an item added in the editor comes after the item before it there; one added elsewhere stays;
      * - the order is the editor's if it reordered, otherwise the saved one;
      * - the title is the editor's if it changed it, otherwise the saved one,
-     *   and so are what its tiles show and its transparency.
+     *   and so are whether the widget shows it, what its tiles show and its transparency.
      */
     fun withEdits(base: WidgetConfig, edited: WidgetConfig): WidgetConfig {
         val before = base.items.associateBy { it.entityId }
@@ -727,6 +733,7 @@ data class WidgetConfig(
         }
         return copy(
             title = if (edited.title != base.title) edited.title else title,
+            titleHidden = if (edited.titleHidden != base.titleHidden) edited.titleHidden else titleHidden,
             items = result,
             tileContent = if (edited.tileContent != base.tileContent) edited.tileContent else tileContent,
         ).withTransparency(if (edited.transparency != base.transparency) edited.transparency else transparency)

@@ -94,6 +94,16 @@ class WidgetOfflineTest {
     }
 
     @Test
+    fun `a widget with a hidden name is as one without a title`() {
+        Reachability.lost()
+        val widget = widget(title = "Kitchen", titleHidden = true)
+
+        assertFalse("Kitchen" in widget.texts())
+        assertFalse(offline in widget.texts())
+        assertTrue(retry in widget.descriptions())
+    }
+
+    @Test
     fun `online nothing says offline`() {
         Reachability.reached()
         listOf("Kitchen", null).forEach { title ->
@@ -143,9 +153,9 @@ class WidgetOfflineTest {
         }
     }
 
-    private fun widget(title: String?, style: ItemStyle = ItemStyle.TILE, width: Int = WIDTH, transparent: Boolean = false): View = runBlocking {
+    private fun widget(title: String?, style: ItemStyle = ItemStyle.TILE, width: Int = WIDTH, transparent: Boolean = false, titleHidden: Boolean = false): View = runBlocking {
         val items = listOf(WidgetItem("light.kitchen", style = style), WidgetItem("sensor.power", style = style))
-        WidgetConfigStore.save(app, ID, WidgetConfig(title, items, transparentBackground = transparent))
+        WidgetConfigStore.save(app, ID, WidgetConfig(title, items, transparentBackground = transparent, titleHidden = titleHidden))
         val views = HassTilesWidget().compose(app, AppWidgetId(ID), size = DpSize(width.dp, HEIGHT.dp))
         val parent = FrameLayout(app)
         parent.addView(views.apply(app, parent))
