@@ -190,6 +190,14 @@ class EntityPresenterTest {
     }
 
     @Test
+    fun `a wet sensor is blue like humidity, smoke stays red`() {
+        fun color(state: String, deviceClass: String) = present(entity("binary_sensor.x", state, """{"device_class": "$deviceClass"}""")).color
+        assertEquals(present(entity("sensor.h", "51.8", """{"device_class": "humidity"}""")).color, color("on", "moisture"))
+        assertEquals(GRAY, color("off", "moisture"))
+        assertEquals(RED, color("on", "smoke"))
+    }
+
+    @Test
     fun `battery level colors`() {
         fun color(level: String) = present(entity("sensor.b", level, """{"device_class": "battery"}""")).color
         assertEquals(RED, color("20"))

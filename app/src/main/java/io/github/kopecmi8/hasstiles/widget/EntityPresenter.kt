@@ -158,7 +158,9 @@ object EntityPresenter {
         }
         "vacuum" -> TEAL
         "binary_sensor" -> when (s.deviceClass) {
-            "smoke", "gas", "carbon_monoxide", "safety", "problem", "moisture", "tamper", "heat" -> RED
+            "smoke", "gas", "carbon_monoxide", "safety", "problem", "tamper", "heat" -> RED
+            // Rain as well as a leak: Home Assistant has one class for both. The color of the humidity sensors.
+            "moisture" -> LIGHT_BLUE
             "door", "window", "garage_door", "opening" -> ORANGE
             else -> AMBER
         }
