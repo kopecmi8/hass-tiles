@@ -10,6 +10,7 @@ import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+import java.util.Random
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
@@ -120,6 +121,7 @@ class FakeHome(scenario: Scenario, private val settle: Duration = Duration.ofSec
         val s = state(entityId) ?: return emptyList()
         // Not recorded: no history at all, as for an entity the recorder leaves out.
         if (history[entityId]?.recorded == false) return emptyList()
+        if (entityId.startsWith("binary_sensor.") && s.state in setOf("on", "off")) return onOff(s, start, end)
         val base = s.state.toDoubleOrNull() ?: return listOf(HistoryPoint(s.state, start))
         val now = Instant.now()
         val step = max(Duration.between(start, end).seconds / 96, 300)
@@ -127,6 +129,20 @@ class FakeHome(scenario: Scenario, private val settle: Duration = Duration.ofSec
             .map { HistoryPoint(oneDecimal(wave(entityId, base, it)), it) }.toMutableList()
         points += HistoryPoint(s.state, minOf(end, now))
         return points
+    }
+
+    /** Eight times a day on for up to 40 minutes, the same ones every time it is asked, until [s] got the state it is in. */
+    private fun onOff(s: EntityState, start: Instant, end: Instant): List<HistoryPoint> {
+        val day = Duration.ofDays(1).seconds
+        val flips = (start.epochSecond / day - 1..end.epochSecond / day).flatMap { d ->
+            val random = Random(s.entityId.hashCode() + d)
+            (0 until 8).flatMap { part ->
+                val on = d * day + part * day / 8 + random.nextInt(8_000)
+                listOf(on to "on", on + 30 + random.nextInt(2_400) to "off")
+            }
+        }.map { (at, state) -> HistoryPoint(state, Instant.ofEpochSecond(at)) }.filter { it.lastChanged < s.lastChanged }
+        val (before, during) = (flips + HistoryPoint(s.state, s.lastChanged)).partition { it.lastChanged <= start }
+        return listOf(HistoryPoint(before.lastOrNull()?.state ?: "off", start)) + during.filter { it.lastChanged <= end }
     }
 
     /** Hourly mean, min and max from [start] to [end], for entities with a `state_class`; others have none. */

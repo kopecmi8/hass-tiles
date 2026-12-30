@@ -12,6 +12,7 @@ import android.util.SizeF
 import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.annotation.DimenRes
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -165,6 +166,17 @@ private val LocalWidgetStates = compositionLocalOf<WidgetStates> { error("No wid
  */
 private val LocalTransparent = compositionLocalOf { false }
 
+/** Whether the wallpaper shows through the tiles, chips and title too, see [Glass]. */
+private val LocalGlass = compositionLocalOf { false }
+
+/** The color of names. */
+@Composable
+private fun textColor(): ColorProvider = if (LocalGlass.current) Glass.text else GlanceTheme.colors.onSurface
+
+/** The color of states and of the title's icons: less strong than the names, except on glass, where it couldn't be read. */
+@Composable
+private fun quietColor(): ColorProvider = if (LocalGlass.current) Glass.text else GlanceTheme.colors.onSurfaceVariant
+
 @Composable
 private fun shownItem(item: WidgetItem): Presentation = LocalWidgetStates.current.present(LocalContext.current, item)
 
@@ -200,7 +212,7 @@ private fun WidgetContent(
     } else {
         GlanceModifier.roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_radius, R.drawable.widget_shape_r24)
     }
-    CompositionLocalProvider(LocalTransparent provides transparent) {
+    CompositionLocalProvider(LocalTransparent provides transparent, LocalGlass provides (transparent && config.transparentTiles)) {
         Box(
             modifier = GlanceModifier.fillMaxSize().then(background),
             // At the bottom the badge would be over the last icon's name.
@@ -297,7 +309,13 @@ private fun Header(title: String, configure: Action) {
             HeaderRow(
                 title, configure,
                 GlanceModifier.fillMaxSize()
-                    .roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
+                    .let {
+                        if (LocalGlass.current) {
+                            it.glassBackground(null, R.dimen.widget_chip_radius, R.drawable.widget_glass_r17)
+                        } else {
+                            it.roundedBackground(GlanceTheme.colors.widgetBackground, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
+                        }
+                    }
                     .let { if (isOneCellWide()) it.padding(start = 6.dp, end = 3.dp) else it.padding(start = 12.dp, end = 6.dp) },
             )
         }
@@ -314,7 +332,7 @@ private fun HeaderRow(title: String, configure: Action, modifier: GlanceModifier
             text = title,
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight().clickable(configure),
-            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(color = textColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium),
         )
         val offline = LocalWidgetStates.current.offline
         if (offline && isOneCellWide()) {
@@ -328,7 +346,7 @@ private fun HeaderRow(title: String, configure: Action, modifier: GlanceModifier
                 text = context.getString(R.string.widget_offline),
                 maxLines = 1,
                 modifier = GlanceModifier.padding(start = 4.dp, end = 10.dp),
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp),
+                style = TextStyle(color = quietColor(), fontSize = 13.sp),
             )
         }
         HeaderIcon("refresh", context.getString(R.string.refresh))
@@ -342,7 +360,7 @@ private fun HeaderIcon(icon: String, description: String) {
     Image(
         provider = ImageProvider(MdiIcons.render(context, icon, AndroidColor.WHITE, dpToPx(context, 20), null)),
         contentDescription = description,
-        colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+        colorFilter = ColorFilter.tint(quietColor()),
         modifier = GlanceModifier.size(20.dp).clickable(actionRunCallback<RefreshAction>()),
     )
 }
@@ -355,7 +373,7 @@ private fun OfflineIcon(contentDescription: String?, size: Int = 16) {
     Image(
         provider = ImageProvider(MdiIcons.render(context, "cloud-off-outline", AndroidColor.WHITE, dpToPx(context, size), null)),
         contentDescription = contentDescription,
-        colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+        colorFilter = ColorFilter.tint(quietColor()),
         modifier = GlanceModifier.size(size.dp),
     )
 }
@@ -409,6 +427,9 @@ internal fun withOwnName(text: String, ownName: String?): String {
 private val CHIP_START = 8.dp
 private val CHIP_ICON = 18.dp
 private val CHIP_ICON_GAP = 4.dp
+
+/** How much larger than a bare icon its circle on glass is. */
+private val CHIP_CIRCLE_EXTRA = 4.dp
 private val CHIP_END = 10.dp
 private const val CHIP_TEXT_SP = 13f
 
@@ -504,21 +525,26 @@ private fun Chip(chip: ChipView, states: Map<String, EntityState>, stretch: Dp) 
     Row(
         modifier = GlanceModifier
             .height(CHIP_HEIGHT)
-            .roundedBackground(p.background(), R.dimen.widget_chip_radius, R.drawable.widget_shape_r17)
-            .padding(start = CHIP_START + stretch, end = CHIP_END + stretch)
+            .fill(p, R.dimen.widget_chip_radius, R.drawable.widget_shape_r17, if (p.highlight) R.drawable.widget_glass_on_r17 else R.drawable.widget_glass_r17)
+            .padding(start = (if (LocalGlass.current) CHIP_START - CHIP_CIRCLE_EXTRA else CHIP_START) + stretch, end = CHIP_END + stretch)
             .let { if (action != null) it.clickable(action, roundedRipple(R.drawable.widget_ripple_r17)) else it },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, CHIP_ICON.value.toInt()), null)),
-            contentDescription = null,
-            modifier = GlanceModifier.size(CHIP_ICON),
-        )
+        if (LocalGlass.current) {
+            // A bare icon gets lost on glass. Its circle takes some of the padding's room, so the chip is as wide.
+            TileIcon(p, (CHIP_ICON + CHIP_CIRCLE_EXTRA).value.toInt(), null, null)
+        } else {
+            Image(
+                provider = ImageProvider(MdiIcons.render(context, p.icon, p.color, dpToPx(context, CHIP_ICON.value.toInt()), null)),
+                contentDescription = null,
+                modifier = GlanceModifier.size(CHIP_ICON),
+            )
+        }
         Spacer(GlanceModifier.width(CHIP_ICON_GAP))
         Text(
             text = text,
             maxLines = 1,
-            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = CHIP_TEXT_SP.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(color = textColor(), fontSize = CHIP_TEXT_SP.sp, fontWeight = FontWeight.Medium),
         )
     }
 }
@@ -628,11 +654,7 @@ private fun AddPlace(add: Action, layout: GridLayout) {
             contentDescription = context.getString(R.string.settings_widget_edit),
             modifier = GlanceModifier.size(size.dp).let {
                 // The circle is see-through.
-                if (LocalTransparent.current) {
-                    it.background(ImageProvider(R.drawable.widget_circle), colorFilter = ColorFilter.tint(GlanceTheme.colors.widgetBackground))
-                } else {
-                    it
-                }
+                if (LocalTransparent.current) it.circleBacking() else it
             },
         )
     }
@@ -663,10 +685,10 @@ private fun Tile(item: WidgetItem, p: Presentation, states: Map<String, EntitySt
     }
     val modifier = GlanceModifier
         .fillMaxSize()
-        .roundedBackground(p.background(), R.dimen.widget_tile_radius, R.drawable.widget_shape_r20)
+        .fill(p, R.dimen.widget_tile_radius, R.drawable.widget_shape_r20, if (p.highlight) R.drawable.widget_glass_on_r20 else R.drawable.widget_glass_r20)
         .let { if (body != null) it.clickable(body, roundedRipple(R.drawable.widget_ripple_r20)) else it }
-    val nameStyle = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-    val stateStyle = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp)
+    val nameStyle = TextStyle(color = textColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    val stateStyle = TextStyle(color = quietColor(), fontSize = 13.sp)
 
     // A group whose summary is turned off has none.
     val state = p.stateText.takeIf { it.isNotEmpty() && (layout.states || showsReading(item)) }
@@ -683,13 +705,7 @@ private fun Tile(item: WidgetItem, p: Presentation, states: Map<String, EntitySt
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                provider = ImageProvider(
-                    MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
-                ),
-                contentDescription = p.stateText.takeIf { state == null && it.isNotEmpty() },
-                modifier = GlanceModifier.size(iconSize.dp).let { if (quick != null) it.clickable(quick) else it },
-            )
+            TileIcon(p, iconSize, p.stateText.takeIf { state == null && it.isNotEmpty() }, quick)
             Spacer(GlanceModifier.height(8.dp))
             Text(text = name, maxLines = 1, style = nameStyle.copy(textAlign = TextAlign.Center))
             if (state != null) Text(text = state, maxLines = 1, style = stateStyle.copy(textAlign = TextAlign.Center))
@@ -706,13 +722,7 @@ private fun Tile(item: WidgetItem, p: Presentation, states: Map<String, EntitySt
             modifier = modifier.padding(horizontal = if (layout.narrow) 8.dp else 12.dp, vertical = if (compact) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                provider = ImageProvider(
-                    MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
-                ),
-                contentDescription = p.stateText.takeIf { state == null && it.isNotEmpty() },
-                modifier = GlanceModifier.size(iconSize.dp).let { if (quick != null) it.clickable(quick) else it },
-            )
+            TileIcon(p, iconSize, p.stateText.takeIf { state == null && it.isNotEmpty() }, quick)
             Spacer(GlanceModifier.width(if (layout.narrow) 8.dp else if (compact) 10.dp else 12.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
                 // Two lines of name plus the state need about 70dp with the compact padding, and more
@@ -725,6 +735,36 @@ private fun Tile(item: WidgetItem, p: Presentation, states: Map<String, EntitySt
         }
     }
 }
+
+/** The icon of [p] on its circle, on a tile or a glass chip; a tap on it does [quick]. */
+@Composable
+private fun TileIcon(p: Presentation, size: Int, description: String?, quick: Action?) {
+    val context = LocalContext.current
+    val glass = LocalGlass.current
+    // On glass a circle in the full color says that the entity is on: the color of the glass gives way to the text.
+    val solid = glass && p.highlight
+    val off = glass && !p.highlight && !p.active
+    val circle = when {
+        solid -> p.color or (0xFF shl 24)
+        off -> AndroidColor.TRANSPARENT
+        else -> MdiIcons.softBackground(p.color, p.active)
+    }
+    Image(
+        provider = ImageProvider(
+            MdiIcons.render(context, p.icon, if (solid) Glass.iconOn(p.color) else p.color, dpToPx(context, size), circle)
+        ),
+        contentDescription = description,
+        colorFilter = if (off) ColorFilter.tint(quietColor()) else null,
+        modifier = GlanceModifier.size(size.dp)
+            .let { if (glass && !solid) it.circleBacking() else it }
+            .let { if (quick != null) it.clickable(quick) else it },
+    )
+}
+
+/** Behind a see-through circle where the wallpaper would show through it. */
+@Composable
+private fun GlanceModifier.circleBacking(): GlanceModifier =
+    background(ImageProvider(R.drawable.widget_circle), colorFilter = ColorFilter.tint(GlanceTheme.colors.widgetBackground))
 
 /** A tile too narrow for the name and state beside the icon, see [TileLook.STACKED] and [TileLook.LABELED]. */
 @Composable
@@ -746,20 +786,14 @@ private fun SmallTile(item: WidgetItem, p: Presentation, name: String, quick: Ac
     ) {
         // Below that, the text alone is easier to read.
         if (iconSize >= MIN_ICON) {
-            Image(
-                provider = ImageProvider(
-                    MdiIcons.render(context, p.icon, p.color, dpToPx(context, iconSize), MdiIcons.softBackground(p.color, p.active))
-                ),
-                contentDescription = hiddenText(p, name, title, state),
-                modifier = GlanceModifier.size(iconSize.dp).let { if (quick != null) it.clickable(quick) else it },
-            )
+            TileIcon(p, iconSize, hiddenText(p, name, title, state), quick)
         }
         SmallTitle(title, maxLines = if (nameOnly) 2 else 1)
         if (state != null) {
             Text(
                 text = state,
                 maxLines = 1,
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp, textAlign = TextAlign.Center),
+                style = TextStyle(color = quietColor(), fontSize = 11.sp, textAlign = TextAlign.Center),
             )
         }
     }
@@ -887,11 +921,7 @@ private fun IconCircle(p: Presentation, size: Int, covered: Dp, description: Str
         colorFilter = if (plain) ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant) else null,
         modifier = GlanceModifier.size(size.dp).let {
             // The circle is see-through.
-            if (LocalTransparent.current) {
-                it.background(ImageProvider(R.drawable.widget_circle), colorFilter = ColorFilter.tint(GlanceTheme.colors.widgetBackground))
-            } else {
-                it
-            }
+            if (LocalTransparent.current) it.circleBacking() else it
         },
     )
 }
@@ -920,7 +950,7 @@ private fun SmallTitle(text: String, maxLines: Int = 1) {
     Text(
         text = text,
         maxLines = maxLines,
-        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+        style = TextStyle(color = textColor(), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
     )
 }
 
@@ -1047,14 +1077,21 @@ private fun dpToPx(context: Context, dp: Int): Int = (dp * context.resources.dis
  */
 @Composable
 private fun Backed(p: Presentation, @DimenRes radius: Int, content: @Composable () -> Unit) {
-    if (LocalTransparent.current && p.highlight && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    if (LocalTransparent.current && !LocalGlass.current && p.highlight && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         Box(modifier = GlanceModifier.background(GlanceTheme.colors.widgetBackground).cornerRadius(radius)) { content() }
     } else {
         content()
     }
 }
 
-/** A chip's or tile's fill: the entity's color when it is on, otherwise the neutral surface. */
+/** The fill of the chip or tile of [p]: glass ([glassShape] before Android 12), or a color ([shape]). */
+@Composable
+private fun GlanceModifier.fill(
+    p: Presentation, @DimenRes radius: Int, @DrawableRes shape: Int, @DrawableRes glassShape: Int,
+): GlanceModifier =
+    if (LocalGlass.current) glassBackground(p.color.takeIf { p.highlight }, radius, glassShape) else roundedBackground(p.background(), radius, shape)
+
+/** A chip's or tile's fill without glass: the entity's color when it is on, otherwise the neutral surface. */
 @Composable
 private fun Presentation.background(): ColorProvider {
     if (!highlight) return GlanceTheme.colors.surfaceVariant

@@ -39,7 +39,10 @@
     <string name="tile_content_icon">Just the icon</string>
     <string name="tile_content_help">Tiles get smaller so that all of them fit. What you pick here stays on them; if there is no room for it, the widget scrolls. A tap on just the icon, also with its name, does what is set for the icon. Sensors always show their reading.</string>
     <string name="transparent_background">Transparent background</string>
-    <string name="transparent_background_help">The wallpaper shows between the tiles</string>
+    <string name="transparent_background_help">With the tiles too, they look like tinted glass, light or dark by the phone\'s theme, and what is on is in color.</string>
+    <string name="transparent_none">Off</string>
+    <string name="transparent_widget">Just the widget</string>
+    <string name="transparent_tiles">The widget and its tiles</string>
     <string name="configure_selected">On the widget</string>
     <string name="configure_selected_empty">Nothing yet. Add entities from the list below. Tap one to rename it or change its icon.</string>
     <string name="configure_chip">Chip</string>
@@ -325,6 +328,9 @@
     <string name="history_min">Min</string>
     <string name="history_average">Average</string>
     <string name="history_max">Max</string>
+    <string name="history_total">Total</string>
+    <string name="history_longest">Longest</string>
+    <string name="history_unchanged">No change in this period</string>
     <string name="history_failed">Couldn\'t load the history</string>
     <string name="history_empty">No history for this period</string>
     <string name="control_start">Start</string>

@@ -38,6 +38,7 @@ import io.github.kopecmi8.hasstiles.data.StateCondition
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.TileContent
+import io.github.kopecmi8.hasstiles.data.Transparency
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -123,14 +124,15 @@ class ConfigureActivityTest {
     }
 
     @Test
-    fun `a transparent background is turned on in the list and saved with the widget`() {
+    fun `see-through tiles are picked in a dialog and saved with the widget`() {
         launch(fromLauncher())
         listShown()
         compose.onNodeWithText(string(R.string.transparent_background)).performClick()
+        compose.onNodeWithText(string(R.string.transparent_tiles)).performClick()
 
         clickSave()
 
-        await { stored().transparentBackground }
+        await { stored().transparency == Transparency.TILES }
         assertEquals(listOf(KITCHEN, LAMP), stored().items)
     }
 

@@ -29,7 +29,14 @@ Tiles fill the widget, and get smaller until all of them fit. When there isn't r
 
 A tap on just an icon, also with its name, does what is set for the icon. Sensors always show their reading.
 
-**Transparent background** lets the wallpaper show between the tiles. Tiles, chips and the title keep a fill of their own, so they stay readable.
+**Transparent background** lets the wallpaper show through:
+
+| | |
+| --- | --- |
+| **Just the widget** | the wallpaper shows between the tiles; tiles, chips and the title keep a fill of their own |
+| **The widget and its tiles** | they look like tinted glass, light or dark by the phone's theme; what is on has thicker glass in its color and a round icon in full color |
+
+Text stays readable over any wallpaper with both.
 
 ## What it shows
 
@@ -56,7 +63,7 @@ Locks, alarms and thermostats have no one-tap action, so an accidental tap can't
 - **Covers and valves:** open, close and position.
 - **Fans:** speed. **Locks:** lock and unlock. **Alarms:** the modes your alarm has and disarming, with its code if it wants one. **Media:** buttons and volume.
 - **Robot vacuums:** start, pause, return home, fan speed, cleaning chosen areas, and the battery level.
-- **Sensors:** a history graph of the last day, week or month.
+- **Sensors:** a history graph of the last day, week or month. For a door, motion and other on/off sensors a timeline instead, with how many times and for how long, and a list of the changes.
 
 **Open in Home Assistant** goes straight to the entity's details in the Home Assistant app.
 

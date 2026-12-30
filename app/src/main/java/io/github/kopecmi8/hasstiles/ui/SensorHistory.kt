@@ -1,6 +1,7 @@
 package io.github.kopecmi8.hasstiles.ui
 
 import android.content.Context
+import android.icu.text.SimpleDateFormat
 import android.text.format.DateFormat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +78,6 @@ import io.github.kopecmi8.hasstiles.ha.HistoryPoint
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import java.text.DecimalFormatSymbols
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.coroutines.cancellation.CancellationException
@@ -91,10 +91,86 @@ import kotlin.math.pow
 private const val HOUR_MS = 3_600_000.0
 
 /** The periods the graph offers, with the spacing of the time axis' labels in hours. */
-private enum class HistoryRange(val label: Int, val labelEveryHours: Int) {
+internal enum class HistoryRange(val label: Int, val labelEveryHours: Int) {
     DAY(R.string.history_day, 6),
     WEEK(R.string.history_week, 24),
-    MONTH(R.string.history_month, 24 * 7),
+    MONTH(R.string.history_month, 24 * 7);
+
+    /** Where the period up to [now] begins: on a whole hour or day, so the axis labels fall on round times. */
+    fun start(now: Instant, zone: ZoneId): Instant = when (this) {
+        DAY -> now.truncatedTo(ChronoUnit.HOURS).minus(24, ChronoUnit.HOURS)
+        WEEK -> now.atZone(zone).toLocalDate().minusDays(6).atStartOfDay(zone).toInstant()
+        MONTH -> now.atZone(zone).toLocalDate().minusDays(29).atStartOfDay(zone).toInstant()
+    }
+}
+
+/** A history as far as it is loaded: [shown] stays the last one that arrived until the next does. */
+internal class LoadedHistory<T : Any>(val shown: T?, val loading: Boolean, val failed: Boolean, val tokenRejected: Boolean) {
+    /** What to say when there is nothing to draw. */
+    val message: Int
+        get() = when {
+            tokenRejected -> R.string.history_token_rejected
+            failed -> R.string.history_failed
+            else -> R.string.history_empty
+        }
+}
+
+/**
+ * Loads [entityId]'s history for [range] with [load] and keeps the ranges already loaded. A new
+ * [revision] means they may lack something: they are loaded again, quietly for the one on screen,
+ * which stays when that fails.
+ */
+@Composable
+internal fun <T : Any> rememberHistory(
+    entityId: String,
+    range: HistoryRange,
+    revision: Any? = null,
+    load: suspend () -> T,
+): LoadedHistory<T> {
+    val loadedRanges = remember(entityId, revision) { mutableStateMapOf<HistoryRange, T>() }
+    var shown by remember(entityId) { mutableStateOf<Pair<HistoryRange, T>?>(null) }
+    var loading by remember(entityId) { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var tokenRejected by remember { mutableStateOf(false) }
+
+    LaunchedEffect(entityId, revision, range) {
+        failed = false
+        tokenRejected = false
+        loadedRanges[range]?.let {
+            shown = range to it
+            loading = false
+            return@LaunchedEffect
+        }
+        loading = shown?.first != range
+        try {
+            val history = load()
+            loadedRanges[range] = history
+            shown = range to history
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            tokenRejected = TokenRules.of(e) == HaFailure.TOKEN_REJECTED
+            failed = tokenRejected || shown?.first != range
+        }
+        // Not when cancelled: another load is running by then.
+        loading = false
+    }
+    return LoadedHistory(shown?.second, loading, failed, tokenRejected)
+}
+
+/** The choice of the period, the selected one tinted with the sensor's [color]. */
+@Composable
+internal fun HistoryRanges(range: HistoryRange, color: Color, onSelect: (HistoryRange) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HistoryRange.entries.forEach { r ->
+            FilterChip(
+                selected = r == range,
+                onClick = { onSelect(r) },
+                label = { Text(stringResource(r.label)) },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = color.copy(alpha = 0.2f)),
+            )
+        }
+    }
 }
 
 /** What the graph shows: [points] between [start] and [end]. */
@@ -113,47 +189,13 @@ fun SensorControl(s: EntityState) {
     val unit = s.attributes.string("unit_of_measurement")
     val color = Color(EntityPresenter.present(context, WidgetItem(s.entityId), s).color)
     var range by rememberSaveable { mutableStateOf(HistoryRange.DAY) }
-    val loadedRanges = remember(s.entityId) { mutableStateMapOf<HistoryRange, History>() }
-    var shown by remember(s.entityId) { mutableStateOf<History?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var failed by remember { mutableStateOf(false) }
-    var tokenRejected by remember { mutableStateOf(false) }
+    val loaded = rememberHistory(s.entityId, range) { load(context, s, range) }
+    val loading = loaded.loading
 
-    LaunchedEffect(s.entityId, range) {
-        failed = false
-        loadedRanges[range]?.let {
-            shown = it
-            loading = false
-            return@LaunchedEffect
-        }
-        loading = true
-        try {
-            val history = load(context, s, range)
-            loadedRanges[range] = history
-            shown = history
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            failed = true
-            tokenRejected = TokenRules.of(e) == HaFailure.TOKEN_REJECTED
-        } finally {
-            loading = false
-        }
-    }
-
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HistoryRange.entries.forEach { r ->
-            FilterChip(
-                selected = r == range,
-                onClick = { range = r },
-                label = { Text(stringResource(r.label)) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = color.copy(alpha = 0.2f)),
-            )
-        }
-    }
+    HistoryRanges(range, color) { range = it }
     Spacer(Modifier.height(8.dp))
 
-    val history = shown?.takeIf { it.points.size >= 2 && !failed }
+    val history = loaded.shown?.takeIf { it.points.size >= 2 && !loaded.failed }
     Box(Modifier.fillMaxWidth().height(CHART_HEIGHT.dp), contentAlignment = Alignment.Center) {
         when {
             history != null -> {
@@ -162,8 +204,7 @@ fun SensorControl(s: EntityState) {
                 if (loading) CircularProgressIndicator(color = color)
             }
             loading -> CircularProgressIndicator(color = color)
-            failed -> Message(stringResource(if (tokenRejected) R.string.history_token_rejected else R.string.history_failed))
-            else -> Message(stringResource(R.string.history_empty))
+            else -> HistoryMessage(stringResource(loaded.message))
         }
     }
 
@@ -174,7 +215,7 @@ fun SensorControl(s: EntityState) {
 private const val CHART_HEIGHT = 220
 
 @Composable
-private fun Message(text: String) {
+internal fun HistoryMessage(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -198,17 +239,17 @@ private fun Summary(history: History?, unit: String?) {
         average = if (total > 0) weighted / total else points.map { it.value }.average()
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        SummaryValue(stringResource(R.string.history_min), min, unit)
-        SummaryValue(stringResource(R.string.history_average), average, unit)
-        SummaryValue(stringResource(R.string.history_max), max, unit)
+        SummaryValue(stringResource(R.string.history_min), min?.let { withUnit(it, unit) })
+        SummaryValue(stringResource(R.string.history_average), average?.let { withUnit(it, unit) })
+        SummaryValue(stringResource(R.string.history_max), max?.let { withUnit(it, unit) })
     }
 }
 
 @Composable
-private fun SummaryValue(label: String, value: Double?, unit: String?) {
+internal fun SummaryValue(label: String, value: String?) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value?.let { withUnit(it, unit) } ?: "–", style = MaterialTheme.typography.titleMedium)
+        Text(value ?: "–", style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -322,20 +363,26 @@ private class NiceRange(dataMin: Double, dataMax: Double, private val maxX: Doub
     override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore) = this.maxY
 }
 
+/** The phone's format for [skeleton], which has its hours and minutes, if any, as "Hm". */
+internal fun timeFormat(context: Context, skeleton: String): SimpleDateFormat {
+    val locale = context.resources.configuration.locales[0]
+    val fields = if (DateFormat.is24HourFormat(context)) skeleton else skeleton.replace("Hm", "hm")
+    return SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, fields), locale)
+}
+
 /** Time axis labels: the hour over a day, the weekday over a week, the date over a month, in the phone's format. */
+internal fun axisFormat(context: Context, range: HistoryRange) = timeFormat(
+    context,
+    when (range) {
+        HistoryRange.DAY -> "Hm"
+        // Dates don't fit seven times across; weekdays do.
+        HistoryRange.WEEK -> "EEE"
+        HistoryRange.MONTH -> "dM"
+    },
+)
+
 private class TimeLabels(context: Context, private val startMs: Long, range: HistoryRange) : CartesianValueFormatter {
-    private val format = java.text.SimpleDateFormat(
-        DateFormat.getBestDateTimePattern(
-            context.resources.configuration.locales[0],
-            when (range) {
-                HistoryRange.DAY -> if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
-                // Dates don't fit seven times across; weekdays do.
-                HistoryRange.WEEK -> "EEE"
-                HistoryRange.MONTH -> "dM"
-            },
-        ),
-        context.resources.configuration.locales[0],
-    )
+    private val format = axisFormat(context, range)
 
     override fun format(context: CartesianMeasuringContext, value: Double, verticalAxisPosition: Axis.Position.Vertical?) =
         format.format(java.util.Date(startMs + (value * HOUR_MS).toLong()))
@@ -344,13 +391,7 @@ private class TimeLabels(context: Context, private val startMs: Long, range: His
 /** The marker shows the value with its unit and when it was. */
 private class MarkerLabel(context: Context, private val startMs: Long, private val unit: String?) :
     DefaultCartesianMarker.ValueFormatter {
-    private val time = java.text.SimpleDateFormat(
-        DateFormat.getBestDateTimePattern(
-            context.resources.configuration.locales[0],
-            if (DateFormat.is24HourFormat(context)) "dMHm" else "dMhm",
-        ),
-        context.resources.configuration.locales[0],
-    )
+    private val time = timeFormat(context, "dMHm")
 
     override fun format(context: CartesianDrawingContext, targets: List<CartesianMarker.Target>): CharSequence {
         val target = targets.firstOrNull() ?: return ""
@@ -361,14 +402,8 @@ private class MarkerLabel(context: Context, private val startMs: Long, private v
 
 private suspend fun load(context: Context, s: EntityState, range: HistoryRange): History {
     val server = Settings.server(context)
-    val zone = ZoneId.systemDefault()
     val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
-    // Start on a whole hour or day, so the axis labels fall on round times.
-    val start = when (range) {
-        HistoryRange.DAY -> now.truncatedTo(ChronoUnit.HOURS).minus(24, ChronoUnit.HOURS)
-        HistoryRange.WEEK -> LocalDate.now(zone).minusDays(6).atStartOfDay(zone).toInstant()
-        HistoryRange.MONTH -> LocalDate.now(zone).minusDays(29).atStartOfDay(zone).toInstant()
-    }
+    val start = range.start(now, ZoneId.systemDefault())
     val points = if (range == HistoryRange.DAY) {
         HaHistory.states(server, s.entityId, start, now)
     } else {

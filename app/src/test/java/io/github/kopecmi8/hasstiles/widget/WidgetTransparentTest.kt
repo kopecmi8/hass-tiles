@@ -24,6 +24,7 @@ import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TileContent
+import io.github.kopecmi8.hasstiles.data.Transparency
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -80,6 +81,23 @@ class WidgetTransparentTest {
     }
 
     @Test
+    fun `the wallpaper shows through glass tiles, chips and the title, but not through the icons' circles`() {
+        val tiles = draw(WidgetConfig(items = TILES, transparentBackground = true, transparentTiles = true))
+        assertEquals(0, tiles.alphaAt(WIDTH / 2, HEIGHT / 2))
+        assertEquals(Glass.ALPHA_ON, tiles.alphaAt(WIDTH / 4, HEIGHT - 16))
+        assertEquals(Glass.ALPHA, tiles.alphaAt(WIDTH * 3 / 4, HEIGHT - 16))
+        // Left of the icon, in its 42dp circle: the light that is on, then the one that is off.
+        assertEquals(255, tiles.alphaAt(10 + 12 + 5, HEIGHT / 2))
+        assertEquals(255, tiles.alphaAt(WIDTH / 2 + 4 + 12 + 5, HEIGHT / 2))
+
+        val chips = TILES.map { it.copy(style = ItemStyle.CHIP) }
+        val widget = draw(WidgetConfig("Home", chips, transparentBackground = true, transparentTiles = true))
+        assertEquals(Glass.ALPHA, widget.alphaAt(WIDTH / 2, 14))
+        // Before the first chip's circle.
+        assertEquals(Glass.ALPHA_ON, widget.alphaAt(13, 10 + 30 + 17))
+    }
+
+    @Test
     fun `the circle of just an icon is opaque`() {
         val widget = draw(WidgetConfig(items = TILES, tileContent = TileContent.ICON, transparentBackground = true))
 
@@ -99,6 +117,8 @@ class WidgetTransparentTest {
         // In the circle beside the icon, then beside the circle, where a tile would be filled.
         assertEquals(255, drawn.alphaAt(85 / 2 - 24, 34))
         assertEquals(0, drawn.alphaAt(7, 48))
+        // With see-through tiles too there is no glass around it.
+        assertEquals(0, render(one.withTransparency(Transparency.TILES), 85, 95).drawn().alphaAt(7, 48))
         assertEquals(listOf("21", "sensor.t"), render(config("sensor.t", TileContent.APP), 85, 95).texts())
         assertEquals(2, render(config("light.on", TileContent.STATE), 85, 95).texts().size)
         // A space at the end would push the name off the middle.

@@ -37,7 +37,10 @@
     <string name="tile_content_icon">Jen ikonu</string>
     <string name="tile_content_help">Dlaždice se zmenší, aby se vešly všechny. Co tu vybereš, na nich zůstane, a když na to není místo, widget se posouvá. Klepnutí na samotnou ikonu, i s názvem, udělá to, co má nastavené ikona. Senzory vždy ukazují hodnotu.</string>
     <string name="transparent_background">Průhledné pozadí</string>
-    <string name="transparent_background_help">Mezi dlaždicemi je vidět tapeta</string>
+    <string name="transparent_background_help">I s dlaždicemi vypadají jako tónované sklo, světlé nebo tmavé podle motivu telefonu, a co je zapnuté, je barevné.</string>
+    <string name="transparent_none">Vypnuto</string>
+    <string name="transparent_widget">Jen widget</string>
+    <string name="transparent_tiles">Widget i dlaždice</string>
     <string name="configure_selected">Na widgetu</string>
     <string name="configure_selected_empty">Zatím nic. Přidej entity ze seznamu níže. Klepnutím na entitu ji můžeš přejmenovat nebo jí změnit ikonu.</string>
     <string name="configure_chip">Chip</string>
@@ -325,6 +328,9 @@
     <string name="history_min">Minimum</string>
     <string name="history_average">Průměr</string>
     <string name="history_max">Maximum</string>
+    <string name="history_total">Celkem</string>
+    <string name="history_longest">Nejdéle</string>
+    <string name="history_unchanged">Za toto období beze změny</string>
     <string name="history_failed">Historii se nepodařilo načíst</string>
     <string name="history_empty">Za toto období nejsou data</string>
     <string name="control_start">Spustit</string>

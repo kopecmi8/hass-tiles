@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Tiles around icons like apps.** With **Tiles show** set to just the icon with its name, each one is now on a tile of its own, as in the other looks, so it's clear where one ends and the next begins. The names are a little smaller to fit there. With **Transparent background** on nothing changes: the icons stay right on the wallpaper, like the apps around them.
+- **See-through tiles.** **Transparent background** in a widget's settings can now include the tiles: with **The widget and its tiles** the tiles, chips and the title look like tinted glass, light or dark by the phone's theme, with the icon, name and state on them. What is on has thicker glass in its color and a round icon in full color. Widgets with a transparent background stay as they are until you change it.
 
 ## v0.9.0
 
