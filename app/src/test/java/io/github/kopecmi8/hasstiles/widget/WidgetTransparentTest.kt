@@ -31,7 +31,6 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -127,22 +126,11 @@ class WidgetTransparentTest {
     }
 
     @Test
-    fun `on a widget with a background each tile like an app has the same fill, on or off, and gaps between them`() {
+    fun `on a widget with a background too, icons like apps have no tiles`() {
         val widget = draw(WidgetConfig(items = TILES, tileContent = TileContent.APP))
-        val gap = widget.getPixel(WIDTH / 2, HEIGHT / 2)
-        val on = widget.getPixel(20, HEIGHT / 2)
-        val off = widget.getPixel(WIDTH - 20, HEIGHT / 2)
 
-        assertEquals(widget.getPixel(WIDTH / 2, 4), gap)
-        assertNotEquals(gap, on)
-        assertEquals(on, off)
-    }
-
-    @Test
-    fun `a single tile like an app has no tile in the widget's background, which would be a frame in a frame`() {
-        val widget = render(WidgetConfig(items = TILES.take(1), tileContent = TileContent.APP), 85, 95).drawn()
-
-        assertEquals(widget.getPixel(85 / 2, 4), widget.getPixel(7, 48))
+        assertEquals(widget.getPixel(WIDTH / 2, 4), widget.getPixel(20, HEIGHT / 2))
+        assertEquals(widget.getPixel(WIDTH / 2, 4), widget.getPixel(WIDTH - 20, HEIGHT / 2))
     }
 
     @Test
