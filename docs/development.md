@@ -30,6 +30,7 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`.
 | Control sheet (thermostat dial, light, cover, ... controls) | `ui/EntityControlActivity.kt`, `ui/Controls.kt` |
 | Alarm modes and code | `ui/AlarmControl.kt` |
 | Sensor history graph (history and long-term statistics) | `ui/SensorHistory.kt`, `ha/HaHistory.kt` |
+| On/off sensor's timeline and changes | `ui/BinaryHistory.kt` |
 | Live connection (`subscribe_entities`) | `ha/HaLiveConnection.kt`, `ha/LiveUpdateService.kt` |
 | Home or away address, finding Home Assistant via mDNS | `ha/HaEndpoint.kt`, `ha/HaDiscovery.kt` |
 | REST calls and 15-minute fallback refresh | `ha/HaRestClient.kt`, `ha/RefreshWorker.kt` |
