@@ -12,7 +12,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.kopecmi8.hasstiles.R
@@ -305,33 +305,42 @@ internal fun AboutCard() {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
     }
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.settings_about), style = MaterialTheme.typography.titleMedium)
-            if (version != null) {
-                Text(
-                    stringResource(R.string.settings_version, version),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    enabled = !reporting,
-                    onClick = {
-                        reporting = true
-                        scope.launch {
-                            reportProblem(context, version)
-                            reporting = false
-                        }
-                    },
-                ) {
-                    Text(stringResource(R.string.settings_report))
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Column(
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(stringResource(R.string.settings_about), style = MaterialTheme.typography.titleMedium)
+                if (version != null) {
+                    Text(
+                        stringResource(R.string.settings_version, version),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                TextButton(onClick = { open(PRIVACY_URL.toUri()) }) { Text(stringResource(R.string.settings_privacy)) }
-                TextButton(onClick = { open(SOURCE_URL.toUri()) }) { Text(stringResource(R.string.settings_source)) }
             }
+            AboutLink("bug-outline", stringResource(R.string.settings_report), enabled = !reporting) {
+                reporting = true
+                scope.launch {
+                    reportProblem(context, version)
+                    reporting = false
+                }
+            }
+            AboutLink("shield-lock-outline", stringResource(R.string.settings_privacy)) { open(PRIVACY_URL.toUri()) }
+            AboutLink("code-tags", stringResource(R.string.settings_source)) { open(SOURCE_URL.toUri()) }
         }
     }
+}
+
+/** A line that opens a page in the browser, laid out like the widgets' lines above it. */
+@Composable
+private fun AboutLink(icon: String, text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = { MdiIcon(icon, null) },
+        headlineContent = { Text(text) },
+    )
 }
 
 private const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
