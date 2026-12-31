@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A keypad for the alarm's code.** When the alarm's code is a number, the app asks for it on a keypad with large round keys, like Home Assistant's, instead of the phone's keyboard. The eye shows what you have typed.
+
 ## v0.9.1
 
 - **A name just for the list.** A widget's title in its settings is now its **Name**, and once you fill it in, **Show on the widget** below it can be turned off. The widget then has the name only under **Your widgets** in the app, instead of "Widget 71", and its tiles get the title's room. Widgets with a title keep showing it.
