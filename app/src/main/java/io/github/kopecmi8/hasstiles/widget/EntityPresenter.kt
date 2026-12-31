@@ -321,8 +321,8 @@ object EntityPresenter {
     fun lockService(s: EntityState): String = if (s.state == "locked") "unlock" else "lock"
 
     /**
-     * What a tap has the robot [s] do: start or go on when it rests or is paused, pause at work. Null when
-     * it can't, or when that isn't clear (on its way home, stuck): then the controls say more. So too for an
+     * What a tap has the robot [s] do: start or go on when it rests or is paused, pause at work, or stop if
+     * it can't pause, as many vacuums can't. Null when it can do neither, or when that isn't clear (on its way home, stuck): then the controls say more. So too for an
      * old vacuum that only knows start_pause: tapped twice, it would undo the first tap.
      */
     private fun robotService(s: EntityState): String? {
@@ -332,7 +332,9 @@ object EntityPresenter {
         return when (s.state) {
             "docked", "idle", "paused" ->
                 if (vacuum) "start".ifHas(VacuumFeature.START) else "start_mowing".ifHas(MowerFeature.START_MOWING)
-            "cleaning", "mowing" -> "pause".ifHas(if (vacuum) VacuumFeature.PAUSE else MowerFeature.PAUSE)
+            "cleaning", "mowing" ->
+                if (vacuum) "pause".ifHas(VacuumFeature.PAUSE) ?: "stop".ifHas(VacuumFeature.STOP)
+                else "pause".ifHas(MowerFeature.PAUSE)
             else -> null
         }
     }
