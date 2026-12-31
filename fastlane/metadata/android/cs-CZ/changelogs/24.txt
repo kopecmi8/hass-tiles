@@ -1,0 +1,7 @@
+• Zámek zamknete a odemknete a vysavač nebo sekačku spustíte jedním klepnutím, když to u nich zapnete.
+• Robotická sekačka má ovládání a stav baterie.
+• Zvlhčovač a odvlhčovač mají kolečko s cílovou vlhkostí a režimy.
+• Číselný kód alarmu se zadává na velké klávesnici.
+• Když klepnutí na widget neprojde, aplikace to řekne.
+• Vysavač nebo sekačka s chybou jsou na widgetu červené.
+• „Nahlásit problém“ v aplikaci otevře formulář s vyplněnými verzemi.

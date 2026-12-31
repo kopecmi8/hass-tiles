@@ -1,5 +1,16 @@
 # Releasing
 
+## Preparing a release
+
+A pull request titled `Release v…` gets everything ready before the tag:
+
+- the version name and code in [app/build.gradle.kts](../app/build.gradle.kts),
+- the version's section in [CHANGELOG.md](../CHANGELOG.md) and its Google Play release notes (below),
+- the store description in `fastlane/metadata/android/<locale>/full_description.txt`, if something in it changed or is missing. It is pasted into Play Console by hand,
+- the website, [hasstiles.app](https://hasstiles.app/): go through [index.html](index.html) with the version's changes at hand. Is every sentence still true, is a new feature worth a mention, do the pictures still look like the app, do the links and the ways to install still hold? It goes online when the pull request is merged. Leave [android/index.html](android/index.html) alone, signing in depends on it.
+
+## The tag
+
 Pushing a tag like `v0.1.1` builds and signs the release in [build.yml](../.github/workflows/build.yml), checks it on an emulator (below), and only then publishes it:
 
 1. A signed APK, published as a GitHub release with that version's section of [CHANGELOG.md](../CHANGELOG.md) as the notes. It carries a build provenance attestation: `gh attestation verify hass-tiles-v0.1.1.apk -R kopecmi8/hass-tiles`.
