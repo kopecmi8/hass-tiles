@@ -12,13 +12,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -48,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.kopecmi8.hasstiles.R
@@ -305,33 +307,45 @@ internal fun AboutCard() {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
     }
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.settings_about), style = MaterialTheme.typography.titleMedium)
-            if (version != null) {
-                Text(
-                    stringResource(R.string.settings_version, version),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    enabled = !reporting,
-                    onClick = {
-                        reporting = true
-                        scope.launch {
-                            reportProblem(context, version)
-                            reporting = false
-                        }
-                    },
-                ) {
-                    Text(stringResource(R.string.settings_report))
+        Column(Modifier.padding(top = 16.dp, bottom = 8.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.settings_about), style = MaterialTheme.typography.titleMedium)
+                if (version != null) {
+                    Text(
+                        stringResource(R.string.settings_version, version),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                TextButton(onClick = { open(PRIVACY_URL.toUri()) }) { Text(stringResource(R.string.settings_privacy)) }
-                TextButton(onClick = { open(SOURCE_URL.toUri()) }) { Text(stringResource(R.string.settings_source)) }
             }
+            AboutLink(stringResource(R.string.settings_report), enabled = !reporting) {
+                reporting = true
+                scope.launch {
+                    reportProblem(context, version)
+                    reporting = false
+                }
+            }
+            AboutLink(stringResource(R.string.settings_privacy)) { open(PRIVACY_URL.toUri()) }
+            AboutLink(stringResource(R.string.settings_source)) { open(SOURCE_URL.toUri()) }
         }
     }
+}
+
+/** A link on its own line, its text in line with the card's: a [TextButton]'s padding would indent it. */
+@Composable
+private fun AboutLink(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val color = MaterialTheme.colorScheme.primary
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (enabled) color else color.copy(alpha = 0.38f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .wrapContentHeight()
+            .padding(horizontal = 16.dp),
+    )
 }
 
 private const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
