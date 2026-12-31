@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Lock and unlock with one tap.** A lock's tile, icon or chip can now be set to **Toggles or runs it**, as a light's can, and a tap that runs another entity can run a lock. Until you set it, a tap on a lock opens its controls as before. With **Ask before triggering** on, it asks first. When Home Assistant refuses to lock or unlock, the app now says so.
+
 ## v0.9.1
 
 - **A name just for the list.** A widget's title in its settings is now its **Name**, and once you fill it in, **Show on the widget** below it can be turned off. The widget then has the name only under **Your widgets** in the app, instead of "Widget 71", and its tiles get the title's room. Widgets with a title keep showing it.

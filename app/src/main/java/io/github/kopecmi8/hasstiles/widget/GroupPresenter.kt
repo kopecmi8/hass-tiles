@@ -53,7 +53,7 @@ object GroupPresenter {
                 stateText = (listOf(p.stateText).filter { it.isNotEmpty() } + chips).joinToString(" · "),
                 icon = ownIcon(item)?.takeUnless { missing } ?: p.icon,
                 // As on its own tile, so not while its state is unknown.
-                tap = if (tile.iconAction == GroupIconAction.MAIN) (p.tap as? TapAction.Service)?.copy(entityIds = listOf(main)) ?: TapAction.OpenApp else tap,
+                tap = if (tile.iconAction == GroupIconAction.MAIN && tile.iconEntity != null) (p.tap as? TapAction.Service)?.copy(entityIds = listOf(main)) ?: TapAction.OpenApp else tap,
             )
         }
 

@@ -480,6 +480,17 @@ class GroupPresenterTest {
     }
 
     @Test
+    fun `a group's icon unlocks its main entity only when the lock is picked to run`() {
+        val door = entity("lock.door", "locked")
+        val main = group("light.a").copy(groupTile = GroupTile().withMain("lock.door"))
+        assertEquals(TapAction.OpenApp, present(main, entity("light.a", "on"), door).tap)
+        assertFalse(GroupPresenter.hasQuickAction(main))
+        val picked = main.copy(groupTile = main.tile.withIconEntity("lock.door"))
+        assertEquals(TapAction.Service("lock", "unlock", optimisticState = "unlocking", entityIds = listOf("lock.door")), present(picked, entity("light.a", "on"), door).tap)
+        assertTrue(GroupPresenter.hasQuickAction(picked))
+    }
+
+    @Test
     fun `picking a main entity takes the icon along, unless it was set to something else`() {
         assertEquals(GroupIconAction.MAIN, GroupTile().withMain("lock.door").iconAction)
         assertEquals(GroupTile(), GroupTile().withMain("lock.door").withMain(null))
@@ -490,6 +501,17 @@ class GroupPresenterTest {
         val lights = GroupTile().withMain("binary_sensor.window").copy(iconAction = GroupIconAction.LIGHTS)
         assertEquals(GroupIconAction.LIGHTS, lights.withMain("binary_sensor.any_window").iconAction)
         assertEquals(lights, lights.withMain("binary_sensor.window"))
+    }
+
+    @Test
+    fun `an icon running the main entity doesn't keep running it once another is the main one`() {
+        val front = GroupTile().withMain("lock.front").withIconEntity("lock.front")
+        assertEquals(front, front.withMain("lock.front"))
+        assertEquals(GroupTile().withMain("lock.back"), front.withMain("lock.back"))
+        assertEquals(GroupTile(), front.withMain(null))
+        // One that runs something else stays.
+        val gate = GroupTile().withMain("lock.front").withIconEntity("cover.gate")
+        assertEquals("cover.gate", gate.withMain("lock.back").iconEntity)
     }
 
     @Test

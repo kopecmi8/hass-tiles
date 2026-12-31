@@ -441,7 +441,7 @@ internal fun WidgetItem.withChoices(
     val onIcon = when (icon) {
         IconChoice.QUICK -> ItemAction.QUICK_ACTION
         IconChoice.CONTROLS -> ItemAction.MORE_INFO
-        IconChoice.ENTITY -> runs(iconTarget, iconAction) ?: ItemAction.QUICK_ACTION
+        IconChoice.ENTITY -> runs(iconTarget, iconAction) ?: defaultIconAction
     }
     return withTapAction(onTap, hasQuickAction).withIconAction(onIcon, hasQuickAction)
 }
