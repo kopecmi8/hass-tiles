@@ -85,7 +85,6 @@ import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.LiveStatus
 import io.github.kopecmi8.hasstiles.ha.LiveStatusHolder
-import io.github.kopecmi8.hasstiles.ha.TokenRejection
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
@@ -180,7 +179,7 @@ internal fun AlarmControl(s: EntityState, item: WidgetItem, name: String, color:
             when {
                 sending != mode -> Unit
                 known == true || known == null && closed.get() -> send(mode, null)
-                closed.get() -> TokenRejection.tellUser(context, R.string.toast_alarm_refused)
+                closed.get() -> ErrorToast.show(context, R.string.toast_alarm_refused)
                 else -> {
                     sending = null
                     asking = mode

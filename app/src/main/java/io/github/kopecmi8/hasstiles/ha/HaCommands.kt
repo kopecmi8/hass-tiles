@@ -6,6 +6,7 @@ import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.ui.ErrorToast
 import io.github.kopecmi8.hasstiles.widget.WidgetDrawer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -107,7 +108,7 @@ object HaCommands {
         val server = Settings.server(context)
         if (!server.isConfigured) return false
         if (server.tokenRejected) {
-            TokenRejection.tellUser(context)
+            ErrorToast.show(context, R.string.toast_token_rejected)
             return false
         }
         val before = entityIds.mapNotNull { StateRepository.states.value[it] }
@@ -135,16 +136,16 @@ object HaCommands {
             when {
                 // Told that it failed, the user would tap again and run it twice.
                 e is ServiceStillRunning -> Unit
-                e is HaException.Http && e.isFromGateway -> TokenRejection.tellUser(context, R.string.toast_unreachable)
+                e is HaException.Http && e.isFromGateway -> ErrorToast.show(context, R.string.toast_unreachable)
                 else -> when (TokenRules.of(e)) {
-                    HaFailure.TOKEN_REJECTED -> TokenRejection.tellUser(context)
-                    HaFailure.REDIRECTED -> TokenRejection.tellUser(context, R.string.toast_redirected)
-                    HaFailure.UNREACHABLE -> TokenRejection.tellUser(context, R.string.toast_unreachable)
+                    HaFailure.TOKEN_REJECTED -> ErrorToast.show(context, R.string.toast_token_rejected)
+                    HaFailure.REDIRECTED -> ErrorToast.show(context, R.string.toast_redirected)
+                    HaFailure.UNREACHABLE -> ErrorToast.show(context, R.string.toast_unreachable)
                     // One that stays as it was must not go unnoticed: a wrong code, an open window, a robot that is offline.
                     HaFailure.SERVER_ERROR -> when (domain) {
-                        "alarm_control_panel" -> TokenRejection.tellUser(context, R.string.toast_alarm_refused)
-                        "lock" -> TokenRejection.tellUser(context, R.string.toast_lock_refused)
-                        "vacuum", "lawn_mower" -> TokenRejection.tellUser(
+                        "alarm_control_panel" -> ErrorToast.show(context, R.string.toast_alarm_refused)
+                        "lock" -> ErrorToast.show(context, R.string.toast_lock_refused)
+                        "vacuum", "lawn_mower" -> ErrorToast.show(
                             context, if (service == "clean_area") R.string.control_clean_areas_send_failed else R.string.toast_robot_refused,
                         )
                     }

@@ -72,6 +72,7 @@ The same list is also served over HTTP (no token needed on these `/fake/` paths)
 | `GET /fake/calls` | The calls so far, as JSON. |
 | `DELETE /fake/calls` | Forgets the calls so far. |
 | `GET /fake/areas`, `GET /fake/areas/<area_id>` | Areas with their members (own area or the device's; hidden and config/diagnostic entities left out). Add `?format=text` for `key=value` lines, which `emu.sh` reads. |
+| `POST /fake/fail-services` with `{"status": 502}` | Answers every service call with that status and does nothing, until it gets `{"status": null}`. |
 | `POST /fake/states/<entity_id>` with `{"state": "on", "attributes": {…}}` | Changes an entity as if something outside the app did. Subscribed clients get it live. |
 
 ## What the fake does

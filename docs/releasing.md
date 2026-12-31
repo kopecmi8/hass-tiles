@@ -36,6 +36,7 @@ The Google service account may only release Hass Tiles to testing tracks, so thi
 - the update installs over the last release, so it has the same signature and a version code that isn't lower,
 - the widget keeps its entities, and live updates start without opening the app,
 - a change in Home Assistant shows on the widget, and a tap on an icon sends exactly one service call,
+- a tap that fails shows a message, without the app being allowed notifications,
 - an entity's controls and the widget's settings open,
 - nothing crashed or stopped responding.
 

@@ -114,6 +114,17 @@
             android:taskAffinity=""
             android:theme="@style/Theme.HassTiles.Sheet" />
 
+        <!-- Unseen, for the moment it takes to show a toast after a widget tap that failed: without a
+             screen open, Android shows none to an app that isn't allowed notifications. -->
+        <activity
+            android:name=".ui.ErrorToastActivity"
+            android:autoRemoveFromRecents="true"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.HassTiles.Sheet" />
+
         <receiver
             android:name=".widget.HassTilesWidgetReceiver"
             android:exported="true">
