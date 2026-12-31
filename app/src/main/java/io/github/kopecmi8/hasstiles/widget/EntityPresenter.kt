@@ -59,9 +59,13 @@ object EntityPresenter {
 
     private val TOGGLE_DOMAINS = setOf("light", "switch", "fan", "input_boolean", "automation", "humidifier", "siren")
     /** Domains with a one-tap action (see [tapAction]); the rest only open their controls. */
-    private val QUICK_DOMAINS = TOGGLE_DOMAINS + setOf("cover", "valve", "media_player", "scene", "script", "button", "input_button")
+    private val QUICK_DOMAINS = TOGGLE_DOMAINS + setOf("cover", "valve", "media_player", "scene", "script", "button", "input_button", "lock")
 
     fun hasQuickAction(entityId: String): Boolean = entityId.substringBefore('.') in QUICK_DOMAINS
+
+    /** Whether a tap does [entityId]'s quick action without being set to ([WidgetItem.quickByDefault]). */
+    fun actsByDefault(entityId: String): Boolean = hasQuickAction(entityId) && WidgetItem.quickByDefault(entityId)
+
     /**
      * Domains whose state is when they were last used: "unknown" only means not yet (a button
      * never pressed), and they work as ever.
@@ -292,9 +296,14 @@ object EntityPresenter {
         "script" -> TapAction.Service("script", "toggle")
         "button" -> TapAction.Service("button", "press")
         "input_button" -> TapAction.Service("input_button", "press")
-        // Locks, alarms and climate open the HA app: one accidental tap shouldn't unlock a door.
+        // Only when a tap is set to: by default it opens the controls ([WidgetItem.quickByDefault]).
+        "lock" -> TapAction.Service("lock", lockService(s))
+        // Alarms and climate open their controls: one accidental tap shouldn't disarm the house.
         else -> TapAction.OpenApp
     }
+
+    /** What locks or unlocks [s]: Home Assistant has no toggle for locks. Anything but locked (jammed, say) locks. */
+    fun lockService(s: EntityState): String = if (s.state == "locked") "unlock" else "lock"
 
     // ---- state text ----
 

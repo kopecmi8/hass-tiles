@@ -480,6 +480,17 @@ class GroupPresenterTest {
     }
 
     @Test
+    fun `a group's icon unlocks its main entity only when the lock is picked to run`() {
+        val door = entity("lock.door", "locked")
+        val main = group("light.a").copy(groupTile = GroupTile().withMain("lock.door"))
+        assertEquals(TapAction.OpenApp, present(main, entity("light.a", "on"), door).tap)
+        assertFalse(GroupPresenter.hasQuickAction(main))
+        val picked = main.copy(groupTile = main.tile.withIconEntity("lock.door"))
+        assertEquals(TapAction.Service("lock", "unlock", entityIds = listOf("lock.door")), present(picked, entity("light.a", "on"), door).tap)
+        assertTrue(GroupPresenter.hasQuickAction(picked))
+    }
+
+    @Test
     fun `picking a main entity takes the icon along, unless it was set to something else`() {
         assertEquals(GroupIconAction.MAIN, GroupTile().withMain("lock.door").iconAction)
         assertEquals(GroupTile(), GroupTile().withMain("lock.door").withMain(null))

@@ -88,13 +88,22 @@ class EntityPresenterTest {
     }
 
     @Test
-    fun `locks, alarms and climate never act on one tap`() {
-        listOf("lock", "alarm_control_panel", "climate", "water_heater", "vacuum", "lawn_mower").forEach { domain ->
+    fun `alarms and climate never act on one tap`() {
+        listOf("alarm_control_panel", "climate", "water_heater", "vacuum", "lawn_mower").forEach { domain ->
             assertEquals(domain, TapAction.OpenApp, tap("$domain.x", "idle"))
             assertFalse(domain, EntityPresenter.hasQuickAction("$domain.x"))
         }
-        assertEquals(TapAction.OpenApp, tap("lock.front_door", "locked"))
         assertEquals(TapAction.OpenApp, tap("alarm_control_panel.home", "armed_away"))
+    }
+
+    @Test
+    fun `a lock's quick action locks it, or unlocks it when it is locked`() {
+        assertEquals(TapAction.Service("lock", "unlock"), tap("lock.front_door", "locked"))
+        listOf("unlocked", "open", "jammed", "unlocking").forEach {
+            assertEquals(it, TapAction.Service("lock", "lock"), tap("lock.front_door", it))
+        }
+        assertEquals(TapAction.OpenApp, present(entity("lock.front_door", "unavailable")).tap)
+        assertEquals(TapAction.OpenApp, present(entity("lock.front_door", "unknown")).tap)
     }
 
     @Test

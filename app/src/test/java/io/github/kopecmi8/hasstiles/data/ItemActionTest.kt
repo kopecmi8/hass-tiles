@@ -143,6 +143,26 @@ class ItemActionTest {
     }
 
     @Test
+    fun `a lock opens its controls until a tap is set to lock and unlock it`() {
+        val saved = """{"items":[{"entityId":"lock.door","style":"TILE"},{"entityId":"lock.door","style":"CHIP"}]}"""
+        decode(saved).items.forEach {
+            assertEquals(ItemAction.MORE_INFO, it.effectiveTapAction)
+            assertEquals(ItemAction.MORE_INFO, it.effectiveIconAction)
+        }
+        for (style in ItemStyle.entries) {
+            val item = WidgetItem("lock.door", style)
+            val set = item.withTapAction(ItemAction.QUICK_ACTION, true).withIconAction(ItemAction.QUICK_ACTION, true)
+            val read = decode(WidgetConfigStore.encode(WidgetConfig(items = listOf(set)))).items.single()
+            assertEquals(ItemAction.QUICK_ACTION, read.effectiveTapAction)
+            assertEquals(ItemAction.QUICK_ACTION, read.effectiveIconAction)
+            // Back to opening the controls, it is saved as before it was set.
+            assertEquals(item, read.withTapAction(ItemAction.MORE_INFO, true).withIconAction(ItemAction.MORE_INFO, true))
+        }
+        val group = WidgetItem.group("Hall", null, listOf("lock.door")).withMembers(listOf("lock.door"), mapOf("lock.door" to MemberSettings(style = ItemStyle.CHIP)))
+        assertEquals(ItemAction.MORE_INFO, group.member("lock.door").effectiveTapAction)
+    }
+
+    @Test
     fun `an action set in the editor merges into the item as saved meanwhile`() {
         val base = WidgetItem("binary_sensor.door")
         val edited = base.copy(tapAction = ItemAction.entity("script.open"))

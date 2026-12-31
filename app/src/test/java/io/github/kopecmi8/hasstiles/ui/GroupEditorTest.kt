@@ -186,10 +186,13 @@ class GroupEditorTest {
         draft.removeMember("cover.hall_door")
         assertEquals(mapOf("cover.hall_door" to ConfirmMode.DIALOG), draft.edited().tile.confirm)
 
-        // A lock has no quick action, so the icon doesn't run it.
+        // A lock doesn't act on a tap by default, so the icon doesn't run it.
         draft.tile = GroupTile().withMain("lock.door")
         compose.waitForIdle()
         ask.assertDoesNotExist()
+        draft.tile = draft.tile.withIconEntity("lock.door")
+        compose.waitForIdle()
+        ask.assertExists()
         draft.tile = GroupTile().withMain("light.b")
         compose.waitForIdle()
         ask.assertDoesNotExist()
