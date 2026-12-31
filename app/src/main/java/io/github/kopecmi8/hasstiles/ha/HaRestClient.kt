@@ -181,6 +181,11 @@ class HaRestClient(
         HaJson.parseToJsonElement(body).jsonObject.string("location_name") ?: "Home Assistant"
     }
 
+    /** Home Assistant's version, "2026.12.3". */
+    suspend fun version(): String? = execute("/api/config") { body ->
+        (HaJson.parseToJsonElement(body) as? JsonObject)?.string("version")
+    }
+
     /**
      * Asks Home Assistant what unit its temperatures are in, for the thermostats, whose states don't
      * say. When it fails, they keep the last known one.

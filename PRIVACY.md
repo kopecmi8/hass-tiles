@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Hass Tiles, Android app `io.github.kopecmi8.hasstiles`. Last updated: 2026-12-16.*
+*Hass Tiles, Android app `io.github.kopecmi8.hasstiles`. Last updated: 2026-12-31.*
 
 Hass Tiles shows home-screen widgets for your own [Home Assistant](https://www.home-assistant.io/) server. It is developed by Michal Kopecký as an open-source hobby project; the source code is at <https://github.com/kopecmi8/hass-tiles>.
 
@@ -20,6 +20,7 @@ Nothing is included in Android backups or moved to a new phone. Uninstalling the
 
 - **To your Home Assistant only:** the access token (to log in), requests for the states of the entities on your widgets, and the commands you give by tapping (toggle a light, set a temperature, ...). These go to the home and away addresses you entered. A plain-`http` home address is used only on the network where the app found your Home Assistant at setup.
 - **On your local network:** to find your Home Assistant, the app listens for its mDNS (zeroconf) announcement. No token or personal data is sent for that.
+- **When you tap Report a problem:** the app opens a form on GitHub in your browser, with the versions of the app, Home Assistant and Android and your phone's model filled in by the link. It is published only if you post it there, and you can change it first.
 - **Nothing else.** The app contacts no other server. When you sign in, your Home Assistant itself (not the app) loads the page <https://hasstiles.app/android/>, hosted on GitHub Pages, to check where it may return to; nothing about you is in that request except your Home Assistant's IP address.
 
 What happens to data inside your Home Assistant (for example its history and logs) is governed by your Home Assistant setup, not by this app.
@@ -43,7 +44,7 @@ Changes to this policy are published in this file; its history is on GitHub. Que
 
 # Zásady ochrany osobních údajů (česky)
 
-*Hass Tiles, aplikace pro Android `io.github.kopecmi8.hasstiles`. Poslední změna: 16. 12. 2026.*
+*Hass Tiles, aplikace pro Android `io.github.kopecmi8.hasstiles`. Poslední změna: 31. 12. 2026.*
 
 Hass Tiles zobrazuje widgety na ploše pro váš vlastní server [Home Assistant](https://www.home-assistant.io/). Vyvíjí ji Michal Kopecký jako open-source hobby projekt; zdrojový kód je na <https://github.com/kopecmi8/hass-tiles>.
 
@@ -52,6 +53,7 @@ Hass Tiles zobrazuje widgety na ploše pro váš vlastní server [Home Assistant
 - **V telefonu** se ukládají adresy vašeho Home Assistantu a přístupový token (šifrovaný klíčem z Android Keystore), nastavení widgetů a poslední známé stavy entit. Nic z toho se nezálohuje ani nepřenáší do nového telefonu; odinstalace vše smaže.
 - **Odesílá se jen do vašeho Home Assistantu:** token pro přihlášení, dotazy na stavy entit z widgetů a vaše povely (rozsvítit, nastavit teplotu, ...), na domácí a vzdálenou adresu, které jste zadali. Domácí adresa přes nešifrované `http` se použije jen v síti, kde aplikace váš Home Assistant při nastavení našla.
 - **V místní síti** aplikace hledá Home Assistant podle jeho mDNS oznámení; přitom neposílá token ani osobní údaje.
+- **Když klepnete na Nahlásit problém,** aplikace otevře v prohlížeči formulář na GitHubu a odkazem v něm předvyplní verze aplikace, Home Assistantu a Androidu a model telefonu. Zveřejní se, jen když formulář odešlete, a předtím je můžete změnit.
 - **Nikam jinam** aplikace nic neposílá. Při přihlášení si váš Home Assistant (ne aplikace) načte stránku <https://hasstiles.app/android/>, kterou hostují GitHub Pages, aby ověřil, kam se smí vrátit; GitHub přitom uvidí jen jeho IP adresu.
 - **Oprávnění:** internet a stav sítě (spojení s Home Assistantem), služba na popředí (živé aktualizace při zapnutém displeji; Android ji ukazuje mezi aktivními aplikacemi, lze vypnout), spuštění po startu (obnovení živých aktualizací), viditelnost aplikace Home Assistant (otevření entity v ní).
 

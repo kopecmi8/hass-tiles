@@ -83,6 +83,7 @@ class LiveUpdatesTest {
         HaEndpoint.invalidate()
         Reachability.reached()
         LiveStatusHolder.status.value = LiveStatus.OFF
+        LiveStatusHolder.haVersion = null
     }
 
     // Removed, and then no longer known as missing either.
@@ -132,6 +133,7 @@ class LiveUpdatesTest {
         assertEquals("100.5", states.getValue(LIGHT).lastChanged)
         assertEquals("20.1", states.getValue(SENSOR).state)
         assertEquals(LiveStatus.CONNECTED, LiveStatusHolder.status.value)
+        assertEquals("2026.12.3", LiveStatusHolder.haVersion)
     }
 
     @Test

@@ -12,4 +12,8 @@ enum class LiveStatus {
 /** What the live connection is doing right now; shown in the app's settings screen. */
 object LiveStatusHolder {
     val status = MutableStateFlow(LiveStatus.OFF)
+
+    /** Home Assistant's version, as it said when last connected to; null until then. See [io.github.kopecmi8.hasstiles.ui.reportProblem]. */
+    @Volatile
+    var haVersion: String? = null
 }
