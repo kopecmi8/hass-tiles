@@ -6,6 +6,7 @@ import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -24,7 +25,9 @@ object ErrorToast {
     fun show(context: Context, @StringRes text: Int) {
         val app = context.applicationContext
         Handler(Looper.getMainLooper()).post {
-            if (isInForeground() || app.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
+            // Before Android 10 a screen could open at any time, over a game or a video when the call
+            // fails late. There it is only for those who turned the notifications off themselves.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || isInForeground() || app.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
                 Toast.makeText(app, text, Toast.LENGTH_LONG).show()
             } else {
                 // Android allows this for as long as the tap's broadcast lasts, and just after a

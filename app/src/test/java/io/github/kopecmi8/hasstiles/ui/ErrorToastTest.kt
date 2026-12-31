@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowToast
 import java.util.concurrent.TimeUnit
@@ -69,6 +70,13 @@ class ErrorToastTest {
     @Test
     fun `with notifications allowed it is just a toast`() {
         given(notifications = true, foreground = false)
+        shownAsToast()
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun `before Android 10, where a screen could open over anything, it is just a toast`() {
+        given(notifications = false, foreground = false)
         shownAsToast()
     }
 

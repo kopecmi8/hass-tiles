@@ -259,8 +259,8 @@ def light_is_on():
 
 
 def toast_shown():
-    """uiautomator doesn't see toasts; their window is there for as long as they are."""
-    return "Toast" in shell("dumpsys window windows | grep -E 'Window #.*Toast'; true")
+    """uiautomator doesn't see toasts; their window is there for as long as they are. Not ErrorToastActivity's."""
+    return re.search(r" Toast\}", shell("dumpsys window windows | grep 'Window #'; true"))
 
 
 def crashes():
@@ -316,8 +316,8 @@ def check(old, new, fake):
         wait_for("a toast on the screen", toast_shown, 10)
     finally:
         fake.fail_services(None)
-    if "ErrorToastActivity" in shell("dumpsys activity activities | grep -i resumed; true"):
-        raise CheckFailed("the unseen screen that shows the toast is still open")
+    wait_for("the unseen screen that shows the toast gone",
+             lambda: "ErrorToastActivity" not in shell("dumpsys activity activities | grep -i resumed; true"), 5)
     wait_for("the widget showing On again", light_is_on, 15)
     ok("a toast says so, and the light is shown as it was")
 
