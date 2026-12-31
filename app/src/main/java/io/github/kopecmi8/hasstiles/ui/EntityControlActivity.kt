@@ -217,7 +217,7 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
         }
 
         if (state != null && state.state != "unavailable") {
-            if (state.domain == "alarm_control_panel") AlarmControl(state, item, p.name, Color(p.color)) else Controls(state, call)
+            if (state.domain == "alarm_control_panel") AlarmControl(state, item, p.name, Color(p.color)) else Controls(state, item, p.name, call)
         }
 
         if (gone) Text(stringResource(R.string.control_missing_help), style = MaterialTheme.typography.bodyMedium)
@@ -236,7 +236,7 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
 }
 
 @Composable
-private fun Controls(s: EntityState, call: (String, String, JsonObject) -> Unit) {
+private fun Controls(s: EntityState, item: WidgetItem, name: String, call: (String, String, JsonObject) -> Unit) {
     when (s.domain) {
         "climate" -> ThermostatControl(s, call)
         "humidifier" -> HumidifierControl(s, call)
@@ -249,7 +249,7 @@ private fun Controls(s: EntityState, call: (String, String, JsonObject) -> Unit)
         "media_player" -> MediaControl(s, call)
         "sensor" -> if (s.state.toDoubleOrNull() != null) SensorControl(s)
         "binary_sensor" -> BinarySensorControl(s)
-        "vacuum" -> VacuumControl(s, call)
+        "vacuum" -> VacuumControl(s, item, name, call)
         "lawn_mower" -> MowerControl(s, call)
         else -> Unit
     }

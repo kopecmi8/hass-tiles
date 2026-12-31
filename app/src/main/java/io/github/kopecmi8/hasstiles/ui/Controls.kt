@@ -1,6 +1,5 @@
 package io.github.kopecmi8.hasstiles.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,8 +68,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.MowerFeature
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.VacuumFeature
+import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.data.int
 import io.github.kopecmi8.hasstiles.data.intList
@@ -644,27 +646,13 @@ fun MediaControl(s: EntityState, call: Call) {
 
 // ---- vacuum ----
 
-/** Bits of a vacuum's supported_features, as in Home Assistant's VacuumEntityFeature. */
-private object VacuumFeature {
-    const val PAUSE = 4
-    const val STOP = 8
-    const val RETURN_HOME = 16
-    const val FAN_SPEED = 32
-    const val STATUS = 128
-    const val LOCATE = 512
-    const val CLEAN_SPOT = 1024
-    const val STATE = 4096
-    const val START = 8192
-    const val CLEAN_AREA = 16384
-}
-
 /**
  * Like Home Assistant's vacuum dialog: the status with the battery, a row of commands the vacuum
  * supports (start / pause, stop, return home, locate, spot clean), its fan speeds and the areas it
  * can clean.
  */
 @Composable
-fun VacuumControl(s: EntityState, call: Call) {
+fun VacuumControl(s: EntityState, item: WidgetItem, name: String, call: Call) {
     val context = LocalContext.current
     val a = s.attributes
     val features = a.int("supported_features") ?: 0
@@ -741,7 +729,7 @@ fun VacuumControl(s: EntityState, call: Call) {
     }
     if (has(VacuumFeature.CLEAN_AREA)) {
         Spacer(Modifier.height(20.dp))
-        VacuumAreasSection(s.entityId, color)
+        VacuumAreasSection(item, name, color)
     }
 }
 
@@ -761,8 +749,10 @@ internal fun togglePicked(picked: List<String>, areaId: String): List<String> =
  * them again); until then only the heading shows.
  */
 @Composable
-private fun VacuumAreasSection(entityId: String, color: Color) {
+private fun VacuumAreasSection(item: WidgetItem, name: String, color: Color) {
+    val entityId = item.entityId
     val context = LocalContext.current
+    val confirmations = LocalConfirmations.current
     // null while loading; failed when HA couldn't be asked.
     var areas by remember(entityId) { mutableStateOf<VacuumAreas?>(null) }
     var failed by remember(entityId) { mutableStateOf(false) }
@@ -824,16 +814,11 @@ private fun VacuumAreasSection(entityId: String, color: Color) {
                 onClick = {
                     val sent = picked
                     sending = true
-                    HaCommands.launch(context, entityId, "vacuum", "clean_area", cleanAreaData(sent)) { ok ->
+                    confirmations.run(item, Trigger(name, listOf(entityId), "vacuum", "clean_area", cleanAreaData(sent))) { ok ->
                         withContext(Dispatchers.Main) {
                             sending = false
-                            // Kept on failure, to try again; HA says why only in its log.
-                            if (ok) {
-                                picked = picked - sent.toSet()
-                            } else if (!Settings.server(context).tokenRejected) {
-                                // A rejected token has its own message already.
-                                Toast.makeText(context.applicationContext, R.string.control_clean_areas_send_failed, Toast.LENGTH_LONG).show()
-                            }
+                            // Kept on failure, which has its message already, and when the user cancels: to try again.
+                            if (ok) picked = picked - sent.toSet()
                         }
                     }
                 },
@@ -854,14 +839,6 @@ private fun VacuumAreasSection(entityId: String, color: Color) {
 }
 
 // ---- lawn mower ----
-
-/** Bits of a lawn mower's supported_features, as in Home Assistant's LawnMowerEntityFeature. */
-private object MowerFeature {
-    const val START_MOWING = 1
-    const val PAUSE = 2
-    const val DOCK = 4
-    const val STOP = 8
-}
 
 /**
  * Like Home Assistant's lawn mower dialog: the status with the battery and a row of commands the

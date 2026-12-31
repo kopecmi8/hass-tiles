@@ -58,7 +58,9 @@ You can change this for each entity: the whole tile can toggle or run, do nothin
 
 A lock opens its controls wherever you tap it, so an accidental tap can't unlock a door. To lock and unlock it with one tap, pick **Toggles or runs it** for its tile, icon or chip. On a group's tile that stands for the lock, pick **Runs another entity** and the lock for the icon. A lock that wants a code can't be unlocked from the app. Alarms and thermostats have no one-tap action.
 
-Anything that triggers something, like a garage door, a lock or a button, can be set to **ask before it does**. Turn that on for a garage door that is a cover: otherwise a tap on its icon opens it right away.
+Robot vacuums and mowers work the same way: a tap opens their controls until you pick **Toggles or runs it**. Then a tap starts the robot or lets it go on, and pauses it while it works, or stops it if it can't pause. On its way home, or when it is stuck, a tap opens its controls.
+
+Anything that triggers something, like a garage door, a lock, a robot or a button, can be set to **ask before it does**. Pausing or stopping a robot or sending it home never asks. Turn that on for a garage door that is a cover: otherwise a tap on its icon opens it right away.
 
 ## Controls
 

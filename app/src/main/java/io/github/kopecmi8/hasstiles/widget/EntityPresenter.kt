@@ -3,6 +3,8 @@ package io.github.kopecmi8.hasstiles.widget
 import android.content.Context
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.MowerFeature
+import io.github.kopecmi8.hasstiles.data.VacuumFeature
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.data.int
@@ -59,7 +61,7 @@ object EntityPresenter {
 
     private val TOGGLE_DOMAINS = setOf("light", "switch", "fan", "input_boolean", "automation", "humidifier", "siren")
     /** Domains with a one-tap action (see [tapAction]); the rest only open their controls. */
-    private val QUICK_DOMAINS = TOGGLE_DOMAINS + setOf("cover", "valve", "media_player", "scene", "script", "button", "input_button", "lock")
+    private val QUICK_DOMAINS = TOGGLE_DOMAINS + setOf("cover", "valve", "media_player", "scene", "script", "button", "input_button", "lock", "vacuum", "lawn_mower")
 
     fun hasQuickAction(entityId: String): Boolean = entityId.substringBefore('.') in QUICK_DOMAINS
 
@@ -308,12 +310,34 @@ object EntityPresenter {
             "unknown", "locking", "unlocking", "opening" -> TapAction.OpenApp
             else -> lockService(s).let { TapAction.Service("lock", it, optimisticState = "${it}ing") }
         }
+        // As for a lock, only when set to. Nothing is shown before the robot reports it: it takes a while to
+        // set off, and a second tap meanwhile just repeats the first.
+        "vacuum", "lawn_mower" -> robotService(s)?.let { TapAction.Service(s.domain, it) } ?: TapAction.OpenApp
         // Alarms and climate open their controls: one accidental tap shouldn't disarm the house.
         else -> TapAction.OpenApp
     }
 
     /** What locks or unlocks [s]: Home Assistant has no toggle for locks. Anything but locked (jammed, say) locks. */
     fun lockService(s: EntityState): String = if (s.state == "locked") "unlock" else "lock"
+
+    /**
+     * What a tap has the robot [s] do: start or go on when it rests or is paused, pause at work, or stop if
+     * it can't pause, as many vacuums can't. Null when it can do neither, or when that isn't clear (on its way home, stuck): then the controls say more. So too for an
+     * old vacuum that only knows start_pause: tapped twice, it would undo the first tap.
+     */
+    private fun robotService(s: EntityState): String? {
+        val features = s.attributes.int("supported_features") ?: 0
+        fun String.ifHas(bit: Int) = takeIf { features and bit != 0 }
+        val vacuum = s.domain == "vacuum"
+        return when (s.state) {
+            "docked", "idle", "paused" ->
+                if (vacuum) "start".ifHas(VacuumFeature.START) else "start_mowing".ifHas(MowerFeature.START_MOWING)
+            "cleaning", "mowing" ->
+                if (vacuum) "pause".ifHas(VacuumFeature.PAUSE) ?: "stop".ifHas(VacuumFeature.STOP)
+                else "pause".ifHas(MowerFeature.PAUSE) ?: "stop".ifHas(MowerFeature.STOP)
+            else -> null
+        }
+    }
 
     // ---- state text ----
 

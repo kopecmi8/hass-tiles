@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Start a vacuum or a mower with one tap.** Its tile, icon or chip can now be set to **Toggles or runs it**: a tap starts it or lets it go on, and pauses it while it works, or stops it if it can't pause. Until you set it, a tap opens its controls as before. It can also ask before it starts, and a tap that runs another entity can run a robot.
 - **Robot mower controls.** Tapping a robot mower's tile opened just its state. Now it has the commands the mower supports (start, pause, stop, return home) and its battery level. On the widget a mower has its own icon, in green while it is out mowing, paused or on its way back, and a chip shows its name, as a vacuum's does.
 - **Robots that need help stand out.** A vacuum or a mower in an error is red on the widget; it was gray, as if it were in its dock. When Home Assistant refuses a command for one, the app says so. The battery level in their controls is now always their own and up to date.
 - **Lock and unlock with one tap.** A lock's tile, icon or chip can now be set to **Toggles or runs it**, as a light's can, and a tap that runs another entity can run a lock. Until you set it, a tap on a lock opens its controls as before. With **Ask before triggering** on, it asks first. When Home Assistant refuses to lock or unlock, the app now says so.

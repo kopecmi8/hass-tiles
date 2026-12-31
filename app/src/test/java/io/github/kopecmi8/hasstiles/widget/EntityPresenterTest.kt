@@ -89,7 +89,7 @@ class EntityPresenterTest {
 
     @Test
     fun `alarms and climate never act on one tap`() {
-        listOf("alarm_control_panel", "climate", "water_heater", "vacuum", "lawn_mower").forEach { domain ->
+        listOf("alarm_control_panel", "climate", "water_heater").forEach { domain ->
             assertEquals(domain, TapAction.OpenApp, tap("$domain.x", "idle"))
             assertFalse(domain, EntityPresenter.hasQuickAction("$domain.x"))
         }
@@ -110,6 +110,34 @@ class EntityPresenterTest {
     }
 
     @Test
+    fun `a robot starts or goes on, pauses at work, and otherwise opens its controls`() {
+        fun service(id: String, state: String, features: Int) =
+            (EntityPresenter.tapAction(entity(id, state, """{"supported_features": $features}""")) as? TapAction.Service)
+                ?.also { assertEquals(id.substringBefore('.'), it.domain); assertEquals(null, it.optimisticState) }?.service
+        val vacuum = 4 or 16 or 4096 or 8192
+        listOf("docked", "idle", "paused").forEach {
+            assertEquals(it, "start", service("vacuum.x", it, vacuum))
+            assertEquals(it, "start_mowing", service("lawn_mower.x", it, 7))
+            // An old vacuum with one command for both: a second tap would undo the first.
+            assertEquals(it, null, service("vacuum.x", it, 4))
+        }
+        assertEquals("pause", service("vacuum.x", "cleaning", vacuum))
+        assertEquals("pause", service("lawn_mower.x", "mowing", 7))
+        listOf("returning", "error", "unknown", "unavailable").forEach {
+            assertEquals(it, null, service("vacuum.x", it, vacuum))
+            assertEquals(it, null, service("lawn_mower.x", it, 7))
+        }
+        // Many vacuums can't pause, only stop (13368 is a real one's).
+        assertEquals("stop", service("vacuum.x", "cleaning", 13368))
+        assertEquals("start", service("vacuum.x", "paused", 13368))
+        assertEquals("stop", service("lawn_mower.x", "mowing", 1 or 8))
+        // One that can do neither isn't started again.
+        assertEquals(null, service("vacuum.x", "cleaning", 8192))
+        assertEquals(null, service("lawn_mower.x", "mowing", 1))
+        assertEquals(null, service("lawn_mower.x", "docked", 4))
+    }
+
+    @Test
     fun `an entity offers a quick action exactly when a tap has one`() {
         listOf(
             "light", "switch", "fan", "input_boolean", "automation", "humidifier", "siren", "cover", "valve",
@@ -117,7 +145,8 @@ class EntityPresenterTest {
             "water_heater", "vacuum", "lawn_mower", "sensor", "binary_sensor", "person", "device_tracker", "number",
             "input_number", "select", "input_select", "weather", "sun", "camera", "update", "event", "counter",
         ).forEach { domain ->
-            val acts = tap("$domain.x", "idle") is TapAction.Service
+            // Robots only do what they say they support.
+            val acts = EntityPresenter.tapAction(entity("$domain.x", "idle", """{"supported_features": 8197}""")) is TapAction.Service
             assertEquals(domain, acts, EntityPresenter.hasQuickAction("$domain.x"))
         }
     }

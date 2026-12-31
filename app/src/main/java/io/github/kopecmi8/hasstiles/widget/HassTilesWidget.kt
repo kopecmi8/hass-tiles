@@ -754,7 +754,7 @@ private fun AddPlace(add: Action, layout: GridLayout) {
 private fun Tile(item: WidgetItem, p: Presentation, states: Map<String, EntityState>, layout: GridLayout) {
     val context = LocalContext.current
     // The tile opens the entity's controls; its icon does the quick action (toggle, run, press),
-    // like Mushroom cards. Things without a quick action (sensors) and locks open the controls too.
+    // like Mushroom cards. Things without a quick action (sensors), locks and robots open the controls too.
     // The user can make the whole tile do the quick action instead. A group's tile opens the group,
     // its icon switches the group's lights.
     // Either can be set to something else, e.g. a garage door's sensor whose tap presses the button
