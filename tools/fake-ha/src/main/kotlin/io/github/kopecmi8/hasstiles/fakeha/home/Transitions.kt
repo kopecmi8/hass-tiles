@@ -140,7 +140,9 @@ internal object Transitions {
             "humidifier" if service == "set_humidity" -> set(null, "humidity" to data["humidity"])
             "humidifier" if service == "set_mode" -> set(null, "mode" to data["mode"])
             "lawn_mower" -> {
-                val state = mapOf("start_mowing" to "mowing", "pause" to "paused", "dock" to "returning")[service] ?: return null
+                val state = mapOf(
+                    "start_mowing" to "mowing", "pause" to "paused", "stop" to "idle", "dock" to "returning",
+                )[service] ?: return null
                 set(state).also { if (service == "dock") home.later(id, "returning", "docked") }
             }
             else -> null

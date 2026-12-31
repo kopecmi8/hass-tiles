@@ -140,10 +140,12 @@ object HaCommands {
                     HaFailure.TOKEN_REJECTED -> TokenRejection.tellUser(context)
                     HaFailure.REDIRECTED -> TokenRejection.tellUser(context, R.string.toast_redirected)
                     HaFailure.UNREACHABLE -> TokenRejection.tellUser(context, R.string.toast_unreachable)
-                    // An alarm or a lock that stays as it was must not go unnoticed: a wrong code, an open window.
+                    // One that stays as it was must not go unnoticed: a wrong code, an open window, a robot that is offline.
                     HaFailure.SERVER_ERROR -> when (domain) {
                         "alarm_control_panel" -> TokenRejection.tellUser(context, R.string.toast_alarm_refused)
                         "lock" -> TokenRejection.tellUser(context, R.string.toast_lock_refused)
+                        // Cleaning by area has its own message.
+                        "vacuum", "lawn_mower" -> if (service != "clean_area") TokenRejection.tellUser(context, R.string.toast_robot_refused)
                     }
                 }
             }

@@ -250,6 +250,7 @@ private fun Controls(s: EntityState, call: (String, String, JsonObject) -> Unit)
         "sensor" -> if (s.state.toDoubleOrNull() != null) SensorControl(s)
         "binary_sensor" -> BinarySensorControl(s)
         "vacuum" -> VacuumControl(s, call)
+        "lawn_mower" -> MowerControl(s, call)
         else -> Unit
     }
 }

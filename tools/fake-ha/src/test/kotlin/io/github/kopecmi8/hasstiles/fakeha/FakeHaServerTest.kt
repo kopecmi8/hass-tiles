@@ -161,6 +161,19 @@ class FakeHaServerTest {
     }
 
     @Test
+    fun mowerReturnsToItsDock() {
+        fun call(service: String) = request("/api/services/lawn_mower/$service", buildJsonObject { put("entity_id", "lawn_mower.garden") })
+        call("start_mowing")
+        assertEquals("mowing", state("lawn_mower.garden")["state"]!!.text)
+        call("pause")
+        assertEquals("paused", state("lawn_mower.garden")["state"]!!.text)
+        call("dock")
+        assertEquals("returning", state("lawn_mower.garden")["state"]!!.text)
+        Thread.sleep(700)
+        assertEquals("docked", state("lawn_mower.garden")["state"]!!.text)
+    }
+
+    @Test
     fun noSettleTimeStillEndsOpen() {
         FakeHome(Scenario.builtIn("home")!!, settle = Duration.ZERO).use { quick ->
             repeat(20) {
@@ -265,6 +278,11 @@ class FakeHaServerTest {
         val entry = ws.ask(4, "config/entity_registry/get") { put("entity_id", "vacuum.robot") }["result"]!!.jsonObject
         assertEquals("2", entry["options"]!!.jsonObject["vacuum"]!!.jsonObject["area_mapping"]!!.jsonObject["kitchen"]!!.jsonArray[0].text)
         assertEquals("not_found", ws.ask(5, "config/entity_registry/get") { put("entity_id", "light.nope") }["error"]!!.jsonObject["code"]!!.text)
+        val entries = ws.ask(7, "config/entity_registry/get_entries") {
+            putJsonArray("entity_ids") { listOf("sensor.lawn_mower_battery", "light.nope").forEach { add(JsonPrimitive(it)) } }
+        }["result"]!!.jsonObject
+        assertEquals("battery", entries["sensor.lawn_mower_battery"]!!.jsonObject["original_device_class"]!!.text)
+        assertEquals(JsonNull, entries["light.nope"])
         val stats = ws.ask(6, "recorder/statistics_during_period") {
             put("start_time", Instant.now().minus(Duration.ofDays(7)).toString())
             putJsonArray("statistic_ids") { add(JsonPrimitive("sensor.living_room_temperature")) }

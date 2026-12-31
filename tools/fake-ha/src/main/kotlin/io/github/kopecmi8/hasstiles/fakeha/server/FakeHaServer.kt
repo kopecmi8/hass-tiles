@@ -312,6 +312,14 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
                     home.registryEntry(entityId)?.let { ok(HaJson.entityRegistryEntry(entityId, it)) }
                         ?: error("not_found", "Entity not found")
                 }
+                "config/entity_registry/get_entries" -> ok(buildJsonObject {
+                    (msg["entity_ids"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty().forEach { entityId ->
+                        val deviceClass = home.state(entityId)?.attributes?.get("device_class")
+                        put(entityId, home.registryEntry(entityId)?.let {
+                            JsonObject(HaJson.entityRegistryEntry(entityId, it) + ("original_device_class" to (deviceClass ?: JsonNull)))
+                        } ?: JsonNull)
+                    }
+                })
                 "recorder/statistics_during_period" -> {
                     val start = msg.string("start_time")?.let(::parseTime) ?: Instant.now()
                     val end = msg.string("end_time")?.let(::parseTime) ?: Instant.now()

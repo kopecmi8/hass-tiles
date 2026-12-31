@@ -67,7 +67,7 @@ Anything that triggers something, like a garage door, a lock or a button, can be
 - **Lights:** brightness, color temperature and colors.
 - **Covers and valves:** open, close and position.
 - **Fans:** speed. **Locks:** lock and unlock. **Alarms:** the modes your alarm has and disarming, with its code if it wants one. **Media:** buttons and volume.
-- **Robot vacuums:** start, pause, return home, fan speed, cleaning chosen areas, and the battery level.
+- **Robot vacuums:** start, pause, return home, fan speed, cleaning chosen areas, and the battery level. **Robot mowers:** start, pause, return home, and the battery level.
 - **Sensors:** a history graph of the last day, week or month. For a door, motion and other on/off sensors a timeline instead, with how many times and for how long, and a list of the changes.
 
 **Open in Home Assistant** goes straight to the entity's details in the Home Assistant app.

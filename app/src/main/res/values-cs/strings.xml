@@ -210,6 +210,7 @@
     <string name="state_heating">Topí</string>
     <string name="state_cooling">Chladí</string>
     <string name="state_cleaning">Uklízí</string>
+    <string name="state_mowing">Seká</string>
     <string name="state_docked">V doku</string>
     <string name="state_returning">Vrací se</string>
     <string name="state_error">Chyba</string>
@@ -375,6 +376,7 @@
     <string name="toast_unreachable">Home Assistant je momentálně nedostupný.</string>
     <string name="toast_alarm_refused">Home Assistant alarm nezměnil. Možná nesedí kód, nebo jsou otevřené dveře či okno.</string>
     <string name="toast_lock_refused">Home Assistant zámek nezamkl ani neodemkl. Možná chce kód, nebo neodpovídá.</string>
+    <string name="toast_robot_refused">Home Assistant příkaz neprovedl. Robot je možná offline, nebo to teď nejde.</string>
     <string name="toast_token_rejected">Home Assistant odmítl token. Otevři Hass Tiles a přihlas se znovu.</string>
     <string name="toast_redirected">Adresa Home Assistantu přesměrovává jinam. Otevři Hass Tiles, uvidíš kam.</string>
     <string name="token_rejected_title">Home Assistant odmítl token</string>

@@ -22,7 +22,7 @@
 **Control it from there**
 
 - Tap a tile's icon to switch a light, open the blinds, run a scene or press a button.
-- Tap the tile for its controls: a thermostat dial, brightness and colors, blinds, fans, locks, alarms, media, vacuums, and a history graph for sensors.
+- Tap the tile for its controls: a thermostat dial, brightness and colors, blinds, fans, locks, alarms, media, robot vacuums and mowers, and a history graph for sensors.
 - A tap can run another entity too: the garage door's sensor shows whether it's open, and a tap presses the button that opens it.
 - A lock locks and unlocks on one tap only if you set it to, alarms and thermostats never act on one, and anything that triggers something can ask first.
 
