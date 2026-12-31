@@ -318,6 +318,9 @@
     <string name="alarm_mode_vacation">Vacation</string>
     <string name="alarm_mode_custom">Custom</string>
     <string name="alarm_code">Code</string>
+    <string name="alarm_code_clear">Clear the code</string>
+    <string name="alarm_code_show">Show the code</string>
+    <string name="alarm_code_hide">Hide the code</string>
     <string name="control_activate">Activate</string>
     <string name="control_run">Run</string>
     <string name="control_press">Press</string>

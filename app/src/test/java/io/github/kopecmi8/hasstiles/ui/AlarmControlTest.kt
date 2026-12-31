@@ -3,17 +3,24 @@ package io.github.kopecmi8.hasstiles.ui
 import android.app.Application
 import android.content.Context
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
@@ -96,19 +103,63 @@ class AlarmControlTest {
     }
 
     @Test
-    fun `disarming asks for the code and sends it as typed`() {
+    fun `disarming asks for the code on a keypad and sends it as typed`() {
         open(alarm("armed_away", codeFormat = "number"))
         compose.onNodeWithText(string(R.string.state_disarmed)).performClick()
         await { exists(hasSetTextAction()) }
-        val confirm = compose.onNode(hasText(string(R.string.control_disarm)) and hasClickAction() and hasAnyAncestor(isDialog()))
-        confirm.assertIsNotEnabled()
-        assertEquals(emptyList<Trigger>(), sent)
+        val submit = compose.onNodeWithContentDescription(string(R.string.control_disarm))
+        submit.assertIsNotEnabled()
 
-        compose.onNode(hasSetTextAction()).performTextInput("0123")
-        confirm.performClick()
+        // A slip, cleared, then the code; the zero in front stays.
+        press("9")
+        compose.onNodeWithContentDescription(string(R.string.alarm_code_clear)).performClick()
+        submit.assertIsNotEnabled()
+        press("0123")
+        assertEquals(emptyList<Trigger>(), sent)
+        submit.performClick()
         await { sent.isNotEmpty() }
         assertEquals("alarm_disarm", sent.single().service)
         assertEquals(JsonObject(mapOf("code" to JsonPrimitive("0123"))), sent.single().data)
+    }
+
+    @Test
+    fun `digits typed over a selected code replace it, not one another`() {
+        askForCode()
+        press("999")
+        compose.onNode(hasSetTextAction()).performTextInputSelection(TextRange(0, 3))
+        press("0123")
+        compose.onNodeWithContentDescription(string(R.string.control_disarm)).performClick()
+        await { sent.isNotEmpty() }
+        assertEquals(JsonObject(mapOf("code" to JsonPrimitive("0123"))), sent.single().data)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h411dp")
+    fun `in a small window the keys keep their size`() {
+        askForCode()
+        listOf(R.string.alarm_code_clear, R.string.control_disarm).forEach {
+            compose.onNodeWithContentDescription(string(it)).performScrollTo().assertIsDisplayed().assertWidthIsAtLeast(44.dp)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h411dp")
+    fun `the whole keypad fits a phone on its side`() {
+        askForCode()
+        "0123456789".forEach { compose.onNode(hasText(it.toString()) and hasClickAction()).assertIsDisplayed() }
+        compose.onNodeWithContentDescription(string(R.string.control_disarm)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a code that isn't a number is typed on the phone's keyboard`() {
+        open(alarm("armed_away", codeFormat = "text"))
+        compose.onNodeWithText(string(R.string.state_disarmed)).performClick()
+        await { exists(hasSetTextAction()) }
+        compose.onNodeWithContentDescription(string(R.string.alarm_code_clear)).assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextInput("a1b")
+        compose.onNode(hasText(string(R.string.control_disarm)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        await { sent.isNotEmpty() }
+        assertEquals(JsonObject(mapOf("code" to JsonPrimitive("a1b"))), sent.single().data)
     }
 
     @Test
@@ -189,6 +240,15 @@ class AlarmControlTest {
         assertEquals(false, HaRegistry.hasDefaultCode(Answer(null, "not_found")))
         assertNull(HaRegistry.hasDefaultCode(null))
     }
+
+    /** Opens an armed alarm with a numeric code and taps Disarmed. */
+    private fun askForCode() {
+        open(alarm("armed_away", codeFormat = "number"))
+        compose.onNode(hasText(string(R.string.state_disarmed)) and hasClickAction()).performScrollTo().performClick()
+        await { exists(hasSetTextAction()) }
+    }
+
+    private fun press(digits: String) = digits.forEach { compose.onNode(hasText(it.toString()) and hasClickAction() and !hasSetTextAction()).performClick() }
 
     private fun open(state: EntityState) {
         controller?.pause()?.stop()?.destroy()

@@ -318,6 +318,9 @@
     <string name="alarm_mode_vacation">Dovolená</string>
     <string name="alarm_mode_custom">Vlastní</string>
     <string name="alarm_code">Kód</string>
+    <string name="alarm_code_clear">Smazat kód</string>
+    <string name="alarm_code_show">Zobrazit kód</string>
+    <string name="alarm_code_hide">Skrýt kód</string>
     <string name="control_activate">Aktivovat</string>
     <string name="control_run">Spustit</string>
     <string name="control_press">Stisknout</string>
