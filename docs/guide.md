@@ -56,7 +56,9 @@ An attribute without a value now, like the brightness of a light that is off, le
 
 You can change this for each entity: the whole tile can toggle or run, do nothing, or it or its icon can **run another entity**. A garage door's sensor then shows whether the door is open, and a tap presses the button or runs the script that opens it.
 
-Locks, alarms and thermostats have no one-tap action, so an accidental tap can't unlock a door. Anything that triggers something, like a garage door, a lock or a button, can be set to **ask before it does**. Turn that on for a garage door that is a cover: otherwise a tap on its icon opens it right away.
+A lock opens its controls wherever you tap it, so an accidental tap can't unlock a door. To lock and unlock it with one tap, pick **Toggles or runs it** for its tile, icon or chip. On a group's tile that stands for the lock, pick **Runs another entity** and the lock for the icon. A lock that wants a code can't be unlocked from the app. Alarms and thermostats have no one-tap action.
+
+Anything that triggers something, like a garage door, a lock or a button, can be set to **ask before it does**. Turn that on for a garage door that is a cover: otherwise a tap on its icon opens it right away.
 
 ## Controls
 

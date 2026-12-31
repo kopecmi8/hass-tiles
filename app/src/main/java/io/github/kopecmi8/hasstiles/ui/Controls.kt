@@ -488,7 +488,7 @@ fun ValveControl(s: EntityState, call: Call) {
 fun LockControl(s: EntityState, call: Call) {
     val locked = s.state == "locked"
     FilledTonalButton(
-        onClick = { call("lock", if (locked) "unlock" else "lock", JsonObject(emptyMap())) },
+        onClick = { call("lock", EntityPresenter.lockService(s), JsonObject(emptyMap())) },
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
     ) {
         MdiIcon(if (locked) "lock-open-variant" else "lock", null, size = 18.dp)

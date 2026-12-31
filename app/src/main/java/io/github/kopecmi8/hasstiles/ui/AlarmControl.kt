@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,10 +64,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
@@ -316,7 +320,7 @@ private fun AlarmCodeField(code: TextFieldState, keyboard: KeyboardType, onDone:
                 )
             }
         },
-        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.System,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Done),
         onKeyboardAction = { onDone() },
         modifier = Modifier.fillMaxWidth().focusRequester(focus),
@@ -328,8 +332,12 @@ private fun AlarmCodeField(code: TextFieldState, keyboard: KeyboardType, onDone:
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun AlarmKeypadDialog(title: String, action: String, code: TextFieldState, onSubmit: () -> Unit, onDismiss: () -> Unit) {
-    // A phone on its side has no room for four rows.
-    val low = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+    // A phone on its side has no room for four rows. A window that is narrow too, as in split screen,
+    // has none for six keys in a row either, and scrolls.
+    val low = with(LocalDensity.current) {
+        val window = LocalWindowInfo.current.containerSize
+        window.height.toDp() < 480.dp && window.width.toDp() >= 440.dp
+    }
     BasicAlertDialog(onDismissRequest = onDismiss) {
         DimBehind()
         Surface(
@@ -346,8 +354,11 @@ private fun AlarmKeypadDialog(title: String, action: String, code: TextFieldStat
                 }
                 Spacer(Modifier.height(12.dp))
                 // Focused for the cursor and a real keyboard, but the phone's own stays away: the keys are here.
+                // A tap on the field asks for it past the interceptor.
                 InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
-                    AlarmCodeField(code, KeyboardType.NumberPassword, onSubmit)
+                    CompositionLocalProvider(LocalSoftwareKeyboardController provides NoKeyboard) {
+                        AlarmCodeField(code, KeyboardType.NumberPassword, onSubmit)
+                    }
                 }
                 Spacer(Modifier.height(20.dp))
                 val rows = if (low) listOf("12345<", "67890>") else listOf("123", "456", "789", "<0>")
@@ -361,6 +372,11 @@ private fun AlarmKeypadDialog(title: String, action: String, code: TextFieldStat
             }
         }
     }
+}
+
+private object NoKeyboard : SoftwareKeyboardController {
+    override fun show() = Unit
+    override fun hide() = Unit
 }
 
 /** One [key]: a digit, '<' to clear the code or '>' to send it. */
@@ -379,7 +395,12 @@ private fun AlarmKey(key: Char, action: String, code: TextFieldState, onSubmit: 
                 '<' -> code.clearText()
                 '>' -> onSubmit()
                 // Where the cursor is, or over what is selected, as from a keyboard.
-                else -> code.edit { replace(selection.min, selection.max, key.toString()) }
+                else -> code.edit {
+                    val at = selection.min
+                    replace(at, selection.max, key.toString())
+                    // Replacing a selection leaves the digit selected, and the next one would replace it.
+                    selection = TextRange(at + 1)
+                }
             }
         },
         enabled = key.isDigit() || code.text.isNotEmpty(),

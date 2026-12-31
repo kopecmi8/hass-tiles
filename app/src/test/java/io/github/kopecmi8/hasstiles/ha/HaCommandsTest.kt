@@ -1,6 +1,8 @@
 package io.github.kopecmi8.hasstiles.ha
 
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.StateRepository
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -27,6 +29,32 @@ class HaCommandsTest {
     @Test
     fun `an entity removed meanwhile stays removed`() {
         assertNull(HaCommands.rolledBack(current = null, shown = shown, before = before))
+    }
+
+    @Test
+    fun `a lock shown as moving gets its real state, also with live updates`() {
+        val status = LiveStatusHolder.status.value
+        fun fetches(shown: String, real: String, live: LiveStatus): Int = runBlocking {
+            LiveStatusHolder.status.value = live
+            StateRepository.upsertAll(listOf(EntityState("lock.settling", shown)))
+            var fetched = 0
+            HaCommands.settleLocks(listOf("lock.settling"), listOf(1L, 1L)) {
+                fetched++
+                StateRepository.upsertAll(listOf(EntityState(it, real)))
+            }
+            assertEquals(if (fetched > 0) real else shown, StateRepository.states.value["lock.settling"]?.state)
+            fetched
+        }
+        try {
+            // It never moved, and so said nothing.
+            assertEquals(1, fetches(shown = "locking", real = "unlocked", live = LiveStatus.CONNECTED))
+            assertEquals(0, fetches(shown = "locked", real = "locked", live = LiveStatus.CONNECTED))
+            // Nobody would say that it finished later.
+            assertEquals(2, fetches(shown = "unlocking", real = "unlocking", live = LiveStatus.OFF))
+            assertEquals(2, fetches(shown = "locked", real = "unlocked", live = LiveStatus.OFF))
+        } finally {
+            LiveStatusHolder.status.value = status
+        }
     }
 
     @Test

@@ -31,8 +31,11 @@ class ActionChoicesTest {
             WidgetItem("light.x", ItemStyle.CHIP),
             WidgetItem("light.x", tap = TapMode.QUICK, iconAction = ItemAction.MORE_INFO),
             WidgetItem("sensor.t", ItemStyle.CHIP),
+            WidgetItem("lock.door"),
+            WidgetItem("lock.door", ItemStyle.CHIP),
+            WidgetItem("lock.door", tap = TapMode.QUICK, iconAction = ItemAction.QUICK_ACTION),
         ).forEach { item ->
-            val hasQuick = item.entityId.startsWith("light.")
+            val hasQuick = !item.entityId.startsWith("sensor.")
             assertEquals(
                 item,
                 item.withChoices(tapChoiceOf(item, hasQuick), null, iconChoiceOf(item, hasQuick), null, hasQuick),
@@ -54,6 +57,8 @@ class ActionChoicesTest {
     fun `running another entity with none picked keeps the default`() {
         val item = WidgetItem("sensor.t").withChoices(TapChoice.ENTITY, null, IconChoice.ENTITY, null, false)
         assertEquals(WidgetItem("sensor.t"), item)
+        // For a lock that is opening its controls, not unlocking it.
+        assertEquals(WidgetItem("lock.door"), WidgetItem("lock.door").withChoices(TapChoice.ENTITY, null, IconChoice.ENTITY, null, true))
     }
 
     @Test

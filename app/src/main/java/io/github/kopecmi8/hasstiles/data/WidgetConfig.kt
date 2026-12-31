@@ -113,7 +113,8 @@ internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
 /**
  * One entity placed on a widget. [name] and [icon] override what Home Assistant reports.
  * [tap] null follows the style: a tile opens its controls (its icon does the quick action), a chip
- * does the quick action straight away.
+ * does the quick action straight away. A lock opens its controls either way until set otherwise
+ * ([quickByDefault]).
  *
  * A group is an item of its own: [entityId] starts with [GROUP_PREFIX] (no Home Assistant entity
  * does) and [members] are the entities the user put in it, in the order the group shows them. Its
@@ -266,8 +267,11 @@ data class WidgetItem(
         get() = tapAction?.takeUnless { isGroup }?.effective
             ?: if (tapMode == TapMode.QUICK) ItemAction.QUICK_ACTION else ItemAction.MORE_INFO
 
-    /** What tapping this tile's icon does: as set, otherwise the quick action. */
-    val effectiveIconAction: ItemAction get() = iconAction?.takeUnless { isGroup }?.effective ?: ItemAction.QUICK_ACTION
+    /** What tapping this tile's icon does: as set, otherwise [defaultIconAction]. */
+    val effectiveIconAction: ItemAction get() = iconAction?.takeUnless { isGroup }?.effective ?: defaultIconAction
+
+    /** What tapping this tile's icon does unless set: the quick action, or for a lock ([quickByDefault]) opens the controls. */
+    val defaultIconAction: ItemAction get() = if (quickByDefault(entityId)) ItemAction.QUICK_ACTION else ItemAction.MORE_INFO
 
     /**
      * This item, tapped, doing [action]: the default (open the controls, or the quick action, as
@@ -283,13 +287,13 @@ data class WidgetItem(
     }
 
     /**
-     * This tile's icon doing [action]; the default, the quick action (or opening the controls for
-     * an entity without one), is saved as none.
+     * This tile's icon doing [action]; the default, [defaultIconAction] (or opening the controls for
+     * an entity without a quick action), is saved as none.
      */
     fun withIconAction(action: ItemAction, hasQuickAction: Boolean): WidgetItem = copy(
         iconAction = when (action.effective.action) {
-            ActionType.QUICK_ACTION -> null
-            ActionType.MORE_INFO -> action.effective.takeIf { hasQuickAction }
+            ActionType.QUICK_ACTION, ActionType.MORE_INFO ->
+                action.effective.takeIf { hasQuickAction && it.action != defaultIconAction.action }
             ActionType.RUN_ENTITY, ActionType.NONE -> action
         },
     )
@@ -297,7 +301,7 @@ data class WidgetItem(
     /** What this item shows for its state when set to something else than the default: [stateContent]. */
     val shownContent: List<String>? get() = stateContent?.takeUnless { isGroup || it.isEmpty() }
 
-    val defaultTap: TapMode get() = if (style == ItemStyle.CHIP && !isGroup) TapMode.QUICK else TapMode.CONTROLS
+    val defaultTap: TapMode get() = if (style == ItemStyle.CHIP && !isGroup && quickByDefault(entityId)) TapMode.QUICK else TapMode.CONTROLS
     val tapMode: TapMode get() = tap ?: defaultTap
 
     /**
@@ -480,6 +484,13 @@ data class WidgetItem(
          */
         private val CONFIRM_DOMAINS = setOf("cover", "valve", "lock", "switch", "button", "input_button", "scene", "script")
 
+        /**
+         * Whether [entityId]'s quick action, if it has one, is what a tap on its icon or chip does
+         * unless set otherwise. Not a lock's: a stray tap must not unlock a door, and locks placed
+         * before they had a quick action keep opening their controls.
+         */
+        fun quickByDefault(entityId: String): Boolean = entityId.substringBefore('.') != "lock"
+
         /** Services that never ask: stopping a moving door must not wait for a dialog. */
         private val NEVER_CONFIRMED = setOf("stop_cover", "stop_valve")
 
@@ -522,10 +533,14 @@ data class GroupTile(
             main,
         )
 
-    /** The one entity the icon runs, if it runs one: the main entity, or the one picked. */
+    /**
+     * The one entity the icon runs, if it runs one: the main entity, or the one picked. The icon goes
+     * with the main entity by itself ([withMain]), so not for one that has to be set to act on a tap
+     * ([WidgetItem.quickByDefault]): a lock is picked as the entity to run.
+     */
     val iconEntity: String?
         get() = when (iconAction) {
-            GroupIconAction.MAIN -> main
+            GroupIconAction.MAIN -> main?.takeIf(WidgetItem::quickByDefault)
             GroupIconAction.SCENE, GroupIconAction.ENTITY -> scene
             GroupIconAction.LIGHTS, GroupIconAction.NONE -> null
         }
@@ -534,9 +549,13 @@ data class GroupTile(
      * This tile standing for [entityId], or summing the group up when null. The icon goes with the
      * first one unless it was set to something else than switching the group: a tap on a lock's icon
      * that turned the lights off would surprise. With a main entity already there, an icon that
-     * switches the group was set so, and stays.
+     * switches the group was set so, and stays. One picked to run the main entity itself, as a lock
+     * has to be, ran it for being the main one: it starts anew with the next, or the tile would show
+     * one door and unlock another.
      */
-    fun withMain(entityId: String?): GroupTile = copy(
+    fun withMain(entityId: String?): GroupTile = if (main != null && entityId != main && iconEntity == main && iconAction != GroupIconAction.MAIN) {
+        copy(iconAction = GroupIconAction.MAIN, scene = null).withMain(entityId)
+    } else copy(
         main = entityId,
         iconAction = when (iconAction) {
             GroupIconAction.LIGHTS -> if (main == null && entityId != null) GroupIconAction.MAIN else GroupIconAction.LIGHTS

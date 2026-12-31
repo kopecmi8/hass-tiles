@@ -146,7 +146,7 @@ internal fun GroupTileDialogs(
     area: String?,
     registry: Registry,
 ) {
-    val mainRuns = tile.main?.let(EntityPresenter::hasQuickAction) == true
+    val mainRuns = tile.main?.let(EntityPresenter::actsByDefault) == true
     when (pick) {
         TilePick.MAIN -> EntityPickerDialog(
             title = stringResource(R.string.group_tile_main),
@@ -320,7 +320,7 @@ private fun iconChoice(tile: GroupTile, states: Map<String, EntityState>, isMiss
     GroupIconAction.SCENE, GroupIconAction.ENTITY ->
         tile.scene?.let { if (isMissing(it)) missingLabel(it) else states[it]?.friendlyName ?: it } ?: stringResource(R.string.group_icon_entity)
     GroupIconAction.MAIN ->
-        stringResource(if (tile.main?.let(EntityPresenter::hasQuickAction) == true) R.string.group_icon_main else R.string.group_icon_none)
+        stringResource(if (tile.main?.let(EntityPresenter::actsByDefault) == true) R.string.group_icon_main else R.string.group_icon_none)
     GroupIconAction.NONE -> stringResource(R.string.group_icon_none)
 }
 
