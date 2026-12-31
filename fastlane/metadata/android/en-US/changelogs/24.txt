@@ -1,0 +1,7 @@
+• Lock and unlock a lock, or start a vacuum or a mower, with one tap, once you turn it on for them.
+• Robot mowers have controls and a battery level.
+• Humidifiers and dehumidifiers have a dial with the target humidity, and modes.
+• An alarm's numeric code is typed on a large keypad.
+• When a tap on the widget fails, the app says so.
+• A vacuum or a mower in an error is red on the widget.
+• "Report a problem" in the app opens a form with the versions filled in.
