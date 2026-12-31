@@ -52,6 +52,19 @@ class HaRegistryTest {
     }
 
     @Test
+    fun `a robot's battery sensors are told by their class, the user's before the integration's`() {
+        val entries = obj(
+            """{"sensor.garden_error":{"original_device_class":"enum"},"sensor.gone":null,
+                "sensor.garden_old":{"device_class":"power","original_device_class":"battery"},
+                "binary_sensor.garden_low":{"device_class":null,"original_device_class":"battery"},
+                "sensor.renamed":{"device_class":null,"original_device_class":"battery"},
+                "binary_sensor.plugged":{"original_device_class":"battery_charging"}}"""
+        )
+        assertEquals(BatteryEntities("sensor.renamed", "binary_sensor.plugged"), HaRegistry.parseBatteryEntities(entries))
+        assertEquals(BatteryEntities(null, null), HaRegistry.parseBatteryEntities(obj("{}")))
+    }
+
+    @Test
     fun `the same device's other entities, diagnostic and in another area too`() {
         val registry = HaRegistry.parse(entities, devices, areas)
         assertEquals(setOf("sensor.t", "sensor.rssi"), registry.sameDevice("light.lamp").toSet())

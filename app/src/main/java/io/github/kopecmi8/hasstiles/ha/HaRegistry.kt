@@ -15,6 +15,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -57,6 +58,9 @@ data class Registry(val entities: Map<String, RegistryInfo>, val areas: List<Are
  * segments to areas in Home Assistant yet: there is nothing to pick then.
  */
 data class VacuumAreas(val mapped: List<Area>, val configured: Boolean)
+
+/** A robot's battery: the sensor with its level and the one that is on while it charges, if there are such. */
+data class BatteryEntities(val level: String?, val charging: String?)
 
 /** One command's answer over the WebSocket: its result, or Home Assistant's error code. */
 internal data class Answer(val result: JsonElement?, val error: String? = null)
@@ -115,6 +119,33 @@ object HaRegistry {
         val entryObject = entry?.result as? JsonObject
             ?: if (entry?.error == "not_found") JsonObject(emptyMap()) else return null
         return parseVacuumAreas(entryObject, areaList)
+    }
+
+    /**
+     * The battery sensors of [entityId]'s device, found as Home Assistant's own dialogs do: by the
+     * device and the sensors' class. Null if they can't be read; neither for one without a device.
+     */
+    suspend fun batteryEntities(server: ServerSettings, entityId: String): BatteryEntities? {
+        val list = ask(server, listOf(buildJsonObject { put("type", "config/entity_registry/list_for_display") }))
+            ?.firstOrNull()?.result as? JsonObject ?: return null
+        val sensors = parse(list, null, null).sameDevice(entityId)
+            .filter { it.startsWith("sensor.") || it.startsWith("binary_sensor.") }
+        if (sensors.isEmpty()) return BatteryEntities(null, null)
+        // The list doesn't say their class; their full entries do, and they are open to non-admin users too.
+        val entries = ask(server, listOf(buildJsonObject {
+            put("type", "config/entity_registry/get_entries")
+            putJsonArray("entity_ids") { sensors.forEach { add(JsonPrimitive(it)) } }
+        }))?.firstOrNull()?.result as? JsonObject ?: return null
+        return parseBatteryEntities(entries)
+    }
+
+    /** [entries]: {entity_id: its extended registry entry, or null}. A class the user picked goes before the integration's. */
+    internal fun parseBatteryEntities(entries: JsonObject): BatteryEntities {
+        fun find(domain: String, deviceClass: String) = entries.entries.firstOrNull { (id, entry) ->
+            id.startsWith("$domain.") &&
+                (entry as? JsonObject)?.let { it.string("device_class") ?: it.string("original_device_class") } == deviceClass
+        }?.key
+        return BatteryEntities(find("sensor", "battery"), find("binary_sensor", "battery_charging"))
     }
 
     /**

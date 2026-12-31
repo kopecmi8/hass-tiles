@@ -132,9 +132,9 @@ object EntityPresenter {
         "person", "device_tracker" -> s.state == "home"
         "media_player" -> s.state in setOf("playing", "on", "paused", "buffering")
         "alarm_control_panel" -> s.state != "disarmed"
-        // Paused counts too: it's out of its dock, partway through a job.
-        "vacuum" -> s.state in setOf("cleaning", "returning", "paused")
-        "lawn_mower" -> s.state in setOf("mowing", "returning", "paused")
+        // Paused counts too: it's out of its dock, partway through a job. So does an error: it needs help.
+        "vacuum" -> s.state in setOf("cleaning", "returning", "paused", "error")
+        "lawn_mower" -> s.state in setOf("mowing", "returning", "paused", "error")
         else -> s.state in setOf("on", "open", "opening", "closing", "home", "playing", "heat", "cool")
     }
 
@@ -161,8 +161,8 @@ object EntityPresenter {
             "arming", "pending", "disarming" -> ORANGE
             else -> GREEN
         }
-        "vacuum" -> TEAL
-        "lawn_mower" -> GREEN
+        "vacuum" -> if (s.state == "error") RED else TEAL
+        "lawn_mower" -> if (s.state == "error") RED else GREEN
         "binary_sensor" -> when (s.deviceClass) {
             "smoke", "gas", "carbon_monoxide", "safety", "problem", "moisture", "tamper", "heat" -> RED
             "door", "window", "garage_door", "opening" -> ORANGE

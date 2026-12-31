@@ -12,13 +12,23 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetItem
+import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -53,6 +63,7 @@ class MowerControlTest {
         close()
         Triggers.send = realSend
         StateRepository.remove(BATTERY)
+        StateRepository.remove(OTHER)
     }
 
     @Test
@@ -100,10 +111,56 @@ class MowerControlTest {
     }
 
     @Test
-    fun `the battery comes from the mower's own sensor`() {
-        StateRepository.upsertAll(listOf(EntityState(BATTERY, "80", buildJsonObject { put("device_class", "battery") })))
-        open("docked")
-        compose.onNode(hasText("80 %")).assertExists()
+    fun `the battery is its device's sensor as it is now, not another one named alike or an old value`() {
+        fun battery(id: String, level: String) = EntityState(id, level, buildJsonObject { put("device_class", "battery") })
+        StateRepository.upsertAll(listOf(battery(OTHER, "12"), battery(BATTERY, "100")))
+        val server = MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.url.encodedPath) {
+                    "/api/websocket" -> MockResponse.Builder().webSocketUpgrade(Registry()).build()
+                    "/api/states/$BATTERY" ->
+                        MockResponse(body = """{"entity_id":"$BATTERY","state":"15","attributes":{"device_class":"battery"}}""")
+                    else -> MockResponse(body = "{}")
+                }
+            }
+            start()
+        }
+        try {
+            HaEndpoint.init(app)
+            HaEndpoint.invalidate()
+            runBlocking { Settings.saveServer(app, ServerSettings(homeUrl = "http://127.0.0.1:${server.port}", token = "mower-token")) }
+            open("mowing")
+            compose.waitUntil(10_000) {
+                compose.waitForIdle()
+                compose.onAllNodes(hasText("15 %")).fetchSemanticsNodes().isNotEmpty()
+            }
+        } finally {
+            close()
+            runBlocking { Settings.saveServer(app, ServerSettings(homeUrl = "", token = "")) }
+            server.close()
+            HaEndpoint.invalidate()
+        }
+    }
+
+    /** Home Assistant's entity registry: the mower and its battery on one device, a sensor named alike on another. */
+    private class Registry : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            webSocket.send("""{"type":"auth_required"}""")
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            fun answer(result: String) = webSocket.send("""{"id":1,"type":"result","success":true,"result":$result}""")
+            when {
+                "\"auth\"" in text -> webSocket.send("""{"type":"auth_ok"}""")
+                "list_for_display" in text ->
+                    answer("""{"entities":[{"ei":"$MOWER","di":"m"},{"ei":"$OTHER","di":"o"},{"ei":"$BATTERY","di":"m"}]}""")
+                "get_entries" in text -> answer("""{"$BATTERY":{"original_device_class":"battery"}}""")
+            }
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(code, reason)
+        }
     }
 
     private fun button(label: Int) = compose.onNodeWithContentDescription(app.getString(label))
@@ -137,6 +194,7 @@ class MowerControlTest {
 
     private companion object {
         const val MOWER = "lawn_mower.mower"
-        const val BATTERY = "sensor.mower_battery"
+        const val BATTERY = "sensor.robo_charge"
+        const val OTHER = "sensor.mower_shed_motion_battery"
     }
 }

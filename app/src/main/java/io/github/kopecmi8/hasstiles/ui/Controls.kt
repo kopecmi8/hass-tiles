@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,6 +74,7 @@ import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.data.int
 import io.github.kopecmi8.hasstiles.data.intList
 import io.github.kopecmi8.hasstiles.data.string
+import io.github.kopecmi8.hasstiles.ha.BatteryEntities
 import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.VacuumAreas
@@ -769,7 +771,7 @@ fun MowerControl(s: EntityState, call: Call) {
 
     RobotStatus(
         s, "robot-mower", EntityPresenter.translate(LocalContext.current, s.state),
-        active = mowing || paused || s.state == "returning", paused = paused, color = color,
+        out = mowing || paused || s.state == "returning", paused = paused, outColor = color,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         if (has(MowerFeature.START_MOWING) || has(MowerFeature.PAUSE)) {
@@ -802,9 +804,12 @@ fun MowerControl(s: EntityState, call: Call) {
 
 // ---- robots: vacuums and mowers ----
 
-/** A robot's large icon, in [color] while it is out ([active]), with [status] and the battery under it. */
+/** A robot's large icon, in [outColor] while it is [out] and red in an error, with [status] and the battery under it. */
 @Composable
-private fun RobotStatus(s: EntityState, icon: String, status: String, active: Boolean, paused: Boolean, color: Color) {
+private fun RobotStatus(s: EntityState, icon: String, status: String, out: Boolean, paused: Boolean, outColor: Color) {
+    val error = s.state == "error"
+    val active = out || error
+    val color = if (error) Color(EntityPresenter.RED) else outColor
     val battery = robotBattery(s)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(112.dp)) {
@@ -835,9 +840,10 @@ private fun RobotStatus(s: EntityState, icon: String, status: String, active: Bo
         }
         Spacer(Modifier.height(12.dp))
         Text(status, style = MaterialTheme.typography.headlineSmall, color = if (active) color else Color.Unspecified)
-        if (battery != null) {
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.height(4.dp))
+        // Its room is there before it loads, so that the buttons don't move under a finger.
+        Row(Modifier.heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (battery != null) {
                 MdiIcon(batteryIcon(battery.level, battery.charging), null, size = 18.dp,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(4.dp))
@@ -883,31 +889,28 @@ private fun speedLabel(speed: String): String =
 private data class Battery(val level: Int, val charging: Boolean)
 
 /**
- * A robot's battery: a vacuum's old battery_level attribute, or (newer integrations) a battery sensor
- * of the same device. HA finds that through the device registry; here it's matched by name, since
- * HA names a device's entities after it (sensor.serie130_battery for the vacuum "SERIE130").
+ * A robot's battery: a vacuum's old battery_level attribute, or (newer integrations) the battery sensor
+ * of the same device. That one is seldom on a widget, so nothing keeps its state up to date: it is
+ * fetched when the sheet opens and when the robot's state changes. Null until then.
  */
 @Composable
 private fun robotBattery(s: EntityState): Battery? {
-    val states by StateRepository.states.collectAsState()
     s.attributes.int("battery_level")?.let { level ->
         return Battery(level, s.attributes.string("battery_icon")?.contains("charging") == true)
     }
-    val prefixes = listOf(s.entityId.substringAfter('.'), slug(s.friendlyName)).filter { it.isNotEmpty() }.map { "${it}_" }
-    fun sameDevice(e: EntityState) = prefixes.any { e.entityId.substringAfter('.').startsWith(it) }
-    val sensor = states.values.firstOrNull {
-        it.domain == "sensor" && it.attributes.string("device_class") == "battery" && sameDevice(it)
-    } ?: return null
-    val level = sensor.state.toDoubleOrNull()?.roundToInt() ?: return null
-    val charging = states.values.any {
-        it.domain == "binary_sensor" && it.attributes.string("device_class") == "battery_charging" &&
-            sameDevice(it) && it.state == "on"
+    val context = LocalContext.current
+    val states by StateRepository.states.collectAsState()
+    var found by remember(s.entityId) { mutableStateOf<BatteryEntities?>(null) }
+    LaunchedEffect(s.entityId, s.state) {
+        val battery = found
+            ?: withContext(Dispatchers.IO) { HaRegistry.batteryEntities(Settings.server(context), s.entityId) }
+            ?: return@LaunchedEffect
+        listOfNotNull(battery.level, battery.charging).forEach { HaCommands.refresh(context, it) }
+        found = battery
     }
-    return Battery(level, charging)
+    val level = found?.level?.let(states::get)?.state?.toDoubleOrNull()?.roundToInt() ?: return null
+    return Battery(level, found?.charging?.let(states::get)?.state == "on")
 }
-
-private fun slug(name: String): String =
-    name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
 
 private fun batteryIcon(level: Int, charging: Boolean): String {
     val tens = (level.coerceIn(0, 100) / 10) * 10
