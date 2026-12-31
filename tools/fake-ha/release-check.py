@@ -253,6 +253,11 @@ def light_icon():
     return tile and next((n for n in nodes if n.clickable and n is not tile and n in tile), None)
 
 
+def light_is_on():
+    """With its brightness behind it: "On · 100 %"."""
+    return any(n.package == PKG and re.match(r"On\b", n.text) for n in screen())
+
+
 def toast_shown():
     """uiautomator doesn't see toasts; their window is there for as long as they are."""
     return "Toast" in shell("dumpsys window windows | grep -E 'Window #.*Toast'; true")
@@ -296,7 +301,7 @@ def check(old, new, fake):
     count = len(fake.calls())
     tap(wait_for("the light's icon", light_icon))
     wait_for("a service call", lambda: len(fake.calls()) > count, 15)
-    wait_for("the widget showing On", lambda: any(n.package == PKG and re.match(r"On\b", n.text) for n in screen()), 15)
+    wait_for("the widget showing On", light_is_on, 15)
     time.sleep(5)  # A second call would come late: after a timeout, or from another tap handler.
     calls = fake.calls()[count:]
     if len(calls) != 1 or calls[0]["domain"] != "light" or calls[0]["entity_ids"] != [LIGHT]:
@@ -306,16 +311,14 @@ def check(old, new, fake):
     step("A tap that fails")
     # The app has no notification permission, and Android drops toasts of such an app in the background.
     fake.fail_services(502)
-    adb("logcat", "-c")
     tap(wait_for("the light's icon", light_icon))
     try:
         wait_for("a toast on the screen", toast_shown, 10)
     finally:
         fake.fail_services(None)
-        print(shell("logcat -d -b all | grep -iE 'toast|wm_.*hasstiles|BackgroundActivity|START u' | tail -40; true"))
     if "ErrorToastActivity" in shell("dumpsys activity activities | grep -i resumed; true"):
         raise CheckFailed("the unseen screen that shows the toast is still open")
-    go_to_widget(LIGHT_NAME, "On")
+    wait_for("the widget showing On again", light_is_on, 15)
     ok("a toast says so, and the light is shown as it was")
 
     step("The app's screens")

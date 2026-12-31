@@ -9,7 +9,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -75,12 +74,10 @@ class ErrorToastActivity : Activity() {
         }
         val text = intent.getIntExtra(EXTRA_TEXT, 0)
         if (text != 0) Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
-        Log.d(TAG, "Shown after $checks checks")
         finish()
     }
 
     companion object {
-        private const val TAG = "ErrorToast"
         private const val EXTRA_TEXT = "text"
         private const val CHECK_MS = 30L
         private const val MAX_CHECKS = 30
