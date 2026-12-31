@@ -471,6 +471,13 @@ object EntityPresenter {
     }
 
     /**
+     * What the humidifier [s] does now. Null when that contradicts its state: switched from here, it
+     * still has the action from before until Home Assistant answers.
+     */
+    internal fun humidifierAction(s: EntityState): String? =
+        s.attributes.string("action")?.takeIf { (it == "off") == (s.state == "off") }
+
+    /**
      * A humidifier's mode or what it does, in words. Integrations have modes of their own too, as raw
      * values: "super_dry" reads "Super dry".
      */

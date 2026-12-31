@@ -353,11 +353,9 @@ fun HumidifierControl(s: EntityState, call: Call) {
     val a = s.attributes
     val color = Color(if (s.state == "on") EntityPresenter.BLUE else EntityPresenter.GRAY)
     val min = a.double("min_humidity") ?: 0.0
-    // Just switched from here, it still has the action from before until Home Assistant answers.
-    val action = a.string("action")?.takeIf { s.state == "on" && it != "off" }
     TargetDial(
         label = stringResource(R.string.control_target_humidity),
-        status = EntityPresenter.humidifierWord(action ?: s.state, context::getString),
+        status = EntityPresenter.humidifierWord(EntityPresenter.humidifierAction(s) ?: s.state, context::getString),
         state = EntityPresenter.translate(context, s.state),
         target = a.double("humidity"),
         range = min..(a.double("max_humidity") ?: 100.0).coerceAtLeast(min + 1),

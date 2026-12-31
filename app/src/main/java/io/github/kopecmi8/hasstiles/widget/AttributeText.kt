@@ -57,6 +57,7 @@ object AttributeText {
         val value = s.attributes[attribute] as? JsonPrimitive ?: return null
         if (value is JsonNull) return null
         // Switched off from here, a light still has what it had while on until Home Assistant answers.
+        if (s.domain == "humidifier" && attribute == "action" && EntityPresenter.humidifierAction(s) == null) return null
         if (s.domain == "light" && s.state != "on" && attribute in setOf("brightness", "color_temp_kelvin", "effect")) return null
         if (!value.isString) {
             value.booleanOrNull?.let { return str(if (it) R.string.value_yes else R.string.value_no) }
