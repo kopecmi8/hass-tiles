@@ -605,9 +605,9 @@ class WidgetConfigTest {
 
     @Test
     fun `only entities that trigger something can ask first`() {
-        listOf("cover.garage", "valve.water", "lock.door", "switch.relay", "button.b", "input_button.b", "scene.s", "script.s")
+        listOf("cover.garage", "valve.water", "lock.door", "switch.relay", "button.b", "input_button.b", "scene.s", "script.s", "vacuum.v", "lawn_mower.m")
             .forEach { assertTrue(it, WidgetItem.confirmable(it)) }
-        listOf("light.lamp", "sensor.t", "climate.c", "vacuum.v", "media_player.tv", "hasstiles_room.ab12cd34")
+        listOf("light.lamp", "sensor.t", "climate.c", "media_player.tv", "hasstiles_room.ab12cd34")
             .forEach { assertFalse(it, WidgetItem.confirmable(it)) }
     }
 
@@ -618,6 +618,12 @@ class WidgetConfigTest {
         assertEquals(ConfirmMode.DIALOG, garage.confirmFor(listOf("cover.garage"), "set_cover_position"))
         assertEquals(ConfirmMode.NONE, garage.confirmFor(listOf("cover.garage"), "stop_cover"))
         assertEquals(ConfirmMode.NONE, WidgetItem("cover.garage").confirmFor(listOf("cover.garage"), "toggle"))
+        val mower = WidgetItem("lawn_mower.m", confirm = ConfirmMode.DIALOG)
+        assertEquals(ConfirmMode.DIALOG, mower.confirmFor(listOf("lawn_mower.m"), "start_mowing"))
+        listOf("pause", "stop", "dock").forEach { assertEquals(it, ConfirmMode.NONE, mower.confirmFor(listOf("lawn_mower.m"), it)) }
+        val vacuum = WidgetItem("vacuum.v", confirm = ConfirmMode.DIALOG)
+        assertEquals(ConfirmMode.DIALOG, vacuum.confirmFor(listOf("vacuum.v"), "start"))
+        listOf("pause", "return_to_base", "set_fan_speed").forEach { assertEquals(it, ConfirmMode.NONE, vacuum.confirmFor(listOf("vacuum.v"), it)) }
         // Set on something that can't ask (by hand, or a domain dropped later): it doesn't.
         assertEquals(ConfirmMode.NONE, WidgetItem("light.lamp", confirm = ConfirmMode.DIALOG).confirmFor(listOf("light.lamp"), "toggle"))
     }

@@ -379,7 +379,7 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
     val taps = MemberTaps(member, p, states, confirmations, onOpen)
     val quick = taps.quick
     val onRow = taps.onTap(member.effectiveTapAction)
-    // The icon does the quick action, or what it is set to. One with no quick action, or a lock's, opens the
+    // The icon does the quick action, or what it is set to. One with no quick action, or a lock's or robot's, opens the
     // controls, as on the widget: it leaves that to the row when the row opens them too (as before),
     // and opens them itself when the row runs another entity or does nothing.
     val onIcon = taps.onTap(member.effectiveIconAction)?.takeUnless { it === onOpen && onRow === onOpen }

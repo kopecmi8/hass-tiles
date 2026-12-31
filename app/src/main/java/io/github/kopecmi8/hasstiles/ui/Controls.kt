@@ -69,8 +69,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.MowerFeature
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
+import io.github.kopecmi8.hasstiles.data.VacuumFeature
 import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.data.int
 import io.github.kopecmi8.hasstiles.data.intList
@@ -644,20 +646,6 @@ fun MediaControl(s: EntityState, call: Call) {
 
 // ---- vacuum ----
 
-/** Bits of a vacuum's supported_features, as in Home Assistant's VacuumEntityFeature. */
-private object VacuumFeature {
-    const val PAUSE = 4
-    const val STOP = 8
-    const val RETURN_HOME = 16
-    const val FAN_SPEED = 32
-    const val STATUS = 128
-    const val LOCATE = 512
-    const val CLEAN_SPOT = 1024
-    const val STATE = 4096
-    const val START = 8192
-    const val CLEAN_AREA = 16384
-}
-
 /**
  * Like Home Assistant's vacuum dialog: the status with the battery, a row of commands the vacuum
  * supports (start / pause, stop, return home, locate, spot clean), its fan speeds and the areas it
@@ -854,14 +842,6 @@ private fun VacuumAreasSection(entityId: String, color: Color) {
 }
 
 // ---- lawn mower ----
-
-/** Bits of a lawn mower's supported_features, as in Home Assistant's LawnMowerEntityFeature. */
-private object MowerFeature {
-    const val START_MOWING = 1
-    const val PAUSE = 2
-    const val DOCK = 4
-    const val STOP = 8
-}
 
 /**
  * Like Home Assistant's lawn mower dialog: the status with the battery and a row of commands the

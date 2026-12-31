@@ -113,7 +113,7 @@ internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
 /**
  * One entity placed on a widget. [name] and [icon] override what Home Assistant reports.
  * [tap] null follows the style: a tile opens its controls (its icon does the quick action), a chip
- * does the quick action straight away. A lock opens its controls either way until set otherwise
+ * does the quick action straight away. A lock or a robot opens its controls either way until set otherwise
  * ([quickByDefault]).
  *
  * A group is an item of its own: [entityId] starts with [GROUP_PREFIX] (no Home Assistant entity
@@ -270,7 +270,7 @@ data class WidgetItem(
     /** What tapping this tile's icon does: as set, otherwise [defaultIconAction]. */
     val effectiveIconAction: ItemAction get() = iconAction?.takeUnless { isGroup }?.effective ?: defaultIconAction
 
-    /** What tapping this tile's icon does unless set: the quick action, or for a lock ([quickByDefault]) opens the controls. */
+    /** What tapping this tile's icon does unless set: the quick action, or for a lock or a robot ([quickByDefault]) opens the controls. */
     val defaultIconAction: ItemAction get() = if (quickByDefault(entityId)) ItemAction.QUICK_ACTION else ItemAction.MORE_INFO
 
     /**
@@ -348,7 +348,7 @@ data class WidgetItem(
      * or for a group (its switch, its tile's icon) as the strictest of the members called on, or as its tile
      * is set for an entity that isn't one ([GroupTile.confirm]); another
      * entity a tap on the item runs ([tapAction], [iconAction]) as that action is set. Only entities
-     * that [confirmable] says can ask; stopping a cover or valve never does.
+     * that [confirmable] says can ask; stopping a cover, a valve or a robot never does.
      */
     fun confirmFor(entityIds: List<String>, service: String): ConfirmMode {
         if (service in NEVER_CONFIRMED) return ConfirmMode.NONE
@@ -480,19 +480,24 @@ data class WidgetItem(
 
         /**
          * The domains whose entities can ask before they are triggered: what opens, unlocks, runs
-         * or presses something. A switch is there too: a garage door is often a relay's switch.
+         * or presses something, or sends a robot out. A switch is there too: a garage door is often a relay's switch.
          */
-        private val CONFIRM_DOMAINS = setOf("cover", "valve", "lock", "switch", "button", "input_button", "scene", "script")
+        private val CONFIRM_DOMAINS = setOf("cover", "valve", "lock", "switch", "button", "input_button", "scene", "script", "vacuum", "lawn_mower")
+
+        /** Domains whose quick action a tap does only when set to, see [quickByDefault]. */
+        private val QUICK_WHEN_SET_DOMAINS = setOf("lock", "vacuum", "lawn_mower")
 
         /**
          * Whether [entityId]'s quick action, if it has one, is what a tap on its icon or chip does
-         * unless set otherwise. Not a lock's: a stray tap must not unlock a door, and locks placed
-         * before they had a quick action keep opening their controls.
+         * unless set otherwise. Not a lock's or a robot's: a stray tap must not unlock a
+         * door or start a mower, and those placed before they had a quick action keep opening their controls.
          */
-        fun quickByDefault(entityId: String): Boolean = entityId.substringBefore('.') != "lock"
+        fun quickByDefault(entityId: String): Boolean = entityId.substringBefore('.') !in QUICK_WHEN_SET_DOMAINS
 
-        /** Services that never ask: stopping a moving door must not wait for a dialog. */
-        private val NEVER_CONFIRMED = setOf("stop_cover", "stop_valve")
+        /** Services that never ask: stopping a moving door or a robot must not wait for a dialog, and the rest set nothing off. */
+        private val NEVER_CONFIRMED = setOf(
+            "stop_cover", "stop_valve", "pause", "stop", "return_to_base", "dock", "locate", "set_fan_speed",
+        )
 
         /** Whether [entityId] can be set to ask before it is triggered. */
         fun confirmable(entityId: String): Boolean = entityId.substringBefore('.') in CONFIRM_DOMAINS
