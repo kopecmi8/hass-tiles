@@ -549,9 +549,13 @@ data class GroupTile(
      * This tile standing for [entityId], or summing the group up when null. The icon goes with the
      * first one unless it was set to something else than switching the group: a tap on a lock's icon
      * that turned the lights off would surprise. With a main entity already there, an icon that
-     * switches the group was set so, and stays.
+     * switches the group was set so, and stays. One picked to run the main entity itself, as a lock
+     * has to be, ran it for being the main one: it starts anew with the next, or the tile would show
+     * one door and unlock another.
      */
-    fun withMain(entityId: String?): GroupTile = copy(
+    fun withMain(entityId: String?): GroupTile = if (main != null && entityId != main && iconEntity == main && iconAction != GroupIconAction.MAIN) {
+        copy(iconAction = GroupIconAction.MAIN, scene = null).withMain(entityId)
+    } else copy(
         main = entityId,
         iconAction = when (iconAction) {
             GroupIconAction.LIGHTS -> if (main == null && entityId != null) GroupIconAction.MAIN else GroupIconAction.LIGHTS

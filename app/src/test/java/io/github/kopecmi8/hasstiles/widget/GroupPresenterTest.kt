@@ -504,6 +504,17 @@ class GroupPresenterTest {
     }
 
     @Test
+    fun `an icon running the main entity doesn't keep running it once another is the main one`() {
+        val front = GroupTile().withMain("lock.front").withIconEntity("lock.front")
+        assertEquals(front, front.withMain("lock.front"))
+        assertEquals(GroupTile().withMain("lock.back"), front.withMain("lock.back"))
+        assertEquals(GroupTile(), front.withMain(null))
+        // One that runs something else stays.
+        val gate = GroupTile().withMain("lock.front").withIconEntity("cover.gate")
+        assertEquals("cover.gate", gate.withMain("lock.back").iconEntity)
+    }
+
+    @Test
     fun `each entity of the tile asks first by itself, whatever the icon does`() {
         val asks = GroupTile().withMain("cover.garage").withConfirm("cover.garage", ConfirmMode.DIALOG)
         for (tile in listOf(asks.withMain("cover.garage"), asks.copy(iconAction = GroupIconAction.NONE), asks.withIconEntity("switch.gate"))) {

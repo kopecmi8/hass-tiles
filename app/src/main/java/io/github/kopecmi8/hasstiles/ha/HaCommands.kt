@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -121,6 +122,10 @@ object HaCommands {
                 ?: JsonArray(entityIds.map(::JsonPrimitive))
             val body = JsonObject(data + ("entity_id" to target))
             StateRepository.upsertAll(HaRestClient(server).callService(domain, service, body))
+            if (domain == "lock") {
+                val app = context.applicationContext
+                launchKept(app) { settleLocks(entityIds) { refresh(app, it) } }
+            }
             true
         } catch (e: CancellationException) {
             throw e
@@ -151,6 +156,25 @@ object HaCommands {
             false
         } finally {
             end(entityIds)
+        }
+    }
+
+    /**
+     * Fetches the real state of the locks [entityIds] a while after a call. They show as locking or
+     * unlocking since the tap, and one that was already so, or didn't move, reports nothing that would
+     * end it; without live updates nor does one that finished later. A door mustn't look locked when it
+     * isn't, so this doesn't wait for the next refresh.
+     */
+    internal suspend fun settleLocks(
+        entityIds: List<String>,
+        waits: List<Long> = LOCK_CHECKS_MS,
+        refresh: suspend (String) -> Unit,
+    ) {
+        for (wait in waits) {
+            delay(wait)
+            val moving = entityIds.any { StateRepository.states.value[it]?.state in LOCK_MOVING }
+            if (!moving && LiveStatusHolder.status.value == LiveStatus.CONNECTED) return
+            entityIds.forEach { refresh(it) }
         }
     }
 
@@ -221,6 +245,11 @@ object HaCommands {
     }
 
     private const val TAG = "HaCommands"
+
+    private val LOCK_MOVING = setOf("locking", "unlocking", "opening")
+
+    /** A bolt takes a few seconds; the second look is for slow ones. */
+    private val LOCK_CHECKS_MS = listOf(3_000L, 10_000L)
 
     /** Before the broadcast of a tap on the widget ends, which is after 5 s. */
     private const val KEEP_AFTER_MS = 4_000L
