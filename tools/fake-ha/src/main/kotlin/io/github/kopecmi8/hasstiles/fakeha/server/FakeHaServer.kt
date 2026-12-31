@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -61,6 +62,10 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
 
     private val server = MockWebServer()
     private val callsLock = Any()
+
+    /** The HTTP status every service call gets instead of being done, or null. */
+    @Volatile
+    private var failServices: Int? = null
 
     init {
         server.dispatcher = object : Dispatcher() {
@@ -166,7 +171,7 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
             }
             else -> notFound()
         }
-        request.method == "POST" && path.size == 3 && path[0] == "services" -> {
+        request.method == "POST" && path.size == 3 && path[0] == "services" -> failServices?.let { json(it, HaJson.message("Failing, as asked")) } ?: run {
             val data = runCatching { Json.parseToJsonElement(request.body?.utf8()?.ifBlank { "{}" } ?: "{}") }.getOrNull()
             if (data !is JsonObject) {
                 json(400, HaJson.message("Invalid JSON specified."))
@@ -203,6 +208,10 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
         path == listOf("calls") && request.method == "DELETE" -> {
             home.clearCalls()
             json(200, JsonArray(emptyList()))
+        }
+        path == listOf("fail-services") && request.method == "POST" -> {
+            failServices = request.body?.utf8()?.let(Json::parseToJsonElement)?.jsonObject?.get("status")?.jsonPrimitive?.intOrNull
+            json(200, HaJson.message("Service calls ${failServices?.let { "fail with $it" } ?: "work"}"))
         }
         path == listOf("areas") && request.method == "GET" ->
             json(200, JsonArray(home.areas.mapNotNull { home.area(it.id) }.map(HaJson::areaMembers)))

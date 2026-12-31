@@ -93,8 +93,13 @@ object HaHttp {
     /**
      * For service calls: OkHttp by default sends a request again on a new connection when the old
      * one breaks, even after the request went out, and HA may have run the service already.
+     *
+     * An address that doesn't answer fails soon enough for the widget to say so, which it can only
+     * while the tap's broadcast lasts (ServiceAction, ErrorToast). The probe gives it no longer either.
      */
-    val serviceClient: OkHttpClient by lazy { client.newBuilder().retryOnConnectionFailure(false).build() }
+    val serviceClient: OkHttpClient by lazy {
+        client.newBuilder().retryOnConnectionFailure(false).connectTimeout(4, TimeUnit.SECONDS).build()
+    }
 }
 
 sealed class HaException(message: String) : IOException(message) {

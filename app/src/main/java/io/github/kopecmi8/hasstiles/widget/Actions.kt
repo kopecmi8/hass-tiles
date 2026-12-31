@@ -42,7 +42,8 @@ class ServiceAction : ActionCallback {
         // Glance runs this inside a broadcast that lasts until it returns, and Android reports the
         // app as not responding after 10 s; a slow device keeps a call waiting up to the 20 s read
         // timeout. So the call runs in HaCommands' own scope and the broadcast waits for it only a
-        // while: a usual answer still arrives while the broadcast keeps the app in the foreground.
+        // while: a usual answer still arrives while the broadcast keeps the app in the foreground, and
+        // lets it say so when the call failed (ErrorToast).
         withTimeoutOrNull(BROADCAST_WAIT_MS) {
             call.join()
             // Without live updates nothing else keeps the app running until the answer is drawn.

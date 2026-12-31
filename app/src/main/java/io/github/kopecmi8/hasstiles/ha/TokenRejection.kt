@@ -2,12 +2,7 @@ package io.github.kopecmi8.hasstiles.ha
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
-import android.widget.Toast
-import androidx.annotation.StringRes
-import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import kotlinx.coroutines.CoroutineScope
@@ -143,13 +138,5 @@ object TokenRejection {
     /** [record] from a callback that can't suspend (a WebSocket listener). */
     fun report(server: ServerSettings) {
         scope.launch { record(server) }
-    }
-
-    /** A toast after a tap that failed on the token (the widget then says so too) or the address. */
-    fun tellUser(context: Context, @StringRes text: Int = R.string.toast_token_rejected) {
-        val app = context.applicationContext
-        Handler(Looper.getMainLooper()).post {
-            Toast.makeText(app, text, Toast.LENGTH_LONG).show()
-        }
     }
 }
