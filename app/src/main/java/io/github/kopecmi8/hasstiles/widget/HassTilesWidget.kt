@@ -406,7 +406,7 @@ private data class ChipView(val item: WidgetItem, val p: Presentation, val text:
 /** Domains whose state ("On · 65 %") says little without a name; their chips show the name. */
 internal val NAMED_CHIP_DOMAINS = setOf(
     "light", "switch", "fan", "input_boolean", "cover", "lock", "climate", "media_player", "scene",
-    "script", "button", "input_button", "automation", "vacuum", "humidifier", "siren", "valve",
+    "script", "button", "input_button", "automation", "vacuum", "lawn_mower", "humidifier", "siren", "valve",
 )
 
 /**

@@ -165,6 +165,18 @@ class EntityPresenterTest {
     }
 
     @Test
+    fun `a mower is green while it is out and gray at home`() {
+        listOf("mowing", "paused", "returning").forEach {
+            val p = present(entity("lawn_mower.x", it))
+            assertEquals(it, "robot-mower", p.icon)
+            assertEquals(it, EntityPresenter.GREEN, p.color)
+            assertTrue(it, p.highlight)
+        }
+        listOf("docked", "idle", "error").forEach { assertEquals(it, GRAY, present(entity("lawn_mower.x", it)).color) }
+        assertEquals("state_mowing", text("lawn_mower.x", "mowing"))
+    }
+
+    @Test
     fun `the name set on the widget wins unless blank`() {
         val s = entity("light.x", "on", """{"friendly_name": "Kitchen"}""")
         assertEquals("Mine", present(s, WidgetItem("light.x", name = "Mine")).name)

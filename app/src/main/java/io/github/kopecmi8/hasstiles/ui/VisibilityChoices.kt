@@ -31,7 +31,7 @@ private val DOMAIN_STATES = mapOf(
     ),
     "media_player" to listOf("off", "on", "idle", "playing", "paused"),
     "vacuum" to listOf("cleaning", "docked", "idle", "paused", "returning", "error"),
-    "lawn_mower" to listOf("mowing", "docked", "paused", "returning", "error"),
+    "lawn_mower" to listOf("mowing", "docked", "idle", "paused", "returning", "error"),
     "sun" to listOf("above_horizon", "below_horizon"),
     "timer" to listOf("idle", "active", "paused"),
 )

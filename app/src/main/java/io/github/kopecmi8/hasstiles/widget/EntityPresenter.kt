@@ -75,7 +75,7 @@ object EntityPresenter {
     private fun unknown(s: EntityState) = s.state == "unknown" && s.domain !in LAST_USED_DOMAINS
     /** Domains whose "on" is worth seeing at a glance; sensors stay plain or everything would glow. */
     private val HIGHLIGHT_DOMAINS = setOf(
-        "light", "switch", "input_boolean", "fan", "cover", "valve", "climate", "media_player", "vacuum",
+        "light", "switch", "input_boolean", "fan", "cover", "valve", "climate", "media_player", "vacuum", "lawn_mower",
         "humidifier", "siren", "alarm_control_panel",
     )
     private val ALERT_DEVICE_CLASSES = setOf(
@@ -134,6 +134,7 @@ object EntityPresenter {
         "alarm_control_panel" -> s.state != "disarmed"
         // Paused counts too: it's out of its dock, partway through a job.
         "vacuum" -> s.state in setOf("cleaning", "returning", "paused")
+        "lawn_mower" -> s.state in setOf("mowing", "returning", "paused")
         else -> s.state in setOf("on", "open", "opening", "closing", "home", "playing", "heat", "cool")
     }
 
@@ -161,6 +162,7 @@ object EntityPresenter {
             else -> GREEN
         }
         "vacuum" -> TEAL
+        "lawn_mower" -> GREEN
         "binary_sensor" -> when (s.deviceClass) {
             "smoke", "gas", "carbon_monoxide", "safety", "problem", "moisture", "tamper", "heat" -> RED
             "door", "window", "garage_door", "opening" -> ORANGE
@@ -217,6 +219,7 @@ object EntityPresenter {
                 else -> "shield-lock"
             }
             "vacuum" -> "robot-vacuum"
+            "lawn_mower" -> "robot-mower"
             "scene" -> "palette"
             "script" -> "script-text"
             "automation" -> if (on) "robot" else "robot-off"
@@ -448,6 +451,7 @@ object EntityPresenter {
             "heating" -> R.string.state_heating
             "cooling" -> R.string.state_cooling
             "cleaning" -> R.string.state_cleaning
+            "mowing" -> R.string.state_mowing
             "docked" -> R.string.state_docked
             "returning" -> R.string.state_returning
             "error" -> R.string.state_error

@@ -566,62 +566,18 @@ fun VacuumControl(s: EntityState, call: Call) {
     // Paused shows in color too: it's out of its dock, partway through cleaning.
     val active = cleaning || paused || s.state == "returning"
     val color = Color(EntityPresenter.TEAL)
-    val battery = vacuumBattery(s)
     val none = JsonObject(emptyMap())
 
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(112.dp)) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(if (active) color.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                MdiIcon(
-                    "robot-vacuum", null, size = 60.dp,
-                    tint = if (active) color else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (paused) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(3.dp)
-                        .clip(CircleShape)
-                        .background(color),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    MdiIcon("pause", null, size = 20.dp, tint = Color.White)
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        val status = a.string("status")?.takeIf { has(VacuumFeature.STATUS) }
-            ?: EntityPresenter.translate(context, s.state)
-        Text(status, style = MaterialTheme.typography.headlineSmall, color = if (active) color else Color.Unspecified)
-        if (battery != null) {
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MdiIcon(batteryIcon(battery.level, battery.charging), null, size = 18.dp,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(4.dp))
-                Text("${battery.level} %", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-    Spacer(Modifier.height(20.dp))
+    val status = a.string("status")?.takeIf { has(VacuumFeature.STATUS) }
+        ?: EntityPresenter.translate(context, s.state)
+    RobotStatus(s, "robot-vacuum", status, active, paused, color)
 
     // Old vacuums without START or STATE only know start_pause, which HA shows as one button.
     val legacy = !has(VacuumFeature.STATE) && !has(VacuumFeature.START)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         if (has(VacuumFeature.START) || has(VacuumFeature.PAUSE)) {
             val pause = cleaning && has(VacuumFeature.PAUSE)
-            VacuumButton(
+            RobotButton(
                 icon = when { legacy -> "play-pause"; pause -> "pause"; else -> "play" },
                 label = when {
                     legacy -> R.string.control_start_pause
@@ -638,21 +594,21 @@ fun VacuumControl(s: EntityState, call: Call) {
         }
         if (has(VacuumFeature.STOP)) {
             // Off when paused too (unlike HA): it isn't moving, and resume or return home is what's left.
-            VacuumButton("stop", R.string.control_stop, !unavailable && s.state !in setOf("docked", "off", "idle", "paused"), color) {
+            RobotButton("stop", R.string.control_stop, !unavailable && s.state !in setOf("docked", "off", "idle", "paused"), color) {
                 call("vacuum", "stop", none)
             }
         }
         if (has(VacuumFeature.RETURN_HOME)) {
             // Unlike HA, also off when docked: it's home already.
-            VacuumButton("home-import-outline", R.string.control_return_home, !unavailable && s.state !in setOf("returning", "docked"), color) {
+            RobotButton("home-import-outline", R.string.control_return_home, !unavailable && s.state !in setOf("returning", "docked"), color) {
                 call("vacuum", "return_to_base", none)
             }
         }
         if (has(VacuumFeature.LOCATE)) {
-            VacuumButton("map-marker", R.string.control_locate, !unavailable, color) { call("vacuum", "locate", none) }
+            RobotButton("map-marker", R.string.control_locate, !unavailable, color) { call("vacuum", "locate", none) }
         }
         if (has(VacuumFeature.CLEAN_SPOT)) {
-            VacuumButton("target-variant", R.string.control_clean_spot, !unavailable, color) { call("vacuum", "clean_spot", none) }
+            RobotButton("target-variant", R.string.control_clean_spot, !unavailable, color) { call("vacuum", "clean_spot", none) }
         }
     }
 
@@ -788,8 +744,113 @@ private fun VacuumAreasSection(entityId: String, color: Color) {
     }
 }
 
+// ---- lawn mower ----
+
+/** Bits of a lawn mower's supported_features, as in Home Assistant's LawnMowerEntityFeature. */
+private object MowerFeature {
+    const val START_MOWING = 1
+    const val PAUSE = 2
+    const val DOCK = 4
+    const val STOP = 8
+}
+
+/**
+ * Like Home Assistant's lawn mower dialog: the status with the battery and a row of commands the
+ * mower supports (start / pause, stop, return home). They work as the vacuum's do.
+ */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.VacuumButton(
+fun MowerControl(s: EntityState, call: Call) {
+    val features = s.attributes.int("supported_features") ?: 0
+    fun has(bit: Int) = features and bit != 0
+    val mowing = s.state == "mowing"
+    val paused = s.state == "paused"
+    val color = Color(EntityPresenter.GREEN)
+    val none = JsonObject(emptyMap())
+
+    RobotStatus(
+        s, "robot-mower", EntityPresenter.translate(LocalContext.current, s.state),
+        active = mowing || paused || s.state == "returning", paused = paused, color = color,
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        if (has(MowerFeature.START_MOWING) || has(MowerFeature.PAUSE)) {
+            val pause = mowing && has(MowerFeature.PAUSE)
+            RobotButton(
+                icon = if (pause) "pause" else "play",
+                label = when {
+                    pause -> R.string.control_pause
+                    paused -> R.string.control_resume
+                    else -> R.string.control_start
+                },
+                enabled = pause || (has(MowerFeature.START_MOWING) && !mowing),
+                color = color,
+            ) {
+                call("lawn_mower", if (pause) "pause" else "start_mowing", none)
+            }
+        }
+        if (has(MowerFeature.STOP)) {
+            RobotButton("stop", R.string.control_stop, s.state !in setOf("docked", "idle", "paused"), color) {
+                call("lawn_mower", "stop", none)
+            }
+        }
+        if (has(MowerFeature.DOCK)) {
+            RobotButton("home-import-outline", R.string.control_return_home, s.state !in setOf("returning", "docked"), color) {
+                call("lawn_mower", "dock", none)
+            }
+        }
+    }
+}
+
+// ---- robots: vacuums and mowers ----
+
+/** A robot's large icon, in [color] while it is out ([active]), with [status] and the battery under it. */
+@Composable
+private fun RobotStatus(s: EntityState, icon: String, status: String, active: Boolean, paused: Boolean, color: Color) {
+    val battery = robotBattery(s)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(112.dp)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(if (active) color.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                MdiIcon(icon, null, size = 60.dp, tint = if (active) color else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (paused) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(3.dp)
+                        .clip(CircleShape)
+                        .background(color),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MdiIcon("pause", null, size = 20.dp, tint = Color.White)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(status, style = MaterialTheme.typography.headlineSmall, color = if (active) color else Color.Unspecified)
+        if (battery != null) {
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MdiIcon(batteryIcon(battery.level, battery.charging), null, size = 18.dp,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(4.dp))
+                Text("${battery.level} %", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    Spacer(Modifier.height(20.dp))
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.RobotButton(
     icon: String, label: Int, enabled: Boolean, color: Color, onClick: () -> Unit,
 ) {
     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -822,12 +883,12 @@ private fun speedLabel(speed: String): String =
 private data class Battery(val level: Int, val charging: Boolean)
 
 /**
- * The vacuum's battery: the old battery_level attribute, or (newer integrations) a battery sensor
+ * A robot's battery: a vacuum's old battery_level attribute, or (newer integrations) a battery sensor
  * of the same device. HA finds that through the device registry; here it's matched by name, since
  * HA names a device's entities after it (sensor.serie130_battery for the vacuum "SERIE130").
  */
 @Composable
-private fun vacuumBattery(s: EntityState): Battery? {
+private fun robotBattery(s: EntityState): Battery? {
     val states by StateRepository.states.collectAsState()
     s.attributes.int("battery_level")?.let { level ->
         return Battery(level, s.attributes.string("battery_icon")?.contains("charging") == true)

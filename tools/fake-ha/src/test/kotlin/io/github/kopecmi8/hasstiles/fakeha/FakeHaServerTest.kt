@@ -161,6 +161,19 @@ class FakeHaServerTest {
     }
 
     @Test
+    fun mowerReturnsToItsDock() {
+        fun call(service: String) = request("/api/services/lawn_mower/$service", buildJsonObject { put("entity_id", "lawn_mower.garden") })
+        call("start_mowing")
+        assertEquals("mowing", state("lawn_mower.garden")["state"]!!.text)
+        call("pause")
+        assertEquals("paused", state("lawn_mower.garden")["state"]!!.text)
+        call("dock")
+        assertEquals("returning", state("lawn_mower.garden")["state"]!!.text)
+        Thread.sleep(700)
+        assertEquals("docked", state("lawn_mower.garden")["state"]!!.text)
+    }
+
+    @Test
     fun noSettleTimeStillEndsOpen() {
         FakeHome(Scenario.builtIn("home")!!, settle = Duration.ZERO).use { quick ->
             repeat(20) {

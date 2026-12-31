@@ -208,6 +208,7 @@
     <string name="state_heating">Heating</string>
     <string name="state_cooling">Cooling</string>
     <string name="state_cleaning">Cleaning</string>
+    <string name="state_mowing">Mowing</string>
     <string name="state_docked">Docked</string>
     <string name="state_returning">Returning</string>
     <string name="state_error">Error</string>

@@ -85,6 +85,10 @@
 
     {"entity_id": "valve.garden_irrigation", "state": "closed", "area_id": "garden",
      "attributes": {"friendly_name": "Irrigation", "device_class": "water", "reports_position": true, "current_position": 0, "supported_features": 15}},
+    {"entity_id": "lawn_mower.garden", "state": "docked", "area_id": "garden",
+     "attributes": {"friendly_name": "Lawn mower", "supported_features": 7}},
+    {"entity_id": "sensor.lawn_mower_battery", "state": "80", "area_id": "garden", "hidden": true,
+     "attributes": {"friendly_name": "Lawn mower battery", "unit_of_measurement": "%", "device_class": "battery"}},
     {"entity_id": "sensor.outdoor_temperature", "state": "3.4", "area_id": "garden",
      "attributes": {"friendly_name": "Outdoor temperature", "unit_of_measurement": "°C", "device_class": "temperature", "state_class": "measurement"},
      "history": {"amplitude": 4}},
