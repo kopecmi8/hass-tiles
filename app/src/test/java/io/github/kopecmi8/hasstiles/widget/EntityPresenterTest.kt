@@ -130,6 +130,7 @@ class EntityPresenterTest {
         // Many vacuums can't pause, only stop (13368 is a real one's).
         assertEquals("stop", service("vacuum.x", "cleaning", 13368))
         assertEquals("start", service("vacuum.x", "paused", 13368))
+        assertEquals("stop", service("lawn_mower.x", "mowing", 1 or 8))
         // One that can do neither isn't started again.
         assertEquals(null, service("vacuum.x", "cleaning", 8192))
         assertEquals(null, service("lawn_mower.x", "mowing", 1))

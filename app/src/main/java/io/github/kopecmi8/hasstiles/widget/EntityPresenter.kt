@@ -334,7 +334,7 @@ object EntityPresenter {
                 if (vacuum) "start".ifHas(VacuumFeature.START) else "start_mowing".ifHas(MowerFeature.START_MOWING)
             "cleaning", "mowing" ->
                 if (vacuum) "pause".ifHas(VacuumFeature.PAUSE) ?: "stop".ifHas(VacuumFeature.STOP)
-                else "pause".ifHas(MowerFeature.PAUSE)
+                else "pause".ifHas(MowerFeature.PAUSE) ?: "stop".ifHas(MowerFeature.STOP)
             else -> null
         }
     }
