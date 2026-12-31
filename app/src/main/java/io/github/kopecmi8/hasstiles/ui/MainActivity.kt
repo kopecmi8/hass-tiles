@@ -299,6 +299,8 @@ internal fun AboutCard() {
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
     }
+    val scope = rememberCoroutineScope()
+    var reporting by remember { mutableStateOf(false) }
     fun open(url: Uri) {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
     }
@@ -313,7 +315,16 @@ internal fun AboutCard() {
                 )
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { open(problemReportUrl(version, LiveStatusHolder.haVersion)) }) {
+                TextButton(
+                    enabled = !reporting,
+                    onClick = {
+                        reporting = true
+                        scope.launch {
+                            reportProblem(context, version)
+                            reporting = false
+                        }
+                    },
+                ) {
                     Text(stringResource(R.string.settings_report))
                 }
                 TextButton(onClick = { open(PRIVACY_URL.toUri()) }) { Text(stringResource(R.string.settings_privacy)) }

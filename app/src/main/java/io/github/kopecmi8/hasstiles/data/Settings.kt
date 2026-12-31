@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.kopecmi8.hasstiles.ha.LiveStatusHolder
 import io.github.kopecmi8.hasstiles.ha.TokenRejection
 import io.github.kopecmi8.hasstiles.ha.TokenRules
 import kotlinx.coroutines.flow.Flow
@@ -124,6 +125,8 @@ object Settings {
         val encrypted = TokenCipher.encrypt(server.token)
         TokenRejection.forget()
         context.applicationContext.settingsStore.edit {
+            // Another address may be another Home Assistant, with a version of its own.
+            if (it[KEY_URL] != server.homeUrl || it[KEY_REMOTE_URL] != server.remoteUrl) LiveStatusHolder.haVersion = null
             it[KEY_URL] = server.homeUrl
             it[KEY_REMOTE_URL] = server.remoteUrl
             it[KEY_HOME_UUID] = server.homeUuid

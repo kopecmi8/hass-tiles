@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.ui
 
 import android.app.Application
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -10,8 +11,17 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.ServerSettings
+import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.ha.LiveStatusHolder
+import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import java.io.File
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -73,6 +83,55 @@ class ProblemReportTest {
         val opened = shadowOf(controller.get()).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, opened.action)
         assertEquals("2026.12.3", opened.data?.getQueryParameter("ha-version"))
+        // Only a browser opens just any page, so the GitHub app doesn't get it.
+        assertEquals("https", opened.selector?.data?.scheme)
+        assertEquals(null, opened.selector?.data?.host?.ifEmpty { null })
         controller.pause().stop().destroy()
+    }
+
+    @Test
+    fun `without a live connection it asks Home Assistant for its version`() = withServer(MockResponse.Builder().body("""{"version":"2026.12.4"}""").build()) {
+        assertEquals("2026.12.4", reported()?.getQueryParameter("ha-version"))
+    }
+
+    @Test
+    fun `without an answer the form opens all the same`() = withServer(MockResponse.Builder().code(500).build()) {
+        val url = reported()
+        assertEquals("bug_report.yml", url?.getQueryParameter("template"))
+        assertEquals(null, url?.getQueryParameter("ha-version"))
+    }
+
+    @Test
+    fun `another address forgets the version of the last one`() = withServer {
+        LiveStatusHolder.haVersion = "2026.12.3"
+        val saved = runBlocking { Settings.server(app) }
+        runBlocking { Settings.saveServer(app, saved) }
+        assertEquals("2026.12.3", LiveStatusHolder.haVersion)
+        runBlocking { Settings.saveServer(app, saved.copy(remoteUrl = "https://other.example.com")) }
+        assertEquals(null, LiveStatusHolder.haVersion)
+    }
+
+    private fun reported(): Uri? {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        runBlocking { reportProblem(activity, "0.9.1") }
+        return shadowOf(activity).nextStartedActivity?.data
+    }
+
+    private fun withServer(answer: MockResponse = MockResponse(), test: () -> Unit) {
+        FakeAndroidKeyStore.install()
+        HaEndpoint.init(app)
+        HaEndpoint.invalidate()
+        MockWebServer().use { server ->
+            // To every request: the app looks first whether the address answers at all.
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) = answer
+            }
+            server.start()
+            val url = server.url("/").toString().trimEnd('/')
+            runBlocking { Settings.saveServer(app, ServerSettings(homeUrl = "", remoteUrl = url, token = "report-token")) }
+            LiveStatusHolder.haVersion = null
+            test()
+        }
+        HaEndpoint.invalidate()
     }
 }
