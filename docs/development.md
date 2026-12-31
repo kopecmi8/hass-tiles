@@ -42,6 +42,7 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`.
 | Attribute shown instead of the state (values, units, names) | `widget/AttributeText.kt`, `ui/ContentField.kt` |
 | Show only when (visibility conditions) | `data/Visibility.kt`, `ui/VisibilityEditor.kt`, `ha/ConnectionPlace.kt` |
 | Signing in on Home Assistant's login page | `ha/HaSignIn.kt`, `ui/SignInActivity.kt`; [`android/index.html`](android/index.html), which GitHub Pages serve as <https://hasstiles.app/android/> |
+| Reporting a problem (a link that fills in the form on GitHub) | `ui/ProblemReport.kt`, [`bug_report.yml`](../.github/ISSUE_TEMPLATE/bug_report.yml) |
 | Token encryption (Android Keystore) | `data/TokenCipher.kt`, `data/Settings.kt` |
 
 ## Website

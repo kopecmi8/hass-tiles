@@ -155,6 +155,7 @@
     <string name="settings_add_widget_button">Přidat na plochu</string>
     <string name="settings_about">O aplikaci</string>
     <string name="settings_version">Verze %1$s</string>
+    <string name="settings_report">Nahlásit problém</string>
     <string name="settings_privacy">Ochrana soukromí</string>
     <string name="settings_source">Zdrojový kód</string>
     <string name="status_off">vypnuto</string>

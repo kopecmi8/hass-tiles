@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -290,15 +292,15 @@ private fun TokenRejectedNotice(onNewToken: () -> Unit, onRetry: () -> Unit) {
     }
 }
 
-/** Version, privacy policy (Google Play wants it reachable in the app) and source code. */
+/** Version, reporting a problem, privacy policy (Google Play wants it reachable in the app) and source code. */
 @Composable
-private fun AboutCard() {
+internal fun AboutCard() {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
     }
-    fun open(url: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+    fun open(url: Uri) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
     }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -310,15 +312,17 @@ private fun AboutCard() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { open(PRIVACY_URL) }) { Text(stringResource(R.string.settings_privacy)) }
-                TextButton(onClick = { open(SOURCE_URL) }) { Text(stringResource(R.string.settings_source)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { open(problemReportUrl(version, LiveStatusHolder.haVersion)) }) {
+                    Text(stringResource(R.string.settings_report))
+                }
+                TextButton(onClick = { open(PRIVACY_URL.toUri()) }) { Text(stringResource(R.string.settings_privacy)) }
+                TextButton(onClick = { open(SOURCE_URL.toUri()) }) { Text(stringResource(R.string.settings_source)) }
             }
         }
     }
 }
 
-private const val SOURCE_URL = "https://github.com/kopecmi8/hass-tiles"
 private const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
 
 private fun LiveStatus.label(): Int = when (this) {

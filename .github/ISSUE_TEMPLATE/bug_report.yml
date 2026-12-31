@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for reporting it! Issues are public, so please leave out your access token and your Home Assistant's address, also in screenshots. Report security problems [privately](https://github.com/kopecmi8/hass-tiles/security/advisories/new).
-  # The ids of the fields can be used in a link to fill them in, as in ?template=bug_report.yml&app-version=0.9.0
+  # The app's "Report a problem" fills in the fields by their ids (ui/ProblemReport.kt), so keep them.
   - type: textarea
     id: what-happened
     attributes:

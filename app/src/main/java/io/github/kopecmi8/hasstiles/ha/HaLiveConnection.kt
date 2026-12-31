@@ -127,6 +127,8 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
                 val msg = runCatching { HaJson.parseToJsonElement(text) as JsonObject }
                     .getOrNull() ?: return
                 val type = msg.string("type")
+                // In "auth_required" already, so it is known also when the token is rejected.
+                msg.string("ha_version")?.let { LiveStatusHolder.haVersion = it }
                 if (TokenRules.isRejection(type)) {
                     authFailed = true
                     webSocket.close(1000, null)
