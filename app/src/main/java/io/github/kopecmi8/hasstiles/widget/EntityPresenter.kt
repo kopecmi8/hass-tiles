@@ -322,25 +322,17 @@ object EntityPresenter {
 
     /**
      * What a tap has the robot [s] do: start or go on when it rests or is paused, pause at work. Null when
-     * it can't, or when that isn't clear (on its way home, stuck): then the controls say more.
+     * it can't, or when that isn't clear (on its way home, stuck): then the controls say more. So too for an
+     * old vacuum that only knows start_pause: tapped twice, it would undo the first tap.
      */
     private fun robotService(s: EntityState): String? {
         val features = s.attributes.int("supported_features") ?: 0
         fun String.ifHas(bit: Int) = takeIf { features and bit != 0 }
         val vacuum = s.domain == "vacuum"
-        // Old vacuums without START or STATE only know start_pause, as in their controls.
-        val legacy = vacuum && features and (VacuumFeature.START or VacuumFeature.STATE) == 0
         return when (s.state) {
-            "docked", "idle", "paused", "off" -> when {
-                legacy -> "start_pause".ifHas(VacuumFeature.PAUSE)
-                vacuum -> "start".ifHas(VacuumFeature.START)
-                else -> "start_mowing".ifHas(MowerFeature.START_MOWING)
-            }
-            "cleaning", "mowing", "on" -> when {
-                legacy -> "start_pause".ifHas(VacuumFeature.PAUSE)
-                vacuum -> "pause".ifHas(VacuumFeature.PAUSE)
-                else -> "pause".ifHas(MowerFeature.PAUSE)
-            }
+            "docked", "idle", "paused" ->
+                if (vacuum) "start".ifHas(VacuumFeature.START) else "start_mowing".ifHas(MowerFeature.START_MOWING)
+            "cleaning", "mowing" -> "pause".ifHas(if (vacuum) VacuumFeature.PAUSE else MowerFeature.PAUSE)
             else -> null
         }
     }

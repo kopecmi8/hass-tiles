@@ -623,6 +623,7 @@ class WidgetConfigTest {
         listOf("pause", "stop", "dock").forEach { assertEquals(it, ConfirmMode.NONE, mower.confirmFor(listOf("lawn_mower.m"), it)) }
         val vacuum = WidgetItem("vacuum.v", confirm = ConfirmMode.DIALOG)
         assertEquals(ConfirmMode.DIALOG, vacuum.confirmFor(listOf("vacuum.v"), "start"))
+        assertEquals(ConfirmMode.DIALOG, vacuum.confirmFor(listOf("vacuum.v"), "clean_area"))
         listOf("pause", "return_to_base", "set_fan_speed").forEach { assertEquals(it, ConfirmMode.NONE, vacuum.confirmFor(listOf("vacuum.v"), it)) }
         // Set on something that can't ask (by hand, or a domain dropped later): it doesn't.
         assertEquals(ConfirmMode.NONE, WidgetItem("light.lamp", confirm = ConfirmMode.DIALOG).confirmFor(listOf("light.lamp"), "toggle"))

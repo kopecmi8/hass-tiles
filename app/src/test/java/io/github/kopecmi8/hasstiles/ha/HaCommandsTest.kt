@@ -38,7 +38,7 @@ class HaCommandsTest {
             LiveStatusHolder.status.value = live
             StateRepository.upsertAll(listOf(EntityState("lock.settling", shown)))
             var fetched = 0
-            HaCommands.settleLocks(listOf("lock.settling"), listOf(1L, 1L)) {
+            HaCommands.settle(listOf("lock.settling"), listOf(1L, 1L)) {
                 fetched++
                 StateRepository.upsertAll(listOf(EntityState(it, real)))
             }
@@ -52,6 +52,9 @@ class HaCommandsTest {
             // Nobody would say that it finished later.
             assertEquals(2, fetches(shown = "unlocking", real = "unlocking", live = LiveStatus.OFF))
             assertEquals(2, fetches(shown = "locked", real = "unlocked", live = LiveStatus.OFF))
+            // A robot reports that it has set off itself, unless nobody listens.
+            assertEquals(0, fetches(shown = "docked", real = "mowing", live = LiveStatus.CONNECTED))
+            assertEquals(2, fetches(shown = "docked", real = "mowing", live = LiveStatus.OFF))
         } finally {
             LiveStatusHolder.status.value = status
         }

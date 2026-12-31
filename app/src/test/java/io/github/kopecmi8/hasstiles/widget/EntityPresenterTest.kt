@@ -118,12 +118,11 @@ class EntityPresenterTest {
         listOf("docked", "idle", "paused").forEach {
             assertEquals(it, "start", service("vacuum.x", it, vacuum))
             assertEquals(it, "start_mowing", service("lawn_mower.x", it, 7))
-            // An old vacuum with one button for both.
-            assertEquals(it, "start_pause", service("vacuum.x", it, 4))
+            // An old vacuum with one command for both: a second tap would undo the first.
+            assertEquals(it, null, service("vacuum.x", it, 4))
         }
         assertEquals("pause", service("vacuum.x", "cleaning", vacuum))
         assertEquals("pause", service("lawn_mower.x", "mowing", 7))
-        assertEquals("start_pause", service("vacuum.x", "cleaning", 4))
         listOf("returning", "error", "unknown", "unavailable").forEach {
             assertEquals(it, null, service("vacuum.x", it, vacuum))
             assertEquals(it, null, service("lawn_mower.x", it, 7))

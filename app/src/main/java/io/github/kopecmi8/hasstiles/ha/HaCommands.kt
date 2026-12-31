@@ -122,9 +122,9 @@ object HaCommands {
                 ?: JsonArray(entityIds.map(::JsonPrimitive))
             val body = JsonObject(data + ("entity_id" to target))
             StateRepository.upsertAll(HaRestClient(server).callService(domain, service, body))
-            if (domain == "lock") {
+            if (domain in SETTLED_DOMAINS) {
                 val app = context.applicationContext
-                launchKept(app) { settleLocks(entityIds) { refresh(app, it) } }
+                launchKept(app) { settle(entityIds) { refresh(app, it) } }
             }
             true
         } catch (e: CancellationException) {
@@ -144,8 +144,9 @@ object HaCommands {
                     HaFailure.SERVER_ERROR -> when (domain) {
                         "alarm_control_panel" -> TokenRejection.tellUser(context, R.string.toast_alarm_refused)
                         "lock" -> TokenRejection.tellUser(context, R.string.toast_lock_refused)
-                        // Cleaning by area has its own message.
-                        "vacuum", "lawn_mower" -> if (service != "clean_area") TokenRejection.tellUser(context, R.string.toast_robot_refused)
+                        "vacuum", "lawn_mower" -> TokenRejection.tellUser(
+                            context, if (service == "clean_area") R.string.control_clean_areas_send_failed else R.string.toast_robot_refused,
+                        )
                     }
                 }
             }
@@ -162,14 +163,15 @@ object HaCommands {
     }
 
     /**
-     * Fetches the real state of the locks [entityIds] a while after a call. They show as locking or
+     * Fetches the real state of the locks or robots [entityIds] a while after a call. Locks show as locking or
      * unlocking since the tap, and one that was already so, or didn't move, reports nothing that would
      * end it; without live updates nor does one that finished later. A door mustn't look locked when it
-     * isn't, so this doesn't wait for the next refresh.
+     * isn't, so this doesn't wait for the next refresh. Nor may a robot that has set off look docked: a
+     * tap to pause it would start it again. With live updates it reports that itself.
      */
-    internal suspend fun settleLocks(
+    internal suspend fun settle(
         entityIds: List<String>,
-        waits: List<Long> = LOCK_CHECKS_MS,
+        waits: List<Long> = SETTLE_CHECKS_MS,
         refresh: suspend (String) -> Unit,
     ) {
         for (wait in waits) {
@@ -250,8 +252,11 @@ object HaCommands {
 
     private val LOCK_MOVING = setOf("locking", "unlocking", "opening")
 
-    /** A bolt takes a few seconds; the second look is for slow ones. */
-    private val LOCK_CHECKS_MS = listOf(3_000L, 10_000L)
+    /** Domains whose state follows a call only a while later, and matters for what the next tap does, see [settle]. */
+    private val SETTLED_DOMAINS = setOf("lock", "vacuum", "lawn_mower")
+
+    /** A bolt takes a few seconds; the second look is for slow ones, and for robots. */
+    private val SETTLE_CHECKS_MS = listOf(3_000L, 10_000L)
 
     /** Before the broadcast of a tap on the widget ends, which is after 5 s. */
     private const val KEEP_AFTER_MS = 4_000L
