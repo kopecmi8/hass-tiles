@@ -1,5 +1,6 @@
 package io.github.kopecmi8.hasstiles.ui
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,24 +15,37 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,17 +54,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
@@ -66,6 +89,7 @@ import io.github.kopecmi8.hasstiles.ha.TokenRejection
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
@@ -255,36 +279,145 @@ private fun AlarmBusy(s: EntityState, color: Color, disarming: Boolean, onDisarm
     }
 }
 
-/** Asks for the alarm's code, on a [number] keyboard when it is one. */
+/** Asks for the alarm's code: a [number] on a keypad of its own, as Home Assistant does, any other on the phone's keyboard. */
 @Composable
 private fun AlarmCodeDialog(mode: AlarmMode, number: Boolean, onCode: (String) -> Unit, onDismiss: () -> Unit) {
     // Not rememberTextFieldState, which would save the code with the screen.
     val code = remember { TextFieldState() }
-    val focus = remember { FocusRequester() }
     val disarm = mode == AlarmMode.DISARMED
     val action = stringResource(if (disarm) R.string.control_disarm else R.string.control_arm)
+    val title = if (disarm) action else "$action · ${stringResource(mode.label)}"
+    val submit = { if (code.text.isNotEmpty()) onCode(code.text.toString()) }
+    if (number) {
+        AlarmKeypadDialog(title, action, code, submit, onDismiss)
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             DimBehind()
-            Text(if (disarm) action else "$action · ${stringResource(mode.label)}")
+            Text(title)
         },
-        text = {
-            OutlinedSecureTextField(
-                state = code,
-                label = { Text(stringResource(R.string.alarm_code)) },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (number) KeyboardType.NumberPassword else KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                ),
-                onKeyboardAction = { if (code.text.isNotEmpty()) onCode(code.text.toString()) },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            )
-            LaunchedEffect(Unit) { focus.requestFocus() }
-        },
-        confirmButton = { TextButton(onClick = { onCode(code.text.toString()) }, enabled = code.text.isNotEmpty()) { Text(action) } },
+        text = { AlarmCodeField(code, KeyboardType.Password, submit) },
+        confirmButton = { TextButton(onClick = submit, enabled = code.text.isNotEmpty()) { Text(action) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** The field the code is in, focused, with an eye that shows it. */
+@Composable
+private fun AlarmCodeField(code: TextFieldState, keyboard: KeyboardType, onDone: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    var visible by remember { mutableStateOf(false) }
+    OutlinedSecureTextField(
+        state = code,
+        label = { Text(stringResource(R.string.alarm_code)) },
+        trailingIcon = {
+            IconButton(onClick = { visible = !visible }) {
+                MdiIcon(
+                    if (visible) "eye-off" else "eye",
+                    stringResource(if (visible) R.string.alarm_code_hide else R.string.alarm_code_show),
+                )
+            }
+        },
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.System,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Done),
+        onKeyboardAction = { onDone() },
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+    )
+    LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+/** The keypad: digits, a cross that clears the code and a check mark that sends it, named [action] for TalkBack. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun AlarmKeypadDialog(title: String, action: String, code: TextFieldState, onSubmit: () -> Unit, onDismiss: () -> Unit) {
+    // A phone on its side has no room for four rows. A window that is narrow too, as in split screen,
+    // has none for six keys in a row either, and scrolls.
+    val low = with(LocalDensity.current) {
+        val window = LocalWindowInfo.current.containerSize
+        window.height.toDp() < 480.dp && window.width.toDp() >= 440.dp
+    }
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        DimBehind()
+        Surface(
+            shape = AlertDialogDefaults.shape,
+            color = AlertDialogDefaults.containerColor,
+            tonalElevation = AlertDialogDefaults.TonalElevation,
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.offset(x = (-12).dp)) {
+                        MdiIcon("close", stringResource(R.string.cancel))
+                    }
+                    Text(title, style = MaterialTheme.typography.headlineSmall, color = AlertDialogDefaults.titleContentColor)
+                }
+                Spacer(Modifier.height(12.dp))
+                // Focused for the cursor and a real keyboard, but the phone's own stays away: the keys are here.
+                // A tap on the field asks for it past the interceptor.
+                InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
+                    CompositionLocalProvider(LocalSoftwareKeyboardController provides NoKeyboard) {
+                        AlarmCodeField(code, KeyboardType.NumberPassword, onSubmit)
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                val rows = if (low) listOf("12345<", "67890>") else listOf("123", "456", "789", "<0>")
+                Column(verticalArrangement = Arrangement.spacedBy(if (low) 8.dp else 16.dp)) {
+                    rows.forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(if (low) 8.dp else 20.dp)) {
+                            row.forEach { key -> AlarmKey(key, action, code, onSubmit, if (low) 44.dp else 60.dp) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private object NoKeyboard : SoftwareKeyboardController {
+    override fun show() = Unit
+    override fun hide() = Unit
+}
+
+/** One [key]: a digit, '<' to clear the code or '>' to send it. */
+@Composable
+private fun AlarmKey(key: Char, action: String, code: TextFieldState, onSubmit: () -> Unit, size: Dp) {
+    val view = LocalView.current
+    val color = when (key) {
+        '<' -> Color(EntityPresenter.RED)
+        '>' -> Color(EntityPresenter.GREEN)
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    FilledTonalIconButton(
+        onClick = {
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            when (key) {
+                '<' -> code.clearText()
+                '>' -> onSubmit()
+                // Where the cursor is, or over what is selected, as from a keyboard.
+                else -> code.edit {
+                    val at = selection.min
+                    replace(at, selection.max, key.toString())
+                    // Replacing a selection leaves the digit selected, and the next one would replace it.
+                    selection = TextRange(at + 1)
+                }
+            }
+        },
+        enabled = key.isDigit() || code.text.isNotEmpty(),
+        modifier = Modifier.size(size),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = color.copy(alpha = if (key.isDigit()) 0.1f else 0.18f),
+            contentColor = color,
+            disabledContainerColor = color.copy(alpha = 0.08f),
+            disabledContentColor = color.copy(alpha = 0.38f),
+        ),
+    ) {
+        when (key) {
+            '<' -> MdiIcon("close", stringResource(R.string.alarm_code_clear), tint = LocalContentColor.current)
+            '>' -> MdiIcon("check", action, tint = LocalContentColor.current)
+            else -> Text(key.toString(), style = MaterialTheme.typography.headlineSmall)
+        }
+    }
 }
 
 private const val DEFAULT_CODE_WAIT_MS = 2_000L
