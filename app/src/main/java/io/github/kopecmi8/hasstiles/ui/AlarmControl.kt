@@ -75,6 +75,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.Settings
@@ -337,7 +338,13 @@ private fun AlarmKeypadDialog(title: String, action: String, code: TextFieldStat
         val window = LocalWindowInfo.current.containerSize
         window.height.toDp() < 480.dp && window.width.toDp() >= 440.dp
     }
-    BasicAlertDialog(onDismissRequest = onDismiss) {
+    // Android makes a dialog on a wide screen 320 dp wide if its content can shrink to that, and the last
+    // keys of a row of six would be squeezed. So with those the dialog has a width of its own.
+    BasicAlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = if (low) Modifier.width(LOW_KEYPAD_WIDTH) else Modifier,
+        properties = DialogProperties(usePlatformDefaultWidth = !low),
+    ) {
         DimBehind()
         Surface(
             shape = AlertDialogDefaults.shape,
@@ -418,6 +425,9 @@ private fun AlarmKey(key: Char, action: String, code: TextFieldState, onSubmit: 
         }
     }
 }
+
+/** Six keys of 44 dp, the gaps of 8 dp between them and the padding of 24 dp around. */
+private val LOW_KEYPAD_WIDTH = 352.dp
 
 private const val DEFAULT_CODE_WAIT_MS = 2_000L
 private const val REFRESH_MS = 3_000L
