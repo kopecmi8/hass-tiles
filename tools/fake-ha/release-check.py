@@ -10,7 +10,7 @@ first and only ever talks to an emulator, never to a phone.
 1. Installs the old release, connects it to the fake and puts a widget with two entities on the home screen.
 2. Updates it to the new one, without opening the app.
 3. Checks that the widget kept its entities, that changes in Home Assistant reach it live, that a tap
-   on an icon sends exactly one service call, that the entity's controls and the widget's settings
+   on an icon sends exactly one service call, that one that fails shows a message, that the entity's controls and the widget's settings
    open, and that nothing crashed or stopped responding.
 
 --resign signs both APKs with the same throwaway key, for a build that has no release key. Without
@@ -188,6 +188,9 @@ class Fake:
     def set_state(self, entity_id, state):
         self.request("POST", f"states/{entity_id}", {"state": state})
 
+    def fail_services(self, status):
+        self.request("POST", "fail-services", {"status": status})
+
     def subscriptions(self):
         return self.log_file.read_text().count("WS subscribe_entities")
 
@@ -250,6 +253,11 @@ def light_icon():
     return tile and next((n for n in nodes if n.clickable and n is not tile and n in tile), None)
 
 
+def toast_shown():
+    """uiautomator doesn't see toasts; their window is there for as long as they are."""
+    return "Toast" in shell("dumpsys window windows | grep -E 'Window #.*Toast'; true")
+
+
 def crashes():
     crashed = [line for line in adb("logcat", "-d", "-b", "crash").splitlines() if f"Process: {PKG}" in line]
     unresponsive = [line for line in adb("logcat", "-d", "-b", "events").splitlines() if "am_anr" in line and PKG in line]
@@ -294,6 +302,21 @@ def check(old, new, fake):
     if len(calls) != 1 or calls[0]["domain"] != "light" or calls[0]["entity_ids"] != [LIGHT]:
         raise CheckFailed(f"expected one call for {LIGHT}, got {calls}")
     ok(f"one call, {calls[0]['domain']}.{calls[0]['service']}")
+
+    step("A tap that fails")
+    # The app has no notification permission, and Android drops toasts of such an app in the background.
+    fake.fail_services(502)
+    adb("logcat", "-c")
+    tap(wait_for("the light's icon", light_icon))
+    try:
+        wait_for("a toast on the screen", toast_shown, 10)
+    finally:
+        fake.fail_services(None)
+        print(shell("logcat -d -b all | grep -iE 'toast|wm_.*hasstiles|BackgroundActivity|START u' | tail -40; true"))
+    if "ErrorToastActivity" in shell("dumpsys activity activities | grep -i resumed; true"):
+        raise CheckFailed("the unseen screen that shows the toast is still open")
+    go_to_widget(LIGHT_NAME, "On")
+    ok("a toast says so, and the light is shown as it was")
 
     step("The app's screens")
     tap_text(LIGHT_NAME)

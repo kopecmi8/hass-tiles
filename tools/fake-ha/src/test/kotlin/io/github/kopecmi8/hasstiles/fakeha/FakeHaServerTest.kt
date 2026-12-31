@@ -78,6 +78,18 @@ class FakeHaServerTest {
     private val JsonElement.text get() = jsonPrimitive.content
 
     @Test
+    fun `service calls fail when asked to, until asked not to`() {
+        val light = buildJsonObject { put("entity_id", "light.kitchen") }
+        request("/fake/fail-services", buildJsonObject { put("status", 502) })
+        assertEquals(502, request("/api/services/light/toggle", light).first)
+        assertEquals(emptyList<Any>(), home.calls())
+
+        request("/fake/fail-services", buildJsonObject { put("status", JsonNull) })
+        assertEquals(200, request("/api/services/light/toggle", light).first)
+        assertEquals(1, home.calls().size)
+    }
+
+    @Test
     fun `signing in returns to the app with a code`() {
         assertEquals(1, request("/auth/providers", token = null).second!!.jsonObject.getValue("providers").jsonArray.size)
         val page = client.newCall(Request.Builder().url(server.url("/auth/authorize?redirect_uri=app://back&state=s1")).build())
