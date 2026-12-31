@@ -486,7 +486,7 @@ class GroupPresenterTest {
         assertEquals(TapAction.OpenApp, present(main, entity("light.a", "on"), door).tap)
         assertFalse(GroupPresenter.hasQuickAction(main))
         val picked = main.copy(groupTile = main.tile.withIconEntity("lock.door"))
-        assertEquals(TapAction.Service("lock", "unlock", entityIds = listOf("lock.door")), present(picked, entity("light.a", "on"), door).tap)
+        assertEquals(TapAction.Service("lock", "unlock", optimisticState = "unlocking", entityIds = listOf("lock.door")), present(picked, entity("light.a", "on"), door).tap)
         assertTrue(GroupPresenter.hasQuickAction(picked))
     }
 

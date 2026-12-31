@@ -360,6 +360,7 @@
     <string name="widget_offline_retry">Offline, zkusit znovu</string>
     <string name="toast_unreachable">Home Assistant je momentálně nedostupný.</string>
     <string name="toast_alarm_refused">Home Assistant alarm nezměnil. Možná nesedí kód, nebo jsou otevřené dveře či okno.</string>
+    <string name="toast_lock_refused">Home Assistant zámek nezamkl ani neodemkl. Možná chce kód, nebo neodpovídá.</string>
     <string name="toast_token_rejected">Home Assistant odmítl token. Otevři Hass Tiles a přihlas se znovu.</string>
     <string name="toast_redirected">Adresa Home Assistantu přesměrovává jinam. Otevři Hass Tiles, uvidíš kam.</string>
     <string name="token_rejected_title">Home Assistant odmítl token</string>

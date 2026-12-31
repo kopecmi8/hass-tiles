@@ -98,12 +98,15 @@ class EntityPresenterTest {
 
     @Test
     fun `a lock's quick action locks it, or unlocks it when it is locked`() {
-        assertEquals(TapAction.Service("lock", "unlock"), tap("lock.front_door", "locked"))
-        listOf("unlocked", "open", "jammed", "unlocking").forEach {
-            assertEquals(it, TapAction.Service("lock", "lock"), tap("lock.front_door", it))
+        assertEquals(TapAction.Service("lock", "unlock", optimisticState = "unlocking"), tap("lock.front_door", "locked"))
+        listOf("unlocked", "open", "jammed").forEach {
+            assertEquals(it, TapAction.Service("lock", "lock", optimisticState = "locking"), tap("lock.front_door", it))
         }
-        assertEquals(TapAction.OpenApp, present(entity("lock.front_door", "unavailable")).tap)
-        assertEquals(TapAction.OpenApp, present(entity("lock.front_door", "unknown")).tap)
+        // On its way, or not known: a tap must not send it the wrong way, nor from another entity's tile.
+        listOf("locking", "unlocking", "opening", "unknown", "unavailable").forEach {
+            assertEquals(it, TapAction.OpenApp, present(entity("lock.front_door", it)).tap)
+            assertEquals(it, null, EntityPresenter.quickActionOf("lock.front_door", entity("lock.front_door", it)))
+        }
     }
 
     @Test

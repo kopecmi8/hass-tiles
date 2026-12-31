@@ -135,9 +135,11 @@ object HaCommands {
                     HaFailure.TOKEN_REJECTED -> TokenRejection.tellUser(context)
                     HaFailure.REDIRECTED -> TokenRejection.tellUser(context, R.string.toast_redirected)
                     HaFailure.UNREACHABLE -> TokenRejection.tellUser(context, R.string.toast_unreachable)
-                    // An alarm that stays as it was must not go unnoticed: a wrong code, an open window.
-                    HaFailure.SERVER_ERROR ->
-                        if (domain == "alarm_control_panel") TokenRejection.tellUser(context, R.string.toast_alarm_refused)
+                    // An alarm or a lock that stays as it was must not go unnoticed: a wrong code, an open window.
+                    HaFailure.SERVER_ERROR -> when (domain) {
+                        "alarm_control_panel" -> TokenRejection.tellUser(context, R.string.toast_alarm_refused)
+                        "lock" -> TokenRejection.tellUser(context, R.string.toast_lock_refused)
+                    }
                 }
             }
             if (shown.isNotEmpty()) {

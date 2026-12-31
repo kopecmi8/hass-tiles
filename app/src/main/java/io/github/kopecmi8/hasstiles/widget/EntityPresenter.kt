@@ -297,7 +297,13 @@ object EntityPresenter {
         "button" -> TapAction.Service("button", "press")
         "input_button" -> TapAction.Service("input_button", "press")
         // Only when a tap is set to: by default it opens the controls ([WidgetItem.quickByDefault]).
-        "lock" -> TapAction.Service("lock", lockService(s))
+        // Home Assistant has no toggle for locks, so which way it goes is up to the state: while that is
+        // unknown or changing, a tap opens the controls. Shown as changing at once, so a second tap on
+        // a slow lock, or on one that reports back late, doesn't undo the first.
+        "lock" -> when (s.state) {
+            "unknown", "locking", "unlocking", "opening" -> TapAction.OpenApp
+            else -> lockService(s).let { TapAction.Service("lock", it, optimisticState = "${it}ing") }
+        }
         // Alarms and climate open their controls: one accidental tap shouldn't disarm the house.
         else -> TapAction.OpenApp
     }
