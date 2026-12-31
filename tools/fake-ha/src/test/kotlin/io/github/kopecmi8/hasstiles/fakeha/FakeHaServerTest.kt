@@ -195,6 +195,15 @@ class FakeHaServerTest {
     }
 
     @Test
+    fun humidifierTakesItsTargetAndMode() {
+        fun attributes() = state("humidifier.bedroom")["attributes"]!!.jsonObject
+        request("/api/services/humidifier/set_humidity", buildJsonObject { put("entity_id", "humidifier.bedroom"); put("humidity", 60) })
+        request("/api/services/humidifier/set_mode", buildJsonObject { put("entity_id", "humidifier.bedroom"); put("mode", "sleep") })
+        assertEquals("60", attributes()["humidity"]!!.text)
+        assertEquals("sleep", attributes()["mode"]!!.text)
+    }
+
+    @Test
     fun fanTurnsOnAtASpeed() {
         request("/api/services/fan/toggle", buildJsonObject { put("entity_id", "fan.kitchen_hood") })
         val s = state("fan.kitchen_hood")

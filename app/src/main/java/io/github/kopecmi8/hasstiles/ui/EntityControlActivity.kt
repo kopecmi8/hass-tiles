@@ -239,6 +239,7 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
 private fun Controls(s: EntityState, call: (String, String, JsonObject) -> Unit) {
     when (s.domain) {
         "climate" -> ThermostatControl(s, call)
+        "humidifier" -> HumidifierControl(s, call)
         "light" -> LightControl(s, call)
         "fan" -> FanControl(s, call)
         "cover" -> CoverControl(s, call)

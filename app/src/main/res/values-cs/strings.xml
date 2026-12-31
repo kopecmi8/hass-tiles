@@ -102,6 +102,7 @@
     <string name="attribute_hvac_action">Co právě dělá</string>
     <string name="attribute_preset_mode">Předvolba</string>
     <string name="attribute_fan_mode">Režim ventilátoru</string>
+    <string name="attribute_mode">Režim</string>
     <string name="attribute_percentage">Rychlost</string>
     <string name="attribute_position">Pozice</string>
     <string name="attribute_tilt">Náklon</string>
@@ -295,9 +296,18 @@
     <string name="state_heat_cool">Topení/chlazení</string>
     <string name="state_preheating">Předehřívá</string>
     <string name="state_defrosting">Odmrazuje</string>
+    <string name="state_humidifying">Zvlhčuje</string>
+    <string name="state_dehumidifying">Odvlhčuje</string>
+    <string name="humidifier_mode_baby">Dítě</string>
+    <string name="humidifier_mode_boost">Zvýšený výkon</string>
+    <string name="humidifier_mode_comfort">Komfort</string>
+    <string name="humidifier_mode_eco">Eko</string>
+    <string name="humidifier_mode_normal">Normální</string>
+    <string name="humidifier_mode_sleep">Spánek</string>
     <string name="control_open_ha">Otevřít v Home Assistantu</string>
     <string name="control_missing_help">Home Assistant tuto entitu nemá, nejspíš byla smazaná nebo se změnilo její ID. V nastavení widgetu ji můžeš odebrat, nebo místo ní přidat novou.</string>
     <string name="control_target_temperature">Cílová teplota</string>
+    <string name="control_target_humidity">Cílová vlhkost</string>
     <string name="control_lower">Snížit</string>
     <string name="control_raise">Zvýšit</string>
     <string name="control_brightness">Jas</string>

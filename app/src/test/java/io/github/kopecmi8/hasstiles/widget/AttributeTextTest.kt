@@ -71,6 +71,23 @@ class AttributeTextTest {
     }
 
     @Test
+    fun `a humidifier's mode and what it does are in words`() {
+        val s = entity("humidifier.x", "on", """{"humidity": 50, "mode": "sleep", "action": "drying"}""")
+        assertEquals("state_dehumidifying · humidifier_mode_sleep", shown(s, "action", "mode"))
+        // A mode of the integration's own.
+        assertEquals("Super dry", value("humidifier.x", "mode", "\"super_dry\""))
+        assertEquals("state_off", shown(entity("humidifier.x", "off", """{"action": "off"}"""), "state", "action"))
+        // Just switched from the app, with the action from before.
+        assertEquals("state_off", shown(entity("humidifier.x", "off", """{"action": "humidifying"}"""), "state", "action"))
+        assertEquals("state_on", shown(entity("humidifier.x", "on", """{"action": "off"}"""), "action"))
+        assertEquals(listOf("humidity", "mode", "action"), AttributeText.choices("humidifier.x", s))
+        assertEquals("attribute_mode", AttributeText.name("humidifier.x", "mode", str))
+        // Under this key others have something else, such as a remote's pressed button.
+        assertEquals("Action", AttributeText.name("sensor.x", "action", str))
+        assertEquals("sleep", value("sensor.x", "action", "\"sleep\""))
+    }
+
+    @Test
     fun `without a setting the state is as before`() {
         assertEquals("state_heating · 20.5°", EntityPresenter.present(WidgetItem("climate.x"), heating, str).stateText)
         assertEquals("state_heating · 20.5°", shown(heating))

@@ -95,7 +95,7 @@ The same list is also served over HTTP (no token needed on these `/fake/` paths)
   - Alarms go through `arming`. The garage's wants the code 1234, for arming too, and refuses any other with 400.
   - Buttons and scenes take the time of the press as their state.
   - Scripts run for `--settle` seconds.
-  - Lights take their brightness and color from the call. Climate, fans and media players follow their services.
+  - Lights take their brightness and color from the call. Climate, humidifiers, fans and media players follow their services.
   - An unknown service is logged and changes nothing.
 - **History:** every numeric entity gets a daily wave that ends at its current value. Sensors with a `state_class` also have hourly statistics, for up to a year back, which the 7- and 30-day charts use.
 

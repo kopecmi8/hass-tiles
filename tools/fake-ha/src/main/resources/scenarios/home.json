@@ -53,6 +53,9 @@
 
     {"entity_id": "light.bedroom", "state": "off", "area_id": "bedroom",
      "attributes": {"friendly_name": "Bedroom light", "color_mode": null, "supported_color_modes": ["color_temp"], "min_color_temp_kelvin": 2700, "max_color_temp_kelvin": 6500, "supported_features": 32}},
+    {"entity_id": "humidifier.bedroom", "state": "on", "area_id": "bedroom",
+     "attributes": {"friendly_name": "Bedroom humidifier", "device_class": "humidifier", "humidity": 50, "current_humidity": 42, "action": "humidifying", "mode": "auto",
+                    "available_modes": ["auto", "normal", "eco", "sleep", "baby", "boost"], "min_humidity": 30, "max_humidity": 80, "target_humidity_step": 5, "supported_features": 1}},
     {"entity_id": "cover.bedroom_curtain", "state": "closed", "area_id": "bedroom",
      "attributes": {"friendly_name": "Bedroom curtain", "device_class": "curtain", "current_position": 0, "supported_features": 15}},
     {"entity_id": "input_boolean.guest_mode", "state": "off", "area_id": "bedroom",

@@ -5,6 +5,7 @@
 - **Lock and unlock with one tap.** A lock's tile, icon or chip can now be set to **Toggles or runs it**, as a light's can, and a tap that runs another entity can run a lock. Until you set it, a tap on a lock opens its controls as before. With **Ask before triggering** on, it asks first. When Home Assistant refuses to lock or unlock, the app now says so.
 - **Report a problem from the app.** **Report a problem** at the bottom of the app, under **About**, opens the form on GitHub in your browser with the versions of the app, Home Assistant and Android and your phone's model filled in. You see them there and can change them before you post it.
 - **A keypad for the alarm's code.** When the alarm's code is a number, the app asks for it on a keypad with large round keys, like Home Assistant's, instead of the phone's keyboard. The eye shows what you have typed.
+- **Humidifier controls.** Tapping a humidifier or a dehumidifier opened just its switch. Now it has a dial with the target humidity, with the humidity it measures and what it does inside, and the modes the device supports (auto, eco, sleep, ...). Under **What it shows**, its mode and what it is doing can be picked too. Without an icon of its own it gets a humidifier's instead of a bookmark.
 
 ## v0.9.1
 
