@@ -197,6 +197,7 @@ object EntityPresenter {
             "input_boolean" -> if (on) "toggle-switch-variant" else "toggle-switch-variant-off"
             "fan" -> if (on) "fan" else "fan-off"
             "climate" -> "thermostat"
+            "humidifier" -> if (on) "air-humidifier" else "air-humidifier-off"
             "cover" -> when (dc) {
                 "garage" -> if (on) "garage-open" else "garage"
                 "door", "gate" -> if (on) "gate-open" else "gate"
@@ -324,8 +325,9 @@ object EntityPresenter {
         return content.distinct()
             .mapNotNull {
                 if (it != WidgetItem.STATE) return@mapNotNull AttributeText.text(s, it, str)
-                // A thermostat's mode and what it does can be the same words ("Off", "Dry"): once is enough.
-                val action = if (s.domain == "climate" && "hvac_action" in content) AttributeText.text(s, "hvac_action", str) else null
+                // A thermostat's or a humidifier's state and what it does can be the same words ("Off", "Dry"): once is enough.
+                val action = when (s.domain) { "climate" -> "hvac_action"; "humidifier" -> "action"; else -> null }
+                    ?.takeIf { key -> key in content }?.let { key -> AttributeText.text(s, key, str) }
                 stateText(s, str, alone = true).takeIf { state -> state != action }
             }
             .joinToString(" · ")
@@ -466,6 +468,25 @@ object EntityPresenter {
             else -> return state
         }
         return str(id)
+    }
+
+    /**
+     * A humidifier's mode or what it does, in words. Integrations have modes of their own too, as raw
+     * values: "super_dry" reads "Super dry".
+     */
+    internal fun humidifierWord(value: String, str: (Int) -> String): String = when (value) {
+        "humidifying" -> str(R.string.state_humidifying)
+        "drying" -> str(R.string.state_dehumidifying)
+        "away" -> str(R.string.state_not_home)
+        "baby" -> str(R.string.humidifier_mode_baby)
+        "boost" -> str(R.string.humidifier_mode_boost)
+        "comfort" -> str(R.string.humidifier_mode_comfort)
+        "eco" -> str(R.string.humidifier_mode_eco)
+        "normal" -> str(R.string.humidifier_mode_normal)
+        "sleep" -> str(R.string.humidifier_mode_sleep)
+        else -> translate(value, str).let { word ->
+            if (word == value) value.replace('_', ' ').replaceFirstChar { it.uppercase() } else word
+        }
     }
 
     private fun withUnit(state: String, unit: String?): String {

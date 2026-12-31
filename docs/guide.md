@@ -63,6 +63,7 @@ Anything that triggers something, like a garage door, a lock or a button, can be
 ## Controls
 
 - **Thermostats:** a dial with the target temperature, and modes.
+- **Humidifiers and dehumidifiers:** a dial with the target humidity, and modes.
 - **Lights:** brightness, color temperature and colors.
 - **Covers and valves:** open, close and position.
 - **Fans:** speed. **Locks:** lock and unlock. **Alarms:** the modes your alarm has and disarming, with its code if it wants one. **Media:** buttons and volume.

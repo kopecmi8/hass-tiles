@@ -67,6 +67,7 @@ object AttributeText {
         if (attribute in PERCENT) content.toDoubleOrNull()?.let { return number(s, attribute, it) }
         // What is playing is a title, not a state: a song called "home" stays so.
         if (s.domain == "media_player") return content
+        if (s.domain == "humidifier" && attribute in HUMIDIFIER_NAMES) return EntityPresenter.humidifierWord(content, str)
         return dateTime(content) ?: EntityPresenter.translate(content, str)
     }
 
@@ -117,7 +118,7 @@ object AttributeText {
             "hvac_action", "preset_mode", "fan_mode",
         ),
         "water_heater" to listOf("temperature", "current_temperature"),
-        "humidifier" to listOf("humidity", "current_humidity"),
+        "humidifier" to listOf("humidity", "current_humidity", "mode", "action"),
         "fan" to listOf("percentage", "preset_mode"),
         "cover" to listOf("current_position", "current_tilt_position"),
         "valve" to listOf("current_position"),
@@ -197,10 +198,18 @@ object AttributeText {
         "humidity" to R.string.attribute_target_humidity,
     )
 
+    /** A humidifier's own; under these keys other entities have something else. */
+    private val HUMIDIFIER_NAMES = mapOf(
+        "mode" to R.string.attribute_mode,
+        "action" to R.string.attribute_hvac_action,
+    )
+
     /** What [entityId]'s [attribute] is called: in words if it is a known one, otherwise from its key ("linkquality" → "Linkquality"). */
     internal fun name(entityId: String, attribute: String, str: (Int) -> String): String {
-        val target = TARGETS[attribute]?.takeIf { entityId.substringBefore('.') in setOf("climate", "water_heater", "humidifier") }
-        return (target ?: NAMES[attribute])?.let(str)
+        val domain = entityId.substringBefore('.')
+        val target = TARGETS[attribute]?.takeIf { domain in setOf("climate", "water_heater", "humidifier") }
+        val own = HUMIDIFIER_NAMES[attribute]?.takeIf { domain == "humidifier" }
+        return (target ?: own ?: NAMES[attribute])?.let(str)
             ?: attribute.replace('_', ' ').trim().replaceFirstChar { it.titlecase(Locale.getDefault()) }
     }
 }

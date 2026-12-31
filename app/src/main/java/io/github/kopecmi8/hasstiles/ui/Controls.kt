@@ -42,6 +42,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -124,23 +125,41 @@ private fun modeIcon(mode: String) = when (mode) {
     else -> "thermostat"
 }
 
-/** 270° dial, open at the bottom, like Home Assistant's thermostat card. */
+/** 270° dial, open at the bottom, like Home Assistant's thermostat and humidifier cards. */
 private const val DIAL_START = 135f
 private const val DIAL_SWEEP = 270f
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * What a thermostat or a humidifier is set to: a dial to drag, with what it does now and what it
+ * measures inside, and buttons to step by. [onSet] gets the value once the user settles on one;
+ * until Home Assistant confirms it, the dial keeps showing it. With no [target] there is only the dial.
+ */
 @Composable
-fun ThermostatControl(s: EntityState, call: Call) {
-    val context = LocalContext.current
+private fun TargetDial(
+    label: String,
+    /** What it does now, and its state, shown in place of the number when there is no [target]. */
+    status: String,
+    state: String,
+    target: Double?,
+    range: ClosedFloatingPointRange<Double>,
+    step: Double,
+    color: Color,
+    /** The number as it is shown, without its unit. */
+    format: (Double) -> String,
+    /** A formatted number with its unit, for a screen reader. */
+    withUnit: (String) -> String,
+    /** The unit, small after the large number. */
+    unit: String,
+    /** What it measures now, with its unit. */
+    current: String?,
+    currentIcon: String,
+    /** Fills the ring from the value up: it works towards lower values, as a dehumidifier does. */
+    fromEnd: Boolean = false,
+    onSet: (Double) -> Unit,
+) {
     val haptics = LocalHapticFeedback.current
-    val a = s.attributes
-    val min = a.double("min_temp") ?: 7.0
-    val max = (a.double("max_temp") ?: 35.0).coerceAtLeast(min + 1)
-    val step = a.double("target_temp_step")?.takeIf { it > 0 } ?: 0.5
-    val target = a.double("temperature")
-    val current = a.double("current_temperature")
-    val color = climateColor(s.state)
-    val targetLabel = stringResource(R.string.control_target_temperature)
+    val min = range.start
+    val max = range.endInclusive
 
     // What the user picked but Home Assistant hasn't confirmed yet.
     var pending by remember { mutableStateOf<Double?>(null) }
@@ -150,16 +169,17 @@ fun ThermostatControl(s: EntityState, call: Call) {
         val value = pending ?: return@LaunchedEffect
         if (dragging) return@LaunchedEffect
         delay(600) // a few quick taps on + become one call
-        call("climate", "set_temperature", buildJsonObject { put("temperature", value) })
+        onSet(value)
         delay(5_000) // no answer: show what HA says again
         pending = null
     }
     val shown = pending ?: target
+    // The drag outlives recompositions, so it has to ask what is shown by now.
+    val latestShown by rememberUpdatedState(shown)
 
     fun snap(value: Double) = ((value / step).roundToInt() * step).coerceIn(min, max)
-    fun format(value: Double) = if (step < 1) String.format(Locale.getDefault(), "%.1f", value) else value.roundToInt().toString()
     fun pick(value: Double) {
-        if (value != shown) {
+        if (value != latestShown) {
             pending = value
             haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         }
@@ -170,8 +190,8 @@ fun ThermostatControl(s: EntityState, call: Call) {
             Modifier
                 .size(240.dp)
                 .semantics {
-                    contentDescription = targetLabel
-                    stateDescription = shown?.let { EntityPresenter.temperature(format(it), s) } ?: EntityPresenter.translate(context, s.state)
+                    contentDescription = label
+                    stateDescription = shown?.let { withUnit(format(it)) } ?: state
                 }
                 .pointerInput(target != null, min, max, step) {
                     if (target == null) return@pointerInput
@@ -212,7 +232,12 @@ fun ThermostatControl(s: EntityState, call: Call) {
                 drawArc(track, DIAL_START, DIAL_SWEEP, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
                 if (shown != null) {
                     val fraction = ((shown - min) / (max - min)).toFloat().coerceIn(0f, 1f)
-                    drawArc(color, DIAL_START, DIAL_SWEEP * fraction, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+                    val from = if (fromEnd) fraction else 0f
+                    val filled = if (fromEnd) 1 - fraction else fraction
+                    drawArc(
+                        color, DIAL_START + DIAL_SWEEP * from, DIAL_SWEEP * filled, false, topLeft, arc,
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
                     val angle = Math.toRadians((DIAL_START + DIAL_SWEEP * fraction).toDouble())
                     val r = arc.width / 2
                     val knob = Offset(center.x + r * cos(angle).toFloat(), center.y + r * sin(angle).toFloat())
@@ -220,11 +245,7 @@ fun ThermostatControl(s: EntityState, call: Call) {
                 }
             }
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    EntityPresenter.translate(context, a.string("hvac_action") ?: s.state),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = color,
-                )
+                Text(status, style = MaterialTheme.typography.titleMedium, color = color)
                 if (shown != null) {
                     val text = format(shown)
                     val split = text.indexOfFirst { !it.isDigit() && it != '-' }.takeIf { it > 0 } ?: text.length
@@ -233,18 +254,18 @@ fun ThermostatControl(s: EntityState, call: Call) {
                             append(text.substring(0, split))
                             withStyle(SpanStyle(fontSize = MaterialTheme.typography.headlineSmall.fontSize)) {
                                 append(text.substring(split))
-                                append(s.temperatureUnit ?: "°")
+                                append(unit)
                             }
                         },
                         style = MaterialTheme.typography.displayLarge,
                     )
                 } else {
-                    Text(EntityPresenter.translate(context, s.state), style = MaterialTheme.typography.headlineMedium)
+                    Text(state, style = MaterialTheme.typography.headlineMedium)
                 }
                 if (current != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        MdiIcon("thermometer", null, size = 18.dp, tint = color)
-                        Text(EntityPresenter.temperature(current, s), style = MaterialTheme.typography.titleMedium, color = color)
+                        MdiIcon(currentIcon, null, size = 18.dp, tint = color)
+                        Text(current, style = MaterialTheme.typography.titleMedium, color = color)
                     }
                 }
             }
@@ -262,6 +283,29 @@ fun ThermostatControl(s: EntityState, call: Call) {
             }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ThermostatControl(s: EntityState, call: Call) {
+    val context = LocalContext.current
+    val a = s.attributes
+    val min = a.double("min_temp") ?: 7.0
+    val step = a.double("target_temp_step")?.takeIf { it > 0 } ?: 0.5
+    TargetDial(
+        label = stringResource(R.string.control_target_temperature),
+        status = EntityPresenter.translate(context, a.string("hvac_action") ?: s.state),
+        state = EntityPresenter.translate(context, s.state),
+        target = a.double("temperature"),
+        range = min..(a.double("max_temp") ?: 35.0).coerceAtLeast(min + 1),
+        step = step,
+        color = climateColor(s.state),
+        format = { if (step < 1) String.format(Locale.getDefault(), "%.1f", it) else it.roundToInt().toString() },
+        withUnit = { EntityPresenter.temperature(it, s) },
+        unit = s.temperatureUnit ?: "°",
+        current = a.double("current_temperature")?.let { EntityPresenter.temperature(it, s) },
+        currentIcon = "thermometer",
+    ) { call("climate", "set_temperature", buildJsonObject { put("temperature", it) }) }
 
     val modes = a.strings("hvac_modes")
     if (modes.size > 1) {
@@ -276,6 +320,71 @@ fun ThermostatControl(s: EntityState, call: Call) {
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = climateColor(mode).copy(alpha = 0.2f),
                         selectedLeadingIconColor = climateColor(mode),
+                    ),
+                )
+            }
+        }
+    }
+}
+
+// ---- humidifier ----
+
+private fun humidifierModeIcon(mode: String) = when (mode) {
+    "auto" -> "refresh-auto"
+    "away" -> "account-arrow-right"
+    "baby" -> "baby-carriage"
+    "boost" -> "rocket-launch"
+    "comfort" -> "sofa"
+    "eco" -> "leaf"
+    "home" -> "home"
+    "normal" -> "water-percent"
+    "sleep" -> "power-sleep"
+    else -> "circle-medium"
+}
+
+/**
+ * Like Home Assistant's humidifier dialog: the target humidity on a dial, with what it does and the
+ * humidity it measures, and its modes. As there, both can be set while it is off.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun HumidifierControl(s: EntityState, call: Call) {
+    val context = LocalContext.current
+    val a = s.attributes
+    val color = Color(if (s.state == "on") EntityPresenter.BLUE else EntityPresenter.GRAY)
+    val min = a.double("min_humidity") ?: 0.0
+    // Just switched from here, it still has the action from before until Home Assistant answers.
+    val action = a.string("action")?.takeIf { s.state == "on" && it != "off" }
+    TargetDial(
+        label = stringResource(R.string.control_target_humidity),
+        status = EntityPresenter.humidifierWord(action ?: s.state, context::getString),
+        state = EntityPresenter.translate(context, s.state),
+        target = a.double("humidity"),
+        range = min..(a.double("max_humidity") ?: 100.0).coerceAtLeast(min + 1),
+        // Home Assistant takes whole percents only.
+        step = (a.double("target_humidity_step") ?: 1.0).coerceAtLeast(1.0),
+        color = color,
+        format = { it.roundToInt().toString() },
+        withUnit = { "$it %" },
+        unit = " %",
+        current = a.double("current_humidity")?.let { "${EntityPresenter.formatNumber(it)} %" },
+        currentIcon = "water-percent",
+        fromEnd = s.deviceClass == "dehumidifier",
+    ) { call("humidifier", "set_humidity", buildJsonObject { put("humidity", it.roundToInt()) }) }
+
+    val modes = a.strings("available_modes")
+    if (modes.isNotEmpty()) {
+        Spacer(Modifier.height(16.dp))
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            modes.forEach { mode ->
+                FilterChip(
+                    selected = a.string("mode") == mode,
+                    onClick = { call("humidifier", "set_mode", buildJsonObject { put("mode", mode) }) },
+                    label = { Text(EntityPresenter.humidifierWord(mode, context::getString)) },
+                    leadingIcon = { MdiIcon(humidifierModeIcon(mode), null, size = 18.dp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = color.copy(alpha = 0.2f),
+                        selectedLeadingIconColor = color,
                     ),
                 )
             }

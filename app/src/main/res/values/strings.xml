@@ -104,6 +104,7 @@
     <string name="attribute_hvac_action">What it is doing</string>
     <string name="attribute_preset_mode">Preset</string>
     <string name="attribute_fan_mode">Fan mode</string>
+    <string name="attribute_mode">Mode</string>
     <string name="attribute_percentage">Speed</string>
     <string name="attribute_position">Position</string>
     <string name="attribute_tilt">Tilt</string>
@@ -294,9 +295,18 @@
     <string name="state_heat_cool">Heat/Cool</string>
     <string name="state_preheating">Preheating</string>
     <string name="state_defrosting">Defrosting</string>
+    <string name="state_humidifying">Humidifying</string>
+    <string name="state_dehumidifying">Dehumidifying</string>
+    <string name="humidifier_mode_baby">Baby</string>
+    <string name="humidifier_mode_boost">Boost</string>
+    <string name="humidifier_mode_comfort">Comfort</string>
+    <string name="humidifier_mode_eco">Eco</string>
+    <string name="humidifier_mode_normal">Normal</string>
+    <string name="humidifier_mode_sleep">Sleep</string>
     <string name="control_open_ha">Open in Home Assistant</string>
     <string name="control_missing_help">Home Assistant doesn\'t have this entity: it was probably deleted or its ID was changed. You can remove it in the widget\'s settings, or add the new one instead.</string>
     <string name="control_target_temperature">Target temperature</string>
+    <string name="control_target_humidity">Target humidity</string>
     <string name="control_lower">Lower</string>
     <string name="control_raise">Raise</string>
     <string name="control_brightness">Brightness</string>
