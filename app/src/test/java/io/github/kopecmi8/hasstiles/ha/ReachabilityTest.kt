@@ -149,6 +149,20 @@ class ReachabilityTest {
     }
 
     @Test
+    fun `a WebSocket redirected elsewhere isn't blocked, the app says where it leads`() = runBlocking {
+        noWebSocket = "301 Moved Permanently\r\nLocation: https://elsewhere.example/api/websocket"
+        val scope = CoroutineScope(Job() + Dispatchers.Default)
+        try {
+            HaLiveConnection(scope).start(server, setOf("light.a"))
+            withTimeout(30_000) { while (webSockets.get() < 4) delay(50) }
+            assertFalse(LiveStatusHolder.status.value == LiveStatus.BLOCKED)
+        } finally {
+            scope.cancel()
+            HaEndpoint.settingsSaved()
+        }
+    }
+
+    @Test
     fun `a proxy that refuses the WebSocket with 401 doesn't stop the rest of the app`() = runBlocking {
         noWebSocket = "401 Unauthorized"
         val scope = CoroutineScope(Job() + Dispatchers.Default)

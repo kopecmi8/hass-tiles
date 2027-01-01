@@ -102,7 +102,7 @@ fun WarningNotice(text: String, modifier: Modifier = Modifier) = Notice(
 
 /** The same in amber: nothing failed, but there is something to do. The theme has no such color. */
 @Composable
-private fun AttentionNotice(text: String) =
+internal fun AttentionNotice(text: String) =
     if (isSystemInDarkTheme()) Notice(text, ComposeColor(0xFF4D3B00), ComposeColor(0xFFFFDF9B)) else Notice(text, ComposeColor(0xFFFFE8B3), ComposeColor(0xFF3F2E00))
 
 @Composable

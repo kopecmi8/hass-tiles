@@ -31,7 +31,7 @@ import kotlin.math.min
  */
 class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckMs: Long = AWAY_CHECK_MS) {
 
-    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, NO_ANSWER, AUTH_FAILED, ONLY_AT_HOME }
+    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, REDIRECTED, NO_ANSWER, AUTH_FAILED, ONLY_AT_HOME }
 
     private var job: Job? = null
     private var socket: WebSocket? = null
@@ -91,7 +91,7 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
                 // One failure is common while the phone switches networks: no reason to grey out the widgets.
                 Outcome.NO_ANSWER -> if (++failures >= FAILURES_UNTIL_OFFLINE) Reachability.lost()
                 // Something answered, only the WebSocket didn't work (a proxy that doesn't pass it on).
-                Outcome.FAILED -> {
+                Outcome.FAILED, Outcome.REDIRECTED -> {
                     failures = 0
                     Reachability.reached()
                 }
@@ -167,6 +167,8 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
                     when {
                         end is End.Rejected -> Outcome.AUTH_FAILED
                         connected -> Outcome.CLOSED_AFTER_CONNECT
+                        // The app says by itself where it leads: nothing is blocked.
+                        end is End.Lost && end.cause is HaException.Redirected -> Outcome.REDIRECTED
                         answered -> Outcome.FAILED
                         else -> Outcome.NO_ANSWER
                     }

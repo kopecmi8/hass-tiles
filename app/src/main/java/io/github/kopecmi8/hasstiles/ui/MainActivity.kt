@@ -206,7 +206,7 @@ private fun SettingsScreen(editServer: Boolean) {
                             },
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    if (status == LiveStatus.BLOCKED) WarningNotice(stringResource(R.string.live_blocked))
+                    if (status == LiveStatus.BLOCKED) AttentionNotice(stringResource(R.string.live_blocked))
                 }
             }
 
