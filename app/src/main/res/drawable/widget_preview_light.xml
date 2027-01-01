@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- mdi:lightbulb, as MdiIcons draws it, for the widget's preview. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp" android:height="36dp" android:viewportWidth="36" android:viewportHeight="36">
+    <path android:fillColor="#33FFC107" android:pathData="M0,18a18,18 0 1,0 36,0a18,18 0 1,0 -36,0" />
+    <path android:fillColor="#FFC107" android:pathData="M18 9.76Q16.41 9.76 15.1 10.54Q13.78 11.31 13.01 12.62Q12.24 13.94 12.24 15.53Q12.24 16.96 12.9 18.21Q13.55 19.47 14.71 20.24V22.14Q14.71 22.49 14.94 22.72Q15.18 22.95 15.53 22.95H20.48Q20.82 22.95 21.06 22.72Q21.29 22.49 21.29 22.14V20.24Q22.45 19.47 23.1 18.21Q23.76 16.96 23.76 15.53Q23.76 13.94 22.99 12.62Q22.22 11.31 20.9 10.54Q19.59 9.76 18 9.76ZM15.53 25.43Q15.53 25.77 15.76 26.01Q15.99 26.24 16.34 26.24H19.66Q20.01 26.24 20.24 26.01Q20.48 25.77 20.48 25.43V24.61H15.53Z" />
+</vector>

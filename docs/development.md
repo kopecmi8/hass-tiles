@@ -21,11 +21,12 @@ Pushing a tag like `v0.1.1` builds a signed APK with a build provenance attestat
 
 ## Where things are
 
-Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`.
+Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`, those starting with `res/` in `app/src/main/`.
 
 | Part | File |
 | --- | --- |
 | Widget layout (Jetpack Glance) | `widget/HassTilesWidget.kt` |
+| Preview in the launcher's widget picker, a copy of that look | `res/layout/widget_preview.xml`, `res/drawable-nodpi/widget_preview.png` |
 | Icons, colors and state texts per domain | `widget/EntityPresenter.kt` |
 | Control sheet (thermostat dial, light, cover, ... controls) | `ui/EntityControlActivity.kt`, `ui/Controls.kt` |
 | Alarm modes and code | `ui/AlarmControl.kt` |

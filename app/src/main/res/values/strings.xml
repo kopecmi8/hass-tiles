@@ -2,6 +2,15 @@
 <resources>
     <string name="app_name" translatable="false">Hass Tiles</string>
     <string name="widget_description">Many Home Assistant entities in one widget, updated live</string>
+    <!-- In the picture of the widget that launchers show before it is added (layout/widget_preview.xml). -->
+    <string name="preview_temperature">21.4 °C</string>
+    <string name="preview_humidity">44 %</string>
+    <string name="preview_kitchen">Kitchen</string>
+    <string name="preview_living_room">Living room</string>
+    <string name="preview_thermostat">Thermostat</string>
+    <string name="preview_heating">Heat · 21 °C</string>
+    <string name="preview_front_door">Front door</string>
+    <string name="preview_garage">Garage</string>
     <string name="widget_empty">Tap to choose entities</string>
     <string name="widget_not_connected">Tap to connect Home Assistant</string>
     <string name="refresh">Refresh</string>

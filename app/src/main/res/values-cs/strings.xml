@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_description">Víc entit z Home Assistantu v jednom widgetu, aktualizované živě</string>
+    <string name="preview_temperature">21,4 °C</string>
+    <string name="preview_humidity">44 %</string>
+    <string name="preview_kitchen">Kuchyň</string>
+    <string name="preview_living_room">Obývák</string>
+    <string name="preview_thermostat">Termostat</string>
+    <string name="preview_heating">Topí · 21 °C</string>
+    <string name="preview_front_door">Vchod</string>
+    <string name="preview_garage">Garáž</string>
     <string name="widget_empty">Klepni a vyber entity</string>
     <string name="widget_not_connected">Klepni a připoj Home Assistant</string>
     <string name="refresh">Obnovit</string>
