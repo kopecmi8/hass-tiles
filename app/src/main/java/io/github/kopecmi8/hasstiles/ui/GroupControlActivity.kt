@@ -21,19 +21,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -149,17 +148,13 @@ class GroupControlActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GroupSheet(group: WidgetItem, onDismiss: () -> Unit, onEdit: (() -> Unit)?) {
     val context = LocalContext.current
     val states by StateRepository.states.collectAsState()
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    TileSheet(onDismiss) {
         when (val entityId = opened) {
             null -> GroupContent(group, states, onOpen = { opened = it }, onEdit = onEdit)
             else -> {
@@ -189,60 +184,64 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
     val stateText = GroupPresenter.sheetStateText(context, group, states, home, missing = main in missing)
     val switchColor = Color(GroupPresenter.litColor(group, states) ?: EntityPresenter.GRAY)
 
-    LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-        item(key = "header") {
+    // The name and the switch stay in place; the chips and the rows scroll under them.
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // A small pencil right after the name, away from the switch so it isn't hit by mistake.
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            // The state is the main entity's, so tapping it opens that one, which needn't have a row.
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                Modifier.weight(1f, fill = false).let { m -> if (main != null) m.clip(RoundedCornerShape(24.dp)).clickable { onOpen(main) }.padding(end = 12.dp) else m },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // A small pencil right after the name, away from the switch so it isn't hit by mistake.
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    // The state is the main entity's, so tapping it opens that one, which needn't have a row.
-                    Row(
-                        Modifier.weight(1f, fill = false).let { m -> if (main != null) m.clip(RoundedCornerShape(24.dp)).clickable { onOpen(main) }.padding(end = 12.dp) else m },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TileIcon(p, size = 48.dp)
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f, fill = false)) {
-                            Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (stateText.isNotEmpty()) {
-                                Text(stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+                TileIcon(p, size = 48.dp)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f, fill = false)) {
+                    Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (stateText.isNotEmpty()) {
+                        // Not all of a main entity's long text: the header doesn't scroll, and the rows need room.
+                        Text(stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
-                    if (onEdit != null) {
-                        IconButton(onClick = onEdit) {
-                            MdiIcon("pencil", stringResource(R.string.group_edit), size = 18.dp, tint = MaterialTheme.colorScheme.outline)
-                        }
-                    }
-                }
-                if (switched.isNotEmpty()) {
-                    // The group's lights, or those set to be in it: off when any is on, like the tile's icon.
-                    Switch(
-                        checked = switchedOn.isNotEmpty(),
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = switchColor,
-                            checkedThumbColor = Color.White,
-                            checkedBorderColor = Color.Transparent,
-                        ),
-                        onCheckedChange = { on ->
-                            val targets = if (on) switched else switchedOn
-                            // Asks first if a member it switches is set so.
-                            confirmations.run(
-                                group,
-                                Trigger(
-                                    p.name, targets, GroupPresenter.switchDomain(targets), if (on) "turn_on" else "turn_off",
-                                    optimisticState = if (on) "on" else "off",
-                                ),
-                            )
-                        },
-                    )
                 }
             }
+            if (onEdit != null) {
+                IconButton(onClick = onEdit) {
+                    MdiIcon("pencil", stringResource(R.string.group_edit), size = 18.dp, tint = MaterialTheme.colorScheme.outline)
+                }
+            }
+        }
+        if (switched.isNotEmpty()) {
+            // The group's lights, or those set to be in it: off when any is on, like the tile's icon.
+            Switch(
+                checked = switchedOn.isNotEmpty(),
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = switchColor,
+                    checkedThumbColor = Color.White,
+                    checkedBorderColor = Color.Transparent,
+                ),
+                onCheckedChange = { on ->
+                    val targets = if (on) switched else switchedOn
+                    // Asks first if a member it switches is set so.
+                    confirmations.run(
+                        group,
+                        Trigger(
+                            p.name, targets, GroupPresenter.switchDomain(targets), if (on) "turn_on" else "turn_off",
+                            optimisticState = if (on) "on" else "off",
+                        ),
+                    )
+                },
+            )
+        }
+    }
+    val list = rememberLazyListState()
+    HorizontalDivider(color = if (list.canScrollBackward) MaterialTheme.colorScheme.outlineVariant else Color.Transparent)
+    LazyColumn(state = list, contentPadding = PaddingValues(bottom = sheetBottomPadding())) {
+        item(key = "chips") {
             if (chips.isNotEmpty()) {
                 FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     chips.forEach { entityId ->
@@ -252,7 +251,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                 }
                 Spacer(Modifier.height(8.dp))
             } else {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
         items(rows, key = { "row_$it" }) { entityId ->

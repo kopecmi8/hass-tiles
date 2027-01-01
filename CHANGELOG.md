@@ -5,6 +5,7 @@
 - **A backup of your widgets.** **Save a backup** in the app puts the settings of all your widgets into one file: tiles, chips, groups, names, icons, actions, conditions and looks. On another phone, or after reinstalling, add a widget and tap the icon at the top right of its settings to load one from the file. It is also a way to copy a widget. The file has no token and no server addresses.
 - **Groups from version 0.6 and older.** If you had just the temperature or just the humidity hidden on a group's tile, it shows again: there is one switch for both, **Show sensor readings**. A sensor picked for the tile is now a chip in the group.
 - **Buttons in a group's panel.** The rows of a group have a button for what you would most likely do next: play or pause a player, start a vacuum or a mower or send it home, open or close a cover or a valve and stop it on the way, lock or unlock a door, activate a scene, run or stop a script. With **Ask before triggering** on, it asks first, except to stop something or send it home. In an entity's settings in the group, **Button in the row** turns it off.
+- **A long group closes smoothly.** The panel of a group about as tall as the screen jumped and stuck under the finger when you pulled it down to close it. Now it follows the finger. The group's name and its switch also stay in place while the chips and the rows scroll under them, and the last row is no longer cut off above the navigation bar. An entity's panel behaves the same.
 
 ## v0.9.3
 
