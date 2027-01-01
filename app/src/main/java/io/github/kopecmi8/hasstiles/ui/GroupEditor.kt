@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -30,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -77,7 +79,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * they like. The group sheet shows the entities in that order. Tapping one gives it its own name,
  * icon and tap, as on the widget. The tile's own settings ([GroupTileSection]) come before them.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun GroupEditor(
     draft: GroupDraft,
@@ -184,13 +186,10 @@ internal fun GroupEditor(
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = ::leave) { MdiIcon("arrow-left", stringResource(R.string.back)) }
-            Text(
-                if (draft.base == null) stringResource(R.string.group_new) else stringResource(R.string.group),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
+        TopAppBar(
+            title = { Text(stringResource(if (draft.base == null) R.string.group_new else R.string.group)) },
+            navigationIcon = { IconButton(onClick = ::leave) { MdiIcon("arrow-left", stringResource(R.string.back)) } },
+        )
         EntitySearchBar(
             stringResource(R.string.group_search), query, { query = it }, filter, { picked = it; filtering = true },
             onOpen = { filtering = true }, onClose = ::closeSearch, all, registry,
