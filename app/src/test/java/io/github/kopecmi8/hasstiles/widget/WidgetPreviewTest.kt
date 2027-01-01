@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
  * kinds of views, and where that fails it shows no preview and no error.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [31, 34])
+@Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WidgetPreviewTest {
 

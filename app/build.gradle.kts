@@ -117,6 +117,8 @@ android {
     // app's resources and assets (strings, the MDI font).
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Robolectric keeps each Android version the tests run on in memory; Gradle's 512 MB ran out.
+        unitTests.all { it.maxHeapSize = "1g" }
     }
 
     // F-Droid rejects the encrypted dependency blob Google adds to APKs.
