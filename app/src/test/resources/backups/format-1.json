@@ -86,20 +86,47 @@
                     "memberSettings": {
                         "switch.kettle": {
                             "name": "Kettle",
-                            "icon": null,
-                            "tap": null,
+                            "icon": "mdi:kettle",
+                            "tap": "CONTROLS",
                             "groupSwitch": true,
-                            "confirm": "NONE",
+                            "confirm": "DIALOG",
+                            "tapAction": {
+                                "action": "none",
+                                "entity": null,
+                                "confirm": "NONE"
+                            },
+                            "iconAction": {
+                                "action": "run-entity",
+                                "entity": "script.tea",
+                                "confirm": "NONE"
+                            },
+                            "stateContent": [
+                                "power"
+                            ],
+                            "visibility": [
+                                {
+                                    "condition": "state",
+                                    "entity": "person.a",
+                                    "attribute": null,
+                                    "state": [
+                                        "home"
+                                    ],
+                                    "stateNot": []
+                                }
+                            ],
                             "style": "CHIP",
                             "rowButton": false
                         }
                     },
                     "groupTile": {
                         "showReadings": false,
-                        "showLights": true,
-                        "iconAction": "LIGHTS",
-                        "scene": null,
-                        "main": "light.kitchen"
+                        "showLights": false,
+                        "iconAction": "ENTITY",
+                        "scene": "cover.garage",
+                        "main": "light.kitchen",
+                        "confirm": {
+                            "cover.garage": "DIALOG"
+                        }
                     },
                     "areaId": "kitchen",
                     "areaIcon": "mdi:fridge",

@@ -59,7 +59,7 @@ import java.time.LocalDate
 private const val TAG = "Backup"
 
 /** Far more than any backup has; a video picked by mistake isn't read into memory. */
-private const val MAX_BYTES = 5 * 1024 * 1024
+private const val MAX_BYTES = 1024 * 1024
 
 /** Saves the settings of all widgets to a file the user picks a place for, and says in [snackbar] how it went. */
 @Composable
@@ -126,11 +126,11 @@ internal class BackupLoader(private val context: Context, private val scope: Cor
     fun open(uri: Uri) {
         scope.launch {
             try {
-                val text = withContext(Dispatchers.IO) {
+                val content = withContext(Dispatchers.IO) {
                     val stream = context.contentResolver.openInputStream(uri) ?: throw IOException("Nothing to read")
-                    stream.use { it.readAtMost(MAX_BYTES) }
+                    stream.use { it.readAtMost(MAX_BYTES) }?.let(WidgetBackup::read) ?: WidgetBackup.Content.NotBackup
                 }
-                when (val content = text?.let(WidgetBackup::read) ?: WidgetBackup.Content.NotBackup) {
+                when (content) {
                     is WidgetBackup.Content.Widgets -> widgets = content.widgets
                     WidgetBackup.Content.TooNew -> error = R.string.backup_too_new
                     WidgetBackup.Content.NotBackup -> error = R.string.backup_other_file

@@ -255,7 +255,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                 Spacer(Modifier.height(16.dp))
             }
         }
-        items(rows, key = { it }) { entityId ->
+        items(rows, key = { "row_$it" }) { entityId ->
             val state = states[entityId]
             MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, entityId in missing, showButton = group.showsRowButton(entityId), onOpen = { onOpen(entityId) })
         }

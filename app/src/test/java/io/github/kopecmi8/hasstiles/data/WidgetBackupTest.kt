@@ -1,9 +1,15 @@
 package io.github.kopecmi8.hasstiles.data
 
+import kotlinx.serialization.descriptors.elementNames
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** The backup file: what goes in comes back, and files from other versions. */
 class WidgetBackupTest {
@@ -21,6 +27,25 @@ class WidgetBackupTest {
     fun `a backup from format 1 is read whole`() {
         val text = javaClass.getResource("/backups/format-1.json")!!.readText()
         assertEquals(listOf(FULL), widgets(text))
+    }
+
+    /** A setting none of the files has could be renamed without a test noticing, and be lost from old backups. */
+    @Test
+    fun `every setting is set in one of the files`() {
+        val set = mutableSetOf<String>()
+        fun collect(json: JsonElement) {
+            when (json) {
+                is JsonArray -> json.forEach(::collect)
+                is JsonObject -> json.forEach { (name, value) ->
+                    if (value != JsonNull && value != JsonArray(emptyList()) && value != JsonObject(emptyMap())) set += name
+                    collect(value)
+                }
+                else -> Unit
+            }
+        }
+        File(javaClass.getResource("/backups")!!.toURI()).listFiles()!!.forEach { collect(HaJson.parseToJsonElement(it.readText())) }
+        listOf(WidgetConfig.serializer(), WidgetItem.serializer(), GroupTile.serializer(), MemberSettings.serializer(), ItemAction.serializer())
+            .forEach { assertEquals(it.descriptor.serialName, emptySet<String>(), it.descriptor.elementNames.toSet() - set) }
     }
 
     @Test
@@ -80,8 +105,16 @@ class WidgetBackupTest {
                 WidgetItem(
                     WidgetItem.GROUP_PREFIX + "1a2b3c4d", name = "Kitchen", icon = "mdi:fridge",
                     members = listOf("light.kitchen", "switch.kettle"),
-                    memberSettings = mapOf("switch.kettle" to MemberSettings(name = "Kettle", style = ItemStyle.CHIP, groupSwitch = true, rowButton = false)),
-                    groupTile = GroupTile(showReadings = false, main = "light.kitchen"),
+                    memberSettings = mapOf("switch.kettle" to MemberSettings(
+                        name = "Kettle", icon = "mdi:kettle", tap = TapMode.CONTROLS, groupSwitch = true, confirm = ConfirmMode.DIALOG,
+                        tapAction = ItemAction.NONE, iconAction = ItemAction(ActionType.RUN_ENTITY, "script.tea"),
+                        stateContent = listOf("power"), visibility = listOf(StateCondition("person.a", state = listOf("home"))),
+                        style = ItemStyle.CHIP, rowButton = false,
+                    )),
+                    groupTile = GroupTile(
+                        showReadings = false, showLights = false, iconAction = GroupIconAction.ENTITY, scene = "cover.garage",
+                        main = "light.kitchen", confirm = mapOf("cover.garage" to ConfirmMode.DIALOG),
+                    ),
                     areaId = "kitchen", areaIcon = "mdi:fridge", iconFromArea = true,
                 ),
             ),
