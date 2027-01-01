@@ -9,8 +9,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -18,7 +22,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -27,7 +36,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -43,12 +51,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ServerSettings
@@ -110,7 +127,7 @@ private fun SettingsScreen(editServer: Boolean) {
     val endpoint by HaEndpoint.active.collectAsState()
     val redirected by HaEndpoint.redirected.collectAsState()
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { AppTitle() }) }) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
@@ -155,12 +172,11 @@ private fun SettingsScreen(editServer: Boolean) {
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
-                        val homeLine = when {
-                            current.homeUuid.isNotBlank() -> stringResource(R.string.server_home_verified, current.effectiveHomeUrl)
-                            current.homeUrl.isNotBlank() -> stringResource(R.string.server_home_label, current.homeUrl)
-                            else -> stringResource(R.string.server_home_missing)
+                        when {
+                            current.homeUuid.isNotBlank() -> VerifiedText(stringResource(R.string.server_home_verified, current.effectiveHomeUrl, CHECK_MARK))
+                            current.homeUrl.isNotBlank() -> Text(stringResource(R.string.server_home_label, current.homeUrl), style = MaterialTheme.typography.bodyMedium)
+                            else -> Text(stringResource(R.string.server_home_missing), style = MaterialTheme.typography.bodyMedium)
                         }
-                        Text(homeLine, style = MaterialTheme.typography.bodyMedium)
                         val homeWarning = homeWarning(current, serverNote)
                         homeWarning?.let { WarningNotice(it) }
                         if (current.remoteUrl.isNotBlank()) {
@@ -169,7 +185,7 @@ private fun SettingsScreen(editServer: Boolean) {
                         serverNote?.takeIf { homeWarning == null }?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        OutlinedButton(onClick = { editingServer = true }) { Text(stringResource(R.string.change_server)) }
+                        Button(onClick = { editingServer = true }) { Text(stringResource(R.string.change_server)) }
                     }
                 }
             }
@@ -264,6 +280,53 @@ private fun SettingsScreen(editServer: Boolean) {
             AboutCard()
         }
     }
+}
+
+/** The app's name with its logo, which looks like the launcher icon. */
+@Composable
+internal fun AppTitle() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            Modifier
+                .size(LOGO_SIZE)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colorResource(R.color.launcher_background)),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Launchers show only the middle 72 of an adaptive icon's 108 units.
+            Image(
+                painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.requiredSize(LOGO_SIZE * 1.5f),
+            )
+        }
+        Text(stringResource(R.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private val LOGO_SIZE = 36.dp
+
+/** Stands for the check mark in a text given to [VerifiedText]. */
+private const val CHECK_MARK = "\uFFFC"
+
+/** [text] with a green check mark in place of [CHECK_MARK]. */
+@Composable
+internal fun VerifiedText(text: String) {
+    val green = if (isSystemInDarkTheme()) Color(0xFF81C784) else Color(0xFF2E7D32)
+    Text(
+        buildAnnotatedString {
+            append(text.substringBefore(CHECK_MARK))
+            appendInlineContent("check", "✓")
+            append(text.substringAfter(CHECK_MARK))
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        inlineContent = mapOf(
+            "check" to InlineTextContent(Placeholder(18.sp, 18.sp, PlaceholderVerticalAlign.TextCenter)) {
+                // Fills the placeholder, which grows with the font size.
+                MdiIcon("check-circle", null, size = with(LocalDensity.current) { 18.sp.toDp() }, tint = green)
+            },
+        ),
+    )
 }
 
 /**

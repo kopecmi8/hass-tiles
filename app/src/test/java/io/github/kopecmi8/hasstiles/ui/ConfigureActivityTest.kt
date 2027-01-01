@@ -795,6 +795,8 @@ class ConfigureActivityTest {
     private fun groupEditorShown(name: String) {
         await { exists(hasSetTextAction() and hasText(string(R.string.item_name)) and hasText(name)) }
         titleField().assertDoesNotExist()
+        // One header: the group's, without the widget's above it.
+        compose.onNodeWithText(string(R.string.configure_title)).assertDoesNotExist()
     }
 
     private fun stored(): WidgetConfig = saved.getValue(W1)

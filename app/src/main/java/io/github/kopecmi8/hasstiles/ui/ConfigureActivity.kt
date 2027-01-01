@@ -261,15 +261,13 @@ private fun ConfigureScreen(
     }
     val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Scaffold(
-        // Opened for a group, the group's editor has its own title.
+        // A group's editor has its own title and arrow, also when opened from the list.
         topBar = {
-            if (!editor.groupAlone) TopAppBar(
+            if (editor.group == null) TopAppBar(
                 title = { Text(stringResource(R.string.configure_title)) },
-                // Does what the back gesture does. An open group's editor has its own arrow.
+                // Does what the back gesture does.
                 navigationIcon = {
-                    if (editor.group == null) IconButton(onClick = { back?.onBackPressed() }) {
-                        MdiIcon("arrow-left", stringResource(R.string.back))
-                    }
+                    IconButton(onClick = { back?.onBackPressed() }) { MdiIcon("arrow-left", stringResource(R.string.back)) }
                 },
             )
         },

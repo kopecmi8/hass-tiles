@@ -260,7 +260,8 @@
     <string name="status_via_remote">přes adresu mimo domov</string>
     <string name="error_default_not_found">V této síti jsem Home Assistant nenašel. Zadej jeho adresu.</string>
     <string name="server_home_not_found">Uloženo. V této síti jsem Home Assistant nenašel, takže se zatím připojuji jen přes adresu mimo domov. Až budeš doma, ulož nastavení znovu.</string>
-    <string name="server_home_verified">Doma: %1$s · ověřeno</string>
+    <!-- %2$s is the green check mark. -->
+    <string name="server_home_verified">Doma: %1$s · %2$s\u00A0ověřeno</string>
     <string name="server_home_missing">Doma: zatím nenastaveno. Až budeš doma, ulož nastavení znovu.</string>
     <string name="server_remote_http_warning">Přes http by token šel internetem nešifrovaně. Pokud to jde, použij https.</string>
     <string name="server_token_reenter">Adresa se změnila, proto se přihlas znovu.</string>
