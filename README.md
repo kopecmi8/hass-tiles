@@ -38,7 +38,7 @@ The app is in English and Czech. The [guide](docs/guide.md) goes through everyth
 
 ## Install
 
-- **Google Play:** [Hass Tiles](https://play.google.com/store/apps/details?id=io.github.kopecmi8.hasstiles)
+- **Google Play:** [Hass Tiles](https://play.google.com/store/apps/details?id=io.github.kopecmi8.hasstiles). If you have the GitHub build installed and Play refuses to install, uninstall it first.
 - **GitHub Releases:** download the APK from [Releases](https://github.com/kopecmi8/hass-tiles/releases). For automatic updates, add `https://github.com/kopecmi8/hass-tiles` to [Obtainium](https://github.com/ImranR98/Obtainium).
 - F-Droid: on the way.
 
