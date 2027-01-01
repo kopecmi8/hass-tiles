@@ -51,12 +51,19 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
     private suspend fun runLoop(server: ServerSettings, entityIds: Set<String>) {
         var backoff = INITIAL_BACKOFF
         var failures = 0
+        // How many times in a row something answered, but not with a WebSocket.
+        var refusals = 0
         // When the last connection that worked ended.
         var lostAt: Long? = null
         while (scope.isActive) {
-            LiveStatusHolder.status.value =
-                if (backoff == INITIAL_BACKOFF) LiveStatus.CONNECTING else LiveStatus.RECONNECTING
-            when (connectOnce(server, entityIds)) {
+            LiveStatusHolder.status.value = when {
+                refusals >= REFUSALS_UNTIL_BLOCKED -> LiveStatus.BLOCKED
+                backoff == INITIAL_BACKOFF -> LiveStatus.CONNECTING
+                else -> LiveStatus.RECONNECTING
+            }
+            val outcome = connectOnce(server, entityIds)
+            refusals = if (outcome == Outcome.FAILED) refusals + 1 else 0
+            when (outcome) {
                 Outcome.AUTH_FAILED -> {
                     // Stop here, and remember it: LiveUpdateService then doesn't connect again on
                     // the next screen-on or network change, each of which would be another failed login.
@@ -91,7 +98,8 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
             }
             // The address may no longer be the right one (left home, VPN off): choose again.
             HaEndpoint.invalidate()
-            LiveStatusHolder.status.value = LiveStatus.RECONNECTING
+            LiveStatusHolder.status.value =
+                if (refusals >= REFUSALS_UNTIL_BLOCKED) LiveStatus.BLOCKED else LiveStatus.RECONNECTING
             delay(backoff)
             backoff = nextBackoff(backoff, lostAt?.let { (System.nanoTime() - it) / 1_000_000 })
         }
@@ -240,6 +248,7 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
         const val SUBSCRIPTION_ID = 1
         const val CONFIG_ID = 2
         const val FAILURES_UNTIL_OFFLINE = 2
+        const val REFUSALS_UNTIL_BLOCKED = 3
         const val INITIAL_BACKOFF = 2_000L
         const val MAX_BACKOFF = 60_000L
         const val AWAY_CHECK_MS = 15_000L

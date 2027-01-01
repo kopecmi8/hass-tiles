@@ -152,6 +152,7 @@
     <string name="settings_server">Home Assistant</string>
     <string name="settings_live">Live updates</string>
     <string name="settings_live_help">Keeps a connection open while the screen is on, so widgets show real states immediately. Without it, widgets refresh every 15 minutes and when tapped.</string>
+    <string name="live_blocked">Home Assistant answers, but the live connection doesn\'t get through. Usually a proxy in front of it blocks it: check that it passes WebSockets on. Until then, widgets refresh every 15 minutes and when tapped.</string>
     <string name="settings_status">Status: %1$s</string>
     <string name="settings_widgets">Your widgets</string>
     <string name="settings_widget_untitled">Widget %1$d</string>
@@ -175,6 +176,7 @@
     <string name="status_reconnecting">reconnecting…</string>
     <string name="status_auth_failed">token rejected, change the server settings</string>
     <string name="status_away">away from home, connects on your home network</string>
+    <string name="status_blocked">blocked, trying again</string>
 
     <string name="state_loading">Loading…</string>
     <string name="state_missing">Not in Home Assistant</string>

@@ -155,7 +155,8 @@ class ReachabilityTest {
         try {
             HaLiveConnection(scope).start(server, setOf("light.a"))
             // It goes on trying: the token wasn't sent, so none of these is a failed login.
-            withTimeout(20_000) { while (webSockets.get() < 2) delay(50) }
+            withTimeout(20_000) { while (LiveStatusHolder.status.value != LiveStatus.BLOCKED) delay(50) }
+            assertTrue(webSockets.get() >= 3)
             assertFalse(TokenRejection.isKnownRejected(server.token))
             HaRestClient(server).states()
             assertFalse(Reachability.offline.value)

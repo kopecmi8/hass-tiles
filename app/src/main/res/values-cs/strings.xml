@@ -149,6 +149,7 @@
     <string name="settings_server">Home Assistant</string>
     <string name="settings_live">Živé aktualizace</string>
     <string name="settings_live_help">Dokud svítí displej, drží spojení s HA, takže widgety ukazují skutečný stav hned. Bez toho se obnovují každých 15 minut a po klepnutí.</string>
+    <string name="live_blocked">Home Assistant odpovídá, ale živé spojení neprojde. Obvykle ho blokuje proxy před ním: zkontroluj, že pouští WebSocket. Widgety se zatím obnovují každých 15 minut a po klepnutí.</string>
     <string name="settings_status">Stav: %1$s</string>
     <string name="settings_widgets">Tvoje widgety</string>
     <string name="settings_widget_untitled">Widget %1$d</string>
@@ -174,6 +175,7 @@
     <string name="status_reconnecting">znovu se připojuji…</string>
     <string name="status_auth_failed">token byl odmítnut, změň nastavení serveru</string>
     <string name="status_away">mimo domov, připojí se v domácí síti</string>
+    <string name="status_blocked">blokováno, zkouším to dál</string>
 
     <string name="state_loading">Načítám…</string>
     <string name="state_missing">Není v Home Assistantu</string>
