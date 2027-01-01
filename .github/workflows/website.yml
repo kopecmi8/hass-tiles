@@ -1,0 +1,72 @@
+name: Website
+
+# Builds hasstiles.app from website/ and, on main, puts it online. The sign-in page comes along from
+# docs/android, unchanged.
+on:
+  push:
+    branches: [main]
+    paths: ["website/**", "docs/android/**", ".github/workflows/website.yml"]
+  pull_request:
+    paths: ["website/**", "docs/android/**", ".github/workflows/website.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes an older check pointless, but a deployment that started finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Website check and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    env:
+      ASTRO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Packages' own install scripts don't run.
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+
+      # Without this page, signing in to the app stops working.
+      - name: The sign-in page is there
+        run: grep -q 'rel="redirect_uri" href="io.github.kopecmi8.hasstiles://auth-callback"' dist/android/index.html
+
+      # The form deploy-pages expects: one tar named artifact.tar in an artifact named github-pages.
+      - name: Pack the site
+        run: tar -cf "$RUNNER_TEMP/artifact.tar" -C dist .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+
+  deploy:
+    name: Website online
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write    # publish the site
+      id-token: write # prove that it comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
