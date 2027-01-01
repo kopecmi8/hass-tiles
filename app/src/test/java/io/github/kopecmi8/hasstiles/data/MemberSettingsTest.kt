@@ -79,4 +79,20 @@ class MemberSettingsTest {
             elsewhere.toItem("light.a").withEdits(base.toItem("light.a"), mine.toItem("light.a")),
         )
     }
+
+    @Test
+    fun `asking first set on one side stays with the entity picked on the other`() {
+        fun runs(entity: String, confirm: ConfirmMode) = MemberSettings(tapAction = ItemAction.entity(entity).copy(confirm = confirm))
+        val base = runs("script.a", ConfirmMode.NONE)
+        val asks = runs("script.a", ConfirmMode.DIALOG)
+        val other = runs("script.b", ConfirmMode.NONE)
+        val both = runs("script.b", ConfirmMode.DIALOG)
+        assertEquals(both, asks.withEdits(base, other))
+        assertEquals(both, other.withEdits(base, asks))
+        assertEquals(both.toItem("light.a"), asks.toItem("light.a").withEdits(base.toItem("light.a"), other.toItem("light.a")))
+        // A tap that does nothing has nothing to ask about.
+        val nothing = MemberSettings(tapAction = ItemAction.NONE)
+        assertEquals(nothing, asks.withEdits(base, nothing))
+        assertEquals(nothing, nothing.withEdits(base, asks))
+    }
 }

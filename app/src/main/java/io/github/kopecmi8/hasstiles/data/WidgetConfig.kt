@@ -26,6 +26,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
@@ -817,17 +818,32 @@ data class WidgetConfig(
 /**
  * Three-way merge of saved forms: what changed from [was] to [wants] wins over [now]; the rest is
  * as [now] has it. Objects on all three sides (a group tile, members' settings) are merged key by
- * key, so a key one side added or removed stays so; anything else is taken whole, and so are the
- * [ACTIONS]: an entity to run picked on one side is nothing without that side's choice to run one.
+ * key, so a key one side added or removed stays so; anything else is taken whole. The [ACTIONS]
+ * have a merge of their own ([mergeAction]).
  */
 private fun mergeEdits(was: JsonElement?, wants: JsonElement?, now: JsonElement?): JsonElement? = when {
     wants == was -> now
     wants is JsonObject && was is JsonObject && now is JsonObject ->
         JsonObject((was.keys + wants.keys + now.keys).mapNotNull { key ->
-            val merged = if (key in ACTIONS && wants[key] != was[key]) wants[key] else mergeEdits(was[key], wants[key], now[key])
-            merged?.let { key to it }
+            val merge = if (key in ACTIONS) ::mergeAction else ::mergeEdits
+            merge(was[key], wants[key], now[key])?.let { key to it }
         }.toMap())
     else -> wants
+}
+
+/**
+ * [mergeEdits] of an [ItemAction]: what it does and the entity it runs go together, as the entity one
+ * side picked is nothing without that side's choice to run one. Whether it asks first is merged on its
+ * own, so that turning it on is never lost to another entity picked elsewhere.
+ */
+private fun mergeAction(was: JsonElement?, wants: JsonElement?, now: JsonElement?): JsonElement? {
+    if (wants == was) return now
+    if (wants !is JsonObject || was !is JsonObject || now !is JsonObject) return wants
+    val picked = if (wants["action"] != was["action"] || wants["entity"] != was["entity"]) wants else now
+    // Nothing else to run, nothing to ask about.
+    if (picked["entity"] is JsonNull?) return picked
+    val confirm = mergeEdits(was["confirm"], wants["confirm"], now["confirm"]) ?: return picked
+    return JsonObject(picked + ("confirm" to confirm))
 }
 
 /** The saved names of an item's and a member's [ItemAction]s. A group tile's `iconAction` is a plain value. */
