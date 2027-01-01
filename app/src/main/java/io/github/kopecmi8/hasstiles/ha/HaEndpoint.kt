@@ -57,6 +57,9 @@ object HaEndpoint {
     /** The only address is one on the home network, and the phone isn't on a network that leads there. */
     class OnlyAtHome : IOException("The home address can't be reached from this network")
 
+    /** How many times choosing an address starts again because the phone changed network meanwhile. */
+    private const val NETWORK_CHANGES = 3
+
     private lateinit var app: Context
     private val mutex = Mutex()
 
@@ -83,6 +86,9 @@ object HaEndpoint {
 
     @Volatile
     private var current: Current? = null
+
+    /** Held to choose an address for the network the phone is on, and to change that network: never one in the middle of the other. */
+    private val choosing = Any()
 
     /** Short timeouts: an address that isn't reachable from here should not hold things up. */
     internal val probeClient by lazy {
@@ -112,10 +118,12 @@ object HaEndpoint {
     /** Capabilities also change with the signal strength; only what matters here counts as a change. */
     private fun networkIs(network: Network?, access: Access) {
         val now = Current(network, access)
-        if (now == current) return
-        // Before anybody is told to connect again.
-        current = now
-        networkChanged()
+        synchronized(choosing) {
+            if (now == current) return
+            // Before anybody is told to connect again.
+            current = now
+            networkChanged()
+        }
     }
 
     private fun networkChanged() {
@@ -172,9 +180,11 @@ object HaEndpoint {
             return true
         }
         mutex.withLock {
-            if (_active.value == away && activeFor == server && networkChanges.value == network) {
-                _active.value = home
-                ConnectionPlace.record(Kind.HOME)
+            synchronized(choosing) {
+                if (_active.value == away && activeFor == server && networkChanges.value == network) {
+                    _active.value = home
+                    ConnectionPlace.record(Kind.HOME)
+                }
             }
         }
         return false
@@ -202,21 +212,30 @@ object HaEndpoint {
     private suspend fun resolveLocked(server: ServerSettings): String {
         // Another request probed while this one waited for the lock, and HA rejected the token.
         if (TokenRejection.isKnownRejected(server.token)) throw HaException.Unauthorized()
+        repeat(NETWORK_CHANGES) {
+            val on = here()
+            try {
+                return choose(server, on)
+            } catch (e: IOException) {
+                // What was found out on the network the phone has left says nothing about this one.
+                if (e is HaException.Unauthorized || here() == on) throw e
+            }
+        }
+        return choose(server, here())
+    }
+
+    /** The address to use [on] the network the phone is on now; fails if that changes meanwhile. */
+    private suspend fun choose(server: ServerSettings, on: Current): String {
         _active.value?.takeIf { activeFor == server }?.let { return it.url }
         var lastError: IOException? = null
         var redirected: HaException.Redirected? = null
-        val access = access()
+        val access = on.access
         val candidates = candidates(server, access, ::isTethered) { uuid -> HaDiscovery.find(app, uuid) }
         // On Wi-Fi an empty list may only mean that mDNS hasn't found the instance yet.
         if (candidates.isEmpty() && access != Access.LOCAL) throw OnlyAtHome()
         for (candidate in candidates) {
             try {
                 probe(candidate.url, server.token)
-                _active.value = candidate
-                ConnectionPlace.record(candidate.kind.takeIf { server.tellsHomeFromAway })
-                activeFor = server
-                _redirected.value = null
-                return candidate.url
             } catch (e: HaException.Unauthorized) {
                 // Home Assistant is there and rejected the token: another address would only be
                 // one more failed login.
@@ -225,11 +244,22 @@ object HaEndpoint {
                 throw e
             } catch (e: HaException.Redirected) {
                 redirected = e
+                continue
             } catch (e: IOException) {
                 lastError = e
+                continue
             }
+            synchronized(choosing) {
+                // Home left while its address was answering, or the other way round.
+                if (here() != on) throw IOException("The phone changed network")
+                _active.value = candidate
+                ConnectionPlace.record(candidate.kind.takeIf { server.tellsHomeFromAway })
+                activeFor = server
+                _redirected.value = null
+            }
+            return candidate.url
         }
-        _redirected.value = redirected
+        if (here() == on) _redirected.value = redirected
         // Says more than the other address not answering, which is normal away from home.
         throw redirected ?: lastError ?: IOException("No Home Assistant address set")
     }
@@ -425,10 +455,13 @@ object HaEndpoint {
      * As last reported to the callback, so an [OnlyAtHome] is always followed by a network change
      * once there is a way home.
      */
-    private fun access(): Access {
-        current?.let { return it.access }
+    private fun access(): Access = here().access
+
+    private fun here(): Current {
+        current?.let { return it }
         val manager = app.getSystemService(ConnectivityManager::class.java)
-        return manager.getNetworkCapabilities(manager.activeNetwork)?.let(::accessOf) ?: Access.LOCAL
+        val network = manager.activeNetwork
+        return Current(network, manager.getNetworkCapabilities(network)?.let(::accessOf) ?: Access.LOCAL)
     }
 
     internal fun accessOf(capabilities: NetworkCapabilities): Access = when {

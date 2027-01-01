@@ -15,7 +15,6 @@ import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.kopecmi8.hasstiles.data.Settings
-import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.widget.WidgetUpdater
 import kotlinx.coroutines.delay
@@ -56,10 +55,8 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             if (ids.isEmpty()) return true
             return try {
                 val loaded = HaRestClient(server).states()
-                val fetched = loaded.all.filter { it.entityId in ids }
-                if (loaded.complete) StateRepository.loadedAll(ids, loaded.all.map { it.entityId }.toSet())
-                StateRepository.upsertAll(HaCommands.withoutCallsInFlight(fetched))
-                if (fetched.any { it.domain == "climate" }) HaRestClient(server).loadTemperatureUnit()
+                loaded.store(onWidgets = ids, entityIds = ids)
+                if (loaded.all.any { it.domain == "climate" && it.entityId in ids }) HaRestClient(server).loadTemperatureUnit()
                 true
             } catch (e: CancellationException) {
                 throw e

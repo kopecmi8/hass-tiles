@@ -134,4 +134,25 @@ class StateRepositoryTest {
         assertFalse(known("light.lamp"))
         assertEquals(emptySet<String>(), missing)
     }
+
+    @Test
+    fun `of two loads on their way at once the one asked for later wins, whichever comes first`() {
+        fun lampAfter(firstToCome: String, older: Long, newer: Long): String? {
+            val states = mapOf("older" to older, "newer" to newer)
+            listOf(firstToCome, (states.keys - firstToCome).single()).forEach {
+                StateRepository.upsertLoaded(listOf(EntityState("light.lamp", it)), states.getValue(it))
+            }
+            return StateRepository.states.value["light.lamp"]?.state
+        }
+        assertEquals("newer", lampAfter("older", StateRepository.loadStarts(), StateRepository.loadStarts()))
+        assertEquals("newer", lampAfter("newer", StateRepository.loadStarts(), StateRepository.loadStarts()))
+    }
+
+    @Test
+    fun `a change to an entity that isn't known doesn't keep a load from bringing it`() {
+        val since = StateRepository.loadStarts()
+        StateRepository.change("light.lamp") { it?.copy(state = "off") }
+        StateRepository.upsertLoaded(listOf(lamp), since)
+        assertTrue(known("light.lamp"))
+    }
 }

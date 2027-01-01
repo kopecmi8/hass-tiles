@@ -37,6 +37,15 @@ object StateRepository {
     /** Home Assistant's unit of temperature, once known, see [setTemperatureUnit]. */
     private var temperatureUnit: String? = null
 
+    /**
+     * Counts what happens to the states, to tell which of two is newer. Not by Home Assistant's own
+     * times: what is shown right after a tap, before it confirms, has none. See [loadStarts].
+     */
+    private var clock = 0L
+
+    /** What [clock] said when each entity's state was last known to be current. None after a restart: any load is newer. */
+    private val currentAt = mutableMapOf<String, Long>()
+
     private var cacheFile: File? = null
     private var missingFile: File? = null
 
@@ -75,7 +84,32 @@ object StateRepository {
     // Changes to the states and to what is missing go together, so an entity is never in both.
     @Synchronized
     fun upsertAll(states: Collection<EntityState>) {
+        clock++
+        put(states, clock)
+    }
+
+    /**
+     * To be called before asking Home Assistant for states; what it returns goes with the answer to
+     * [upsertLoaded] and [loadedAll]. The answer may say how an entity was before a change that came
+     * while it was on its way.
+     */
+    @Synchronized
+    fun loadStarts(): Long = ++clock
+
+    /**
+     * Takes in [states] asked for at [since] ([loadStarts]), but for the entities that have changed
+     * since then or came with a later load: the live connection sends each change once, so an old
+     * state put over it would stay until the next one.
+     */
+    @Synchronized
+    fun upsertLoaded(states: Collection<EntityState>, since: Long) =
+        put(states.filterNot { changedAfter(since, it.entityId) }, since)
+
+    private fun changedAfter(since: Long, entityId: String) = (currentAt[entityId] ?: 0) > since
+
+    private fun put(states: Collection<EntityState>, at: Long) {
         if (states.isEmpty()) return
+        states.forEach { currentAt[it.entityId] = at }
         val byId = states.associate { it.entityId to withTemperatureUnit(it) }
         _states.update { it + byId }
         _missing.update { it - byId.keys }
@@ -96,6 +130,8 @@ object StateRepository {
     /** Applies [transform] to one entity atomically; returning null removes it. */
     @Synchronized
     fun change(entityId: String, transform: (EntityState?) -> EntityState?) {
+        // Nothing to change says nothing about the entity: a load on its way may bring it.
+        if (entityId in _states.value) currentAt[entityId] = ++clock
         _states.update { map ->
             when (val next = transform(map[entityId])) {
                 null -> map - entityId
@@ -111,6 +147,7 @@ object StateRepository {
     /** Home Assistant says it no longer has [entityId] (renamed, deleted). */
     @Synchronized
     fun remove(entityId: String) {
+        currentAt[entityId] = ++clock
         _states.update { it - entityId }
         _missing.update { it + entityId }
     }
@@ -120,13 +157,15 @@ object StateRepository {
      * are [wanted]. One Home Assistant no longer has would keep its last state for good, and with it
      * whatever a condition on it decided; forgotten, it doesn't hide anything. Only when missing in
      * every load for [ABSENT_MS]: while Home Assistant starts, the entities of an integration still
-     * loading are missing too. A load without any entity says only that it is starting.
+     * loading are missing too. A load without any entity says only that it is starting. One removed
+     * after the load was asked for, at [since] ([loadStarts]), stays so.
      */
     @Synchronized
-    fun loadedAll(wanted: Set<String>, loaded: Set<String>, now: Long = System.currentTimeMillis()) {
+    fun loadedAll(wanted: Set<String>, loaded: Set<String>, since: Long = clock, now: Long = System.currentTimeMillis()) {
         if (loaded.isEmpty()) return
+        val removed = _missing.value.filterTo(mutableSetOf()) { changedAfter(since, it) }
         // Not from the future, if the phone's clock was set back.
-        val absentNow = (wanted - loaded).associateWith { minOf(absent.value[it] ?: now, now) }
+        val absentNow = (wanted - (loaded - removed)).associateWith { minOf(absent.value[it] ?: now, now) }
         val gone = absentNow.filter { (id, since) -> id in _missing.value || now - since >= ABSENT_MS }.keys
         absent.value = absentNow
         _states.update { it - gone }

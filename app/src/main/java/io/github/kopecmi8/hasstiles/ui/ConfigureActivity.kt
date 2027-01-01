@@ -340,8 +340,7 @@ private fun EntityEditor(
         try {
             val loaded = HaRestClient(server).states()
             val list = loaded.all.sortedBy { it.friendlyName.lowercase() }
-            if (loaded.complete) StateRepository.loadedAll(WidgetConfigStore.allEntityIds(context), list.map { it.entityId }.toSet())
-            StateRepository.upsertAll(list)
+            loaded.store(onWidgets = WidgetConfigStore.allEntityIds(context))
             all = list
             // Also for thermostats not on a widget yet, which the refreshes don't ask for.
             if (list.any { it.domain == "climate" }) launch {

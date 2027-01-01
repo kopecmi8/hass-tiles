@@ -241,7 +241,8 @@ object HaCommands {
         val server = Settings.server(context)
         if (!server.isConfigured) return
         try {
-            HaRestClient(server).state(entityId)?.let { StateRepository.upsertAll(withoutCallsInFlight(listOf(it))) }
+            val since = StateRepository.loadStarts()
+            HaRestClient(server).state(entityId)?.let { StateRepository.upsertLoaded(withoutCallsInFlight(listOf(it)), since) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

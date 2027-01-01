@@ -14,6 +14,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -115,5 +119,40 @@ class AwayFromHomeTest {
         on(network, NetworkCapabilities.TRANSPORT_WIFI)
         assertEquals(0, changesDuring { on(network, NetworkCapabilities.TRANSPORT_WIFI) })
         assertEquals(1, changesDuring { on(ShadowNetwork.newInstance(2), NetworkCapabilities.TRANSPORT_WIFI) })
+    }
+
+    @Test
+    fun `an address that answers after the phone has changed network isn't taken for the new one`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        ConnectionPlace.init(app)
+        on(network, NetworkCapabilities.TRANSPORT_WIFI)
+        val home = MockWebServer()
+        val away = MockWebServer()
+        // Leaving home just as the address there answers.
+        home.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                on(ShadowNetwork.newInstance(2), NetworkCapabilities.TRANSPORT_CELLULAR)
+                return MockResponse(body = "{}")
+            }
+        }
+        away.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse(body = "{}")
+        }
+        home.start()
+        away.start()
+        try {
+            val homeUrl = "http://127.0.0.1:${home.port}"
+            val awayUrl = "http://localhost:${away.port}"
+            val server = ServerSettings(homeUrl = homeUrl, remoteUrl = awayUrl, token = "t")
+            assertEquals(awayUrl, runBlocking { HaEndpoint.resolve(server) })
+            assertEquals(HaEndpoint.Active(awayUrl, HaEndpoint.Kind.REMOTE), HaEndpoint.active.value)
+            assertEquals(false, ConnectionPlace.home.value)
+            assertEquals(1, home.requestCount)
+        } finally {
+            home.close()
+            away.close()
+            HaEndpoint.invalidate()
+            ConnectionPlace.record(null)
+        }
     }
 }

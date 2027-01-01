@@ -3,6 +3,8 @@ package io.github.kopecmi8.hasstiles.data
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.util.Log
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -22,6 +24,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -805,7 +808,7 @@ private const val NEW_FOR_MS = 24 * 60 * 60 * 1000L
 /** The DataStore file and key names are what an update finds saved: never rename them. */
 internal const val WIDGET_STORE = "widgets"
 
-private val Context.widgetStore by preferencesDataStore(name = WIDGET_STORE)
+internal val Context.widgetStore by preferencesDataStore(name = WIDGET_STORE)
 
 /**
  * Reads saved widgets leniently: a value this version doesn't know (a style or tap mode saved by a
@@ -815,11 +818,41 @@ private val ConfigJson = Json(from = HaJson) { coerceInputValues = true }
 
 /** Each widget placed on the home screen has its own list of entities, keyed by its appWidgetId. */
 object WidgetConfigStore {
+    private const val TAG = "WidgetConfigStore"
     private const val PREFIX = "widget_"
     internal fun key(appWidgetId: Int) = stringPreferencesKey("$PREFIX$appWidgetId")
 
-    internal fun decode(raw: String?): WidgetConfig =
-        raw?.let { runCatching { ConfigJson.decodeFromString<WidgetConfig>(it) }.getOrNull() } ?: WidgetConfig()
+    /** Where what was saved and couldn't be read is kept, see [put]. Not starting with [PREFIX], so it is no widget. */
+    private fun unreadableKey(appWidgetId: Int) = stringPreferencesKey("unreadable_$PREFIX$appWidgetId")
+
+    internal fun decode(raw: String?): WidgetConfig = if (raw == null) WidgetConfig() else read(raw) ?: readPartly(raw)
+
+    /** [raw], or null if any of it can't be read. */
+    private fun read(raw: String): WidgetConfig? = runCatching { ConfigJson.decodeFromString<WidgetConfig>(raw) }.getOrNull()
+
+    /** What can be read of [raw]: one item or setting that can't be doesn't take the rest of the widget with it. */
+    private fun readPartly(raw: String): WidgetConfig {
+        val saved = runCatching { ConfigJson.parseToJsonElement(raw) }.getOrNull() as? JsonObject ?: return WidgetConfig()
+        fun config(fields: Map<String, JsonElement>) =
+            runCatching { ConfigJson.decodeFromJsonElement<WidgetConfig>(JsonObject(fields)) }.getOrNull()
+        fun items(items: List<JsonElement>) = "items" to JsonArray(items)
+        val items = (saved["items"] as? JsonArray).orEmpty().filter { config(mapOf(items(listOf(it)))) != null }
+        val others = saved.filter { (name, value) -> name != "items" && config(mapOf(name to value)) != null }
+        return config(others + items(items)) ?: WidgetConfig()
+    }
+
+    /**
+     * Saves [config] as the widget [appWidgetId]. If what is there now can't be read whole, it is kept
+     * aside: what wasn't read isn't in [config], and would be gone for good.
+     */
+    private fun put(prefs: MutablePreferences, appWidgetId: Int, config: WidgetConfig) {
+        val key = key(appWidgetId)
+        prefs[key]?.takeIf { read(it) == null }?.let {
+            Log.w(TAG, "The settings of widget $appWidgetId couldn't be read whole, kept a copy")
+            prefs[unreadableKey(appWidgetId)] = it
+        }
+        prefs[key] = encode(config)
+    }
 
     internal fun encode(config: WidgetConfig): String = HaJson.encodeToString(config)
 
@@ -831,7 +864,7 @@ object WidgetConfigStore {
     suspend fun get(context: Context, appWidgetId: Int): WidgetConfig = flow(context, appWidgetId).first()
 
     suspend fun save(context: Context, appWidgetId: Int, config: WidgetConfig) {
-        context.applicationContext.widgetStore.edit { it[key(appWidgetId)] = encode(config) }
+        context.applicationContext.widgetStore.edit { put(it, appWidgetId, config) }
     }
 
     /**
@@ -842,7 +875,7 @@ object WidgetConfigStore {
         context.applicationContext.widgetStore.edit { prefs ->
             val raw = prefs[key(appWidgetId)]
             val saved = if (raw == null) WidgetConfig(createdAt = System.currentTimeMillis()) else decode(raw)
-            prefs[key(appWidgetId)] = encode(saved.withEdits(base, edited))
+            put(prefs, appWidgetId, saved.withEdits(base, edited))
         }
     }
 
@@ -854,7 +887,9 @@ object WidgetConfigStore {
     suspend fun saveItemEdits(context: Context, appWidgetId: Int, base: WidgetItem, edited: WidgetItem) {
         context.applicationContext.widgetStore.edit { prefs ->
             val raw = prefs[key(appWidgetId)] ?: return@edit
-            prefs[key(appWidgetId)] = encode(decode(raw).withItemEdits(base, edited))
+            val saved = decode(raw)
+            val updated = saved.withItemEdits(base, edited)
+            if (updated != saved) put(prefs, appWidgetId, updated)
         }
     }
 
@@ -865,12 +900,11 @@ object WidgetConfigStore {
     suspend fun updateAreas(context: Context, areas: List<Area>): Boolean {
         var changed = false
         context.applicationContext.widgetStore.edit { prefs ->
-            prefs.asMap().keys.filter { it.name.startsWith(PREFIX) }.forEach { k ->
-                val key = stringPreferencesKey(k.name)
-                val config = decode(prefs[key])
+            prefs.asMap().keys.mapNotNull { it.name.takeIf { name -> name.startsWith(PREFIX) }?.removePrefix(PREFIX)?.toIntOrNull() }.forEach { id ->
+                val config = decode(prefs[key(id)])
                 val updated = config.withAreas(areas)
                 if (updated != config) {
-                    prefs[key] = encode(updated)
+                    put(prefs, id, updated)
                     changed = true
                 }
             }
@@ -879,7 +913,12 @@ object WidgetConfigStore {
     }
 
     suspend fun delete(context: Context, appWidgetIds: IntArray) {
-        context.applicationContext.widgetStore.edit { prefs -> appWidgetIds.forEach { prefs.remove(key(it)) } }
+        context.applicationContext.widgetStore.edit { prefs ->
+            appWidgetIds.forEach {
+                prefs.remove(key(it))
+                prefs.remove(unreadableKey(it))
+            }
+        }
     }
 
     /** Every entity shown on any widget that is still on the home screen, groups' members included. */
