@@ -26,7 +26,6 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
@@ -833,17 +832,20 @@ private fun mergeEdits(was: JsonElement?, wants: JsonElement?, now: JsonElement?
 
 /**
  * [mergeEdits] of an [ItemAction]: what it does and the entity it runs go together, as the entity one
- * side picked is nothing without that side's choice to run one. Whether it asks first is merged on its
- * own, so that turning it on is never lost to another entity picked elsewhere.
+ * side picked is nothing without that side's choice to run one. When both sides changed it, it asks
+ * first if either does: what runs may not be what the one that doesn't ask was set for.
  */
 private fun mergeAction(was: JsonElement?, wants: JsonElement?, now: JsonElement?): JsonElement? {
     if (wants == was) return now
-    if (wants !is JsonObject || was !is JsonObject || now !is JsonObject) return wants
-    val picked = if (wants["action"] != was["action"] || wants["entity"] != was["entity"]) wants else now
+    if (now == was || wants !is JsonObject || now !is JsonObject) return wants
+    fun action(saved: JsonElement) = HaJson.decodeFromJsonElement<ItemAction>(saved)
+    // None when it was the default.
+    val before = (was as? JsonObject)?.let(::action)
+    val mine = action(wants)
+    val theirs = action(now)
+    val picked = if (mine.action != before?.action || mine.entity != before.entity) mine else theirs
     // Nothing else to run, nothing to ask about.
-    if (picked["entity"] is JsonNull?) return picked
-    val confirm = mergeEdits(was["confirm"], wants["confirm"], now["confirm"]) ?: return picked
-    return JsonObject(picked + ("confirm" to confirm))
+    return HaJson.encodeToJsonElement(if (picked.target == null) picked else picked.copy(confirm = maxOf(mine.confirm, theirs.confirm)))
 }
 
 /** The saved names of an item's and a member's [ItemAction]s. A group tile's `iconAction` is a plain value. */

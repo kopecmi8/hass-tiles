@@ -94,5 +94,12 @@ class MemberSettingsTest {
         val nothing = MemberSettings(tapAction = ItemAction.NONE)
         assertEquals(nothing, asks.withEdits(base, nothing))
         assertEquals(nothing, nothing.withEdits(base, asks))
+        // It asked already, and the entity picked here goes on asking, whatever was set elsewhere.
+        assertEquals(both, nothing.withEdits(asks, both))
+        assertEquals(both, both.withEdits(asks, base))
+        // Set from the default on both sides.
+        assertEquals(both, both.withEdits(MemberSettings(), other))
+        // Turned off here, with nothing changed elsewhere, it is off.
+        assertEquals(other, asks.withEdits(asks, other))
     }
 }
