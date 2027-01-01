@@ -30,7 +30,7 @@ import org.robolectric.Robolectric
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
-/** A thermostat's row in a group's sheet: the temperature it is set to, and what − and + send. */
+/** A thermostat's row in a group's sheet: what − and + send, and the temperature they show meanwhile. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h914dp")
 class RowThermostatTest {
@@ -59,11 +59,11 @@ class RowThermostatTest {
     @Test
     fun `quick taps are sent as one temperature`() {
         open(target = 21.5)
-        compose.onNodeWithText("21.5°").assertExists()
+        compose.onAllNodesWithText("21.5", substring = true).assertCountEquals(0)
         compose.mainClock.autoAdvance = false
         repeat(2) { tap(R.string.control_raise) }
         tap(R.string.control_lower)
-        compose.onNodeWithText("22.0°").assertExists()
+        picked("22.0")
         assertEquals(emptyList<Trigger>(), sent.toList())
         compose.mainClock.advanceTimeBy(SETTLE_MILLIS + 100)
         assertEquals(listOf(set(22.0)), sent.toList())
@@ -78,7 +78,7 @@ class RowThermostatTest {
         tap(R.string.control_raise)
         show(target = 21.5)
         draw()
-        compose.onNodeWithText("22.0°").assertExists()
+        picked("22.0")
         compose.mainClock.advanceTimeBy(SETTLE_MILLIS + 100)
         assertEquals(listOf(set(21.5), set(22.0)), sent.toList())
     }
@@ -98,7 +98,22 @@ class RowThermostatTest {
         open(target = 30.0)
         button(R.string.control_raise).assertIsNotEnabled()
         button(R.string.control_raise).performClick()
-        compose.onNodeWithText("30.0°").assertExists()
+        compose.waitForIdle()
+        assertEquals(emptyList<Trigger>(), sent.toList())
+    }
+
+    @Test
+    fun `the temperature shows while it is being set, then the state again`() {
+        open(target = 21.0)
+        compose.mainClock.autoAdvance = false
+        tap(R.string.control_raise)
+        compose.mainClock.advanceTimeBy(SETTLE_MILLIS + 100)
+        show(target = 21.5) // confirmed at once: still readable for a moment
+        draw()
+        picked("21.5")
+        compose.mainClock.advanceTimeBy(PICKED_MILLIS)
+        draw()
+        compose.onAllNodesWithText("21.5", substring = true).assertCountEquals(0)
     }
 
     @Test
@@ -112,6 +127,8 @@ class RowThermostatTest {
         compose.waitForIdle()
         button(R.string.control_raise).assertExists()
     }
+
+    private fun picked(temperature: String) = compose.onNodeWithText("Target $temperature", substring = true).assertExists()
 
     private fun noSteps() = compose.onAllNodesWithContentDescription(label(R.string.control_raise)).assertCountEquals(0)
 

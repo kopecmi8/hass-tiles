@@ -389,6 +389,11 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
     // line under the name would only say "Press", as its button does, unless it is set to show something else.
     val rowAction = state?.takeIf { showButton }?.let(RowActions::of)
     val pressable = rowAction != null && state.domain in PRESS_DOMAINS
+    val thermostat = state?.takeIf { showButton && it.domain == RowActions.THERMOSTAT }?.let { s ->
+        rememberThermostatSteps(s) {
+            confirmations.run(member, Trigger(p.name, listOf(entityId), s.domain, "set_temperature", temperatureData(it)))
+        }
+    }
     ListItem(
         modifier = Modifier
             .let { m -> if (onRow != null) m.clickable(onClick = onRow) else m }
@@ -405,7 +410,16 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
         },
         headlineContent = { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = if (pressable && member.shownContent == null) null else {
-            { Text(p.stateText, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            {
+                if (thermostat?.picking == true) {
+                    Text(
+                        stringResource(R.string.row_target_temperature, thermostat.withUnit),
+                        color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(p.stateText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         },
         trailingContent = if (state != null && state.domain in SWITCH_DOMAINS && state.state in setOf("on", "off")) {
             {
@@ -427,12 +441,8 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
                     },
                 )
             }
-        } else if (state != null && showButton && state.domain == RowActions.THERMOSTAT) {
-            {
-                RowThermostat(name, state) {
-                    confirmations.run(member, Trigger(p.name, listOf(entityId), state.domain, "set_temperature", temperatureData(it)))
-                }
-            }
+        } else if (thermostat != null) {
+            { RowThermostat(name, thermostat) }
         } else if (state != null && showButton && RowActions.hasButton(entityId)) {
             {
                 RowButton(name, rowAction, press = { action, onDone ->

@@ -46,7 +46,7 @@ internal object OpenFeature {
  * the row itself opens the controls, where the rest is.
  */
 internal object RowActions {
-    /** Has steps of temperature in place of a button, see [RowThermostat]. */
+    /** Has − and + for its temperature in place of a button, see [RowThermostat]. */
     const val THERMOSTAT = "climate"
 
     private val DOMAINS = PRESS_DOMAINS + setOf("media_player", "vacuum", "lawn_mower", "cover", "valve", "lock", "scene", "script") + THERMOSTAT

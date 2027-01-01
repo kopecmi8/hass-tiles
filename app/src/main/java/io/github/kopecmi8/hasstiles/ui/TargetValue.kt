@@ -1,34 +1,28 @@
 package io.github.kopecmi8.hasstiles.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
@@ -111,57 +105,72 @@ internal class TargetTemperature(private val s: EntityState) {
 internal fun snapToStep(value: Double, step: Double, range: ClosedFloatingPointRange<Double>): Double =
     ((value / step).roundToInt() * step).coerceIn(range)
 
+/** How long after the last tap a row goes on showing the temperature set by it. */
+internal const val PICKED_MILLIS = 2_500L
+
+/** What a thermostat's − and + in its row work with ([RowThermostat]). */
+internal class ThermostatSteps(val temperature: TargetTemperature, val target: Double, val value: TargetValue, private val touched: MutableIntState) {
+    val shown: Double get() = value.pending ?: target
+
+    /** Whether the row is to show [shown]: while it is being picked and a moment after. */
+    val picking: Boolean get() = touched.intValue > 0 || value.pending != null
+
+    val withUnit: String get() = temperature.withUnit(temperature.format(shown))
+
+    fun after(from: Double, by: Double): Double = snapToStep(from + by, temperature.step, temperature.range)
+
+    fun step(by: Double) {
+        // From what is picked by now: a second tap may come before this is drawn again.
+        value.pick(after(shown, by))
+        touched.intValue++
+    }
+}
+
+/** The [ThermostatSteps] of [s]; null for one that is off or has no single temperature set: its controls have the rest. */
+@Composable
+internal fun rememberThermostatSteps(s: EntityState, onSet: (Double) -> Unit): ThermostatSteps? {
+    if (s.state in setOf("off", "unavailable", "unknown")) return null
+    val temperature = TargetTemperature(s)
+    val target = temperature.target ?: return null
+    val touched = remember { mutableIntStateOf(0) }
+    LaunchedEffect(touched.intValue) {
+        if (touched.intValue == 0) return@LaunchedEffect
+        delay(PICKED_MILLIS)
+        touched.intValue = 0
+    }
+    return ThermostatSteps(temperature, target, rememberTargetValue(target, onSet), touched)
+}
+
 /**
- * A thermostat's "− 21.5° +" at the end of its row in a group's sheet, where others have a button
- * ([RowActions]): the temperature it is set to, and steps down and up. Nothing for one that is off or
- * has no single temperature set; its controls have the rest. A tap on the number is a tap on the row.
+ * A thermostat's − and + at the end of its row in a group's sheet, which look like the others' button
+ * ([RowButton]). The temperature they set shows under the name, and only while they are used.
  */
 @Composable
-internal fun RowThermostat(name: String, s: EntityState, onSet: (Double) -> Unit) {
-    if (s.state in setOf("off", "unavailable", "unknown")) return
-    val temperature = TargetTemperature(s)
-    val target = temperature.target ?: return
-    val value = rememberTargetValue(target, onSet)
-    val shown = value.pending ?: target
-    val text = temperature.format(shown)
-    val withUnit = temperature.withUnit(text)
-    val label = stringResource(R.string.control_target_temperature)
+internal fun RowThermostat(name: String, steps: ThermostatSteps) {
     val haptics = LocalHapticFeedback.current
 
     @Composable
-    fun StepButton(icon: String, description: String, by: Double) {
-        fun after(from: Double) = snapToStep(from + by, temperature.step, temperature.range)
-        val enabled = if (by > 0) after(shown) > shown else after(shown) < shown
-        Box(
-            Modifier
-                // Larger than the other rows' buttons: it is tapped several times in a row, next to its opposite.
-                .size(48.dp)
-                .alpha(if (enabled) 1f else 0.38f)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.secondaryContainer)
-                .clickable(enabled = enabled, role = Role.Button) {
-                    // From what is picked by now: a second tap may come before this is drawn again.
-                    value.pick(after(value.pending ?: target))
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                }
+    fun StepButton(icon: String, label: Int, by: Double) {
+        val description = stringResource(R.string.row_action_entity, stringResource(label), name)
+        val after = steps.after(steps.shown, by)
+        FilledTonalButton(
+            onClick = {
+                steps.step(by)
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+            },
+            enabled = if (by > 0) after > steps.shown else after < steps.shown,
+            modifier = Modifier
+                .height(32.dp)
                 .semantics {
                     contentDescription = description
-                    stateDescription = withUnit
+                    stateDescription = steps.withUnit
                 },
-            contentAlignment = Alignment.Center,
-        ) { MdiIcon(icon, null, size = 24.dp, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+            contentPadding = PaddingValues(horizontal = 14.dp),
+        ) { MdiIcon(icon, contentDescription = null, size = 18.dp) }
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        StepButton("minus", stringResource(R.string.row_action_entity, stringResource(R.string.control_lower), name), -temperature.step)
-        Text(
-            "$text°",
-            Modifier.widthIn(min = 52.dp).semantics { contentDescription = "$label: $withUnit" },
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-        )
-        StepButton("plus", stringResource(R.string.row_action_entity, stringResource(R.string.control_raise), name), temperature.step)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StepButton("minus", R.string.control_lower, -steps.temperature.step)
+        StepButton("plus", R.string.control_raise, steps.temperature.step)
     }
 }
