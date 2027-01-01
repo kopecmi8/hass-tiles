@@ -142,11 +142,15 @@ class HaSocketTest {
 
         runBlocking { assertEquals(null, HaRegistry.load(settings)) }
         assertTrue(TokenRejection.isKnownRejected("socket-token"))
+        // Sent by the two above, and no more once it is known.
+        runBlocking { assertEquals(null, HaRegistry.load(settings)) }
+        assertEquals(2, received.size)
         TokenRejection.forget()
         assertThrows(HaException.Unauthorized::class.java) {
             runBlocking { HaHistory.statistics(settings, "sensor.a", Instant.EPOCH, Instant.EPOCH.plusSeconds(60)) }
         }
         assertTrue(TokenRejection.isKnownRejected("socket-token"))
+        assertEquals(3, received.size)
     }
 
     @Test

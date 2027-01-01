@@ -22,7 +22,6 @@ import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.WebSocket
 import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom

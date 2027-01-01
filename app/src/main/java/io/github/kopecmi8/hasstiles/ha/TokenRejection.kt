@@ -11,6 +11,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /** Why talking to Home Assistant failed, as far as the user and the retry logic care. */
 enum class HaFailure {
@@ -128,6 +129,10 @@ object TokenRejection {
      */
     suspend fun record(server: ServerSettings) {
         remember(server.token)
+        save(server)
+    }
+
+    private suspend fun save(server: ServerSettings) {
         if (!::app.isInitialized) return
         Log.w(TAG, "Home Assistant rejected the token; not using it again until it is replaced")
         // Not dropped when the caller goes away right now (screen off, sheet closed): without the
@@ -138,6 +143,13 @@ object TokenRejection {
     /** [record] from a callback that can't suspend (a WebSocket listener); known at once, saved a moment later. */
     fun report(server: ServerSettings) {
         remember(server.token)
-        scope.launch { record(server) }
+        scope.launch {
+            try {
+                save(server)
+            } catch (e: IOException) {
+                // A full storage: this process still knows, and the next one asks Home Assistant once more.
+                Log.w(TAG, "The rejected token wasn't marked in the settings", e)
+            }
+        }
     }
 }

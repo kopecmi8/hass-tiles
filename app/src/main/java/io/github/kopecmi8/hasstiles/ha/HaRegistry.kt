@@ -13,7 +13,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import okhttp3.WebSocket
 
 /**
  * What the entity registry says about an entity beyond its state: whether Home Assistant files it

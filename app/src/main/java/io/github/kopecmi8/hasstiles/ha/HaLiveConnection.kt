@@ -148,6 +148,8 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
             }
 
             override fun onEnd(end: End) {
+                // Here already, for when the connection is being stopped and nobody gets the outcome.
+                if (end is End.Rejected && end.refusal == null) TokenRejection.report(server)
                 if (end is End.Lost) {
                     Log.i(TAG, "WebSocket ended: ${end.cause.message}")
                     (end.cause as? HaException.Redirected)?.let(HaEndpoint::reportRedirect)
