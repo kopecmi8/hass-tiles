@@ -36,7 +36,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -186,7 +185,7 @@ private fun SettingsScreen(editServer: Boolean) {
                         serverNote?.takeIf { homeWarning == null }?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        OutlinedButton(onClick = { editingServer = true }) { Text(stringResource(R.string.change_server)) }
+                        Button(onClick = { editingServer = true }) { Text(stringResource(R.string.change_server)) }
                     }
                 }
             }
