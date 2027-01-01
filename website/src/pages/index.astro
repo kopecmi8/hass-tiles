@@ -1,0 +1,50 @@
+---
+// The app's website, https://hasstiles.app/. It loads nothing from other sites. Everything is plain HTML
+// by the time it gets to the browser; only the phone at the top runs there.
+import { Phone } from '../phone/Phone';
+import { Connection } from '../sections/Connection';
+import { Features } from '../sections/Features';
+import { Footer } from '../sections/Footer';
+import { Hero } from '../sections/Hero';
+import { Install } from '../sections/Install';
+import { Privacy } from '../sections/Privacy';
+import { Setup } from '../sections/Setup';
+import '../styles/site.css';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hass Tiles: live Android widgets for Home Assistant</title>
+    <meta
+      name="description"
+      content="Android home screen widgets for Home Assistant: many entities in one widget, updated live. Free and open source."
+    />
+    <link rel="canonical" href="https://hasstiles.app/" />
+    <link rel="icon" href="/images/site/icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://hasstiles.app/" />
+    <meta property="og:title" content="Hass Tiles" />
+    <meta
+      property="og:description"
+      content="Live Android widgets for Home Assistant. Free and open source."
+    />
+    <meta property="og:image" content="https://hasstiles.app/images/site/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <Hero>
+      <Phone client:load />
+    </Hero>
+    <main>
+      <Features />
+      <Privacy />
+      <Connection />
+      <Install />
+      <Setup />
+    </main>
+    <Footer />
+  </body>
+</html>

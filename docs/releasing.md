@@ -7,7 +7,7 @@ A pull request titled `Release v…` gets everything ready before the tag:
 - the version name and code in [app/build.gradle.kts](../app/build.gradle.kts),
 - the version's section in [CHANGELOG.md](../CHANGELOG.md) and its Google Play release notes (below),
 - the store description in `fastlane/metadata/android/<locale>/full_description.txt`, if something in it changed or is missing. It is pasted into Play Console by hand,
-- the website, [hasstiles.app](https://hasstiles.app/): go through [index.html](index.html) with the version's changes at hand. Is every sentence still true, is a new feature worth a mention, do the pictures still look like the app, do the links and the ways to install still hold? It goes online when the pull request is merged. Leave [android/index.html](android/index.html) alone, signing in depends on it.
+- the website, [hasstiles.app](https://hasstiles.app/): go through [its texts](../website/src/sections) with the version's changes at hand. Is every sentence still true, is a new feature worth a mention, do the pictures and the phone to try at the top ([phone](../website/src/phone)) still look and act like the app, do the links and the ways to install still hold? It goes online when the pull request is merged. Leave [android/index.html](android/index.html) alone, signing in depends on it.
 
 ## The tag
 
