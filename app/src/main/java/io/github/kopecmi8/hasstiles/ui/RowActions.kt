@@ -10,13 +10,13 @@ import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 
 /**
  * What the button at the end of a member's row in a group's sheet does now: [service] of the
- * entity's own domain. It shows [icon], or [label] when it has none, which TalkBack reads anyway;
+ * entity's own domain. It shows [icon], and TalkBack reads [label];
  * [done] is what it says once the call went through. [optimisticState] is shown before Home Assistant
  * confirms.
  */
 internal data class RowAction(
     val service: String,
-    val icon: String?,
+    val icon: String,
     @param:StringRes val label: Int,
     @param:StringRes val done: Int = R.string.state_sent,
     val optimisticState: String? = null,
@@ -53,7 +53,7 @@ internal object RowActions {
         val features = s.attributes.int("supported_features") ?: 0
         fun has(bit: Int) = features and bit != 0
         return when (s.domain) {
-            in PRESS_DOMAINS -> if (s.state == "unavailable") null else RowAction("press", null, R.string.control_press, R.string.state_pressed)
+            in PRESS_DOMAINS -> if (s.state == "unavailable") null else RowAction("press", "gesture-tap", R.string.control_press, R.string.state_pressed)
             "media_player" -> media(s.state, ::has)
             "vacuum" -> vacuum(s.state, ::has)
             "lawn_mower" -> mower(s.state, ::has)
@@ -61,7 +61,7 @@ internal object RowActions {
             "valve" -> open(s.state, "valve", "valve-open", "valve-closed", ::has)
             "lock" -> lock(s)
             // Its state is when it was last activated, "unknown" if never.
-            "scene" -> if (s.state == "unavailable") null else RowAction("turn_on", null, R.string.control_activate)
+            "scene" -> if (s.state == "unavailable") null else RowAction("turn_on", "power", R.string.control_activate)
             "script" -> when (s.state) {
                 "on" -> STOP.copy(service = "turn_off")
                 "off" -> RowAction("turn_on", "play", R.string.control_run)

@@ -384,9 +384,8 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
     // and opens them itself when the row runs another entity or does nothing.
     val onIcon = taps.onTap(member.effectiveIconAction)?.takeUnless { it === onOpen && onRow === onOpen }
     val name = p.name.replace(Regex("\\s+"), " ")
-    // A button's state is when it was last pressed, which the row says nothing about: "Press" is
-    // on the button, so the line under the name would only repeat it (or say "Unknown" for one
-    // never pressed), unless it is set to show something else.
+    // A button's state is when it was last pressed, which the row says nothing about: the
+    // line under the name would only say "Press", as its button does, unless it is set to show something else.
     val rowAction = state?.takeIf { showButton }?.let(RowActions::of)
     val pressable = rowAction != null && state.domain in PRESS_DOMAINS
     ListItem(

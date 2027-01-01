@@ -161,7 +161,7 @@ class RowActionsTest {
 
     @Test
     fun `a scene is activated, a script runs or stops, a button is pressed`() {
-        assertEquals(RowAction("turn_on", null, R.string.control_activate), RowActions.of(state("scene.s", "unknown", null)))
+        assertEquals(RowAction("turn_on", "power", R.string.control_activate), RowActions.of(state("scene.s", "unknown", null)))
         assertEquals("turn_on", service("scene.s", "2026-12-31T20:00:00+00:00", null))
         assertEquals("turn_on", service("script.s", "off", null))
         assertEquals("turn_off", service("script.s", "on", null))

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,8 +77,7 @@ internal fun RowButton(name: String, action: RowAction?, press: (RowAction, onDo
     var pressed by remember { mutableStateOf<RowAction?>(null) }
     val done = state.done
     val shown = (if (state.busy) pressed else action) ?: return
-    val label = stringResource(shown.label)
-    val description = stringResource(R.string.row_action_entity, label, name)
+    val description = stringResource(R.string.row_action_entity, stringResource(shown.label), name)
     val doneDescription = stringResource(shown.done)
     FilledTonalButton(
         onClick = {
@@ -101,9 +99,7 @@ internal fun RowButton(name: String, action: RowAction?, press: (RowAction, onDo
     ) {
         // What it shows keeps its place under the check mark, so the button doesn't change width.
         Box(contentAlignment = Alignment.Center) {
-            Box(Modifier.alpha(if (done) 0f else 1f)) {
-                if (shown.icon != null) MdiIcon(shown.icon, contentDescription = null, size = 18.dp) else Text(label)
-            }
+            Box(Modifier.alpha(if (done) 0f else 1f)) { MdiIcon(shown.icon, contentDescription = null, size = 18.dp) }
             if (done) MdiIcon("check", contentDescription = null, size = 18.dp)
         }
     }
