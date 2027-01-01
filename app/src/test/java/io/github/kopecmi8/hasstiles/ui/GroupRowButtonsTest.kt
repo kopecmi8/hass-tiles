@@ -160,6 +160,22 @@ class GroupRowButtonsTest {
     }
 
     @Test
+    fun `a cover can be stopped while the call that set it off still runs`() {
+        open()
+        Triggers.send = { _, trigger, _, _ -> sent += trigger }
+        compose.mainClock.autoAdvance = false
+        button(R.string.control_close, "Blind").performClick()
+        StateRepository.upsertAll(listOf(state("cover.blind", "closing", "Blind", features = 1 or 2 or 8)))
+        compose.mainClock.advanceTimeByFrame()
+        // The second tap of a double tap does nothing.
+        button(R.string.control_close, "Blind").performClick()
+        compose.mainClock.advanceTimeBy(STOP_GUARD_MILLIS + 100)
+        button(R.string.control_stop, "Blind").assertIsEnabled().performClick()
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(listOf("close_cover", "stop_cover"), sent.map { it.service })
+    }
+
+    @Test
     fun `the media player's and the vacuum's buttons send their calls`() {
         open()
         button(R.string.control_pause, "TV").performClick()

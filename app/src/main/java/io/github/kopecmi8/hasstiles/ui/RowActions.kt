@@ -20,7 +20,10 @@ internal data class RowAction(
     @param:StringRes val label: Int,
     @param:StringRes val done: Int = R.string.state_sent,
     val optimisticState: String? = null,
-)
+) {
+    /** Whether it stops what is moving or running, which must not wait. */
+    val stops: Boolean get() = label == R.string.control_stop
+}
 
 /** Bits of a media player's supported_features, as in Home Assistant's MediaPlayerEntityFeature. */
 internal object MediaFeature {
