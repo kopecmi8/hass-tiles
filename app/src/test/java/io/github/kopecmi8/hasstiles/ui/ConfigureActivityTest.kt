@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,6 +32,8 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ConnectionCondition
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.GroupTile
+import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.ServerSettings
@@ -194,6 +197,23 @@ class ConfigureActivityTest {
         // Back to the group's sheet, without the editor.
         assertEquals(GroupControlActivity::class.java.name, nextStarted().component?.className)
         await { activity().isFinishing }
+    }
+
+    @Test
+    fun `an editor from before the groups were renamed opens its group, with its edits`() {
+        val oldId = KITCHEN.entityId.replace("hasstiles_group.", "hasstiles_room.")
+        launch(pencil(KITCHEN.copy(entityId = oldId)))
+        groupEditorShown("Kitchen")
+
+        // And one the system had put away, with a draft.
+        val base = WidgetConfig(items = listOf(KITCHEN, LAMP))
+        val edited = KITCHEN.copy(groupTile = GroupTile(showLights = false))
+        val draft = HaJson.encodeToString(EditorDraft.Snapshot(base, base.copy(items = listOf(edited, LAMP))))
+            .replace("hasstiles_group.", "hasstiles_room.").replace("groupTile", "roomTile")
+        val handle = SavedStateHandle(mapOf(AppWidgetManager.EXTRA_APPWIDGET_ID to W1, "draft" to Bundle().apply { putString("draft", draft) }))
+        val restored = ConfigureViewModel(app, handle)
+        await { restored.editor != null }
+        assertEquals(listOf(edited, LAMP), restored.editor!!.items.toList())
     }
 
     @Test
