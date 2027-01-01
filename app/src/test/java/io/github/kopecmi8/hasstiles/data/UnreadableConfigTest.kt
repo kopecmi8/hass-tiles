@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
+import io.github.kopecmi8.hasstiles.ha.Area
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -59,6 +60,19 @@ class UnreadableConfigTest {
         val group = WidgetItem.group("Kitchen", null, listOf("light.a"))
         runBlocking { WidgetConfigStore.saveItemEdits(app, WIDGET, group, group.copy(name = "Hall")) }
         assertEquals("{", raw())
+    }
+
+    @Test
+    fun `new area icons don't rewrite a widget that can't be read whole`() {
+        val group = WidgetItem.group("Kitchen", "mdi:fridge", listOf("light.a")).copy(areaId = "kitchen", areaIcon = "mdi:fridge", iconFromArea = true)
+        val whole = WidgetConfigStore.encode(WidgetConfig(items = listOf(group)))
+        val areas = listOf(Area("kitchen", "Kitchen", "mdi:stove"))
+        val broken = whole.replace("\"items\":[", "\"items\":[{\"entityId\":[\"light.b\"]},")
+        saved(broken)
+        assertEquals(false, runBlocking { WidgetConfigStore.updateAreas(app, areas) })
+        assertEquals(broken, raw())
+        saved(whole)
+        assertEquals(true, runBlocking { WidgetConfigStore.updateAreas(app, areas) })
     }
 
     private companion object {

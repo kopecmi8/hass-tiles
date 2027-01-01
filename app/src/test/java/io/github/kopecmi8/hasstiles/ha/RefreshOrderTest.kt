@@ -38,11 +38,18 @@ class RefreshOrderTest {
     /** What happens after Home Assistant has put its answer together, before it arrives. */
     private var onItsWay: () -> Unit = {}
 
+    /** What happens while Home Assistant runs a service, before it answers that it failed. */
+    private var duringCall: () -> Unit = {}
+
     private val server = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.url.encodedPath
                 if (path.startsWith("/api/states")) onItsWay()
+                if (path.startsWith("/api/services")) {
+                    duringCall()
+                    return MockResponse(code = 500)
+                }
                 return MockResponse(
                     body = when (path) {
                         "/api/states" -> "[${old("light.lamp")},${old("light.other")}]"
@@ -118,6 +125,22 @@ class RefreshOrderTest {
         onItsWay = {}
         runBlocking { HaCommands.refresh(app, "light.lamp") }
         assertEquals("off", shown("light.lamp"))
+    }
+
+    @Test
+    fun `a refresh asked for during a call that failed still brings the real state`() {
+        val older = StateRepository.loadStarts()
+        StateRepository.change("light.lamp") { it?.copy(state = "off") }
+        var during = 0L
+        duringCall = { during = StateRepository.loadStarts() }
+        runBlocking { HaCommands.call(app, "light.lamp", "light", "turn_on", optimistic = { it.copy(state = "on") }) }
+        assertEquals("off", shown("light.lamp"))
+
+        // What was put back isn't older than it was before the tap either.
+        StateRepository.upsertLoaded(listOf(EntityState("light.lamp", "unknown")), older)
+        assertEquals("off", shown("light.lamp"))
+        StateRepository.upsertLoaded(listOf(EntityState("light.lamp", "on")), during)
+        assertEquals("on", shown("light.lamp"))
     }
 
     private companion object {

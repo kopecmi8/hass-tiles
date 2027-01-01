@@ -127,17 +127,21 @@ object StateRepository {
     private fun withTemperatureUnit(state: EntityState): EntityState =
         if (state.domain == "climate") state.copy(temperatureUnit = temperatureUnit) else state
 
-    /** Applies [transform] to one entity atomically; returning null removes it. */
+    /** How new [entityId]'s state is, for [change] to put it back later. */
     @Synchronized
-    fun change(entityId: String, transform: (EntityState?) -> EntityState?) {
-        // Nothing to change says nothing about the entity: a load on its way may bring it.
-        if (entityId in _states.value) currentAt[entityId] = ++clock
-        _states.update { map ->
-            when (val next = transform(map[entityId])) {
-                null -> map - entityId
-                else -> map + (entityId to next)
-            }
-        }
+    fun ageOf(entityId: String): Long = currentAt[entityId] ?: 0
+
+    /**
+     * Applies [transform] to one entity atomically; returning null removes it. A state put back from
+     * before is only as new as it was then, [at] ([ageOf]): a load asked for since then still
+     * replaces it. So does one of an entity [transform] left as it is.
+     */
+    @Synchronized
+    fun change(entityId: String, at: Long? = null, transform: (EntityState?) -> EntityState?) {
+        val old = _states.value[entityId]
+        val next = transform(old)
+        if (next !== old) currentAt[entityId] = at ?: ++clock
+        _states.update { if (next == null) it - entityId else it + (entityId to next) }
         if (entityId in _states.value) {
             _missing.update { it - entityId }
             absent.update { it - entityId }

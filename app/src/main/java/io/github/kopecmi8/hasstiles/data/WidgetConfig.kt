@@ -901,7 +901,8 @@ object WidgetConfigStore {
         var changed = false
         context.applicationContext.widgetStore.edit { prefs ->
             prefs.asMap().keys.mapNotNull { it.name.takeIf { name -> name.startsWith(PREFIX) }?.removePrefix(PREFIX)?.toIntOrNull() }.forEach { id ->
-                val config = decode(prefs[key(id)])
+                // One that can't be read whole isn't rewritten just for an icon: a newer version may read it all.
+                val config = prefs[key(id)]?.let(::read) ?: return@forEach
                 val updated = config.withAreas(areas)
                 if (updated != config) {
                     put(prefs, id, updated)
