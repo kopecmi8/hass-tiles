@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.9.3
 
 - **A preview in the widget picker.** When you add the widget from the home screen, the list of widgets shows what it looks like: a made-up home with a few chips and tiles. On Android 12 and later it is in your phone's colors and language.
 - **No stepping back to an old state.** A light switched while the app was fetching all states, which it does every 15 minutes, could go back to its old state on the widget until the next change. Now what came meanwhile stays.
@@ -8,6 +8,7 @@
 - **A widget's settings survive a part that can't be read.** One unreadable item used to leave the whole widget empty, and saving it then erased the rest. Now the other items stay, and what couldn't be read is kept aside.
 - **Shorter waits while Home Assistant restarts.** A sensor's history and the areas in a widget's settings could wait 10 to 15 seconds for a Home Assistant that had already closed the connection. Now they go on at once.
 - **A proxy that blocks live updates no longer blocks the app.** When a proxy in front of Home Assistant refused just the live connection with "401 Unauthorized", the app took the token for rejected and stopped working. Now the widgets refresh every 15 minutes and taps work, and the app goes on trying the live connection. Under **Live updates** it now says that the connection is blocked, whatever the proxy answers, instead of reconnecting forever. The line with its status is now called **Live connection**, as it says nothing about the server itself.
+- **Small things in the app.** The first screen has the app's logo by its name, a home address that was verified has a green check mark, and a group's settings have just their own header, not the widget's above it.
 
 ## v0.9.2
 
