@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Buttons in a group's panel.** The rows of a group have a button for what you would most likely do next: play or pause a player, start a vacuum or a mower or send it home, open or close a cover or a valve and stop it on the way, lock or unlock a door, activate a scene, run or stop a script. With **Ask before triggering** on, it asks first, except to stop something or send it home. In an entity's settings in the group, **Button in the row** turns it off.
+- **Buttons in a group's panel.** The rows of a group have a button for what you would most likely do next: play or pause a player, start a vacuum or a mower or send it home, open or close a cover or a valve and stop it on the way, lock or unlock a door, activate a scene, run or stop a script. A thermostat has the temperature it is set to, with − and + to change it. With **Ask before triggering** on, it asks first, except to stop something or send it home. In an entity's settings in the group, **Button in the row** turns it off.
 
 ## v0.9.3
 

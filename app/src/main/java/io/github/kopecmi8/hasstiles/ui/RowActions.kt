@@ -46,7 +46,10 @@ internal object OpenFeature {
  * the row itself opens the controls, where the rest is.
  */
 internal object RowActions {
-    private val DOMAINS = PRESS_DOMAINS + setOf("media_player", "vacuum", "lawn_mower", "cover", "valve", "lock", "scene", "script")
+    /** Has steps of temperature in place of a button, see [RowThermostat]. */
+    const val THERMOSTAT = "climate"
+
+    private val DOMAINS = PRESS_DOMAINS + setOf("media_player", "vacuum", "lawn_mower", "cover", "valve", "lock", "scene", "script") + THERMOSTAT
 
     /** Whether a member like [entityId] has a button in its row, when there is something for it to do. */
     fun hasButton(entityId: String): Boolean = entityId.substringBefore('.') in DOMAINS

@@ -369,6 +369,7 @@ private fun GroupChip(p: Presentation, text: String, icon: Boolean, done: Boolea
  * the quick action too if the member is set so; either can run another entity instead, or the row
  * nothing ([WidgetItem.tapAction], [WidgetItem.iconAction]), whose state is in [states]. Lights
  * and the like have a switch at the end, others a button for what they would do next ([RowActions]),
+ * thermostats steps of temperature ([RowThermostat]),
  * unless the member is set to have none ([showButton]).
  */
 @Composable
@@ -425,6 +426,12 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
                         )
                     },
                 )
+            }
+        } else if (state != null && showButton && state.domain == RowActions.THERMOSTAT) {
+            {
+                RowThermostat(name, state) {
+                    confirmations.run(member, Trigger(p.name, listOf(entityId), state.domain, "set_temperature", temperatureData(it)))
+                }
             }
         } else if (state != null && showButton && RowActions.hasButton(entityId)) {
             {
