@@ -100,6 +100,10 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
+// The color picked for the item ([WidgetItem.color]), `picked` in the controls below, takes the place of the
+// entity's own there, as on its tile. What has a color by its meaning keeps it: a thermostat's modes, a light's
+// colors to choose from, gray for what is off.
+
 private typealias Call = (domain: String, service: String, data: JsonObject) -> Unit
 
 private fun JsonObject.strings(key: String): List<String> =
@@ -291,7 +295,7 @@ private fun TargetDial(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ThermostatControl(s: EntityState, call: Call) {
+fun ThermostatControl(s: EntityState, picked: Color?, call: Call) {
     val context = LocalContext.current
     val a = s.attributes
     val min = a.double("min_temp") ?: 7.0
@@ -303,7 +307,7 @@ fun ThermostatControl(s: EntityState, call: Call) {
         target = a.double("temperature"),
         range = min..(a.double("max_temp") ?: 35.0).coerceAtLeast(min + 1),
         step = step,
-        color = climateColor(s.state),
+        color = picked?.takeIf { s.state != "off" } ?: climateColor(s.state),
         format = { if (step < 1) String.format(Locale.getDefault(), "%.1f", it) else it.roundToInt().toString() },
         withUnit = { EntityPresenter.temperature(it, s) },
         unit = s.temperatureUnit ?: "°",
@@ -352,10 +356,10 @@ private fun humidifierModeIcon(mode: String) = when (mode) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HumidifierControl(s: EntityState, call: Call) {
+fun HumidifierControl(s: EntityState, picked: Color?, call: Call) {
     val context = LocalContext.current
     val a = s.attributes
-    val color = Color(if (s.state == "on") EntityPresenter.BLUE else EntityPresenter.GRAY)
+    val color = if (s.state == "on") picked ?: Color(EntityPresenter.BLUE) else Color(EntityPresenter.GRAY)
     val min = a.double("min_humidity") ?: 0.0
     TargetDial(
         label = stringResource(R.string.control_target_humidity),
@@ -448,13 +452,13 @@ private val PRESET_COLORS = listOf(
 )
 
 @Composable
-fun LightControl(s: EntityState, call: Call) {
+fun LightControl(s: EntityState, picked: Color?, call: Call) {
     val a = s.attributes
     val modes = a.strings("supported_color_modes")
     val dimmable = modes.any { it != "onoff" }
     val on = s.state == "on"
     val rgb = a.intList("rgb_color")
-    val accent = rgb?.takeIf { it.size == 3 && it.min() <= 200 }?.let { Color(it[0], it[1], it[2]) }
+    val accent = picked ?: rgb?.takeIf { it.size == 3 && it.min() <= 200 }?.let { Color(it[0], it[1], it[2]) }
         ?: Color(EntityPresenter.AMBER)
 
     if (dimmable) {
@@ -495,20 +499,20 @@ fun LightControl(s: EntityState, call: Call) {
 // ---- fan ----
 
 @Composable
-fun FanControl(s: EntityState, call: Call) {
+fun FanControl(s: EntityState, picked: Color?, call: Call) {
     val pct = s.attributes.int("percentage") ?: return
     ValueSlider(
         stringResource(R.string.control_speed), if (s.state == "on") pct.toFloat() else 0f, 0f..100f, { "${it.roundToInt()} %" },
-        Color(EntityPresenter.CYAN),
+        picked ?: Color(EntityPresenter.CYAN),
     ) { call("fan", "set_percentage", buildJsonObject { put("percentage", it.roundToInt()) }) }
 }
 
 // ---- cover ----
 
 @Composable
-fun CoverControl(s: EntityState, call: Call) {
+fun CoverControl(s: EntityState, picked: Color?, call: Call) {
     val features = s.attributes.int("supported_features") ?: 0
-    val color = Color(EntityPresenter.PURPLE)
+    val color = picked ?: Color(EntityPresenter.PURPLE)
     if (features and 4 != 0) {
         val position = (s.attributes.int("current_position") ?: 0).toFloat()
         ValueSlider(stringResource(R.string.control_position), position, 0f..100f, { "${it.roundToInt()} %" }, color) {
@@ -550,9 +554,9 @@ private fun androidx.compose.foundation.layout.RowScope.CoverButton(
  * Opening what's already open, or closing what's closed, is off.
  */
 @Composable
-fun ValveControl(s: EntityState, call: Call) {
+fun ValveControl(s: EntityState, picked: Color?, call: Call) {
     val features = s.attributes.int("supported_features") ?: 0
-    val color = Color(EntityPresenter.BLUE)
+    val color = picked ?: Color(EntityPresenter.BLUE)
     val position = s.attributes.int("current_position")
     val moving = s.state == "opening" || s.state == "closing"
     val open = s.state != "closed"
@@ -624,7 +628,7 @@ fun RunControl(s: EntityState, call: Call) {
 // ---- media ----
 
 @Composable
-fun MediaControl(s: EntityState, call: Call) {
+fun MediaControl(s: EntityState, picked: Color?, call: Call) {
     val none = JsonObject(emptyMap())
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         OutlinedIconButton(onClick = { call("media_player", "media_previous_track", none) }) {
@@ -638,7 +642,7 @@ fun MediaControl(s: EntityState, call: Call) {
         }
     }
     s.attributes.double("volume_level")?.let { volume ->
-        ValueSlider(stringResource(R.string.control_volume), (volume * 100).toFloat(), 0f..100f, { "${it.roundToInt()} %" }) {
+        ValueSlider(stringResource(R.string.control_volume), (volume * 100).toFloat(), 0f..100f, { "${it.roundToInt()} %" }, picked ?: MaterialTheme.colorScheme.primary) {
             call("media_player", "volume_set", buildJsonObject { put("volume_level", it / 100.0) })
         }
     }
@@ -652,7 +656,7 @@ fun MediaControl(s: EntityState, call: Call) {
  * can clean.
  */
 @Composable
-fun VacuumControl(s: EntityState, item: WidgetItem, name: String, call: Call) {
+fun VacuumControl(s: EntityState, item: WidgetItem, name: String, picked: Color?, call: Call) {
     val context = LocalContext.current
     val a = s.attributes
     val features = a.int("supported_features") ?: 0
@@ -662,12 +666,12 @@ fun VacuumControl(s: EntityState, item: WidgetItem, name: String, call: Call) {
     val paused = s.state == "paused"
     // Paused shows in color too: it's out of its dock, partway through cleaning.
     val active = cleaning || paused || s.state == "returning"
-    val color = Color(EntityPresenter.TEAL)
+    val color = picked ?: Color(EntityPresenter.TEAL)
     val none = JsonObject(emptyMap())
 
     val status = a.string("status")?.takeIf { has(VacuumFeature.STATUS) }
         ?: EntityPresenter.translate(context, s.state)
-    RobotStatus(s, "robot-vacuum", status, active, paused, color)
+    RobotStatus(s, "robot-vacuum", status, active, paused, color, picked ?: Color(EntityPresenter.RED))
 
     // Old vacuums without START or STATE only know start_pause, which HA shows as one button.
     val legacy = !has(VacuumFeature.STATE) && !has(VacuumFeature.START)
@@ -845,17 +849,18 @@ private fun VacuumAreasSection(item: WidgetItem, name: String, color: Color) {
  * mower supports (start / pause, stop, return home). They work as the vacuum's do.
  */
 @Composable
-fun MowerControl(s: EntityState, call: Call) {
+fun MowerControl(s: EntityState, picked: Color?, call: Call) {
     val features = s.attributes.int("supported_features") ?: 0
     fun has(bit: Int) = features and bit != 0
     val mowing = s.state == "mowing"
     val paused = s.state == "paused"
-    val color = Color(EntityPresenter.GREEN)
+    val color = picked ?: Color(EntityPresenter.GREEN)
     val none = JsonObject(emptyMap())
 
     RobotStatus(
         s, "robot-mower", EntityPresenter.translate(LocalContext.current, s.state),
         out = mowing || paused || s.state == "returning", paused = paused, outColor = color,
+        errorColor = picked ?: Color(EntityPresenter.RED),
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         if (has(MowerFeature.START_MOWING) || has(MowerFeature.PAUSE)) {
@@ -888,12 +893,12 @@ fun MowerControl(s: EntityState, call: Call) {
 
 // ---- robots: vacuums and mowers ----
 
-/** A robot's large icon, in [outColor] while it is [out] and red in an error, with [status] and the battery under it. */
+/** A robot's large icon, in [outColor] while it is [out] and [errorColor] in an error, with [status] and the battery under it. */
 @Composable
-private fun RobotStatus(s: EntityState, icon: String, status: String, out: Boolean, paused: Boolean, outColor: Color) {
+private fun RobotStatus(s: EntityState, icon: String, status: String, out: Boolean, paused: Boolean, outColor: Color, errorColor: Color) {
     val error = s.state == "error"
     val active = out || error
-    val color = if (error) Color(EntityPresenter.RED) else outColor
+    val color = if (error) errorColor else outColor
     val battery = robotBattery(s)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(112.dp)) {
