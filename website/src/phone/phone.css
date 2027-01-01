@@ -397,7 +397,7 @@
   padding: 0;
   border-radius: 99px;
 }
-.screen .row button:disabled {
+.screen .row button[aria-disabled='true'] {
   opacity: 0.4;
   cursor: default;
 }
