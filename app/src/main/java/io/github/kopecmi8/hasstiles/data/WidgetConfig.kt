@@ -137,9 +137,7 @@ internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
  * in Home Assistant is: [STATE] and attributes by name, in the order shown. Null is the state as the
  * app words it, which has an attribute with it for some (a light's brightness).
  *
- * Groups were called rooms up to 0.4.0, and what is saved keeps those names, so that saved widgets
- * read back, also after a downgrade: [groupTile] is saved as `roomTile`, a member's
- * [MemberSettings.groupSwitch] as `roomSwitch`, and a group's id starts with `hasstiles_room.`.
+ * The names of these fields are what is saved, in backups too ([WidgetBackup]): never rename one.
  */
 @Serializable
 data class WidgetItem(
@@ -151,11 +149,11 @@ data class WidgetItem(
     val confirm: ConfirmMode = ConfirmMode.NONE,
     val members: List<String> = emptyList(),
     val memberSettings: Map<String, MemberSettings> = emptyMap(),
-    @SerialName("roomTile") val groupTile: GroupTile? = null,
+    val groupTile: GroupTile? = null,
     val areaId: String? = null,
     val areaIcon: String? = null,
     val iconFromArea: Boolean = false,
-    // Not saved while unset, so a widget without actions saves byte for byte as 0.4.0 did.
+    // Not saved while unset, so a widget without actions saves as before them.
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val iconAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val stateContent: List<String>? = null,
@@ -464,10 +462,10 @@ data class WidgetItem(
 
         /**
          * Starts a group's id; a domain no Home Assistant integration uses, so it can't be taken for
-         * an entity, HA's own `group.` ones included. Groups were called rooms when it was chosen;
-         * it is in every saved group's id, so never change it.
+         * an entity, HA's own `group.` ones included. It
+         * is in every saved group's id, so never change it.
          */
-        const val GROUP_PREFIX = "hasstiles_room."
+        const val GROUP_PREFIX = "hasstiles_group."
 
         /** What [icon] is for a chip without an icon; no Material Design Icon has this name. */
         const val NO_ICON = "none"
@@ -639,7 +637,7 @@ data class MemberSettings(
     val name: String? = null,
     val icon: String? = null,
     val tap: TapMode? = null,
-    @SerialName("roomSwitch") val groupSwitch: Boolean? = null,
+    val groupSwitch: Boolean? = null,
     val confirm: ConfirmMode = ConfirmMode.NONE,
     // As an item's ([WidgetItem.tapAction]); not saved while unset.
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
@@ -865,7 +863,10 @@ private const val NEW_FOR_MS = 24 * 60 * 60 * 1000L
 /** The DataStore file and key names are what an update finds saved: never rename them. */
 internal const val WIDGET_STORE = "widgets"
 
-internal val Context.widgetStore by preferencesDataStore(name = WIDGET_STORE)
+internal val Context.widgetStore by preferencesDataStore(
+    name = WIDGET_STORE,
+    produceMigrations = { listOf(RoomNamesMigration) },
+)
 
 /**
  * Reads saved widgets leniently: a value this version doesn't know (a style or tap mode saved by a

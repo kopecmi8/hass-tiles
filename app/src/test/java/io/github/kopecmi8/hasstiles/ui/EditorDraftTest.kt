@@ -18,7 +18,7 @@ import org.junit.Test
 
 class EditorDraftTest {
 
-    private val kitchen = WidgetItem("hasstiles_room.k1", name = "Kitchen", members = listOf("light.a", "light.b"))
+    private val kitchen = WidgetItem("hasstiles_group.k1", name = "Kitchen", members = listOf("light.a", "light.b"))
     private val coffee = WidgetItem("switch.coffee")
     private val saved = WidgetConfig("Home", listOf(kitchen, coffee))
 
@@ -213,7 +213,7 @@ class EditorDraftTest {
 
     @Test
     fun `a group opened alone that isn't on the widget opens the list`() {
-        val draft = EditorDraft.open(saved, "hasstiles_room.gone")
+        val draft = EditorDraft.open(saved, "hasstiles_group.gone")
         assertNull(draft.group)
         assertFalse(draft.groupAlone)
     }

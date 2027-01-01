@@ -171,7 +171,7 @@ class WidgetConfigTest {
         val config = WidgetConfig(items = listOf(group))
         assertEquals(config, decode(WidgetConfigStore.encode(config)))
 
-        val saved = """{"items":[{"entityId":"hasstiles_room.ab12cd34","name":"Kitchen","members":["light.a"]}]}"""
+        val saved = """{"items":[{"entityId":"hasstiles_group.ab12cd34","name":"Kitchen","members":["light.a"]}]}"""
         val old = decode(saved).items.single()
         assertEquals(emptyMap<String, MemberSettings>(), old.memberSettings)
         assertEquals(WidgetItem("light.a"), old.member("light.a"))
@@ -197,10 +197,10 @@ class WidgetConfigTest {
         // Saved only where set.
         val json = WidgetConfigStore.encode(config)
         assertEquals(setOf("light.lamp", "switch.plug", "sensor.t"), group.memberSettings.keys)
-        assertTrue(json, "\"roomSwitch\":false" in json)
+        assertTrue(json, "\"groupSwitch\":false" in json)
 
         // Members saved before this could be set keep their lights in the switch.
-        val saved = """{"items":[{"entityId":"hasstiles_room.ab12cd34","members":["light.a","switch.s"],"memberSettings":{"light.a":{"name":"A"}}}]}"""
+        val saved = """{"items":[{"entityId":"hasstiles_group.ab12cd34","members":["light.a","switch.s"],"memberSettings":{"light.a":{"name":"A"}}}]}"""
         val old = decode(saved).items.single()
         assertEquals(listOf("light.a"), old.members.filter(old::inGroupSwitch))
     }
@@ -230,14 +230,14 @@ class WidgetConfigTest {
         val config = WidgetConfig(items = listOf(group))
         assertEquals(config, decode(WidgetConfigStore.encode(config)))
 
-        val saved = """{"items":[{"entityId":"hasstiles_room.ab12cd34","members":["light.a"],"roomTile":
+        val saved = """{"items":[{"entityId":"hasstiles_group.ab12cd34","members":["light.a"],"groupTile":
             {"temperature":"sensor.t","humidity":"none","showLights":false,"iconAction":"SCENE","scene":"scene.evening"}}]}"""
         assertEquals(tile, decode(saved).items.single().tile)
-        val old = decode("""{"items":[{"entityId":"hasstiles_room.ab12cd34","members":["light.a"]}]}""").items.single()
+        val old = decode("""{"items":[{"entityId":"hasstiles_group.ab12cd34","members":["light.a"]}]}""").items.single()
         assertEquals(null, old.groupTile)
         assertEquals(GroupTile(), old.tile)
         // An icon action from a newer version falls back to the lights.
-        val newer = """{"items":[{"entityId":"hasstiles_room.ab12cd34","roomTile":{"iconAction":"DANCE","temperature":"sensor.t"}}]}"""
+        val newer = """{"items":[{"entityId":"hasstiles_group.ab12cd34","groupTile":{"iconAction":"DANCE","temperature":"sensor.t"}}]}"""
         assertEquals(GroupTile(temperature = "sensor.t"), decode(newer).items.single().tile)
     }
 
@@ -263,7 +263,7 @@ class WidgetConfigTest {
         assertNull(group.ownIcon)
         val config = WidgetConfig(items = listOf(group, WidgetItem("light.x")))
         assertEquals(config, decode(WidgetConfigStore.encode(config)))
-        assertEquals(null, decode("""{"items":[{"entityId":"hasstiles_room.1","members":["light.a"]}]}""").items.single().areaId)
+        assertEquals(null, decode("""{"items":[{"entityId":"hasstiles_group.1","members":["light.a"]}]}""").items.single().areaId)
 
         val kitchen = Area("kitchen", "Kitchen", "mdi:stove")
         val bedroom = Area("bedroom", "Bedroom", "mdi:bed")
@@ -350,20 +350,20 @@ class WidgetConfigTest {
                 .map { it.name },
         )
         // Saved in every group's id: a new prefix would make the saved ones plain entities.
-        assertEquals("hasstiles_room.", WidgetItem.GROUP_PREFIX)
+        assertEquals("hasstiles_group.", WidgetItem.GROUP_PREFIX)
     }
 
     @Test
-    fun `a widget with a group saved by 0_4 reads back and saves byte for byte the same`() {
-        // As 0.4.0 saved it: HaJson writes defaults and nulls, so every field is there, in this order.
+    fun `a widget with a group reads back and saves byte for byte the same`() {
+        // As 0.4.0 saved it, but for the names of RoomNames: HaJson writes defaults and nulls, so every field is there, in this order.
         val saved = """{"title":"Home","items":[""" +
             """{"entityId":"cover.garage","style":"TILE","name":null,"icon":null,"tap":"QUICK","confirm":"DIALOG",""" +
-            """"members":[],"memberSettings":{},"roomTile":null,"areaId":null,"areaIcon":null,"iconFromArea":false},""" +
-            """{"entityId":"hasstiles_room.ab12cd34","style":"CHIP","name":"Kitchen","icon":"mdi:countertop","tap":null,""" +
+            """"members":[],"memberSettings":{},"groupTile":null,"areaId":null,"areaIcon":null,"iconFromArea":false},""" +
+            """{"entityId":"hasstiles_group.ab12cd34","style":"CHIP","name":"Kitchen","icon":"mdi:countertop","tap":null,""" +
             """"confirm":"NONE","members":["light.kitchen","switch.kettle","cover.blind"],"memberSettings":{""" +
-            """"switch.kettle":{"name":"Kettle","icon":null,"tap":"QUICK","roomSwitch":true,"confirm":"DIALOG"},""" +
-            """"cover.blind":{"name":null,"icon":"mdi:blinds","tap":null,"roomSwitch":null,"confirm":"DIALOG"}},""" +
-            """"roomTile":{"temperature":"sensor.kitchen_t","humidity":"none","showLights":false,""" +
+            """"switch.kettle":{"name":"Kettle","icon":null,"tap":"QUICK","groupSwitch":true,"confirm":"DIALOG"},""" +
+            """"cover.blind":{"name":null,"icon":"mdi:blinds","tap":null,"groupSwitch":null,"confirm":"DIALOG"}},""" +
+            """"groupTile":{"temperature":"sensor.kitchen_t","humidity":"none","showLights":false,""" +
             """"iconAction":"SCENE","scene":"scene.cooking"},""" +
             """"areaId":"kitchen","areaIcon":"mdi:countertop","iconFromArea":true}]}"""
         val config = decode(saved)
@@ -389,7 +389,7 @@ class WidgetConfigTest {
         assertTrue(group.iconFromArea)
         assertTrue(group.followsArea)
 
-        // Saved again, it is what 0.4.0 wrote, key for key: 0.4.0 and older read it after a downgrade.
+        // Saved again, it is the same, key for key: nothing set is written otherwise than it was.
         assertEquals(saved, WidgetConfigStore.encode(config))
     }
 
@@ -565,9 +565,9 @@ class WidgetConfigTest {
     fun `widgets and group members saved before confirmations read back without them`() {
         // As 0.3.2 saved them: every field it had, none for confirming.
         val saved = """{"title":null,"items":[""" +
-            """{"entityId":"cover.garage","style":"TILE","name":null,"icon":null,"tap":"QUICK","members":[],"memberSettings":{},"roomTile":null},""" +
-            """{"entityId":"hasstiles_room.ab12cd34","style":"TILE","name":"Hall","icon":null,"tap":null,"members":["lock.door"],""" +
-            """"memberSettings":{"lock.door":{"name":"Door","icon":null,"tap":null,"roomSwitch":null}},"roomTile":null}]}"""
+            """{"entityId":"cover.garage","style":"TILE","name":null,"icon":null,"tap":"QUICK","members":[],"memberSettings":{},"groupTile":null},""" +
+            """{"entityId":"hasstiles_group.ab12cd34","style":"TILE","name":"Hall","icon":null,"tap":null,"members":["lock.door"],""" +
+            """"memberSettings":{"lock.door":{"name":"Door","icon":null,"tap":null,"groupSwitch":null}},"groupTile":null}]}"""
         val items = decode(saved).items
         assertEquals(WidgetItem("cover.garage", tap = TapMode.QUICK), items[0])
         assertEquals(ConfirmMode.NONE, items[0].confirm)
@@ -588,7 +588,7 @@ class WidgetConfigTest {
     fun `a confirmation this version doesn't know still asks, with a dialog`() {
         // A newer version's mode (e.g. one asking for the screen lock), after a downgrade.
         val saved = """{"items":[{"entityId":"cover.garage","confirm":"UNLOCK"},""" +
-            """{"entityId":"hasstiles_room.ab12cd34","members":["lock.door"],"memberSettings":{"lock.door":{"confirm":"UNLOCK"}}}]}"""
+            """{"entityId":"hasstiles_group.ab12cd34","members":["lock.door"],"memberSettings":{"lock.door":{"confirm":"UNLOCK"}}}]}"""
         val items = decode(saved).items
         assertEquals(WidgetItem("cover.garage", confirm = ConfirmMode.DIALOG), items[0])
         assertEquals(MemberSettings(confirm = ConfirmMode.DIALOG), items[1].memberSettings["lock.door"])
@@ -607,7 +607,7 @@ class WidgetConfigTest {
     fun `only entities that trigger something can ask first`() {
         listOf("cover.garage", "valve.water", "lock.door", "switch.relay", "button.b", "input_button.b", "scene.s", "script.s", "vacuum.v", "lawn_mower.m")
             .forEach { assertTrue(it, WidgetItem.confirmable(it)) }
-        listOf("light.lamp", "sensor.t", "climate.c", "media_player.tv", "hasstiles_room.ab12cd34")
+        listOf("light.lamp", "sensor.t", "climate.c", "media_player.tv", "hasstiles_group.ab12cd34")
             .forEach { assertFalse(it, WidgetItem.confirmable(it)) }
     }
 
@@ -694,7 +694,7 @@ class WidgetConfigTest {
     fun `a main entity is saved only when set, and asks first as the icon or the member is set`() {
         val group = WidgetItem.group("Garage", null, listOf("light.a")).copy(groupTile = GroupTile(showLights = false))
         val plain = WidgetConfigStore.encode(WidgetConfig(items = listOf(group)))
-        assertFalse("\"main\"" in plain || "\"confirm\"" in plain.substringAfter("roomTile"))
+        assertFalse("\"main\"" in plain || "\"confirm\"" in plain.substringAfter("groupTile"))
         val main = group.copy(groupTile = GroupTile().withMain("cover.garage"))
         assertEquals(main, WidgetConfigStore.decode(WidgetConfigStore.encode(WidgetConfig(items = listOf(main)))).items.single())
         assertEquals("cover.garage", main.stateEntityId)

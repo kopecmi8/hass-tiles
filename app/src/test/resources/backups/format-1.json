@@ -15,7 +15,7 @@
                     "confirm": "NONE",
                     "members": [],
                     "memberSettings": {},
-                    "roomTile": null,
+                    "groupTile": null,
                     "areaId": null,
                     "areaIcon": null,
                     "iconFromArea": false,
@@ -33,7 +33,7 @@
                     "confirm": "DIALOG",
                     "members": [],
                     "memberSettings": {},
-                    "roomTile": null,
+                    "groupTile": null,
                     "areaId": null,
                     "areaIcon": null,
                     "iconFromArea": false,
@@ -73,7 +73,7 @@
                     ]
                 },
                 {
-                    "entityId": "hasstiles_room.1a2b3c4d",
+                    "entityId": "hasstiles_group.1a2b3c4d",
                     "style": "TILE",
                     "name": "Kitchen",
                     "icon": "mdi:fridge",
@@ -88,12 +88,12 @@
                             "name": "Kettle",
                             "icon": null,
                             "tap": null,
-                            "roomSwitch": true,
+                            "groupSwitch": true,
                             "confirm": "NONE",
                             "style": "CHIP"
                         }
                     },
-                    "roomTile": {
+                    "groupTile": {
                         "temperature": null,
                         "humidity": null,
                         "showLights": true,

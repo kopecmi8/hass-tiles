@@ -43,10 +43,10 @@ class MemberSettingsTest {
 
     @Test
     fun `a member has every setting of an item but those of a group`() {
-        val ofGroups = setOf("members", "memberSettings", "roomTile", "areaId", "areaIcon", "iconFromArea")
+        val ofGroups = setOf("members", "memberSettings", "groupTile", "areaId", "areaIcon", "iconFromArea")
         assertEquals(
             names(WidgetItem.serializer().descriptor) - ofGroups - "entityId",
-            names(MemberSettings.serializer().descriptor) - "roomSwitch",
+            names(MemberSettings.serializer().descriptor) - "groupSwitch",
         )
     }
 

@@ -270,7 +270,7 @@ cmd_group() {
       die "the fake on port $HOST_PORT has no area '$1' (or isn't running). Areas: curl -s 127.0.0.1:$HOST_PORT/fake/areas"
     while IFS='=' read -r key value; do
       case "$key" in
-        area_id) gid="hasstiles_room.$value" ;;
+        area_id) gid="hasstiles_group.$value" ;;
         name) name="$value" ;;
         icon) icon="${value#mdi:}" ;;
         member) members="${members:+$members,}$value" ;;
@@ -281,7 +281,7 @@ cmd_group() {
     shift
     local slug
     slug="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/_/g; s/^_+//; s/_+$//')"
-    gid="hasstiles_room.${slug:-test}"
+    gid="hasstiles_group.${slug:-test}"
     members="$(IFS=,; echo "$*")"
   fi
   local extras="-d $(q "hasstiles://room/$gid") --es room $(q "$gid") --es name $(q "$name")"
