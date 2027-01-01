@@ -1,13 +1,10 @@
 package io.github.kopecmi8.hasstiles.ha
 
 import android.util.Log
-import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.string
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -16,9 +13,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import okhttp3.Response
 import okhttp3.WebSocket
-import okhttp3.WebSocketListener
 
 /**
  * What the entity registry says about an entity beyond its state: whether Home Assistant files it
@@ -61,9 +56,6 @@ data class VacuumAreas(val mapped: List<Area>, val configured: Boolean)
 
 /** A robot's battery: the sensor with its level and the one that is on while it charges, if there are such. */
 data class BatteryEntities(val level: String?, val charging: String?)
-
-/** One command's answer over the WebSocket: its result, or Home Assistant's error code. */
-internal data class Answer(val result: JsonElement?, val error: String? = null)
 
 object HaRegistry {
     private const val TAG = "HaRegistry"
@@ -180,52 +172,9 @@ object HaRegistry {
         if (commands.isEmpty()) return@withTimeoutOrNull emptyList()
         if (server.tokenRejected) return@withTimeoutOrNull null
         val baseUrl = runCatching { HaEndpoint.resolve(server) }.getOrNull() ?: return@withTimeoutOrNull null
-        val results = mutableMapOf<Int, Answer>()
-        val done = CompletableDeferred<Boolean>()
-        val listener = object : WebSocketListener() {
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                val msg = runCatching { HaJson.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return
-                when (msg.string("type")) {
-                    "auth_required" -> webSocket.send(buildJsonObject {
-                        put("type", "auth")
-                        put("access_token", server.token)
-                    }.toString())
-                    "auth_ok" -> commands.forEachIndexed { index, command ->
-                        webSocket.send(JsonObject(command + ("id" to JsonPrimitive(index + 1))).toString())
-                    }
-                    "auth_invalid" -> {
-                        TokenRejection.report(server)
-                        done.complete(false)
-                    }
-                    "result" -> {
-                        val id = (msg["id"] as? JsonPrimitive)?.intOrNull ?: return
-                        // An error answer counts as answered, with its code instead of a result.
-                        val ok = (msg["success"] as? JsonPrimitive)?.booleanOrNull == true
-                        val answer = if (ok) Answer(msg["result"]) else Answer(null, (msg["error"] as? JsonObject)?.string("code") ?: "")
-                        synchronized(results) {
-                            results[id] = answer
-                            if (results.size == commands.size) done.complete(true)
-                        }
-                    }
-                }
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                Log.i(TAG, "Registry not loaded: ${t.message}")
-                done.complete(false)
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                done.complete(false)
-            }
-        }
-        val socket = HaHttp.openWebSocket(baseUrl, listener)
-        try {
-            done.await()
-            synchronized(results) { commands.indices.map { results[it + 1] } }
-        } finally {
-            socket.close(1000, null)
-        }
+        val asked = HaSocket.ask(baseUrl, server.token, commands, onRejected = { TokenRejection.report(server) })
+        asked.end?.let { Log.i(TAG, "Registry not loaded: ${it.message}") }
+        asked.answers
     }
 
     /**

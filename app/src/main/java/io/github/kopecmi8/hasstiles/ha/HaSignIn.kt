@@ -6,7 +6,6 @@ import androidx.core.net.toUri
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.string
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
@@ -16,7 +15,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
@@ -24,9 +22,7 @@ import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
 import okhttp3.WebSocket
-import okhttp3.WebSocketListener
 import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -175,41 +171,19 @@ object HaSignIn {
 
     /** Runs one WebSocket [command] with [accessToken] and returns its result. */
     private suspend fun command(baseUrl: String, accessToken: String, command: JsonObject): JsonElement? {
-        val done = CompletableDeferred<JsonElement?>()
-        val socket = HaHttp.openWebSocket(baseUrl, object : WebSocketListener() {
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                val msg = runCatching { HaJson.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return
-                when (msg.string("type")) {
-                    "auth_required" -> webSocket.send(buildJsonObject {
-                        put("type", "auth")
-                        put("access_token", accessToken)
-                    }.toString())
-                    "auth_ok" -> webSocket.send(JsonObject(command + ("id" to JsonPrimitive(1))).toString())
-                    "auth_invalid" -> done.completeExceptionally(Refused(msg.string("message")))
-                    "result" -> if ((msg["success"] as? JsonPrimitive)?.booleanOrNull == true) {
-                        done.complete(msg["result"])
-                    } else {
-                        done.completeExceptionally(Refused((msg["error"] as? JsonObject)?.string("message")))
-                    }
-                }
-            }
-
-            // Also how Home Assistant answers a token that deletes itself.
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                done.completeExceptionally(IOException("Home Assistant closed the connection"))
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                done.completeExceptionally(response?.let(HaHttp::redirectElsewhere) ?: t as? IOException ?: IOException(t))
-            }
-        })
-        return try {
-            withTimeout(TIMEOUT_MS) { done.await() }
+        val asked = try {
+            withTimeout(TIMEOUT_MS) { HaSocket.ask(baseUrl, accessToken, listOf(command)) }
         } catch (e: TimeoutCancellationException) {
             throw IOException("Home Assistant didn't answer", e)
-        } finally {
-            socket.close(1000, null)
         }
+        when (val end = asked.end) {
+            is HaSocket.End.Rejected -> throw end.refusal ?: Refused(end.reason)
+            is HaSocket.End.Lost -> throw end.cause
+            null -> Unit
+        }
+        val answer = asked.answers.single()
+        if (answer?.error != null) throw Refused(answer.message)
+        return answer?.result
     }
 
     private suspend fun quietly(what: String, block: suspend () -> Unit) {

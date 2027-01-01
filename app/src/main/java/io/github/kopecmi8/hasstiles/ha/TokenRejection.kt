@@ -135,8 +135,9 @@ object TokenRejection {
         withContext(NonCancellable) { Settings.markTokenRejected(app, server.token) }
     }
 
-    /** [record] from a callback that can't suspend (a WebSocket listener). */
+    /** [record] from a callback that can't suspend (a WebSocket listener); known at once, saved a moment later. */
     fun report(server: ServerSettings) {
+        remember(server.token)
         scope.launch { record(server) }
     }
 }

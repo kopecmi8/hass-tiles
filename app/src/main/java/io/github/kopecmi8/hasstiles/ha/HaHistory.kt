@@ -2,11 +2,9 @@ package io.github.kopecmi8.hasstiles.ha
 
 import android.util.Log
 import io.github.kopecmi8.hasstiles.data.EntityState
-import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.data.string
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -15,14 +13,11 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import okhttp3.Response
 import okhttp3.WebSocket
-import okhttp3.WebSocketListener
 import java.io.IOException
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -101,49 +96,14 @@ object HaHistory {
         } catch (e: IOException) {
             return@withTimeoutOrNull null
         }
-        val result = CompletableDeferred<JsonElement?>()
-        var rejected = false
-        val listener = object : WebSocketListener() {
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                val msg = runCatching { HaJson.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return
-                when (msg.string("type")) {
-                    "auth_required" -> webSocket.send(buildJsonObject {
-                        put("type", "auth")
-                        put("access_token", server.token)
-                    }.toString())
-                    "auth_ok" -> webSocket.send(JsonObject(command + ("id" to JsonPrimitive(1))).toString())
-                    "auth_invalid" -> {
-                        rejected = true
-                        result.complete(null)
-                    }
-                    "result" -> {
-                        val ok = (msg["success"] as? JsonPrimitive)?.booleanOrNull == true
-                        if (!ok) Log.i(TAG, "${command.string("type")} failed: ${msg["error"]}")
-                        result.complete(if (ok) msg["result"] else null)
-                    }
-                }
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                Log.i(TAG, "WebSocket failed: ${t.message}")
-                result.complete(null)
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                result.complete(null)
-            }
-        }
-        val socket = HaHttp.openWebSocket(baseUrl, listener)
-        val answer = try {
-            result.await()
-        } finally {
-            socket.close(1000, null)
-        }
-        if (rejected) {
+        val asked = HaSocket.ask(baseUrl, server.token, listOf(command), onRejected = { TokenRejection.report(server) })
+        asked.end?.let { end ->
+            Log.i(TAG, "WebSocket ended: ${end.message}")
             // Thrown, not null: falling back to the REST history would try the token once more.
-            TokenRejection.record(server)
-            throw HaException.Unauthorized()
+            if (end is HaSocket.End.Rejected && end.refusal == null) throw HaException.Unauthorized()
         }
-        answer
+        val answer = asked.answers.single()
+        answer?.error?.let { Log.i(TAG, "${command.string("type")} failed: $it, ${answer.message}") }
+        answer?.result
     }
 }
