@@ -354,8 +354,7 @@ data class WidgetItem(
      * that [confirmable] says can ask; stopping a cover, a valve or a robot never does.
      */
     fun confirmFor(entityIds: List<String>, service: String): ConfirmMode {
-        if (service in NEVER_CONFIRMED) return ConfirmMode.NONE
-        return entityIds.filter(::confirmable).maxOfOrNull { id ->
+        return entityIds.filter { confirmable(it) && "${it.substringBefore('.')}.$service" !in NEVER_CONFIRMED }.maxOfOrNull { id ->
             when {
                 isGroup -> groupConfirm(id)
                 else -> maxOf(
@@ -374,6 +373,12 @@ data class WidgetItem(
         members = ids,
         memberSettings = ids.mapNotNull { id -> settings[id]?.takeUnless { it.isDefault }?.let { id to it } }.toMap(),
     )
+
+    /**
+     * Whether [entityId]'s row in the group's sheet has its button (play / pause, open / close, press...),
+     * when it has one: unless the member is set not to.
+     */
+    fun showsRowButton(entityId: String): Boolean = memberSettings[entityId]?.rowButton ?: true
 
     /**
      * Whether the group's switch (in its sheet, and its tile's icon) turns [entityId] on and off:
@@ -497,9 +502,15 @@ data class WidgetItem(
          */
         fun quickByDefault(entityId: String): Boolean = entityId.substringBefore('.') !in QUICK_WHEN_SET_DOMAINS
 
-        /** Services that never ask: stopping a moving door or a robot must not wait for a dialog, and the rest set nothing off. */
+        /**
+         * Calls that never ask, as domain.service: stopping a moving door, a robot or a script must not wait for a
+         * dialog, and the rest set nothing off.
+         */
         private val NEVER_CONFIRMED = setOf(
-            "stop_cover", "stop_valve", "pause", "stop", "return_to_base", "dock", "locate", "set_fan_speed",
+            "cover.stop_cover", "valve.stop_valve",
+            "vacuum.pause", "vacuum.stop", "vacuum.return_to_base", "vacuum.locate", "vacuum.set_fan_speed",
+            "lawn_mower.pause", "lawn_mower.stop", "lawn_mower.dock",
+            "script.turn_off",
         )
 
         /** Whether [entityId] can be set to ask before it is triggered. */
@@ -625,6 +636,7 @@ enum class GroupIconAction { LIGHTS, SCENE, NONE, MAIN, ENTITY }
  * [visibility] is when it shows in the group's sheet. A member hidden by it still counts on the
  * group's tile and for its switch: it is in the group, just not shown now. [style] is whether it is
  * a row in the sheet, or a chip at its top, whose reading is on the group's tile too while it shows.
+ * [rowButton] is whether the row has its button, null for the default, which is to have it.
  */
 @Serializable
 data class MemberSettings(
@@ -642,6 +654,8 @@ data class MemberSettings(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val visibility: List<VisibilityCondition> = emptyList(),
     // Not saved for a row, so a group without chips is saved as before them; an older version shows a chip as a row.
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val style: ItemStyle = ItemStyle.TILE,
+    // Not saved while it is the default, so a group saved before it is saved again as it was.
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val rowButton: Boolean? = null,
 ) {
     val isDefault: Boolean get() = this == MemberSettings()
 
@@ -667,13 +681,15 @@ data class MemberSettings(
     companion object {
         /**
          * The settings of a member edited as [item] (from [toItem]). [groupSwitch], whether the group's switch
-         * turns it on and off, is kept only when it differs from the default, so the default can still change.
+         * turns it on and off, is kept only when it differs from the default, so the default can still change;
+         * so is [rowButton], whether its row has its button.
          */
-        fun of(item: WidgetItem, groupSwitch: Boolean?) = MemberSettings(
+        fun of(item: WidgetItem, groupSwitch: Boolean?, rowButton: Boolean? = null) = MemberSettings(
             name = item.name, icon = item.icon, tap = item.tap,
             groupSwitch = groupSwitch?.takeIf { it != WidgetItem.groupSwitchDefault(item.entityId) },
             confirm = item.confirm, tapAction = item.tapAction, iconAction = item.iconAction,
             stateContent = item.stateContent, visibility = item.visibility, style = item.style,
+            rowButton = rowButton?.takeIf { !it },
         )
     }
 }
