@@ -9,6 +9,7 @@ import android.view.View
 import android.view.WindowInsets
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -19,18 +20,25 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -70,6 +78,7 @@ class EdgeToEdgeTest {
     @After
     fun tearDown() {
         controller?.pause()?.stop()?.destroy()
+        (1..20).forEach { StateRepository.remove("light.lamp_$it") }
     }
 
     @Test
@@ -148,6 +157,69 @@ class EdgeToEdgeTest {
         assertEquals(before - NAVIGATION_BAR, compose.onNodeWithText("Lamp").bounds().top, 1f)
     }
 
+    @Test
+    fun `a group's sheet follows the finger at any height, also when about as tall as the screen`() {
+        (5..12).forEach { rows ->
+            openGroup(rows)
+            val name = compose.onNodeWithText("Hall")
+            val top = name.bounds().top
+
+            name.performTouchInput {
+                down(center)
+                moveBy(Offset(0f, viewConfiguration.touchSlop + 1))
+            }
+            // Down by more than the status bar's height, and back up.
+            val down = List(TALL_STATUS_BAR / 4 + 2) { 4f }
+            var expected = name.bounds().top
+            (down + down.drop(1).map { -it }).forEach { step ->
+                name.performTouchInput { moveBy(Offset(0f, step)) }
+                expected += step
+                assertEquals("with $rows rows", expected, name.bounds().top, 1.5f)
+            }
+            name.performTouchInput { up() }
+            compose.waitForIdle()
+
+            assertEquals("with $rows rows", top, name.bounds().top, 1.5f)
+            controller?.pause()?.stop()?.destroy()
+            controller = null
+        }
+    }
+
+    @Test
+    fun `a long group scrolls under its name to the last row, which ends above the navigation bar`() {
+        openGroup(rows = 20)
+        val top = compose.onNodeWithText("Hall").bounds().top
+        assertTrue("the name is at $top", top >= TALL_STATUS_BAR)
+
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Lamp 20"))
+        compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+
+        assertEquals(top, compose.onNodeWithText("Hall").bounds().top, 1f)
+        // The list goes on under the bar, its last row doesn't.
+        assertEquals(HEIGHT, compose.onNode(hasScrollToIndexAction()).bounds().bottom, 1f)
+        val last = compose.onNodeWithText("Lamp 20").bounds().bottom
+        assertTrue("the last row ends at $last", last <= HEIGHT - NAVIGATION_BAR)
+    }
+
+    /** Opens a group with that many [rows] under a phone's tall status bar. */
+    private fun openGroup(rows: Int) {
+        val members = (1..rows).map { "light.lamp_$it" }
+        StateRepository.upsertAll(
+            members.mapIndexed { i, id -> EntityState(id, "on", buildJsonObject { put("friendly_name", JsonPrimitive("Lamp ${i + 1}")) }) },
+        )
+        val group = WidgetItem("${WidgetItem.GROUP_PREFIX}hall", name = "Hall", members = members)
+        start(GroupControlActivity.intent(app, group), GroupControlActivity::class.java)
+        shown { compose.onNodeWithText("Lamp 1") }
+        cover(
+            ShadowDialog.getLatestDialog().window!!.decorView.findViewById(android.R.id.content),
+            mapOf(
+                WindowInsets.Type.statusBars() to Insets.of(0, TALL_STATUS_BAR, 0, 0),
+                WindowInsets.Type.navigationBars() to Insets.of(0, 0, 0, NAVIGATION_BAR),
+            ),
+        )
+    }
+
     private fun configure() = Intent(app, ConfigureActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, WIDGET)
 
     private fun <T : Activity> start(intent: Intent, activity: Class<T>) {
@@ -187,6 +259,9 @@ class EdgeToEdgeTest {
         const val WIDGET = 101
         const val STATUS_BAR = 24
         const val NAVIGATION_BAR = 48
+
+        /** Of a phone with a camera in it; taller than a row, so some number of rows is just too much. */
+        const val TALL_STATUS_BAR = 76
         const val CAMERA = 40
         const val KEYBOARD = 330
         const val HEIGHT = 740f

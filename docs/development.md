@@ -29,6 +29,7 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`, those starting w
 | Preview in the launcher's widget picker, a copy of that look | `res/layout/widget_preview.xml`, `res/drawable-nodpi/widget_preview.png` |
 | Icons, colors and state texts per domain | `widget/EntityPresenter.kt` |
 | Control sheet (thermostat dial, light, cover, ... controls) | `ui/EntityControlActivity.kt`, `ui/Controls.kt` |
+| The sheet both panels open in | `ui/TileSheet.kt` |
 | Alarm modes and code | `ui/AlarmControl.kt` |
 | Sensor history graph (history and long-term statistics) | `ui/SensorHistory.kt`, `ha/HaHistory.kt` |
 | On/off sensor's timeline and changes | `ui/BinaryHistory.kt` |
