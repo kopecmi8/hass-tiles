@@ -631,7 +631,7 @@ private fun EntityEditor(
                     actionCandidates(searchable, registry.entities[item.entityId]?.areaId, registry, q)
                 },
                 savesNow = editor.isSaved(item.entityId),
-                onSave = { edited, _ -> onSaveItem(opened, edited); editing = null },
+                onSave = { edited, _, _ -> onSaveItem(opened, edited); editing = null },
             )
         }
     }

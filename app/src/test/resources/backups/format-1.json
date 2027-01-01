@@ -90,7 +90,8 @@
                             "tap": null,
                             "groupSwitch": true,
                             "confirm": "NONE",
-                            "style": "CHIP"
+                            "style": "CHIP",
+                            "rowButton": false
                         }
                     },
                     "groupTile": {

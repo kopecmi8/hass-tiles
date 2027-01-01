@@ -142,6 +142,7 @@
     <string name="item_pick_entity_none">No scripts, buttons, switches or other entities to run.</string>
     <string name="member_group_switch">Switched by the group\'s switch</string>
     <string name="member_group_switch_help">The switch in the group\'s sheet, and the tile\'s icon when it switches the group\'s entities.</string>
+    <string name="member_row_button">Button in the row</string>
     <string name="item_confirm">Ask before triggering</string>
     <string name="item_confirm_help">The widget and the sheet ask first, so the action doesn\'t run by mistake.</string>
     <string name="confirm_trigger_title">Really trigger %1$s?</string>
@@ -357,10 +358,12 @@
     <string name="control_activate">Activate</string>
     <string name="control_run">Run</string>
     <string name="control_press">Press</string>
-    <string name="press_entity">Press %1$s</string>
+    <string name="row_action_entity">%1$s %2$s</string>
+    <string name="state_sent">Sent</string>
     <string name="state_pressed">Pressed</string>
     <string name="control_previous">Previous</string>
     <string name="control_next">Next</string>
+    <string name="control_play">Play</string>
     <string name="control_play_pause">Play / pause</string>
     <string name="control_volume">Volume</string>
     <string name="history_day">24 h</string>

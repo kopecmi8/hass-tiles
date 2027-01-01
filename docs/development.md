@@ -50,4 +50,4 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`, those starting w
 
 ## Website
 
-GitHub Pages serve `docs/` as <https://hasstiles.app/> (`docs/CNAME` holds the domain). [`index.html`](index.html) is the app's website and can change freely; its styles are in [`site.css`](site.css) and its pictures in `docs/images/site/`. [`android/index.html`](android/index.html) is the page Home Assistant reads at sign-in: keep its address and its `redirect_uri` links, or signing in stops working in the released app.
+<https://hasstiles.app/> is built from [`website/`](../website/README.md) (Astro, React, TypeScript) and goes online when a change is merged. [`android/index.html`](android/index.html) is the page Home Assistant reads at sign-in, copied to the site as it is: keep its address and its `redirect_uri` links, or signing in stops working in the released app.

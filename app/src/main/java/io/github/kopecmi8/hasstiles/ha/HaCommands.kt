@@ -168,21 +168,25 @@ object HaCommands {
     }
 
     /**
-     * Fetches the real state of the locks or robots [entityIds] a while after a call. Locks show as locking or
+     * Fetches the real state of [entityIds] ([SETTLED_DOMAINS]) a while after a call. Locks show as locking or
      * unlocking since the tap, and one that was already so, or didn't move, reports nothing that would
      * end it; without live updates nor does one that finished later. A door mustn't look locked when it
      * isn't, so this doesn't wait for the next refresh. Nor may a robot that has set off look docked: a
-     * tap to pause it would start it again. With live updates it reports that itself.
+     * tap to pause it would start it again. Nor may a script that has ended still offer to be stopped, or a
+     * cover that has closed. With live updates they report that themselves. What is still moving after
+     * the other looks gets the last one: a garage door takes its time.
      */
     internal suspend fun settle(
         entityIds: List<String>,
         waits: List<Long> = SETTLE_CHECKS_MS,
         refresh: suspend (String) -> Unit,
     ) {
-        for (wait in waits) {
+        fun anyIn(states: Set<String>, ids: List<String>) = ids.any { StateRepository.states.value[it]?.state in states }
+        waits.forEachIndexed { i, wait ->
+            if (i >= SETTLE_CHECKS_ALL && !anyIn(MOVING, entityIds)) return
             delay(wait)
-            val moving = entityIds.any { StateRepository.states.value[it]?.state in LOCK_MOVING }
-            if (!moving && LiveStatusHolder.status.value == LiveStatus.CONNECTED) return
+            val lockMoving = anyIn(LOCK_MOVING, entityIds.filter { it.startsWith("lock.") })
+            if (!lockMoving && LiveStatusHolder.status.value == LiveStatus.CONNECTED) return
             entityIds.forEach { refresh(it) }
         }
     }
@@ -257,12 +261,16 @@ object HaCommands {
     private const val TAG = "HaCommands"
 
     private val LOCK_MOVING = setOf("locking", "unlocking", "opening")
+    private val MOVING = LOCK_MOVING + "closing"
 
     /** Domains whose state follows a call only a while later, and matters for what the next tap does, see [settle]. */
-    private val SETTLED_DOMAINS = setOf("lock", "vacuum", "lawn_mower")
+    private val SETTLED_DOMAINS = setOf("lock", "vacuum", "lawn_mower", "cover", "valve", "media_player", "script")
 
-    /** A bolt takes a few seconds; the second look is for slow ones, and for robots. */
-    private val SETTLE_CHECKS_MS = listOf(3_000L, 10_000L)
+    /** A bolt takes a few seconds; the second look is for slow ones, and for robots; the third for what still moves. */
+    private val SETTLE_CHECKS_MS = listOf(3_000L, 10_000L, 30_000L)
+
+    /** How many of the looks are for all; those after them only for what is still moving. */
+    private const val SETTLE_CHECKS_ALL = 2
 
     /** Before the broadcast of a tap on the widget ends, which is after 5 s. */
     private const val KEEP_AFTER_MS = 4_000L

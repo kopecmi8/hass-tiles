@@ -86,7 +86,7 @@ class GroupControlActivityTest {
     private fun state(entityId: String, state: String, name: String) =
         EntityState(entityId, state, buildJsonObject { put("friendly_name", JsonPrimitive(name)) })
 
-    private fun pressOf(name: String) = app.getString(R.string.press_entity, name)
+    private fun pressOf(name: String) = app.getString(R.string.row_action_entity, app.getString(R.string.control_press), name)
 
     @Test
     fun `input_button and button rows have a press button named for TalkBack`() {
@@ -96,8 +96,8 @@ class GroupControlActivityTest {
 
     @Test
     fun `a button's row doesn't repeat Press or say Unknown under its name`() {
-        // The two press buttons' labels, nothing else.
-        compose.onAllNodesWithText(app.getString(R.string.control_press), useUnmergedTree = true).assertCountEquals(2)
+        // The press buttons have an icon, and TalkBack reads what they do.
+        compose.onAllNodesWithText(app.getString(R.string.control_press), useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithText(app.getString(R.string.state_unknown)).assertCountEquals(0)
     }
 
