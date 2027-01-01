@@ -7,6 +7,9 @@ enum class LiveStatus {
 
     /** Only a home address is set and the phone is away from home: waits for another network. */
     AWAY,
+
+    /** The address answers, but the WebSocket doesn't get through time after time, as with a proxy that doesn't pass it on. Still trying. */
+    WEBSOCKET_BLOCKED,
 }
 
 /** What the live connection is doing right now; shown in the app's settings screen. */

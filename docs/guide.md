@@ -94,6 +94,8 @@ With both addresses set, the app tries the home address first on your home Wi-Fi
 
 While the screen is on, the app keeps a WebSocket open to Home Assistant. It disconnects when the screen turns off, and refreshes the states every 15 minutes.
 
+If the address answers but the WebSocket doesn't get through, the app says so under **Live updates** after a few tries. Usually a proxy in front of Home Assistant needs WebSocket support turned on. The app keeps trying, and meanwhile the widgets refresh every 15 minutes and after a tap.
+
 Android only lets an app keep a connection open in a *foreground service*. Hass Tiles doesn't ask for permission to post notifications, so on Android 13 and newer the service shows no notification: Android lists it under **Active apps** at the bottom of Quick Settings, where you can also stop it. On Android 12 and older it shows a silent notification at the bottom of the shade; to hide it, long-press it → turn off **Live updates** notifications. Either way live updates keep working, and you can turn them off in the app.
 
 ## Not in Home Assistant

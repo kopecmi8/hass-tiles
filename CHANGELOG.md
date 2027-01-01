@@ -7,6 +7,7 @@
 - **Home and away right after a change of network.** When the phone left Wi-Fi just as the app was looking for Home Assistant, the home address could be taken as the one that works away, and conditions on being home were wrong for a while. Now the app looks again on the new network.
 - **A widget's settings survive a part that can't be read.** One unreadable item used to leave the whole widget empty, and saving it then erased the rest. Now the other items stay, and what couldn't be read is kept aside.
 - **Shorter waits while Home Assistant restarts.** A sensor's history and the areas in a widget's settings could wait 10 to 15 seconds for a Home Assistant that had already closed the connection. Now they go on at once.
+- **Why live updates don't connect.** When Home Assistant's address answers but the live connection doesn't get through, as with a proxy that doesn't support WebSockets, the app just said "reconnecting…". Now a message under **Live updates** says what to check.
 
 ## v0.9.2
 

@@ -36,8 +36,11 @@ internal abstract class HaSocket(private val token: String) : WebSocketListener(
         /** The token was rejected, with Home Assistant's [reason]; or by a proxy in front of it, which [refusal] then is. */
         class Rejected(val reason: String?, val refusal: IOException? = null) : End
 
-        /** It was closed or broke, or never came about; [HaException.Redirected] if the address redirects elsewhere. */
-        class Lost(val cause: IOException) : End
+        /**
+         * It was closed or broke, or never came about; [HaException.Redirected] if the address redirects
+         * elsewhere. [refusedWith] is the HTTP status that came instead of a WebSocket.
+         */
+        class Lost(val cause: IOException, val refusedWith: Int? = null) : End
     }
 
     /** Whether anything answered at the address, even if it refused the WebSocket. */
@@ -97,7 +100,7 @@ internal abstract class HaSocket(private val token: String) : WebSocketListener(
     final override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
         if (response != null) answered = true
         val cause = response?.let(HaHttp::redirectElsewhere) ?: t as? IOException ?: IOException(t)
-        end(if (TokenRules.isRejectedHandshake(response?.code)) End.Rejected(null, refusal = cause) else End.Lost(cause))
+        end(if (TokenRules.isRejectedHandshake(response?.code)) End.Rejected(null, refusal = cause) else End.Lost(cause, response?.code))
     }
 
     /** What [ask] got: [answers] in the order of its commands, null for one that got none; then [end] says why. */

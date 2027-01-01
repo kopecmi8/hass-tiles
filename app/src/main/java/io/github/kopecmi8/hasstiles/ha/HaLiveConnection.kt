@@ -31,7 +31,7 @@ import kotlin.math.min
  */
 class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckMs: Long = AWAY_CHECK_MS) {
 
-    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, NO_ANSWER, AUTH_FAILED, ONLY_AT_HOME }
+    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, NOT_PASSED, NO_ANSWER, AUTH_FAILED, ONLY_AT_HOME }
 
     private var job: Job? = null
     private var socket: WebSocket? = null
@@ -51,12 +51,19 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
     private suspend fun runLoop(server: ServerSettings, entityIds: Set<String>) {
         var backoff = INITIAL_BACKOFF
         var failures = 0
+        var notPassed = 0
         // When the last connection that worked ended.
         var lostAt: Long? = null
         while (scope.isActive) {
-            LiveStatusHolder.status.value =
-                if (backoff == INITIAL_BACKOFF) LiveStatus.CONNECTING else LiveStatus.RECONNECTING
-            when (connectOnce(server, entityIds)) {
+            LiveStatusHolder.status.value = when {
+                // Kept during the next tries, so that the message doesn't come and go.
+                notPassed >= FAILURES_UNTIL_BLOCKED -> LiveStatus.WEBSOCKET_BLOCKED
+                backoff == INITIAL_BACKOFF -> LiveStatus.CONNECTING
+                else -> LiveStatus.RECONNECTING
+            }
+            val outcome = connectOnce(server, entityIds)
+            notPassed = if (outcome == Outcome.NOT_PASSED) notPassed + 1 else 0
+            when (outcome) {
                 Outcome.AUTH_FAILED -> {
                     // Stop here, and remember it: LiveUpdateService then doesn't connect again on
                     // the next screen-on or network change, each of which would be another failed login.
@@ -84,14 +91,15 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
                 // One failure is common while the phone switches networks: no reason to grey out the widgets.
                 Outcome.NO_ANSWER -> if (++failures >= FAILURES_UNTIL_OFFLINE) Reachability.lost()
                 // Something answered, only the WebSocket didn't work (a proxy that doesn't pass it on).
-                Outcome.FAILED -> {
+                Outcome.FAILED, Outcome.NOT_PASSED -> {
                     failures = 0
                     Reachability.reached()
                 }
             }
             // The address may no longer be the right one (left home, VPN off): choose again.
             HaEndpoint.invalidate()
-            LiveStatusHolder.status.value = LiveStatus.RECONNECTING
+            LiveStatusHolder.status.value =
+                if (notPassed >= FAILURES_UNTIL_BLOCKED) LiveStatus.WEBSOCKET_BLOCKED else LiveStatus.RECONNECTING
             delay(backoff)
             backoff = nextBackoff(backoff, lostAt?.let { (System.nanoTime() - it) / 1_000_000 })
         }
@@ -158,7 +166,7 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
                     when {
                         end is End.Rejected -> Outcome.AUTH_FAILED
                         connected -> Outcome.CLOSED_AFTER_CONNECT
-                        answered -> Outcome.FAILED
+                        answered -> if (end is End.Lost && isNotPassed(end)) Outcome.NOT_PASSED else Outcome.FAILED
                         else -> Outcome.NO_ANSWER
                     }
                 )
@@ -234,12 +242,20 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
         fun nextBackoff(backoff: Long, sinceLostMs: Long?): Long =
             min(backoff * 2, if (sinceLostMs != null && sinceLostMs < RESTART_MS) RESTART_BACKOFF else MAX_BACKOFF)
 
+        /**
+         * Whether the WebSocket alone is the problem when something answered: not a redirect, which the
+         * app reports by itself, nor a proxy's 5xx, as while Home Assistant behind it restarts.
+         */
+        fun isNotPassed(end: HaSocket.End.Lost): Boolean =
+            end.cause !is HaException.Redirected && (end.refusedWith ?: 0) < 500
+
         const val RESTART_MS = 5 * 60_000L
         const val RESTART_BACKOFF = 10_000L
         const val TAG = "HaLiveConnection"
         const val SUBSCRIPTION_ID = 1
         const val CONFIG_ID = 2
         const val FAILURES_UNTIL_OFFLINE = 2
+        const val FAILURES_UNTIL_BLOCKED = 3
         const val INITIAL_BACKOFF = 2_000L
         const val MAX_BACKOFF = 60_000L
         const val AWAY_CHECK_MS = 15_000L

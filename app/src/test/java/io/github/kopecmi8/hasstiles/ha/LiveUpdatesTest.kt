@@ -9,6 +9,7 @@ import io.github.kopecmi8.hasstiles.data.string
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -29,8 +30,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** What Home Assistant pushes over the WebSocket ends up in [StateRepository], which the widgets show. */
 @RunWith(RobolectricTestRunner::class)
@@ -42,11 +45,13 @@ class LiveUpdatesTest {
     /** The server's end of each connection the app opened. */
     private val connections = LinkedBlockingQueue<WebSocket>()
 
+    private val refused = AtomicInteger()
+
     private val server = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =
                 if (request.url.encodedPath == "/api/websocket") {
-                    MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                    refusal?.also { refused.incrementAndGet() } ?: MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
                         override fun onOpen(webSocket: WebSocket, response: Response) {
                             connections += webSocket
                             webSocket.send("""{"type":"auth_required","ha_version":"2026.12.3"}""")
@@ -65,6 +70,9 @@ class LiveUpdatesTest {
                 }
         }
     }
+    /** How the WebSocket is refused; null when it isn't. */
+    @Volatile
+    private var refusal: MockResponse? = null
     private val scope = CoroutineScope(Job() + Dispatchers.Default)
 
     @Before
@@ -211,6 +219,36 @@ class LiveUpdatesTest {
         val slower = listOf(2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 60_000L, 60_000L)
         assertEquals(slower, waits(sinceLostMs = 10 * 60_000))
         assertEquals(slower, waits(sinceLostMs = null))
+    }
+
+    private fun start() = HaLiveConnection(scope).start(
+        ServerSettings(homeUrl = "", remoteUrl = server.url("/").toString().trimEnd('/'), token = "live-token"),
+        setOf(LIGHT, SENSOR),
+    )
+
+    @Test
+    fun `a proxy that doesn't pass the WebSocket on is told apart after a few tries, until it does`() {
+        refusal = MockResponse(code = 400)
+        start()
+        runBlocking { withTimeout(20_000) { LiveStatusHolder.status.first { it == LiveStatus.WEBSOCKET_BLOCKED } } }
+        assertEquals(3, refused.get())
+        assertFalse(Reachability.offline.value)
+
+        // Not "connecting" in between: the message would come and go with each try.
+        val next = scope.async { LiveStatusHolder.status.first { it != LiveStatus.WEBSOCKET_BLOCKED } }
+        refusal = null
+        accept(light = "on")
+        assertEquals(LiveStatus.CONNECTED, runBlocking { withTimeout(10_000) { next.await() } })
+    }
+
+    @Test
+    fun `a restarting Home Assistant behind a proxy, or a redirect, isn't taken for a blocked WebSocket`() {
+        fun lost(cause: IOException, status: Int?) = HaLiveConnection.isNotPassed(HaSocket.End.Lost(cause, status))
+        assertFalse(lost(IOException("Bad gateway"), 502))
+        assertFalse(lost(HaException.Redirected("http://ha.example.com", "https://ha.example.com"), 301))
+        assertTrue(lost(IOException("Bad request"), 400))
+        // Let in, and then closed before signing in.
+        assertTrue(lost(IOException("closed"), null))
     }
 
     private companion object {

@@ -175,6 +175,8 @@
     <string name="status_reconnecting">reconnecting…</string>
     <string name="status_auth_failed">token rejected, change the server settings</string>
     <string name="status_away">away from home, connects on your home network</string>
+    <string name="status_blocked">can\'t connect, still trying</string>
+    <string name="live_blocked">The server answers, but the live connection doesn\'t get through. If you use a proxy in front of Home Assistant, turn on WebSocket support in it. Until then the widgets refresh every 15 minutes and after a tap.</string>
 
     <string name="state_loading">Loading…</string>
     <string name="state_missing">Not in Home Assistant</string>
