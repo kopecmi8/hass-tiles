@@ -3,6 +3,7 @@ package io.github.kopecmi8.hasstiles.ui
 import android.app.Activity
 import android.app.Application
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Insets
 import android.view.View
@@ -28,6 +29,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.GroupTile
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
 import io.github.kopecmi8.hasstiles.data.StateRepository
@@ -35,6 +37,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.testing.FakeAndroidKeyStore
+import io.github.kopecmi8.hasstiles.widget.HassTilesWidgetReceiver
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -47,8 +50,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
 /**
@@ -202,19 +208,45 @@ class EdgeToEdgeTest {
         assertTrue("the last row ends at $last", last <= HEIGHT - NAVIGATION_BAR)
     }
 
-    /** Opens a group with that many [rows] under a phone's tall status bar. */
-    private fun openGroup(rows: Int) {
+    @Test
+    fun `a long group in a window of its own stays below the window's title bar`() {
+        openGroup(rows = 20, top = WindowInsets.Type.captionBar())
+        val top = compose.onNodeWithText("Hall").bounds().top
+        assertTrue("the name is at $top", top >= TALL_STATUS_BAR)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Letters as wide as on a phone.
+    fun `a main entity's long text leaves room for the rows, also in a large font`() {
+        StateRepository.upsertAll(listOf(EntityState("input_text.note", "A long note. ".repeat(20).take(255), buildJsonObject {})))
+        RuntimeEnvironment.setFontScale(2f)
+        try {
+            openGroup(rows = 20, tile = GroupTile(main = "input_text.note"))
+            val list = compose.onNode(hasScrollToIndexAction()).bounds()
+            assertTrue("the rows start at ${list.top}", list.top < HEIGHT / 2)
+        } finally {
+            StateRepository.remove("input_text.note")
+        }
+    }
+
+    /** Opens a group with that many [rows] under a phone's tall status bar, or what else is at the [top]. */
+    private fun openGroup(rows: Int, top: Int = WindowInsets.Type.statusBars(), tile: GroupTile? = null) {
         val members = (1..rows).map { "light.lamp_$it" }
         StateRepository.upsertAll(
             members.mapIndexed { i, id -> EntityState(id, "on", buildJsonObject { put("friendly_name", JsonPrimitive("Lamp ${i + 1}")) }) },
         )
-        val group = WidgetItem("${WidgetItem.GROUP_PREFIX}hall", name = "Hall", members = members)
+        val group = WidgetItem("${WidgetItem.GROUP_PREFIX}hall", name = "Hall", members = members, groupTile = tile)
+        // On the home screen: the sheet takes the group's settings from there.
+        val manager = AppWidgetManager.getInstance(app)
+        shadowOf(manager).setAllowedToBindAppWidgets(true)
+        manager.bindAppWidgetIdIfAllowed(WIDGET, ComponentName(app, HassTilesWidgetReceiver::class.java))
+        runBlocking { WidgetConfigStore.save(app, WIDGET, WidgetConfig(items = listOf(group))) }
         start(GroupControlActivity.intent(app, group), GroupControlActivity::class.java)
         shown { compose.onNodeWithText("Lamp 1") }
         cover(
             ShadowDialog.getLatestDialog().window!!.decorView.findViewById(android.R.id.content),
             mapOf(
-                WindowInsets.Type.statusBars() to Insets.of(0, TALL_STATUS_BAR, 0, 0),
+                top to Insets.of(0, TALL_STATUS_BAR, 0, 0),
                 WindowInsets.Type.navigationBars() to Insets.of(0, 0, 0, NAVIGATION_BAR),
             ),
         )

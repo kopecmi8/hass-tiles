@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.captionBarPadding
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -32,7 +33,8 @@ internal fun TileSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         // Measures the sheet's own window; WindowInsets read here would be the activity's.
-        modifier = Modifier.statusBarsPadding(),
+        // In a window of its own (a tablet's desktop mode) there is its title bar instead of the status bar.
+        modifier = Modifier.statusBarsPadding().captionBarPadding(),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         contentWindowInsets = {
             BottomSheetDefaults.modalWindowInsets.only(WindowInsetsSides.Bottom)

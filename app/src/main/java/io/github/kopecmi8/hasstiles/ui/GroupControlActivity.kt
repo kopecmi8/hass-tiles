@@ -201,7 +201,8 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                 Column(Modifier.weight(1f, fill = false)) {
                     Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (stateText.isNotEmpty()) {
-                        Text(stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Not all of a main entity's long text: the header doesn't scroll, and the rows need room.
+                        Text(stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
