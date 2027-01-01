@@ -150,7 +150,7 @@
     <string name="settings_live">Živé aktualizace</string>
     <string name="settings_live_help">Dokud svítí displej, drží spojení s HA, takže widgety ukazují skutečný stav hned. Bez toho se obnovují každých 15 minut a po klepnutí.</string>
     <string name="live_blocked">Home Assistant odpovídá, ale živé spojení neprojde. Obvykle ho blokuje proxy před ním: zkontroluj, že pouští WebSocket. Widgety se zatím obnovují každých 15 minut a po klepnutí.</string>
-    <string name="settings_status">Stav: %1$s</string>
+    <string name="settings_status">Živé spojení: %1$s</string>
     <string name="settings_widgets">Tvoje widgety</string>
     <string name="settings_widget_untitled">Widget %1$d</string>
     <string name="settings_widget_edit">Upravit widget</string>
