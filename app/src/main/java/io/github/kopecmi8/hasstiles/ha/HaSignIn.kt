@@ -176,7 +176,7 @@ object HaSignIn {
             throw IOException("Home Assistant didn't answer", e)
         }
         when (val end = asked.end) {
-            is HaSocket.End.Rejected -> throw end.refusal ?: Refused(end.reason)
+            is HaSocket.End.Rejected -> throw Refused(end.reason)
             is HaSocket.End.Lost -> throw end.cause
             null -> Unit
         }

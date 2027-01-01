@@ -31,7 +31,7 @@ import kotlin.math.min
  */
 class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckMs: Long = AWAY_CHECK_MS) {
 
-    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, NO_ANSWER, AUTH_FAILED, ONLY_AT_HOME }
+    private enum class Outcome { CLOSED_AFTER_CONNECT, FAILED, REDIRECTED, NO_ANSWER, AUTH_FAILED, ONLY_AT_HOME }
 
     private var job: Job? = null
     private var socket: WebSocket? = null
@@ -51,12 +51,19 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
     private suspend fun runLoop(server: ServerSettings, entityIds: Set<String>) {
         var backoff = INITIAL_BACKOFF
         var failures = 0
+        // How many times in a row something answered, but not with a WebSocket.
+        var refusals = 0
         // When the last connection that worked ended.
         var lostAt: Long? = null
         while (scope.isActive) {
-            LiveStatusHolder.status.value =
-                if (backoff == INITIAL_BACKOFF) LiveStatus.CONNECTING else LiveStatus.RECONNECTING
-            when (connectOnce(server, entityIds)) {
+            LiveStatusHolder.status.value = when {
+                refusals >= REFUSALS_UNTIL_BLOCKED -> LiveStatus.BLOCKED
+                backoff == INITIAL_BACKOFF -> LiveStatus.CONNECTING
+                else -> LiveStatus.RECONNECTING
+            }
+            val outcome = connectOnce(server, entityIds)
+            refusals = if (outcome == Outcome.FAILED) refusals + 1 else 0
+            when (outcome) {
                 Outcome.AUTH_FAILED -> {
                     // Stop here, and remember it: LiveUpdateService then doesn't connect again on
                     // the next screen-on or network change, each of which would be another failed login.
@@ -84,16 +91,18 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
                 // One failure is common while the phone switches networks: no reason to grey out the widgets.
                 Outcome.NO_ANSWER -> if (++failures >= FAILURES_UNTIL_OFFLINE) Reachability.lost()
                 // Something answered, only the WebSocket didn't work (a proxy that doesn't pass it on).
-                Outcome.FAILED -> {
+                Outcome.FAILED, Outcome.REDIRECTED -> {
                     failures = 0
                     Reachability.reached()
                 }
             }
             // The address may no longer be the right one (left home, VPN off): choose again.
             HaEndpoint.invalidate()
-            LiveStatusHolder.status.value = LiveStatus.RECONNECTING
+            LiveStatusHolder.status.value =
+                if (refusals >= REFUSALS_UNTIL_BLOCKED) LiveStatus.BLOCKED else LiveStatus.RECONNECTING
             delay(backoff)
-            backoff = nextBackoff(backoff, lostAt?.let { (System.nanoTime() - it) / 1_000_000 })
+            val sinceLost = lostAt?.let { (System.nanoTime() - it) / 1_000_000 }
+            backoff = nextBackoff(backoff, sinceLost, blocked = refusals >= REFUSALS_UNTIL_BLOCKED)
         }
     }
 
@@ -149,7 +158,7 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
 
             override fun onEnd(end: End) {
                 // Here already, for when the connection is being stopped and nobody gets the outcome.
-                if (end is End.Rejected && end.refusal == null) TokenRejection.report(server)
+                if (end is End.Rejected) TokenRejection.report(server)
                 if (end is End.Lost) {
                     Log.i(TAG, "WebSocket ended: ${end.cause.message}")
                     (end.cause as? HaException.Redirected)?.let(HaEndpoint::reportRedirect)
@@ -158,6 +167,8 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
                     when {
                         end is End.Rejected -> Outcome.AUTH_FAILED
                         connected -> Outcome.CLOSED_AFTER_CONNECT
+                        // The app says by itself where it leads: nothing is blocked.
+                        end is End.Lost && end.cause is HaException.Redirected -> Outcome.REDIRECTED
                         answered -> Outcome.FAILED
                         else -> Outcome.NO_ANSWER
                     }
@@ -230,9 +241,18 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
          * How long to wait after a wait of [backoff], [sinceLostMs] after a connection that worked ended
          * (null: there was none). Home Assistant takes a minute or two to restart: waits that kept
          * doubling would by then be so long that the widgets came back well after it.
+         *
+         * While [blocked], the waits get longer still: a proxy may ban the phone for too many requests
+         * that it refused, and then nothing would work. The next screen-on starts from short ones again.
          */
-        fun nextBackoff(backoff: Long, sinceLostMs: Long?): Long =
-            min(backoff * 2, if (sinceLostMs != null && sinceLostMs < RESTART_MS) RESTART_BACKOFF else MAX_BACKOFF)
+        fun nextBackoff(backoff: Long, sinceLostMs: Long?, blocked: Boolean = false): Long = min(
+            backoff * 2,
+            when {
+                sinceLostMs != null && sinceLostMs < RESTART_MS -> RESTART_BACKOFF
+                blocked -> BLOCKED_BACKOFF
+                else -> MAX_BACKOFF
+            },
+        )
 
         const val RESTART_MS = 5 * 60_000L
         const val RESTART_BACKOFF = 10_000L
@@ -240,8 +260,10 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
         const val SUBSCRIPTION_ID = 1
         const val CONFIG_ID = 2
         const val FAILURES_UNTIL_OFFLINE = 2
+        const val REFUSALS_UNTIL_BLOCKED = 3
         const val INITIAL_BACKOFF = 2_000L
         const val MAX_BACKOFF = 60_000L
+        const val BLOCKED_BACKOFF = 5 * 60_000L
         const val AWAY_CHECK_MS = 15_000L
     }
 }

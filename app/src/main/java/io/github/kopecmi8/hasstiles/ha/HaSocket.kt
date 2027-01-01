@@ -29,12 +29,12 @@ internal abstract class HaSocket(private val token: String) : WebSocketListener(
     sealed interface End {
         /** For the log. */
         val message: String? get() = when (this) {
-            is Rejected -> refusal?.message ?: reason
+            is Rejected -> reason
             is Lost -> cause.message
         }
 
-        /** The token was rejected, with Home Assistant's [reason]; or by a proxy in front of it, which [refusal] then is. */
-        class Rejected(val reason: String?, val refusal: IOException? = null) : End
+        /** Home Assistant rejected the token, with its [reason]. */
+        class Rejected(val reason: String?) : End
 
         /** It was closed or broke, or never came about; [HaException.Redirected] if the address redirects elsewhere. */
         class Lost(val cause: IOException) : End
@@ -96,8 +96,10 @@ internal abstract class HaSocket(private val token: String) : WebSocketListener(
 
     final override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
         if (response != null) answered = true
+        // Not a rejected token, even with a 401: it isn't in the handshake yet, so a proxy refused the
+        // WebSocket itself. Home Assistant never answers it so.
         val cause = response?.let(HaHttp::redirectElsewhere) ?: t as? IOException ?: IOException(t)
-        end(if (TokenRules.isRejectedHandshake(response?.code)) End.Rejected(null, refusal = cause) else End.Lost(cause))
+        end(End.Lost(cause))
     }
 
     /** What [ask] got: [answers] in the order of its commands, null for one that got none; then [end] says why. */
@@ -108,9 +110,8 @@ internal abstract class HaSocket(private val token: String) : WebSocketListener(
          * Sends [commands] to Home Assistant at [baseUrl] over a connection of its own and waits for all
          * the answers, or the end of the connection. What had come by then is kept. Has no time limit.
          *
-         * [onRejected] runs when Home Assistant itself rejects the token, even if whoever asked no longer
-         * waits: that was a failed login, and the next one mustn't follow. Not when a proxy refuses the
-         * handshake: the token isn't in it yet, so that says nothing about it.
+         * [onRejected] runs when Home Assistant rejects the token, even if whoever asked no longer
+         * waits: that was a failed login, and the next one mustn't follow.
          */
         suspend fun ask(baseUrl: String, token: String, commands: List<JsonObject>, onRejected: () -> Unit = {}): Asked {
             if (commands.isEmpty()) return Asked(emptyList(), null)
@@ -136,7 +137,7 @@ internal abstract class HaSocket(private val token: String) : WebSocketListener(
                 }
 
                 override fun onEnd(end: End) {
-                    if (end is End.Rejected && end.refusal == null) onRejected()
+                    if (end is End.Rejected) onRejected()
                     done.complete(end)
                 }
             })

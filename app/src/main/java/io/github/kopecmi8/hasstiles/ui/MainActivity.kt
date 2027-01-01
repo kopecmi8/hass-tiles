@@ -206,6 +206,7 @@ private fun SettingsScreen(editServer: Boolean) {
                             },
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    if (status == LiveStatus.BLOCKED) AttentionNotice(stringResource(R.string.live_blocked))
                 }
             }
 
@@ -353,4 +354,5 @@ private fun LiveStatus.label(): Int = when (this) {
     LiveStatus.RECONNECTING -> R.string.status_reconnecting
     LiveStatus.AUTH_FAILED -> R.string.status_auth_failed
     LiveStatus.AWAY -> R.string.status_away
+    LiveStatus.BLOCKED -> R.string.status_blocked
 }

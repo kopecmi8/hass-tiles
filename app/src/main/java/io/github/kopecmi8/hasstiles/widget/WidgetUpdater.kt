@@ -134,8 +134,17 @@ object WidgetUpdater {
             // Back, but the live connection isn't (a proxy that doesn't pass WebSockets on), so it
             // doesn't bring the states that changed meanwhile.
             val live = LiveStatusHolder.status.value
-            if (!offline && (live == LiveStatus.CONNECTING || live == LiveStatus.RECONNECTING)) RefreshWorker.refreshSoon(context)
+            val trying = live == LiveStatus.CONNECTING || live == LiveStatus.RECONNECTING || live == LiveStatus.BLOCKED
+            if (!offline && trying) RefreshWorker.refreshSoon(context)
         }
+    }
+
+    /**
+     * A blocked live connection doesn't bring the states it would have on connecting, so they are
+     * fetched once instead: the periodic refresh may be 15 minutes away.
+     */
+    suspend fun refreshWhenBlocked(context: Context) {
+        LiveStatusHolder.status.collect { if (it == LiveStatus.BLOCKED) RefreshWorker.refreshSoon(context) }
     }
 
     /**

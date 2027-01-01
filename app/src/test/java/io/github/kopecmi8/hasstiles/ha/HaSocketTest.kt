@@ -175,9 +175,9 @@ class HaSocketTest {
     }
 
     @Test
-    fun `a handshake refused with 401 is a rejection, a redirect names the other address`() {
+    fun `a handshake refused with 401 isn't a rejection, a redirect names the other address`() {
         refusal = MockResponse(code = 401)
-        assertTrue((ask("a").end as HaSocket.End.Rejected).refusal != null)
+        assertTrue(ask("a").end is HaSocket.End.Lost)
 
         refusal = MockResponse.Builder().code(302).addHeader("Location", "https://ha.example.com/api/websocket").build()
         val lost = ask("a").end as HaSocket.End.Lost
