@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A backup of your widgets.** **Save a backup** in the app puts the settings of all your widgets into one file: tiles, chips, groups, names, icons, actions, conditions and looks. On another phone, or after reinstalling, add a widget and tap the icon at the top right of its settings to load one from the file. It is also a way to copy a widget. The file has no token and no server addresses.
+
 ## v0.9.3
 
 - **A preview in the widget picker.** When you add the widget from the home screen, the list of widgets shows what it looks like: a made-up home with a few chips and tiles. On Android 12 and later it is in your phone's colors and language.

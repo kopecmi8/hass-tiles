@@ -1,0 +1,116 @@
+{
+    "app": "hass-tiles",
+    "format": 1,
+    "appVersion": "0.9.4",
+    "widgets": [
+        {
+            "title": "Home",
+            "items": [
+                {
+                    "entityId": "sensor.power",
+                    "style": "CHIP",
+                    "name": "Solar",
+                    "icon": "none",
+                    "tap": null,
+                    "confirm": "NONE",
+                    "members": [],
+                    "memberSettings": {},
+                    "roomTile": null,
+                    "areaId": null,
+                    "areaIcon": null,
+                    "iconFromArea": false,
+                    "stateContent": [
+                        "state",
+                        "voltage"
+                    ]
+                },
+                {
+                    "entityId": "binary_sensor.garage",
+                    "style": "TILE",
+                    "name": null,
+                    "icon": "mdi:garage",
+                    "tap": "CONTROLS",
+                    "confirm": "DIALOG",
+                    "members": [],
+                    "memberSettings": {},
+                    "roomTile": null,
+                    "areaId": null,
+                    "areaIcon": null,
+                    "iconFromArea": false,
+                    "tapAction": {
+                        "action": "run-entity",
+                        "entity": "button.garage",
+                        "confirm": "DIALOG"
+                    },
+                    "iconAction": {
+                        "action": "none",
+                        "entity": null,
+                        "confirm": "NONE"
+                    },
+                    "visibility": [
+                        {
+                            "condition": "state",
+                            "entity": "person.a",
+                            "attribute": null,
+                            "state": [
+                                "home"
+                            ],
+                            "stateNot": []
+                        },
+                        {
+                            "condition": "state",
+                            "entity": "sun.sun",
+                            "attribute": "elevation",
+                            "state": [],
+                            "stateNot": [
+                                "0"
+                            ]
+                        },
+                        {
+                            "condition": "connection",
+                            "home": true
+                        }
+                    ]
+                },
+                {
+                    "entityId": "hasstiles_room.1a2b3c4d",
+                    "style": "TILE",
+                    "name": "Kitchen",
+                    "icon": "mdi:fridge",
+                    "tap": null,
+                    "confirm": "NONE",
+                    "members": [
+                        "light.kitchen",
+                        "switch.kettle"
+                    ],
+                    "memberSettings": {
+                        "switch.kettle": {
+                            "name": "Kettle",
+                            "icon": null,
+                            "tap": null,
+                            "roomSwitch": true,
+                            "confirm": "NONE",
+                            "style": "CHIP"
+                        }
+                    },
+                    "roomTile": {
+                        "temperature": null,
+                        "humidity": null,
+                        "showLights": true,
+                        "iconAction": "LIGHTS",
+                        "scene": null,
+                        "main": "light.kitchen"
+                    },
+                    "areaId": "kitchen",
+                    "areaIcon": "mdi:fridge",
+                    "iconFromArea": true
+                }
+            ],
+            "tileContent": "NAME",
+            "transparentBackground": true,
+            "createdAt": 1798000000000,
+            "transparentTiles": true,
+            "titleHidden": true
+        }
+    ]
+}

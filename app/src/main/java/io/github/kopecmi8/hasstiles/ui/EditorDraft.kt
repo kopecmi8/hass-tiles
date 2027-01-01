@@ -94,6 +94,17 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         if (index >= 0) items[index] = items[index].withEdits(before, after)
     }
 
+    /** Puts everything of [config], a widget from a backup, in place of what is here. Only saving changes the widget. */
+    fun load(config: WidgetConfig) {
+        title = config.title.orEmpty()
+        titleHidden = config.titleHidden
+        tileContent = config.tileContent
+        transparency = config.transparency
+        items.clear()
+        // A file changed by hand may have an entity twice, which the list can't show.
+        items.addAll(config.items.distinctBy { it.entityId }.map { it.copied() })
+    }
+
     /** Puts the edits made here on top of [saved], the widget as saved now. */
     fun rebase(saved: WidgetConfig) {
         if (saved == base) return

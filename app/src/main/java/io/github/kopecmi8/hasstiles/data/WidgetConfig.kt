@@ -188,6 +188,12 @@ data class WidgetItem(
      */
     val hidesIcon: Boolean get() = style == ItemStyle.CHIP && icon == NO_ICON
 
+    /**
+     * This item for another widget than it was made on: a group gets an id of its own, as a group is
+     * looked up by it among all the widgets ([WidgetConfigStore.findGroup]).
+     */
+    fun copied(): WidgetItem = if (isGroup) copy(entityId = newGroupId()) else this
+
     /** This item as saved now: a group that shows its area's icon has it as its icon, marked so. */
     internal fun withAreaIconSaved(): WidgetItem = when {
         followsArea -> if (icon == areaIcon && iconFromArea) this else copy(icon = areaIcon, iconFromArea = true)
@@ -466,8 +472,10 @@ data class WidgetItem(
         /** What [icon] is for a chip without an icon; no Material Design Icon has this name. */
         const val NO_ICON = "none"
 
+        private fun newGroupId() = GROUP_PREFIX + UUID.randomUUID().toString().take(8)
+
         fun group(name: String, icon: String?, members: List<String>): WidgetItem =
-            WidgetItem(GROUP_PREFIX + UUID.randomUUID().toString().take(8), name = name, icon = icon, members = members)
+            WidgetItem(newGroupId(), name = name, icon = icon, members = members)
 
         /** The domains a group's switch can turn on and off. */
         private val GROUP_SWITCH_DOMAINS = setOf("light", "switch", "fan", "humidifier", "input_boolean")
@@ -1005,6 +1013,12 @@ object WidgetConfigStore {
         return app.widgetStore.data
             .map { prefs -> placedWidgetIds(app).sorted().map { id -> id to decode(prefs[key(id)]) } }
             .distinctUntilChanged()
+    }
+
+    /** The widgets on the home screen just as they are saved, for a backup ([WidgetBackup]); without those not set up yet. */
+    suspend fun placedAsSaved(context: Context): List<String> {
+        val prefs = context.applicationContext.widgetStore.data.first()
+        return placedWidgetIds(context).sorted().mapNotNull { prefs[key(it)] }
     }
 
     fun placedWidgetIds(context: Context): Set<Int> =

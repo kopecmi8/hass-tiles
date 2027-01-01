@@ -90,6 +90,20 @@ A tile, a chip, a group or an entity in a group's panel can show only while your
 
 With both addresses set, the app tries the home address first on your home Wi-Fi and the away one elsewhere, and switches when the phone changes network. How it makes sure that your token goes only to your Home Assistant is in [Your access token](access-token.md).
 
+## Backup
+
+**Save a backup**, at the bottom of the app, puts the settings of all your widgets into one file, in a place you pick. Keep it somewhere that outlives the phone: uninstalling the app deletes its settings.
+
+To load it, on another phone or after reinstalling:
+
+1. Connect the app to Home Assistant and add a widget to the home screen.
+2. In the widget's settings, tap the **Load from a backup** icon at the top right and pick the file.
+3. Pick which of the widgets in it this one should be, look it over and tap **Save**.
+
+Do the same for each widget. It works for a widget you already have too, and replaces everything in it, so it is also a way to copy a widget.
+
+The file has no access token and no server addresses, but it does have the names and IDs of your entities. It can be loaded in later versions of the app. An older version loads what it knows.
+
 ## Live updates
 
 While the screen is on, the app keeps a WebSocket open to Home Assistant. It disconnects when the screen turns off, and refreshes the states every 15 minutes.

@@ -35,6 +35,9 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
     internal var editor by mutableStateOf<EditorDraft?>(null)
         private set
 
+    /** The backup being loaded into the editor. */
+    internal val backup = BackupLoader(app, viewModelScope)
+
     init {
         val restored = handle.get<Bundle>(KEY_DRAFT)?.getString(KEY_DRAFT)
             ?.let { runCatching { HaJson.decodeFromString<EditorDraft.Snapshot>(it) }.getOrNull() }

@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Hass Tiles, Android app `io.github.kopecmi8.hasstiles`. Last updated: 2026-12-31.*
+*Hass Tiles, Android app `io.github.kopecmi8.hasstiles`. Last updated: 2027-01-01.*
 
 Hass Tiles shows home-screen widgets for your own [Home Assistant](https://www.home-assistant.io/) server. It is developed by Michal Kopecký as an open-source hobby project; the source code is at <https://github.com/kopecmi8/hass-tiles>.
 
@@ -15,6 +15,8 @@ The app talks only to your own Home Assistant. The developer receives no data fr
 - **The last known states** of those entities, so widgets can show something before they reconnect.
 
 Nothing is included in Android backups or moved to a new phone. Uninstalling the app deletes all of it.
+
+**Save a backup** writes your widget setup, without the addresses and the token, to a file in the place you pick. The app doesn't keep track of the file: it stays there until you delete it, and if you pick a cloud storage, its provider has it.
 
 ## What the app sends, and where
 
