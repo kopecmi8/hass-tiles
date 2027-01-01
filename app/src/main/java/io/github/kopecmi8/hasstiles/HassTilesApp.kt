@@ -42,6 +42,7 @@ class HassTilesApp : Application() {
         appScope.launch { RefreshWorker.refreshOnNetworkChange(this@HassTilesApp) }
         appScope.launch { RefreshWorker.recheckHomeWhenAway(this@HassTilesApp) }
         appScope.launch { WidgetUpdater.redrawOnReachability(this@HassTilesApp) }
+        appScope.launch { WidgetUpdater.refreshWhenBlocked(this@HassTilesApp) }
         appScope.launch { WidgetUpdater.checkOnNetworkChange(this@HassTilesApp) }
         appScope.launch { for ((night, font, bold) in drawingLooks) redrawIfDrawnOtherwise(night, font, bold) }
         redrawOnLookChange(resources.configuration)

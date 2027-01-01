@@ -213,6 +213,15 @@ class LiveUpdatesTest {
         assertEquals(slower, waits(sinceLostMs = null))
     }
 
+    @Test
+    fun `a blocked connection is tried less and less often`() {
+        fun next(backoff: Long, sinceLostMs: Long? = null) = HaLiveConnection.nextBackoff(backoff, sinceLostMs, blocked = true)
+        assertEquals(120_000L, next(60_000))
+        assertEquals(300_000L, next(240_000))
+        // Home Assistant's own restart looks the same through some proxies.
+        assertEquals(10_000L, next(8_000, sinceLostMs = 60_000))
+    }
+
     private companion object {
         const val LIGHT = "light.desk"
         const val THERMOSTAT = "climate.room"

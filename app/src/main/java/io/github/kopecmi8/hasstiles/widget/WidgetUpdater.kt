@@ -140,6 +140,14 @@ object WidgetUpdater {
     }
 
     /**
+     * A blocked live connection doesn't bring the states it would have on connecting, so they are
+     * fetched once instead: the periodic refresh may be 15 minutes away.
+     */
+    suspend fun refreshWhenBlocked(context: Context) {
+        LiveStatusHolder.status.collect { if (it == LiveStatus.BLOCKED) RefreshWorker.refreshSoon(context) }
+    }
+
+    /**
      * Without live updates nothing else would notice a network change until the next periodic
      * refresh, which doesn't even run without a network.
      */

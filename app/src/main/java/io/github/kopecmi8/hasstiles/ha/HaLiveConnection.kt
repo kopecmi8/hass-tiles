@@ -101,7 +101,8 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
             LiveStatusHolder.status.value =
                 if (refusals >= REFUSALS_UNTIL_BLOCKED) LiveStatus.BLOCKED else LiveStatus.RECONNECTING
             delay(backoff)
-            backoff = nextBackoff(backoff, lostAt?.let { (System.nanoTime() - it) / 1_000_000 })
+            val sinceLost = lostAt?.let { (System.nanoTime() - it) / 1_000_000 }
+            backoff = nextBackoff(backoff, sinceLost, blocked = refusals >= REFUSALS_UNTIL_BLOCKED)
         }
     }
 
@@ -238,9 +239,18 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
          * How long to wait after a wait of [backoff], [sinceLostMs] after a connection that worked ended
          * (null: there was none). Home Assistant takes a minute or two to restart: waits that kept
          * doubling would by then be so long that the widgets came back well after it.
+         *
+         * While [blocked], the waits get longer still: a proxy may ban the phone for too many requests
+         * that it refused, and then nothing would work. The next screen-on starts from short ones again.
          */
-        fun nextBackoff(backoff: Long, sinceLostMs: Long?): Long =
-            min(backoff * 2, if (sinceLostMs != null && sinceLostMs < RESTART_MS) RESTART_BACKOFF else MAX_BACKOFF)
+        fun nextBackoff(backoff: Long, sinceLostMs: Long?, blocked: Boolean = false): Long = min(
+            backoff * 2,
+            when {
+                sinceLostMs != null && sinceLostMs < RESTART_MS -> RESTART_BACKOFF
+                blocked -> BLOCKED_BACKOFF
+                else -> MAX_BACKOFF
+            },
+        )
 
         const val RESTART_MS = 5 * 60_000L
         const val RESTART_BACKOFF = 10_000L
@@ -251,6 +261,7 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
         const val REFUSALS_UNTIL_BLOCKED = 3
         const val INITIAL_BACKOFF = 2_000L
         const val MAX_BACKOFF = 60_000L
+        const val BLOCKED_BACKOFF = 5 * 60_000L
         const val AWAY_CHECK_MS = 15_000L
     }
 }
