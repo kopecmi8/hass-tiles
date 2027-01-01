@@ -112,6 +112,7 @@ object HaCommands {
             return false
         }
         val before = entityIds.mapNotNull { StateRepository.states.value[it] }
+        val agesBefore = before.associate { it.entityId to StateRepository.ageOf(it.entityId) }
         val shown = if (optimistic != null) before.map(optimistic) else emptyList()
         begin(entityIds)
         return try {
@@ -153,7 +154,10 @@ object HaCommands {
             }
             if (shown.isNotEmpty()) {
                 shown.zip(before).forEach { (shownState, beforeState) ->
-                    StateRepository.change(shownState.entityId) { current -> rolledBack(current, shownState, beforeState) }
+                    // Home Assistant may have run it all the same: a refresh on its way knows better.
+                    StateRepository.change(shownState.entityId, at = agesBefore[shownState.entityId]) { current ->
+                        rolledBack(current, shownState, beforeState)
+                    }
                 }
                 afterLocalChange()
             }
@@ -241,7 +245,8 @@ object HaCommands {
         val server = Settings.server(context)
         if (!server.isConfigured) return
         try {
-            HaRestClient(server).state(entityId)?.let { StateRepository.upsertAll(withoutCallsInFlight(listOf(it))) }
+            val since = StateRepository.loadStarts()
+            HaRestClient(server).state(entityId)?.let { StateRepository.upsertLoaded(withoutCallsInFlight(listOf(it)), since) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

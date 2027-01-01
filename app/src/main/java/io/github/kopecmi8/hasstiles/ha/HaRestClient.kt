@@ -211,11 +211,14 @@ class HaRestClient(
      * into JSON, its REST API answers the whole request with a 500. Its WebSocket API leaves out just
      * that entity, so then they are read there.
      */
-    suspend fun states(): LoadedStates = try {
-        LoadedStates(execute("/api/states") { body -> HaJson.parseToJsonElement(body).toEntityStates() }, complete = true)
-    } catch (e: HaException.Http) {
-        val states = if (e.code == 500) HaRegistry.states(server) else null
-        LoadedStates(states?.toEntityStates() ?: throw e, complete = false)
+    suspend fun states(): LoadedStates {
+        val since = StateRepository.loadStarts()
+        return try {
+            LoadedStates(execute("/api/states") { body -> HaJson.parseToJsonElement(body).toEntityStates() }, complete = true, since)
+        } catch (e: HaException.Http) {
+            val states = if (e.code == 500) HaRegistry.states(server) else null
+            LoadedStates(states?.toEntityStates() ?: throw e, complete = false, since)
+        }
     }
 
     private fun JsonElement.toEntityStates() = (this as JsonArray).mapNotNull { (it as? JsonObject)?.toEntityState() }
@@ -251,8 +254,21 @@ class HaRestClient(
     }
 }
 
-/** What [HaRestClient.states] loaded; not [complete] when Home Assistant may have left out an entity it does have. */
-class LoadedStates(val all: List<EntityState>, val complete: Boolean)
+/**
+ * What [HaRestClient.states] loaded, asked for at [since] ([StateRepository.loadStarts]); not [complete]
+ * when Home Assistant may have left out an entity it does have.
+ */
+class LoadedStates(val all: List<EntityState>, val complete: Boolean, private val since: Long) {
+    /**
+     * Gives the states to [StateRepository], only those of [entityIds] if given, and tells it which
+     * of the widgets' entities, [onWidgets], Home Assistant doesn't have.
+     */
+    fun store(onWidgets: Set<String>, entityIds: Set<String>? = null) {
+        if (complete) StateRepository.loadedAll(onWidgets, all.mapTo(mutableSetOf()) { it.entityId }, since)
+        val wanted = if (entityIds == null) all else all.filter { it.entityId in entityIds }
+        StateRepository.upsertLoaded(HaCommands.withoutCallsInFlight(wanted), since)
+    }
+}
 
 /** The unit of temperature in Home Assistant's [config], as both of its APIs send it. */
 internal fun temperatureUnit(config: JsonObject?): String? =
