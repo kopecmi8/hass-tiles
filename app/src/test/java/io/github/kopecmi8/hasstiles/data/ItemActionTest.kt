@@ -125,6 +125,17 @@ class ItemActionTest {
     }
 
     @Test
+    fun `a picked color is saved, for a member too, and not at all when it isn't set`() {
+        val group = WidgetItem.group("Bath", null, emptyList())
+            .withMembers(listOf("switch.x"), mapOf("switch.x" to MemberSettings(color = "red")))
+        val config = WidgetConfig(items = listOf(WidgetItem("switch.x", color = "teal"), group))
+        val read = WidgetConfigStore.decode(WidgetConfigStore.encode(config))
+        assertEquals(config, read)
+        assertEquals("red", read.items[1].member("switch.x").color)
+        assertFalse("color" in WidgetConfigStore.encode(WidgetConfig(items = listOf(WidgetItem("switch.x")))))
+    }
+
+    @Test
     fun `what is shown for the state merges with what was saved meanwhile`() {
         val base = WidgetItem("climate.x")
         val renamed = base.copy(name = "Bath")

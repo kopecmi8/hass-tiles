@@ -20,7 +20,7 @@ import java.util.Locale
  * or do nothing.
  *
  * A group with a main entity ([GroupTile.main]) shows that one's state instead of the summary, before
- * the readings of its chips, with its color and, without an icon of the group's own, its icon.
+ * the readings of its chips, with its color (or the one chosen for the group) and, without an icon of the group's own, its icon.
  */
 object GroupPresenter {
     const val DEFAULT_ICON = "sofa-outline"
@@ -47,7 +47,7 @@ object GroupPresenter {
         else shownChips(item, states, home).filter { it.entityId != tile.main }.mapNotNull { chipReading(it, item.member(it.entityId).shownContent, str) }
         val tap = tapAction(item, states)
         tile.main?.let { main ->
-            val p = EntityPresenter.present(WidgetItem(main), states[main], str, missing)
+            val p = EntityPresenter.present(WidgetItem(main, color = item.color), states[main], str, missing)
             return p.copy(
                 name = name,
                 stateText = (listOf(p.stateText).filter { it.isNotEmpty() } + chips).joinToString(" · "),
@@ -88,14 +88,14 @@ object GroupPresenter {
     }
 
     /**
-     * The color of the first of the group's lights that is on, for its tile and its switch; null while
-     * none is. Only a light lights the group up, not everything an entity tile lights up for: with a
+     * The group's color while a light in it is on, for its tile and its switch: the one chosen for the
+     * group, or the first such light's; null while none is. Only a light lights the group up, not everything an entity tile lights up for: with a
      * window open, the blinds up or a plug on, the group would look lit while it is dark.
      */
     fun litColor(item: WidgetItem, states: Map<String, EntityState>): Int? =
         item.members.filter { it.startsWith("light.") }.firstNotNullOfOrNull { id ->
-            EntityPresenter.present(WidgetItem(id), states[id], str = { "" }).takeIf { it.highlight }?.color
-        }
+            EntityPresenter.present(WidgetItem(id, color = item.memberSettings[id]?.color), states[id], str = { "" }).takeIf { it.highlight }?.color
+        }?.let { TileColor.of(item.color)?.argb ?: it }
 
     /** The group's chips that show now, by their conditions. */
     private fun shownChips(item: WidgetItem, states: Map<String, EntityState>, home: Boolean?): List<EntityState> =

@@ -116,7 +116,7 @@ object EntityPresenter {
             name = name,
             stateText = contentText(s, item.shownContent, str),
             icon = icon,
-            color = if (active) activeColor(s) else GRAY,
+            color = if (active) activeColor(s, item.color) else GRAY,
             active = active,
             tap = if (unavailable) TapAction.OpenApp else tapAction(s),
             highlight = active && when (s.domain) {
@@ -140,7 +140,17 @@ object EntityPresenter {
         else -> s.state in setOf("on", "open", "opening", "closing", "home", "playing", "heat", "cool")
     }
 
-    private fun activeColor(s: EntityState): Int = when (s.domain) {
+    /**
+     * [s]'s color while it is on: the one [chosen] for it ([WidgetItem.color]), or its own by its state.
+     * A warning (an unlocked lock, a low battery) stays red whatever is chosen; a light's red is just its light.
+     */
+    private fun activeColor(s: EntityState, chosen: String?): Int {
+        val own = stateColor(s)
+        if (own == RED && s.domain != "light") return own
+        return TileColor.of(chosen)?.argb ?: own
+    }
+
+    private fun stateColor(s: EntityState): Int = when (s.domain) {
         "light" -> lightColor(s) ?: AMBER
         "switch", "input_boolean" -> BLUE
         "automation" -> AMBER

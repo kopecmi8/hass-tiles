@@ -186,6 +186,7 @@ internal class GroupDraft(base: WidgetItem?, start: WidgetItem? = base) {
 
     /** When the group shows on the widget. */
     var visibility by mutableStateOf(start?.visibility.orEmpty())
+    var color by mutableStateOf(start?.color)
 
     /** The Home Assistant area it was filled in from, and that area's icon as last read. */
     var areaId by mutableStateOf(start?.areaId)
@@ -203,6 +204,7 @@ internal class GroupDraft(base: WidgetItem?, start: WidgetItem? = base) {
                 areaId = areaId,
                 areaIcon = areaIcon.takeIf { areaId != null },
                 visibility = visibility,
+                color = color,
             )
             .withMembers(members.toList(), settings)
         return group.withTap(tap, hasQuickAction(group))
@@ -303,5 +305,6 @@ internal class GroupDraft(base: WidgetItem?, start: WidgetItem? = base) {
         if (rebased.areaId != edited.areaId) areaId = rebased.areaId
         if (rebased.areaIcon != edited.areaIcon) areaIcon = rebased.areaIcon
         if (rebased.visibility != edited.visibility) visibility = rebased.visibility
+        if (rebased.color != edited.color) color = rebased.color
     }
 }

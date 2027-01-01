@@ -12,7 +12,7 @@ To change a widget, open the Hass Tiles app and pick it under **Your widgets**. 
 
 - add entities: things you control (lights, switches, covers, scenes, ...) come first in the list. The search takes words in any order and knows areas and types too: "kitchen lights". Tap it for filters by area and type, which it keeps for the next search,
 - set the order: drag an entity by its handle, or hold its row,
-- tap an entity to rename it, pick another icon (any `mdi:` one, found by its name or by everyday words in English or Czech), choose [what it shows](#what-it-shows) and what a tap does, or show it [only when conditions hold](conditions.md).
+- tap an entity to rename it, pick another icon (any `mdi:` one, found by its name or by everyday words in English or Czech) or [color](#color), choose [what it shows](#what-it-shows) and what a tap does, or show it [only when conditions hold](conditions.md).
 
 ## How a widget looks
 
@@ -39,6 +39,12 @@ On a widget with a background, lines divide the icons. A tap on one does what is
 | **The widget and its tiles** (not with icons, which have none) | they look like tinted glass, light or dark by the phone's theme; what is on has thicker glass in its color and a round icon in full color |
 
 Text stays readable over any wallpaper with both.
+
+## Color
+
+Everything has a color by its kind and state, as in Home Assistant. To tell things apart at a glance, say three plugs that are all blue, tap the entity, then **Color**, and pick another. It works for tiles, chips, groups and the entities in them.
+
+The color shows while the entity is on or active. What is off or unavailable stays gray, so you still see what is on, and the app's own warnings (a low battery, an unlocked lock, smoke) stay red. **Automatic** gives the entity its usual color back.
 
 ## What it shows
 

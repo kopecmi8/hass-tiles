@@ -29,6 +29,16 @@ class WidgetBackupTest {
         assertEquals(listOf(FULL), widgets(text))
     }
 
+    @Test
+    fun `a backup with picked colors is read whole`() {
+        val text = javaClass.getResource("/backups/format-1-colors.json")!!.readText()
+        val group = WidgetItem(
+            WidgetItem.GROUP_PREFIX + "1a2b3c4d", name = "Kitchen", color = "purple",
+            members = listOf("switch.kettle"), memberSettings = mapOf("switch.kettle" to MemberSettings(color = "red")),
+        )
+        assertEquals(listOf(WidgetConfig(items = listOf(WidgetItem("switch.pump", color = "teal"), group))), widgets(text))
+    }
+
     /** A setting none of the files has could be renamed without a test noticing, and be lost from old backups. */
     @Test
     fun `every setting is set in one of the files`() {

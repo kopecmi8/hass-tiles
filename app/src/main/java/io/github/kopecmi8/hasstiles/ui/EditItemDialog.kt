@@ -63,7 +63,7 @@ import io.github.kopecmi8.hasstiles.widget.AttributeText
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 
 /**
- * An entity's own name, icon, what it shows for its state, what tapping it does, whether triggering
+ * An entity's own name, icon, color, what it shows for its state, what tapping it does, whether triggering
  * it asks first and when it shows, for an item on the widget or a group's member. [defaultName] shows what an empty name
  * stands for; [entities] are Home Assistant's, for the visibility conditions, those of [sameDevice]
  * (the entity's own device) first. For a group's member
@@ -93,6 +93,7 @@ internal fun EditItemDialog(
     // Saved, so what was set here stays when the screen is rotated.
     var name by rememberSaveable { mutableStateOf(item.name.orEmpty()) }
     var icon by rememberSaveable { mutableStateOf(item.icon.orEmpty()) }
+    var color by rememberSaveable { mutableStateOf(item.color) }
     var inGroupSwitch by rememberSaveable { mutableStateOf(groupSwitch) }
     var withRowButton by rememberSaveable { mutableStateOf(rowButton) }
     var askFirst by rememberSaveable { mutableStateOf(item.asksFirst) }
@@ -195,6 +196,7 @@ internal fun EditItemDialog(
                 Section(stringResource(R.string.item_section_look), first = true) {
                     nameField()
                     iconField()
+                    ColorField(color, { color = it })
                     if (attributes.isNotEmpty()) {
                         ContentField(item.entityId, content, onClick = { pickingContent = true })
                     }
@@ -231,7 +233,7 @@ internal fun EditItemDialog(
                             icon = icon.trim().ifBlank { null },
                         ).let {
                             it.withChoices(tapChoice, tapTarget, iconChoice, iconTarget, hasQuick)
-                        }.withConfirm(askFirst).withContent(content).copy(visibility = visibility),
+                        }.withConfirm(askFirst).withContent(content).copy(color = color, visibility = visibility),
                         inGroupSwitch,
                         withRowButton,
                     )
@@ -336,7 +338,7 @@ internal fun <T> ActionField(
     Column {
         ChoiceField(label, options, selected) { choice -> if (choice == runs && target == null) onPickEntity() else onSelect(choice) }
         if (selected == runs) {
-            Linked { PickerField(stringResource(R.string.item_pick_entity), target.orEmpty(), targetMissing, onPickEntity) }
+            Linked { PickerField(stringResource(R.string.item_pick_entity), target.orEmpty(), targetMissing, onClick = onPickEntity) }
         }
     }
 }
@@ -376,7 +378,13 @@ internal fun <T> ChoiceField(label: String, options: List<Pair<T, String>>, sele
  * as the icon's field does.
  */
 @Composable
-internal fun PickerField(label: String, value: String, missing: Boolean = false, onClick: () -> Unit) {
+internal fun PickerField(
+    label: String,
+    value: String,
+    missing: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val missingText = stringResource(R.string.state_missing)
     Box {
         OutlinedTextField(
@@ -386,6 +394,7 @@ internal fun PickerField(label: String, value: String, missing: Boolean = false,
             singleLine = true,
             label = { Text(label) },
             isError = missing,
+            leadingIcon = leading,
             supportingText = if (missing) ({ Text(stringResource(R.string.state_missing)) }) else null,
             trailingIcon = { MdiIcon("chevron-right", null) },
             // Only the overlay below is focused and announced, so a keyboard or TalkBack opens the picker too.

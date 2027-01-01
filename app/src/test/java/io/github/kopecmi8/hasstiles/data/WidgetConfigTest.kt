@@ -114,7 +114,7 @@ class WidgetConfigTest {
 
     @Test
     fun `fields this version doesn't know are skipped`() {
-        val saved = """{"title":"A","columns":3,"items":[{"entityId":"light.x","color":"red"}]}"""
+        val saved = """{"title":"A","columns":3,"items":[{"entityId":"light.x","shape":"round"}]}"""
         assertEquals(WidgetConfig("A", listOf(WidgetItem("light.x"))), decode(saved))
     }
 

@@ -58,6 +58,20 @@ class GroupPresenterTest {
     }
 
     @Test
+    fun `a group lights up in its picked color, or its light's`() {
+        val members = listOf("light.a")
+        val group = group("light.a").withMembers(members, mapOf("light.a" to MemberSettings(color = "green")))
+        assertEquals(EntityPresenter.GREEN, present(group, entity("light.a", "on")).color)
+        val purple = group.copy(color = "purple")
+        assertEquals(EntityPresenter.PURPLE, present(purple, entity("light.a", "on")).color)
+        assertEquals(GRAY, present(purple, entity("light.a", "off")).color)
+        // Its main entity has it too, but for a warning.
+        val lock = purple.copy(groupTile = GroupTile(main = "lock.door"))
+        assertEquals(EntityPresenter.PURPLE, present(lock, entity("lock.door", "locked")).color)
+        assertEquals(EntityPresenter.RED, present(lock, entity("lock.door", "unlocked")).color)
+    }
+
+    @Test
     fun `lights on, temperature and humidity sum the group up`() {
         val p = present(
             group("light.a", "light.b", "light.c", "sensor.t", "sensor.h"),

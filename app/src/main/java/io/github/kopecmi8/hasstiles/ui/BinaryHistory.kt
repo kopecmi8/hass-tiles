@@ -85,13 +85,13 @@ private const val RECORDER_DELAY = 10_000L
  *
  * The record is loaded once; changes that come while the sheet is open are added to it here. The
  * recorder writes late, so asking again right after a change would miss it, and a sensor that
- * changes all the time would never stop asking.
+ * changes all the time would never stop asking. [chosenColor] is the item's [WidgetItem.color].
  */
 @Composable
-fun BinarySensorControl(s: EntityState) {
+fun BinarySensorControl(s: EntityState, chosenColor: String? = null) {
     val context = LocalContext.current
     // The color it has when on, so the history looks the same whatever the sensor says now.
-    val color = Color(EntityPresenter.present(context, WidgetItem(s.entityId), s.copy(state = "on")).color)
+    val color = Color(EntityPresenter.present(context, WidgetItem(s.entityId, color = chosenColor), s.copy(state = "on")).color)
     var range by rememberSaveable { mutableStateOf(HistoryRange.DAY) }
     var revision by remember(s.entityId) { mutableIntStateOf(0) }
     // With the screen off no changes come, so the record is loaded again for those in between.

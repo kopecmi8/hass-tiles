@@ -136,6 +136,7 @@ internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
  * [stateContent] is what an entity's item shows for its state, named as the tile card's `state_content`
  * in Home Assistant is: [STATE] and attributes by name, in the order shown. Null is the state as the
  * app words it, which has an attribute with it for some (a light's brightness).
+ * [color] is the color it has while it is on, a [TileColor] by its id; null is the one it has by its state.
  *
  * The names of these fields are what is saved, in backups too ([WidgetBackup]): never rename one.
  */
@@ -157,6 +158,7 @@ data class WidgetItem(
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val iconAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val stateContent: List<String>? = null,
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val color: String? = null,
     // Left out while empty, so a widget without conditions is saved as before them.
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER) val visibility: List<VisibilityCondition> = emptyList(),
@@ -594,7 +596,7 @@ enum class GroupIconAction { LIGHTS, SCENE, NONE, MAIN, ENTITY }
  * whether triggering it asks first; null follows Home Assistant, the default tap, or
  * [WidgetItem.groupSwitchDefault]. [tapAction] and [iconAction] are what tapping its row in the
  * group's sheet, and its icon, do when set to something else than the default, as for an item.
- * [stateContent] is what its row shows for its state, as an item's.
+ * [stateContent] is what its row shows for its state, and [color] its color while it is on, as an item's.
  * [visibility] is when it shows in the group's sheet. A member hidden by it still counts on the
  * group's tile and for its switch: it is in the group, just not shown now. [style] is whether it is
  * a row in the sheet, or a chip at its top, whose reading is on the group's tile too while it shows.
@@ -611,6 +613,7 @@ data class MemberSettings(
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val iconAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val stateContent: List<String>? = null,
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val color: String? = null,
     // Left out while empty, so a widget without conditions is saved as before them.
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER) val visibility: List<VisibilityCondition> = emptyList(),
@@ -628,7 +631,7 @@ data class MemberSettings(
      */
     fun toItem(entityId: String) = WidgetItem(
         entityId, style = style, name = name, icon = icon, tap = tap, confirm = confirm,
-        tapAction = tapAction, iconAction = iconAction, stateContent = stateContent, visibility = visibility,
+        tapAction = tapAction, iconAction = iconAction, stateContent = stateContent, color = color, visibility = visibility,
     )
 
     /**
@@ -650,7 +653,7 @@ data class MemberSettings(
             name = item.name, icon = item.icon, tap = item.tap,
             groupSwitch = groupSwitch?.takeIf { it != WidgetItem.groupSwitchDefault(item.entityId) },
             confirm = item.confirm, tapAction = item.tapAction, iconAction = item.iconAction,
-            stateContent = item.stateContent, visibility = item.visibility, style = item.style,
+            stateContent = item.stateContent, color = item.color, visibility = item.visibility, style = item.style,
             rowButton = rowButton?.takeIf { !it },
         )
     }

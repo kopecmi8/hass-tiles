@@ -87,6 +87,16 @@
     <string name="item_tap_quick">Přepne nebo spustí</string>
     <string name="item_tap_entity">Spustí jinou entitu</string>
     <string name="item_tap_none">Nic neudělá</string>
+    <string name="item_color">Barva</string>
+    <string name="color_auto">Automaticky</string>
+    <string name="color_red">Červená</string>
+    <string name="color_orange">Oranžová</string>
+    <string name="color_yellow">Žlutá</string>
+    <string name="color_green">Zelená</string>
+    <string name="color_teal">Tyrkysová</string>
+    <string name="color_blue">Modrá</string>
+    <string name="color_purple">Fialová</string>
+    <string name="item_color_help">Ukáže se, když je entita zapnutá nebo aktivní. Vypnutá zůstane šedá a varování aplikace, třeba slabá baterie, červené.</string>
     <string name="item_content">Co zobrazit</string>
     <string name="item_content_default">Výchozí</string>
     <string name="item_content_custom">Vlastní</string>

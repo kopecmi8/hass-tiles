@@ -240,8 +240,8 @@ private fun Controls(s: EntityState, item: WidgetItem, name: String, call: (Stri
         "lock" -> LockControl(s, call)
         "scene", "script", "button", "input_button" -> RunControl(s, call)
         "media_player" -> MediaControl(s, call)
-        "sensor" -> if (s.state.toDoubleOrNull() != null) SensorControl(s)
-        "binary_sensor" -> BinarySensorControl(s)
+        "sensor" -> if (s.state.toDoubleOrNull() != null) SensorControl(s, item.color)
+        "binary_sensor" -> BinarySensorControl(s, item.color)
         "vacuum" -> VacuumControl(s, item, name, call)
         "lawn_mower" -> MowerControl(s, call)
         else -> Unit
