@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A preview in the widget picker.** When you add the widget from the home screen, the list of widgets shows what it looks like: a made-up home with a few chips and tiles. On Android 12 and later it is in your phone's colors and language.
+
 ## v0.9.2
 
 - **Start a vacuum or a mower with one tap.** Its tile, icon or chip can now be set to **Toggles or runs it**: a tap starts it or lets it go on, and pauses it while it works, or stops it if it can't pause. Until you set it, a tap opens its controls as before. It can also ask before it starts, and a tap that runs another entity can run a robot.

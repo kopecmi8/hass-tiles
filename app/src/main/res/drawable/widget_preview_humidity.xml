@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- mdi:water-percent, as MdiIcons draws it, for the widget's preview. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp" android:height="18dp" android:viewportWidth="18" android:viewportHeight="18">
+    <path android:fillColor="#03A9F4" android:pathData="M9 2.43Q8.65 2.85 8.3 3.27Q7.45 4.32 6.75 5.34Q5.77 6.79 5.2 7.98Q4.5 9.46 4.5 10.51Q4.5 11.71 5.1 12.74Q5.7 13.78 6.73 14.4Q7.77 15.01 9 15.01Q10.23 15.01 11.27 14.4Q12.3 13.78 12.9 12.74Q13.5 11.71 13.5 10.51Q13.5 8.61 11.25 5.34Q10.12 3.69 9 2.43ZM10.86 7.49 11.64 8.26 7.14 12.76 6.36 11.99ZM7.31 7.49Q7.7 7.49 7.98 7.77Q8.26 8.05 8.26 8.44Q8.26 8.82 7.98 9.11Q7.7 9.39 7.31 9.39Q6.93 9.39 6.64 9.11Q6.36 8.82 6.36 8.44Q6.36 8.05 6.64 7.77Q6.93 7.49 7.31 7.49ZM10.69 10.86Q11.07 10.86 11.36 11.14Q11.64 11.43 11.64 11.81Q11.64 12.2 11.36 12.48Q11.07 12.76 10.69 12.76Q10.3 12.76 10.02 12.48Q9.74 12.2 9.74 11.81Q9.74 11.43 10.02 11.14Q10.3 10.86 10.69 10.86Z" />
+</vector>

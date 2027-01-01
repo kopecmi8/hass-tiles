@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- mdi:garage, as MdiIcons draws it, for the widget's preview. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp" android:height="36dp" android:viewportWidth="36" android:viewportHeight="36">
+    <path android:fillColor="#26808080" android:pathData="M0,18a18,18 0 1,0 36,0a18,18 0 1,0 -36,0" />
+    <path android:fillColor="#9E9E9E" android:pathData="M23.76 24.61H22.14V17.19H13.86V24.61H12.24V15.53L18 12.24L23.76 15.53ZM14.71 18H21.29V19.66H14.71ZM14.71 20.48H21.29V22.14H14.71ZM21.29 22.95V24.61H14.71V22.95Z" />
+</vector>

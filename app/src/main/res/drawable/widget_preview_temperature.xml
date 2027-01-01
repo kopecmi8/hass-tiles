@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- mdi:thermometer, as MdiIcons draws it, for the widget's preview. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp" android:height="18dp" android:viewportWidth="18" android:viewportHeight="18">
+    <path android:fillColor="#FF5722" android:pathData="M11.25 9.74V3.76Q11.25 2.81 10.6 2.16Q9.95 1.51 9 1.51Q8.05 1.51 7.4 2.16Q6.75 2.81 6.75 3.76V9.74Q5.77 10.48 5.41 11.64Q5.06 12.8 5.45 13.94Q5.84 15.08 6.82 15.79Q7.8 16.49 9 16.49Q10.2 16.49 11.18 15.79Q12.16 15.08 12.55 13.94Q12.94 12.8 12.59 11.64Q12.23 10.48 11.25 9.74ZM9 2.99Q9.32 2.99 9.53 3.22Q9.74 3.45 9.74 3.76V6.01H8.26V3.76Q8.26 3.45 8.47 3.22Q8.68 2.99 9 2.99Z" />
+</vector>
