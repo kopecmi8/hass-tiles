@@ -53,9 +53,13 @@ object WidgetBackup {
         if (file.string("app") != APP || format == null) return Content.NotBackup
         if (format > FORMAT) return Content.TooNew
         val widgets = (file["widgets"] as? List<*>).orEmpty().filterIsInstance<JsonObject>()
-            .map { WidgetConfigStore.decode(it.toString()) }
+            .map { WidgetConfigStore.decode(it.toString()).withoutRepeats() }
         return if (widgets.isEmpty()) Content.NotBackup else Content.Widgets(widgets)
     }
+
+    /** A file changed by hand may have an entity twice on a widget or in a group, which no list can show. */
+    private fun WidgetConfig.withoutRepeats(): WidgetConfig =
+        copy(items = items.distinctBy { it.entityId }.map { it.copy(members = it.members.distinct()) })
 
     private fun parse(text: String): JsonObject? = runCatching { HaJson.parseToJsonElement(text) }.getOrNull() as? JsonObject
 

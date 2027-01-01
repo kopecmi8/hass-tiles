@@ -20,28 +20,29 @@ internal object RoomNames {
     fun groupId(id: String): String =
         if (id.startsWith(OLD_PREFIX)) WidgetItem.GROUP_PREFIX + id.removePrefix(OLD_PREFIX) else id
 
-    /** The widget [saved] with the names of now. All else stays as it is, what this version doesn't know included. */
+    /**
+     * The JSON [saved], a widget or an editor's draft of one, with the names of now wherever it has an
+     * item. All else stays as it is, what this version doesn't know included.
+     */
     fun renamed(saved: String): String {
         if ("room" !in saved) return saved
-        val widget = runCatching { HaJson.parseToJsonElement(saved) }.getOrNull() as? JsonObject ?: return saved
-        val items = widget["items"] as? JsonArray ?: return saved
-        return JsonObject(widget + ("items" to JsonArray(items.map(::item)))).toString()
+        val json = runCatching { HaJson.parseToJsonElement(saved) }.getOrNull() ?: return saved
+        return renamed(json).let { if (it == json) saved else it.toString() }
     }
 
-    private fun item(item: JsonElement): JsonElement = item.mapFields { name, value ->
-        when (name) {
-            "entityId" -> name to if (value is JsonPrimitive && value.isString) JsonPrimitive(groupId(value.content)) else value
-            "roomTile" -> "groupTile" to value
-            "memberSettings" -> name to value.mapFields { member, settings ->
-                member to settings.mapFields { setting, set -> (if (setting == "roomSwitch") "groupSwitch" else setting) to set }
+    private fun renamed(json: JsonElement): JsonElement = when (json) {
+        is JsonArray -> JsonArray(json.map(::renamed))
+        // The order of the fields stays. None of these names is an entity's id, which a member's settings are under.
+        is JsonObject -> JsonObject(json.entries.associate { (name, value) ->
+            when (name) {
+                "entityId" -> name to if (value is JsonPrimitive && value.isString) JsonPrimitive(groupId(value.content)) else value
+                "roomTile" -> "groupTile" to renamed(value)
+                "roomSwitch" -> "groupSwitch" to value
+                else -> name to renamed(value)
             }
-            else -> name to value
-        }
+        })
+        else -> json
     }
-
-    /** This object with its fields changed by [change], in the same order; anything else as it is. */
-    private fun JsonElement.mapFields(change: (String, JsonElement) -> Pair<String, JsonElement>): JsonElement =
-        if (this is JsonObject) JsonObject(entries.associate { (name, value) -> change(name, value) }) else this
 }
 
 /** Gives every saved widget, and every copy of one kept aside, the names of now ([RoomNames]). */

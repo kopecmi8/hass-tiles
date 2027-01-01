@@ -51,6 +51,9 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     var groupAlone by mutableStateOf(false)
         private set
 
+    /** Whether what is here came from a backup ([load]). */
+    private var loaded by mutableStateOf(false)
+
     /** The widget as it would be saved now. */
     fun edited(): WidgetConfig = base.copy(
         title = title.trim().ifBlank { null },
@@ -65,8 +68,10 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     /**
      * Whether the item [id] is on the widget as saved, so its own Save saves it at once. One just added
      * to the list, as all are when a widget is being added, is only added by the list's Save.
+     * So is everything loaded from a backup, also an entity that the widget has too: its Save would put
+     * the backup's settings on the widget before the user decided to.
      */
-    fun isSaved(id: String): Boolean = base.items.any { it.entityId == id }
+    fun isSaved(id: String): Boolean = !loaded && base.items.any { it.entityId == id }
 
     /** Opens the editor of the group [id], or of a new group when null. */
     fun openGroup(id: String?) {
@@ -101,8 +106,8 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         tileContent = config.tileContent
         transparency = config.transparency
         items.clear()
-        // A file changed by hand may have an entity twice, which the list can't show.
-        items.addAll(config.items.distinctBy { it.entityId }.map { it.copied() })
+        items.addAll(config.items.map { it.copied() })
+        loaded = true
     }
 
     /** Puts the edits made here on top of [saved], the widget as saved now. */
@@ -125,7 +130,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     }
 
     /** What survives the process going: enough to rebuild this, then [rebase] it on what is saved then. */
-    fun snapshot() = Snapshot(base, edited(), group?.base, group?.edited(), groupAlone)
+    fun snapshot() = Snapshot(base, edited(), group?.base, group?.edited(), groupAlone, loaded)
 
     @Serializable
     data class Snapshot(
@@ -134,6 +139,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         val groupBase: WidgetItem? = null,
         val groupEdited: WidgetItem? = null,
         val groupAlone: Boolean = false,
+        val loaded: Boolean = false,
     )
 
     companion object {
@@ -146,6 +152,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         }
 
         fun restore(snapshot: Snapshot): EditorDraft = EditorDraft(snapshot.base, snapshot.edited).apply {
+            loaded = snapshot.loaded
             snapshot.groupEdited?.let {
                 group = GroupDraft(snapshot.groupBase, it)
                 groupAlone = snapshot.groupAlone

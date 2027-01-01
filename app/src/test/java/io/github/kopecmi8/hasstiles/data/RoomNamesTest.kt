@@ -23,6 +23,11 @@ class RoomNamesTest {
     }
 
     @Test
+    fun `an editor's draft from before the update is renamed too`() {
+        assertEquals("""{"base":$NEW,"groupBase":{"entityId":"hasstiles_group.a"}}""", RoomNames.renamed("""{"base":$OLD,"groupBase":{"entityId":"hasstiles_room.a"}}"""))
+    }
+
+    @Test
     fun `what can't be read stays as it is`() {
         listOf("", "{", "room", "[\"room\"]", """{"title":"room"}""", """{"items":["room",{"entityId":["hasstiles_room.a"],"memberSettings":"room"}]}""")
             .forEach { assertEquals(it, RoomNames.renamed(it)) }

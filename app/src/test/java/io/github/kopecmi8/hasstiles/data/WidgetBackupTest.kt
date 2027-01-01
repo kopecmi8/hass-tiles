@@ -41,6 +41,13 @@ class WidgetBackupTest {
     }
 
     @Test
+    fun `an entity that a file changed by hand has twice is loaded once`() {
+        val group = WidgetItem.group("Hall", null, listOf("light.a", "light.b", "light.a"))
+        val text = WidgetBackup.write(listOf(WidgetConfigStore.encode(WidgetConfig(items = listOf(group, WidgetItem("light.a"), WidgetItem("light.a"))))), null)
+        assertEquals(listOf(group.copy(members = listOf("light.a", "light.b")), WidgetItem("light.a")), widgets(text).single().items)
+    }
+
+    @Test
     fun `a copied group has an id of its own`() {
         val group = FULL.items.first { it.isGroup }
         val copy = group.copied()

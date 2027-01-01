@@ -332,6 +332,30 @@ class ConfigureActivityTest {
         assertFalse(draft().hasEdits)
     }
 
+    @Test
+    fun `an entity's own Save doesn't put a loaded backup on the widget`() {
+        launch(fromLauncher())
+        listShown()
+        val old = LAMP.copy(name = "Old lamp")
+        loadBackup(WidgetBackup.write(listOf(WidgetConfigStore.encode(WidgetConfig("Hall", listOf(old)))), null))
+        await { exists(hasText("Hall")) }
+        compose.onNodeWithText("Hall").performClick()
+        await { draft().title == "Hall" }
+        // Also when the process was gone meanwhile.
+        val state = Bundle()
+        controller!!.pause().saveInstanceState(state).stop().destroy()
+        controller = Robolectric.buildActivity(ConfigureActivity::class.java, fromLauncher()).setup(state)
+        listShown()
+
+        saveItem(old, old.copy(icon = "mdi:lamp"))
+
+        await { draft().items.single().icon == "mdi:lamp" }
+        compose.waitForIdle()
+        assertEquals(listOf(KITCHEN, LAMP), stored().items)
+        clickSave()
+        await { stored().items == listOf(old.copy(icon = "mdi:lamp")) }
+    }
+
     /** Picks a file with [text] in the system's file picker. */
     private fun loadBackup(text: String) {
         val uri = Uri.parse("content://files/backup.json")
