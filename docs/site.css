@@ -141,6 +141,14 @@ section + section { padding-top: 0; }
 .ways ol { padding: 0; list-style: none; counter-reset: step; }
 .ways li { display: flex; gap: 14px; margin-top: 14px; counter-increment: step; }
 .ways li::before { content: counter(step); flex: none; width: 30px; height: 30px; border-radius: 50%; background: #c9dbf3; color: #1c2536; font-weight: 600; line-height: 30px; text-align: center; }
+.setup { display: grid; grid-template-columns: 1.25fr 1fr; gap: 24px 56px; margin-top: 32px; padding: 40px 48px 0; border-radius: 28px; background: #c9dbf3; color: #1c2536; overflow: hidden; }
+.setup ol { display: grid; gap: 28px; align-content: center; margin: 0; padding: 0 0 40px; list-style: none; counter-reset: step; }
+.setup li { display: flex; gap: 18px; counter-increment: step; }
+.setup li::before { content: counter(step); flex: none; width: 40px; height: 40px; border-radius: 50%; background: #1d2636; color: #fff; font-weight: 600; line-height: 40px; text-align: center; }
+.setup h3 { padding-top: 7px; }
+.setup p { margin-top: 6px; color: #3b4356; font-size: 16px; }
+.setup p b { font-weight: 600; color: #1c2536; }
+.setup img { align-self: end; justify-self: center; width: min(100%, 370px); aspect-ratio: 370 / 540; object-fit: cover; object-position: top; border: 9px solid #0c0f16; border-bottom: 0; border-radius: 44px 44px 0 0; }
 .button { align-self: flex-start; margin-top: auto; padding: 13px 22px; border-radius: 16px; background: #ffd98f; color: #1c2536; font-weight: 600; text-decoration: none; }
 .button:hover { filter: brightness(1.05); }
 .ways article > p + .button { margin-top: 24px; }
@@ -156,7 +164,10 @@ footer p { margin-top: 10px; max-width: 46em; }
   .words { padding: 20px 0 36px; }
   .phone { height: 525px; width: min(100%, 320px); }
   .tile, .wide { grid-column: 1 / -1; }
-  .ways, .states { grid-template-columns: 1fr; }
+  .ways, .states, .setup { grid-template-columns: 1fr; }
+  .setup { padding: 28px 24px 0; }
+  .setup ol { padding-bottom: 8px; }
+  .setup img { width: min(100%, 300px); }
 }
 @media (max-width: 1000px) { .states ul { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { nav { column-gap: 14px; font-size: 15px; } nav .name { gap: 8px; font-size: 17px; } nav img { width: 30px; } }

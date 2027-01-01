@@ -83,7 +83,7 @@
         <div><h2>Private and secure</h2><p>It talks only to your Home Assistant.</p></div>
       </div>
       <div class="facts">
-        <div><h3>No one in between</h3><p>No account, no ads, no analytics and no server of ours. <a href="https://github.com/kopecmi8/hass-tiles/blob/main/PRIVACY.md">Privacy policy</a></p></div>
+        <div><h3>No one in between</h3><p>No account, no ads and no analytics. The app sends nothing to its developer. <a href="https://github.com/kopecmi8/hass-tiles/blob/main/PRIVACY.md">Privacy policy</a></p></div>
         <div><h3>Your token is protected</h3><p>Your access token is stored encrypted, with a key kept in the Android Keystore, and goes only to your Home Assistant.</p></div>
         <div><h3>Open for anyone to check</h3><p>All the code is public, and a Home Assistant user without admin rights is enough. <a href="https://github.com/kopecmi8/hass-tiles/blob/main/docs/access-token.md">How it handles your access</a></p></div>
       </div>
@@ -125,7 +125,21 @@
           <li><span>Install it from <a href="https://play.google.com/store/apps/details?id=io.github.kopecmi8.hasstiles">Google Play</a> (the page opens only for testers) and keep it for at least 14 days. That helps the app get its public release.</span></li>
         </ol></article>
     </div>
-    <p class="need">You need an Android phone and your own Home Assistant. The <a href="https://github.com/kopecmi8/hass-tiles#setup">setup</a> takes four steps.</p>
+    <p class="need">You need a phone with Android 8 or newer and your own Home Assistant.</p>
+  </section>
+
+  <section class="in" id="setup">
+    <h2>Set up in four steps</h2>
+    <div class="setup">
+      <ol>
+        <li><div><h3>Make a user for the app</h3><p>In Home Assistant, go to <b>Settings → People → Add person</b> and turn on <b>Allow login</b>. Leave <b>Administrator</b> and <b>Local access only</b> off. You can use your own user too, this one just can't change your Home Assistant's settings.</p></div></li>
+        <li><div><h3>Add the widget</h3><p>Hold your finger on the home screen, tap <b>Widgets</b> and find <b>Hass Tiles</b>.</p></div></li>
+        <li><div><h3>Sign in</h3><p>Do it at home: the app finds Home Assistant on your Wi&#8209;Fi and opens its login page. To use the widget when you're out, add your away address, from Nabu Casa or your own domain.</p></div></li>
+        <li><div><h3>Pick what to show</h3><p>Search by name, room or type, such as “kitchen lights”, and drag things into order. Tap one to change its name, its icon and what a tap does.</p></div></li>
+      </ol>
+      <img loading="lazy" src="images/site/settings.webp" width="697" height="1336" alt="A widget's settings: a search field, the widget's name and look, and the list of its entities">
+    </div>
+    <p class="need">The <a href="https://github.com/kopecmi8/hass-tiles/blob/main/docs/guide.md">guide</a> has the rest: groups, conditions, looks and what a tap does.</p>
   </section>
 </main>
 

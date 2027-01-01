@@ -49,4 +49,4 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`, those starting w
 
 ## Website
 
-GitHub Pages serve `docs/` as <https://hasstiles.app/> (`docs/CNAME` holds the domain). [`index.html`](index.html) is the app's website and can change freely; its styles are in [`site.css`](site.css) and its pictures in `docs/images/site/`. [`android/index.html`](android/index.html) is the page Home Assistant reads at sign-in: keep its address and its `redirect_uri` links, or signing in stops working in the released app.
+GitHub Pages serve `docs/` as <https://hasstiles.app/> (`docs/CNAME` holds the domain). [`index.html`](index.html) is the app's website and can change freely; its styles are in [`site.css`](site.css), the phone to try at the top in [`demo.js`](demo.js) (it imitates the widget and its controls, so change it when their look or taps change) and its pictures in `docs/images/site/`. [`android/index.html`](android/index.html) is the page Home Assistant reads at sign-in: keep its address and its `redirect_uri` links, or signing in stops working in the released app.
