@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,6 +32,8 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ConnectionCondition
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.GroupTile
+import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ItemStyle
 import io.github.kopecmi8.hasstiles.data.MemberSettings
 import io.github.kopecmi8.hasstiles.data.ServerSettings
@@ -39,6 +43,7 @@ import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.TapMode
 import io.github.kopecmi8.hasstiles.data.TileContent
 import io.github.kopecmi8.hasstiles.data.Transparency
+import io.github.kopecmi8.hasstiles.data.WidgetBackup
 import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -195,6 +200,23 @@ class ConfigureActivityTest {
     }
 
     @Test
+    fun `an editor from before the groups were renamed opens its group, with its edits`() {
+        val oldId = KITCHEN.entityId.replace("hasstiles_group.", "hasstiles_room.")
+        launch(pencil(KITCHEN.copy(entityId = oldId)))
+        groupEditorShown("Kitchen")
+
+        // And one the system had put away, with a draft.
+        val base = WidgetConfig(items = listOf(KITCHEN, LAMP))
+        val edited = KITCHEN.copy(groupTile = GroupTile(showLights = false))
+        val draft = HaJson.encodeToString(EditorDraft.Snapshot(base, base.copy(items = listOf(edited, LAMP))))
+            .replace("hasstiles_group.", "hasstiles_room.").replace("groupTile", "roomTile")
+        val handle = SavedStateHandle(mapOf(AppWidgetManager.EXTRA_APPWIDGET_ID to W1, "draft" to Bundle().apply { putString("draft", draft) }))
+        val restored = ConfigureViewModel(app, handle)
+        await { restored.editor != null }
+        assertEquals(listOf(edited, LAMP), restored.editor!!.items.toList())
+    }
+
+    @Test
     fun `cancelling a group's pencil saves nothing, and goes back to the group's sheet`() {
         launch(pencil(KITCHEN))
         groupEditorShown("Kitchen")
@@ -294,6 +316,76 @@ class ConfigureActivityTest {
 
     private fun eyes(description: Int): Int =
         compose.onAllNodes(hasContentDescription(string(description)), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    // --- Loaded from a backup ---
+
+    @Test
+    fun `a widget from a backup replaces everything in the editor, and the widget once saved`() {
+        launch(fromLauncher())
+        listShown()
+        val fan = WidgetItem("fan.hall", name = "Fan")
+        val backup = WidgetConfig("Hall", listOf(fan, KITCHEN, LAMP.copy(name = "Old lamp")), TileContent.NAME, titleHidden = true)
+            .withTransparency(Transparency.TILES)
+        loadBackup(WidgetBackup.write(listOf(WidgetConfig("Other"), backup).map(WidgetConfigStore::encode), null))
+        await { exists(hasText("Hall")) }
+        compose.onNodeWithText("Hall").performClick()
+        await { draft().title == "Hall" }
+        assertEquals(listOf(KITCHEN, LAMP), stored().items)
+
+        clickSave()
+
+        await { stored().title == "Hall" }
+        val kitchen = stored().items[1]
+        // A group of its own, not the one it is a copy of.
+        assertTrue(kitchen.isGroup && kitchen.entityId != KITCHEN.entityId)
+        assertEquals(backup, stored().copy(createdAt = null, items = listOf(stored().items[0], KITCHEN, stored().items[2])))
+        assertEquals(KITCHEN, kitchen.copy(entityId = KITCHEN.entityId))
+    }
+
+    @Test
+    fun `a file that is no backup says so and changes nothing`() {
+        launch(fromLauncher())
+        listShown()
+        loadBackup("hello")
+        await { exists(hasText(string(R.string.backup_other_file))) }
+        compose.onNodeWithText(string(android.R.string.ok)).performClick()
+        assertFalse(draft().hasEdits)
+    }
+
+    @Test
+    fun `an entity's own Save doesn't put a loaded backup on the widget`() {
+        launch(fromLauncher())
+        listShown()
+        val old = LAMP.copy(name = "Old lamp")
+        loadBackup(WidgetBackup.write(listOf(WidgetConfigStore.encode(WidgetConfig("Hall", listOf(old)))), null))
+        await { exists(hasText("Hall")) }
+        compose.onNodeWithText("Hall").performClick()
+        await { draft().title == "Hall" }
+        // Also when the process was gone meanwhile.
+        val state = Bundle()
+        controller!!.pause().saveInstanceState(state).stop().destroy()
+        controller = Robolectric.buildActivity(ConfigureActivity::class.java, fromLauncher()).setup(state)
+        listShown()
+
+        saveItem(old, old.copy(icon = "mdi:lamp"))
+
+        await { draft().items.single().icon == "mdi:lamp" }
+        compose.waitForIdle()
+        assertEquals(listOf(KITCHEN, LAMP), stored().items)
+        clickSave()
+        await { stored().items == listOf(old.copy(icon = "mdi:lamp")) }
+    }
+
+    /** Picks a file with [text] in the system's file picker. */
+    private fun loadBackup(text: String) {
+        val uri = Uri.parse("content://files/backup.json")
+        shadowOf(app.contentResolver).registerInputStream(uri, text.byteInputStream())
+        compose.onNodeWithContentDescription(string(R.string.backup_load)).performClick()
+        compose.waitForIdle()
+        val asked = shadowOf(activity()).nextStartedActivityForResult
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, asked.intent.action)
+        compose.runOnIdle { shadowOf(activity()).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(uri)) }
+    }
 
     // --- Following what is saved elsewhere ---
 

@@ -140,7 +140,7 @@ class ConfigureActivity : ComponentActivity() {
                 val server by serverFlow.collectAsState(initial = null)
                 model.editor?.let { editor ->
                     ConfigureScreen(
-                        server, editor,
+                        server, editor, model.backup,
                         onSave = ::save, onSaveGroup = ::saveGroup, onSaveGroupToList = ::saveGroupToList, onCancelGroup = ::backToGroup,
                         onSaveItem = ::saveItemToList, onSaveMember = ::saveMember, onDiscard = ::finish,
                         onAreasLoaded = model::updateAreas,
@@ -224,6 +224,7 @@ class ConfigureActivity : ComponentActivity() {
 private fun ConfigureScreen(
     server: ServerSettings?,
     editor: EditorDraft,
+    backup: BackupLoader,
     onSave: () -> Unit,
     onSaveGroup: () -> Unit,
     onSaveGroupToList: () -> Unit,
@@ -269,6 +270,8 @@ private fun ConfigureScreen(
                 navigationIcon = {
                     IconButton(onClick = { back?.onBackPressed() }) { MdiIcon("arrow-left", stringResource(R.string.back)) }
                 },
+                // With the widget's settings, not with the server's form.
+                actions = { if (server?.isConfigured == true && !editingServer) LoadBackupButton(backup, editor::load) },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },

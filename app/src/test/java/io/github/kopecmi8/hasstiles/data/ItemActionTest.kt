@@ -194,7 +194,7 @@ class ItemActionTest {
     @Test
     fun `a member without actions saves as before`() {
         val saved = WidgetConfigStore.encode(WidgetConfig(items = listOf(WidgetItem.group("Hall", null, listOf("light.a")).withMembers(listOf("light.a"), mapOf("light.a" to MemberSettings(name = "Lamp"))))))
-        assertTrue(saved, saved.contains(""""light.a":{"name":"Lamp","icon":null,"tap":null,"roomSwitch":null,"confirm":"NONE"}"""))
+        assertTrue(saved, saved.contains(""""light.a":{"name":"Lamp","icon":null,"tap":null,"groupSwitch":null,"confirm":"NONE"}"""))
     }
 
     @Test
