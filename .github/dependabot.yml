@@ -30,6 +30,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # @astrojs/check, which checks the types, doesn't take TypeScript 7 yet (0.9.12).
+    ignore:
+      - dependency-name: typescript
+        versions: [">=7"]
     groups:
       website:
         patterns: ["*"]
