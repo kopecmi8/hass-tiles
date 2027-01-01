@@ -18,7 +18,7 @@ import org.junit.Test
 
 class EditorDraftTest {
 
-    private val kitchen = WidgetItem("hasstiles_room.k1", name = "Kitchen", members = listOf("light.a", "light.b"))
+    private val kitchen = WidgetItem("hasstiles_group.k1", name = "Kitchen", members = listOf("light.a", "light.b"))
     private val coffee = WidgetItem("switch.coffee")
     private val saved = WidgetConfig("Home", listOf(kitchen, coffee))
 
@@ -116,7 +116,7 @@ class EditorDraftTest {
     fun `a group's tile setting changed elsewhere shows in its open editor`() {
         val draft = EditorDraft.open(saved, kitchen.entityId)
         assertTrue(draft.groupAlone)
-        val tile = GroupTile(temperature = GroupTile.HIDDEN)
+        val tile = GroupTile(showReadings = false)
         draft.rebase(saved.copy(items = listOf(kitchen.copy(groupTile = tile), coffee)))
         assertEquals(tile, draft.group!!.tile)
         assertEquals(kitchen.copy(groupTile = tile), draft.group!!.base)
@@ -213,7 +213,7 @@ class EditorDraftTest {
 
     @Test
     fun `a group opened alone that isn't on the widget opens the list`() {
-        val draft = EditorDraft.open(saved, "hasstiles_room.gone")
+        val draft = EditorDraft.open(saved, "hasstiles_group.gone")
         assertNull(draft.group)
         assertFalse(draft.groupAlone)
     }
@@ -331,21 +331,6 @@ class EditorDraftTest {
         draft.group!!.visibility = conditions
         draft.closeGroup(keep = true)
         assertEquals(conditions, draft.items.first { it.entityId == kitchen.entityId }.visibility)
-    }
-
-    @Test
-    fun `a sensor picked for the tile by an older version is a chip in the group's editor, with no edits`() {
-        val saved = WidgetItem.group("Hall", null, listOf("light.a")).copy(groupTile = GroupTile(temperature = "sensor.out"))
-        val draft = GroupDraft(saved)
-        assertFalse(draft.hasEdits)
-        assertEquals(listOf("sensor.out", "light.a"), draft.members.toList())
-        assertEquals(ItemStyle.CHIP, draft.settings["sensor.out"]?.style)
-
-        // Saved elsewhere meanwhile: that comes in, and the chip isn't taken for an edit made here.
-        draft.name = "Hallway"
-        draft.rebase(saved.copy(members = listOf("light.a", "light.b")))
-        assertEquals(listOf("sensor.out", "light.a", "light.b"), draft.members.toList())
-        assertEquals("Hallway", draft.edited().name)
     }
 
     @Test

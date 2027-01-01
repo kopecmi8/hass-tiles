@@ -137,9 +137,7 @@ internal object ConfirmModeSerializer : KSerializer<ConfirmMode> {
  * in Home Assistant is: [STATE] and attributes by name, in the order shown. Null is the state as the
  * app words it, which has an attribute with it for some (a light's brightness).
  *
- * Groups were called rooms up to 0.4.0, and what is saved keeps those names, so that saved widgets
- * read back, also after a downgrade: [groupTile] is saved as `roomTile`, a member's
- * [MemberSettings.groupSwitch] as `roomSwitch`, and a group's id starts with `hasstiles_room.`.
+ * The names of these fields are what is saved, in backups too ([WidgetBackup]): never rename one.
  */
 @Serializable
 data class WidgetItem(
@@ -151,11 +149,11 @@ data class WidgetItem(
     val confirm: ConfirmMode = ConfirmMode.NONE,
     val members: List<String> = emptyList(),
     val memberSettings: Map<String, MemberSettings> = emptyMap(),
-    @SerialName("roomTile") val groupTile: GroupTile? = null,
+    val groupTile: GroupTile? = null,
     val areaId: String? = null,
     val areaIcon: String? = null,
     val iconFromArea: Boolean = false,
-    // Not saved while unset, so a widget without actions saves byte for byte as 0.4.0 did.
+    // Not saved while unset, so a widget without actions saves as before them.
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val iconAction: ItemAction? = null,
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val stateContent: List<String>? = null,
@@ -188,6 +186,12 @@ data class WidgetItem(
      */
     val hidesIcon: Boolean get() = style == ItemStyle.CHIP && icon == NO_ICON
 
+    /**
+     * This item for another widget than it was made on: a group gets an id of its own, as a group is
+     * looked up by it among all the widgets ([WidgetConfigStore.findGroup]).
+     */
+    fun copied(): WidgetItem = if (isGroup) copy(entityId = newGroupId()) else this
+
     /** This item as saved now: a group that shows its area's icon has it as its icon, marked so. */
     internal fun withAreaIconSaved(): WidgetItem = when {
         followsArea -> if (icon == areaIcon && iconFromArea) this else copy(icon = areaIcon, iconFromArea = true)
@@ -198,31 +202,6 @@ data class WidgetItem(
     /** The members of this group shown as chips at the top of its sheet, as the widget's own chips are. */
     val chipMembers: List<String> get() = members.filter { memberSettings[it]?.style == ItemStyle.CHIP }
 
-    /**
-     * This group with the sensors picked for its tile ([GroupTile.temperature], [GroupTile.humidity],
-     * as up to 0.6) as chips, which is how its editor has them: first in the group, in case they
-     * aren't in it, and in its header and on its tile as before. A reading turned off stays so. One
-     * picked from the group that has conditions stays picked: they are about its row, and as a chip's
-     * they would take it off the tile too.
-     */
-    fun withPickedReadingsAsChips(): WidgetItem {
-        val tile = groupTile ?: return this
-        fun picked(choice: String?) = choice?.takeIf {
-            it != GroupTile.HIDDEN && (it !in members || memberSettings[it]?.visibility.isNullOrEmpty())
-        }
-        val chips = listOfNotNull(picked(tile.temperature), picked(tile.humidity)).distinct()
-        if (chips.isEmpty()) return this
-        return copy(
-            groupTile = tile.copy(
-                temperature = tile.temperature.takeIf { it !in chips },
-                humidity = tile.humidity.takeIf { it !in chips },
-            ).takeUnless { it.isDefault },
-        ).withMembers(
-            chips.filter { it !in members } + members,
-            memberSettings + chips.associateWith { (memberSettings[it] ?: MemberSettings()).copy(style = ItemStyle.CHIP) },
-        )
-    }
-
     /** The entity whose state this item shows: its own, or a group's main one ([GroupTile.main]); a group without one only has its id. */
     val stateEntityId: String get() = groupTile?.main?.takeIf { isGroup } ?: entityId
 
@@ -230,7 +209,7 @@ data class WidgetItem(
     val tile: GroupTile get() = groupTile ?: GroupTile()
 
     /**
-     * What this item shows: the group's members and the sensors its tile shows without them being
+     * What this item shows: the group's members and the entities its tile uses without them being
      * members, or the entity itself.
      */
     val entityIds: List<String>
@@ -463,16 +442,18 @@ data class WidgetItem(
 
         /**
          * Starts a group's id; a domain no Home Assistant integration uses, so it can't be taken for
-         * an entity, HA's own `group.` ones included. Groups were called rooms when it was chosen;
-         * it is in every saved group's id, so never change it.
+         * an entity, HA's own `group.` ones included. It
+         * is in every saved group's id, so never change it.
          */
-        const val GROUP_PREFIX = "hasstiles_room."
+        const val GROUP_PREFIX = "hasstiles_group."
 
         /** What [icon] is for a chip without an icon; no Material Design Icon has this name. */
         const val NO_ICON = "none"
 
+        private fun newGroupId() = GROUP_PREFIX + UUID.randomUUID().toString().take(8)
+
         fun group(name: String, icon: String?, members: List<String>): WidgetItem =
-            WidgetItem(GROUP_PREFIX + UUID.randomUUID().toString().take(8), name = name, icon = icon, members = members)
+            WidgetItem(newGroupId(), name = name, icon = icon, members = members)
 
         /** The domains a group's switch can turn on and off. */
         private val GROUP_SWITCH_DOMAINS = setOf("light", "switch", "fan", "humidifier", "input_boolean")
@@ -519,11 +500,9 @@ data class WidgetItem(
 }
 
 /**
- * What a group's tile shows and what its icon does. [temperature] and [humidity] are null for the
- * first such sensor among the members (unless one of its chips measures it), [HIDDEN], or the sensor
- * to show, which needn't be a member: it shows on the tile and in the sheet's header without a row of
- * its own. Up to 0.6 the editor picked such a sensor here; now it is a chip in the group
- * ([WidgetItem.withPickedReadingsAsChips]), but groups saved then still have it. With [iconAction]
+ * What a group's tile shows and what its icon does. [showReadings] is whether the tile shows what
+ * the group's sensors read: its chips, and the first temperature and humidity among its other
+ * members. The chips in the group's sheet don't depend on it. With [iconAction]
  * [GroupIconAction.SCENE] the icon runs [scene], a scene or script, and with [GroupIconAction.ENTITY]
  * it does the quick action of any other entity in [scene]; [confirm] is which of [main]
  * and [scene] the icon asks before running when they aren't members, kept for each while the icon
@@ -534,8 +513,7 @@ data class WidgetItem(
  */
 @Serializable
 data class GroupTile(
-    val temperature: String? = null,
-    val humidity: String? = null,
+    val showReadings: Boolean = true,
     val showLights: Boolean = true,
     val iconAction: GroupIconAction = GroupIconAction.LIGHTS,
     val scene: String? = null,
@@ -546,8 +524,6 @@ data class GroupTile(
     /** The entities the tile follows besides the group's members. */
     val entityIds: List<String>
         get() = listOfNotNull(
-            temperature?.takeIf { it != HIDDEN },
-            humidity?.takeIf { it != HIDDEN },
             scene?.takeIf { iconAction == GroupIconAction.SCENE || iconAction == GroupIconAction.ENTITY },
             main,
         )
@@ -601,22 +577,8 @@ data class GroupTile(
 
     val isDefault: Boolean get() = this == GroupTile()
 
-    /**
-     * Whether the tile shows what the group's sensors read: its temperature and humidity, and its
-     * chips. Off is both of those hidden, as an older version, without chips, has it too. The chips
-     * in the group's sheet don't depend on it.
-     */
-    val showReadings: Boolean get() = temperature != HIDDEN || humidity != HIDDEN
-
-    fun withReadings(show: Boolean): GroupTile = (if (show) null else HIDDEN).let { copy(temperature = it, humidity = it) }
-
     /** Whether the user turned off something the tile would show. */
-    val hidesSome: Boolean get() = temperature == HIDDEN || humidity == HIDDEN || !showLights
-
-    companion object {
-        /** Not an entity id: those all have a dot. */
-        const val HIDDEN = "none"
-    }
+    val hidesSome: Boolean get() = !showReadings || !showLights
 }
 
 /**
@@ -643,7 +605,7 @@ data class MemberSettings(
     val name: String? = null,
     val icon: String? = null,
     val tap: TapMode? = null,
-    @SerialName("roomSwitch") val groupSwitch: Boolean? = null,
+    val groupSwitch: Boolean? = null,
     val confirm: ConfirmMode = ConfirmMode.NONE,
     // As an item's ([WidgetItem.tapAction]); not saved while unset.
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val tapAction: ItemAction? = null,
@@ -873,7 +835,10 @@ private const val NEW_FOR_MS = 24 * 60 * 60 * 1000L
 /** The DataStore file and key names are what an update finds saved: never rename them. */
 internal const val WIDGET_STORE = "widgets"
 
-internal val Context.widgetStore by preferencesDataStore(name = WIDGET_STORE)
+internal val Context.widgetStore by preferencesDataStore(
+    name = WIDGET_STORE,
+    produceMigrations = { listOf(OldWidgetsMigration) },
+)
 
 /**
  * Reads saved widgets leniently: a value this version doesn't know (a style or tap mode saved by a
@@ -1021,6 +986,12 @@ object WidgetConfigStore {
         return app.widgetStore.data
             .map { prefs -> placedWidgetIds(app).sorted().map { id -> id to decode(prefs[key(id)]) } }
             .distinctUntilChanged()
+    }
+
+    /** The widgets on the home screen just as they are saved, for a backup ([WidgetBackup]); without those not set up yet. */
+    suspend fun placedAsSaved(context: Context): List<String> {
+        val prefs = context.applicationContext.widgetStore.data.first()
+        return placedWidgetIds(context).sorted().mapNotNull { prefs[key(it)] }
     }
 
     fun placedWidgetIds(context: Context): Set<Int> =

@@ -164,6 +164,16 @@
     <string name="settings_add_widget">Přidat widget</string>
     <string name="settings_add_widget_help">Podrž prst na ploše, zvol Widgety a najdi Hass Tiles. Můžeš jich přidat víc, každý s vlastními entitami.</string>
     <string name="settings_add_widget_button">Přidat na plochu</string>
+    <string name="backup">Záloha</string>
+    <string name="backup_help">Uloží nastavení všech widgetů do souboru, bez přihlašovacích údajů. Načteš ho v nastavení widgetu ikonou vpravo nahoře.</string>
+    <string name="backup_save">Uložit zálohu</string>
+    <string name="backup_saved">Záloha je uložená.</string>
+    <string name="backup_not_saved">Zálohu se nepodařilo uložit. Zkus jiné místo.</string>
+    <string name="backup_load">Načíst ze zálohy</string>
+    <string name="backup_load_help">Až dáš Uložit, nahradí všechno v tomto widgetu.</string>
+    <string name="backup_other_file">Tento soubor není záloha z Hass Tiles.</string>
+    <string name="backup_too_new">Záloha je z novější verze Hass Tiles. Aktualizuj aplikaci a zkus to znovu.</string>
+    <string name="backup_not_read">Soubor se nepodařilo přečíst.</string>
     <string name="settings_about">O aplikaci</string>
     <string name="settings_version">Verze %1$s</string>
     <string name="settings_report">Nahlásit problém</string>

@@ -16,7 +16,7 @@ import java.util.Locale
  *
  * Its icon switches the group's lights (or the members set to be in the group's switch instead):
  * off when any is on, otherwise all on. The group's [GroupTile]
- * can hide the temperature, humidity or lights, or have the icon run another entity
+ * can hide the readings or the lights, or have the icon run another entity
  * or do nothing.
  *
  * A group with a main entity ([GroupTile.main]) shows that one's state instead of the summary, before
@@ -103,11 +103,11 @@ object GroupPresenter {
 
     /**
      * The group's temperature and humidity, without a chip set for them: from the first member that
-     * measures each, or the sensor picked for the tile, in the group or not. None for what is turned
-     * off. A chip shows its reading itself, so none is taken from one, nor from another member while
+     * measures each, unless the readings are turned off. A chip shows its reading itself, so none is taken from one, nor from another member while
      * a chip reads the same; a chip hidden by its conditions, or with nothing to read, leaves it to them.
      */
     private fun readings(item: WidgetItem, states: Map<String, EntityState>, home: Boolean?, str: (Int) -> String): List<String> {
+        if (!item.tile.showReadings) return emptyList()
         val rows = (item.members - item.chipMembers.toSet()).mapNotNull { states[it] }
         val chips = shownChips(item, states, home).filter { chipReading(it, item.member(it.entityId).shownContent, str) != null }
         /** Whether a chip reads what [measures] says its entity measures: by default, or as what it is set to show. */
@@ -116,14 +116,10 @@ object GroupPresenter {
             return if (chip.domain == "climate") climateAttribute in content && AttributeText.text(chip, climateAttribute, str) != null
             else WidgetItem.STATE in content && measures(chip)
         }
-        fun reading(choice: String?, onChip: (EntityState) -> Boolean, first: () -> String?): String? = when (choice) {
-            null -> if (chips.any(onChip)) null else first()
-            GroupTile.HIDDEN -> null
-            else -> if (choice in item.chipMembers) null else chosenReading(states[choice], str)
-        }
+        fun reading(onChip: (EntityState) -> Boolean, first: () -> String?): String? = if (chips.any(onChip)) null else first()
         return listOfNotNull(
-            reading(item.tile.temperature, { reads(it, "current_temperature", ::readsTemperature) }) { reading(rows, "temperature", str) ?: climateTemperature(rows) },
-            reading(item.tile.humidity, { chip -> reads(chip, "current_humidity") { measures(it, "humidity") } }) { reading(rows, "humidity", str) },
+            reading({ reads(it, "current_temperature", ::readsTemperature) }) { reading(rows, "temperature", str) ?: climateTemperature(rows) },
+            reading({ chip -> reads(chip, "current_humidity") { measures(it, "humidity") } }) { reading(rows, "humidity", str) },
         )
     }
 
@@ -266,17 +262,6 @@ object GroupPresenter {
     private fun reading(members: List<EntityState>, deviceClass: String, str: (Int) -> String): String? =
         members.firstOrNull { measures(it, deviceClass) && it.state.toDoubleOrNull() != null }
             ?.let { EntityPresenter.stateText(it, str) }
-
-    /**
-     * The reading of the sensor the user picked, as its tile shows it, or a thermostat's current
-     * temperature; nothing while it has no number (unavailable, or no state yet).
-     */
-    private fun chosenReading(state: EntityState?, str: (Int) -> String): String? = when {
-        state == null -> null
-        state.domain == "climate" -> currentTemperature(state)
-        state.state.toDoubleOrNull() == null -> null
-        else -> EntityPresenter.stateText(state, str)
-    }
 
     /** Without a temperature sensor, the one a thermostat in the group measures. */
     private fun climateTemperature(members: List<EntityState>): String? = members.firstNotNullOfOrNull(::currentTemperature)

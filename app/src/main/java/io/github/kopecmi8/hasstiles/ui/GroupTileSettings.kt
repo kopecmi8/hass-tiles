@@ -80,11 +80,11 @@ internal fun GroupTileSection(
             },
         )
         ListItem(
-            modifier = Modifier.clickable { onTile(tile.withReadings(!tile.showReadings)) },
+            modifier = Modifier.clickable { onTile(tile.copy(showReadings = !tile.showReadings)) },
             colors = transparent,
             leadingContent = { MdiIcon("gauge", null) },
             headlineContent = { Text(stringResource(R.string.group_tile_readings)) },
-            trailingContent = { Switch(checked = tile.showReadings, onCheckedChange = { onTile(tile.withReadings(it)) }) },
+            trailingContent = { Switch(checked = tile.showReadings, onCheckedChange = { onTile(tile.copy(showReadings = it)) }) },
         )
         // The main entity's state takes the place of the count.
         if (hasLights && tile.main == null) {
