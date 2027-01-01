@@ -174,7 +174,7 @@ private fun SettingsScreen(editServer: Boolean) {
                             )
                         }
                         when {
-                            current.homeUuid.isNotBlank() -> VerifiedText(stringResource(R.string.server_home_verified, current.effectiveHomeUrl))
+                            current.homeUuid.isNotBlank() -> VerifiedText(stringResource(R.string.server_home_verified, current.effectiveHomeUrl, CHECK_MARK))
                             current.homeUrl.isNotBlank() -> Text(stringResource(R.string.server_home_label, current.homeUrl), style = MaterialTheme.typography.bodyMedium)
                             else -> Text(stringResource(R.string.server_home_missing), style = MaterialTheme.typography.bodyMedium)
                         }
@@ -307,15 +307,18 @@ internal fun AppTitle() {
 
 private val LOGO_SIZE = 36.dp
 
-/** [text] with a green check mark after its last word, also when it wraps. */
+/** Stands for the check mark in a text given to [VerifiedText]. */
+private const val CHECK_MARK = "\uFFFC"
+
+/** [text] with a green check mark in place of [CHECK_MARK]. */
 @Composable
 internal fun VerifiedText(text: String) {
     val green = if (isSystemInDarkTheme()) Color(0xFF81C784) else Color(0xFF2E7D32)
     Text(
         buildAnnotatedString {
-            append(text)
-            append('\u00A0')
+            append(text.substringBefore(CHECK_MARK))
             appendInlineContent("check", "✓")
+            append(text.substringAfter(CHECK_MARK))
         },
         style = MaterialTheme.typography.bodyMedium,
         inlineContent = mapOf(
