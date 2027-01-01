@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -136,9 +134,11 @@ internal fun RowThermostat(name: String, s: EntityState, onSet: (Double) -> Unit
         val enabled = if (by > 0) after(shown) > shown else after(shown) < shown
         Box(
             Modifier
-                // Higher than what shows, for a finger.
-                .size(40.dp, 48.dp)
+                // Larger than the other rows' buttons: it is tapped several times in a row, next to its opposite.
+                .size(48.dp)
+                .alpha(if (enabled) 1f else 0.38f)
                 .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer)
                 .clickable(enabled = enabled, role = Role.Button) {
                     // From what is picked by now: a second tap may come before this is drawn again.
                     value.pick(after(value.pending ?: target))
@@ -147,28 +147,21 @@ internal fun RowThermostat(name: String, s: EntityState, onSet: (Double) -> Unit
                 .semantics {
                     contentDescription = description
                     stateDescription = withUnit
-                }
-                .alpha(if (enabled) 1f else 0.38f),
+                },
             contentAlignment = Alignment.Center,
-        ) { MdiIcon(icon, null, size = 18.dp, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+        ) { MdiIcon(icon, null, size = 24.dp, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
     }
 
-    Box(contentAlignment = Alignment.Center) {
-        // As high as the other rows' buttons.
-        Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxWidth().height(32.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StepButton("minus", stringResource(R.string.row_action_entity, stringResource(R.string.control_lower), name), -temperature.step)
-            Text(
-                "$text°",
-                Modifier.widthIn(min = 44.dp).semantics { contentDescription = "$label: $withUnit" },
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-            )
-            StepButton("plus", stringResource(R.string.row_action_entity, stringResource(R.string.control_raise), name), temperature.step)
-        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        StepButton("minus", stringResource(R.string.row_action_entity, stringResource(R.string.control_lower), name), -temperature.step)
+        Text(
+            "$text°",
+            Modifier.widthIn(min = 52.dp).semantics { contentDescription = "$label: $withUnit" },
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+        )
+        StepButton("plus", stringResource(R.string.row_action_entity, stringResource(R.string.control_raise), name), temperature.step)
     }
 }
