@@ -165,6 +165,16 @@
     <string name="settings_add_widget">Add a widget</string>
     <string name="settings_add_widget_help">Long-press your home screen, choose Widgets and find Hass Tiles. You can add several, each with its own entities.</string>
     <string name="settings_add_widget_button">Add to home screen</string>
+    <string name="backup">Backup</string>
+    <string name="backup_help">Saves the settings of all your widgets to a file, without your login. To load it, open a widget\'s settings and tap the icon at the top right.</string>
+    <string name="backup_save">Save a backup</string>
+    <string name="backup_saved">The backup is saved.</string>
+    <string name="backup_not_saved">The backup couldn\'t be saved. Try another place.</string>
+    <string name="backup_load">Load from a backup</string>
+    <string name="backup_load_help">It replaces everything in this widget once you tap Save.</string>
+    <string name="backup_other_file">This file isn\'t a backup from Hass Tiles.</string>
+    <string name="backup_too_new">This backup is from a newer version of Hass Tiles. Update the app and try again.</string>
+    <string name="backup_not_read">The file couldn\'t be read.</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_report">Report a problem</string>

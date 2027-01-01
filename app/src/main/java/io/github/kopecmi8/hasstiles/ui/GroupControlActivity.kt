@@ -58,6 +58,7 @@ import io.github.kopecmi8.hasstiles.data.ActionType
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
+import io.github.kopecmi8.hasstiles.data.OldWidgets
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -84,7 +85,7 @@ class GroupControlActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val id = intent.getStringExtra(EXTRA_GROUP)
+        val id = intent.getStringExtra(EXTRA_GROUP)?.let(OldWidgets::groupId)
         val members = intent.getStringArrayExtra(EXTRA_MEMBERS)?.toList()
         if (id == null || members == null) {
             finish()
@@ -252,7 +253,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                 Spacer(Modifier.height(8.dp))
             }
         }
-        items(rows, key = { it }) { entityId ->
+        items(rows, key = { "row_$it" }) { entityId ->
             val state = states[entityId]
             MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, entityId in missing, showButton = group.showsRowButton(entityId), onOpen = { onOpen(entityId) })
         }
