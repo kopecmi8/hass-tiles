@@ -92,7 +92,7 @@ With both addresses set, the app tries the home address first on your home Wi-Fi
 
 ## Backup
 
-**Save a backup**, at the bottom of the app, puts the settings of all your widgets into one file, in a place you pick. Keep it somewhere that outlives the phone: uninstalling the app deletes its settings.
+**Save a backup**, in the app below your widgets, puts the settings of all your widgets into one file, in a place you pick. Keep it somewhere that outlives the phone: uninstalling the app deletes its settings.
 
 To load it, on another phone or after reinstalling:
 

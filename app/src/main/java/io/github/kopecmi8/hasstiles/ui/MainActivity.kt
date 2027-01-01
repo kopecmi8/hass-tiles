@@ -268,7 +268,8 @@ private fun SettingsScreen(editServer: Boolean) {
                 }
             }
 
-            BackupCard(enabled = widgets.any { (_, config) -> config.items.isNotEmpty() }, snackbar)
+            // Once there is something to save: a widget just added, still empty, isn't.
+            if (widgets.any { (_, config) -> config.items.isNotEmpty() }) BackupCard(snackbar)
 
             AboutCard()
         }

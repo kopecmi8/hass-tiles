@@ -61,9 +61,9 @@ private const val TAG = "Backup"
 /** Far more than any backup has; a video picked by mistake isn't read into memory. */
 private const val MAX_BYTES = 5 * 1024 * 1024
 
-/** Saves the settings of all widgets to a file the user picks a place for, and says in [snackbar] how it went. [enabled] when there are any. */
+/** Saves the settings of all widgets to a file the user picks a place for, and says in [snackbar] how it went. */
 @Composable
-internal fun BackupCard(enabled: Boolean, snackbar: SnackbarHostState) {
+internal fun BackupCard(snackbar: SnackbarHostState) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -83,7 +83,6 @@ internal fun BackupCard(enabled: Boolean, snackbar: SnackbarHostState) {
             Text(stringResource(R.string.backup), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.backup_help), style = MaterialTheme.typography.bodyMedium)
             Button(
-                enabled = enabled,
                 onClick = {
                     try {
                         create.launch("hass-tiles-${LocalDate.now()}.json")

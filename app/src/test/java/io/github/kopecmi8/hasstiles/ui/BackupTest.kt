@@ -6,8 +6,6 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -66,9 +64,10 @@ class BackupTest {
     }
 
     @Test
-    fun `without widgets there is nothing to save`() {
+    fun `without widgets there is nothing to save, and no card for it`() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText(app.getString(R.string.backup_save)).performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText(app.getString(R.string.settings_about)).assertExists()
+            compose.onNodeWithText(app.getString(R.string.backup_save)).assertDoesNotExist()
         }
     }
 
@@ -97,7 +96,7 @@ class BackupTest {
         runBlocking { WidgetConfigStore.save(app, WIDGET, CONFIG) }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val button = compose.onNodeWithText(app.getString(R.string.backup_save))
-            compose.waitUntil(10_000) { runCatching { button.assertIsEnabled() }.isSuccess }
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText(app.getString(R.string.backup_save))).fetchSemanticsNodes().isNotEmpty() }
             button.performScrollTo().performClick()
             compose.waitForIdle()
             scenario.onActivity {
