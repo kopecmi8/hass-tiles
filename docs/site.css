@@ -133,14 +133,9 @@ section + section { padding-top: 0; }
 
 .facts, .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 36px; margin-top: 28px; }
 .facts p { margin-top: 8px; color: var(--soft); }
-.early { width: fit-content; margin-bottom: 14px; padding: 6px 14px; border-radius: 99px; background: #ffd98f; color: #1c2536; font-size: 15px; font-weight: 600; }
-.soon { margin-top: 12px; font-size: 19px; color: var(--soft); }
 .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .ways article { display: flex; flex-direction: column; padding: 26px; border-radius: 28px; background: var(--card); }
-.ways article > p, .ways ol { margin: 8px 0 0; color: var(--soft); }
-.ways ol { padding: 0; list-style: none; counter-reset: step; }
-.ways li { display: flex; gap: 14px; margin-top: 14px; counter-increment: step; }
-.ways li::before { content: counter(step); flex: none; width: 30px; height: 30px; border-radius: 50%; background: #c9dbf3; color: #1c2536; font-weight: 600; line-height: 30px; text-align: center; }
+.ways article > p { margin: 8px 0 0; color: var(--soft); }
 .setup { display: grid; grid-template-columns: 1.25fr 1fr; gap: 24px 56px; margin-top: 32px; padding: 40px 48px 0; border-radius: 28px; background: #c9dbf3; color: #1c2536; overflow: hidden; }
 .setup ol { display: grid; gap: 28px; align-content: center; margin: 0; padding: 0 0 40px; list-style: none; counter-reset: step; }
 .setup li { display: flex; gap: 18px; counter-increment: step; }
