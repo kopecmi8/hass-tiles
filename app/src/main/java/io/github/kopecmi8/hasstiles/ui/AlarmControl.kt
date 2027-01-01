@@ -224,7 +224,7 @@ internal fun AlarmControl(s: EntityState, item: WidgetItem, name: String, color:
 
 @Composable
 private fun AlarmModeRow(mode: AlarmMode, selected: Boolean, busy: Boolean, color: Color, onClick: () -> Unit) {
-    val content = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+    val content = if (selected) contentOn(color) else MaterialTheme.colorScheme.onSurface
     Row(
         Modifier
             .fillMaxWidth()
@@ -266,7 +266,7 @@ private fun AlarmBusy(s: EntityState, color: Color, disarming: Boolean, onDisarm
         Text(
             EntityPresenter.translate(LocalContext.current, s.state),
             style = MaterialTheme.typography.headlineSmall,
-            color = color,
+            color = color.asText(),
         )
         if (s.state != "disarming") {
             Spacer(Modifier.height(20.dp))

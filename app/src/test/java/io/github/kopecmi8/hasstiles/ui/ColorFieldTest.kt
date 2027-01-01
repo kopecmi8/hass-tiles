@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,11 +24,13 @@ import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+import io.github.kopecmi8.hasstiles.widget.TileColor
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -84,6 +89,25 @@ class ColorFieldTest {
         // Two widgets with the same entity: Android would give both the extras of the one drawn last.
         assertFalse(intent.filterEquals(EntityControlActivity.intent(app, rain.copy(color = null))))
         assertFalse(intent.filterEquals(EntityControlActivity.intent(app, rain.copy(color = "red"))))
+    }
+
+    @Test
+    fun `yellow has dark text on it, and a darker yellow as a text`() {
+        assertNotEquals(Color.White, contentOn(Color(EntityPresenter.AMBER)))
+        assertEquals(Color.White, contentOn(Color(EntityPresenter.TEAL)))
+        val texts = mutableMapOf<Int, Color>()
+        var surface = Color.Unspecified
+        controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().also {
+            it.get().setContent {
+                HassTilesTheme {
+                    surface = MaterialTheme.colorScheme.surface
+                    TileColor.entries.forEach { color -> texts[color.argb] = Color(color.argb).asText() }
+                }
+            }
+        }
+        compose.waitForIdle()
+        texts.values.forEach { assertTrue(ColorUtils.calculateContrast(it.toArgb(), surface.toArgb()) >= 2.5) }
+        assertEquals(Color(EntityPresenter.TEAL), texts[EntityPresenter.TEAL])
     }
 
     /** The colors of the sheet's pixels, as far as the picked one and the fan's own cyan go. */

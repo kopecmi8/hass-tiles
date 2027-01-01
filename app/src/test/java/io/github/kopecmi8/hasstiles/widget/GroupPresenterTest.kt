@@ -69,6 +69,22 @@ class GroupPresenterTest {
         val lock = purple.copy(groupTile = GroupTile(main = "lock.door"))
         assertEquals(EntityPresenter.PURPLE, present(lock, entity("lock.door", "locked")).color)
         assertEquals(EntityPresenter.PURPLE, present(lock, entity("lock.door", "unlocked")).color)
+        // Without one of its own, the group has the one picked for its main entity.
+        val member = group("lock.door").withMembers(listOf("lock.door"), mapOf("lock.door" to MemberSettings(color = "blue")))
+            .copy(groupTile = GroupTile(main = "lock.door"))
+        assertEquals(EntityPresenter.BLUE, present(member, entity("lock.door", "locked")).color)
+    }
+
+    @Test
+    fun `a group of plugs has its picked color while its switch is on`() {
+        val plugs = group("switch.kettle").withMembers(listOf("switch.kettle"), mapOf("switch.kettle" to MemberSettings(groupSwitch = true)))
+        assertEquals(GRAY, present(plugs, entity("switch.kettle", "on")).color)
+        val purple = plugs.copy(color = "purple")
+        assertEquals(EntityPresenter.PURPLE, present(purple, entity("switch.kettle", "on")).color)
+        assertEquals(GRAY, present(purple, entity("switch.kettle", "off")).color)
+        // One that isn't in the switch doesn't light the group up.
+        val out = group("switch.kettle").copy(color = "purple")
+        assertEquals(GRAY, present(out, entity("switch.kettle", "on")).color)
     }
 
     @Test

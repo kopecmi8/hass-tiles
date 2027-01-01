@@ -46,6 +46,8 @@ Everything has a color by its kind and state, as in Home Assistant. To tell thin
 
 The color shows while the entity is on or active. What is off or unavailable stays gray, so you still see what is on. The color you pick is there whatever the state, so a rain sensor can be blue instead of red, but a lock no longer turns from green to red when it is unlocked. The entity's controls and history have it too. **Automatic** gives the entity its usual color back.
 
+A group with a main entity has the color like that entity. Any other has it while a light in it, or something else its switch controls, is on.
+
 ## What it shows
 
 A tile, a chip or an entity in a group's panel can show its attributes instead of its state, or with it: a thermostat's target temperature ("Heating · 21 °C"), a player's volume, a vacuum's battery. Pick **Custom** under **What it shows** in the entity's settings and tick what you want, as many as you like: they show in the order you tick them, and the list has each one's value now. **Default** is what the app shows by itself, such as a light's brightness with its state; **State** is the state alone. A chip then shows the value instead of the name, or after the name you gave it.

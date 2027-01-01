@@ -51,6 +51,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -82,6 +85,7 @@ import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.VacuumAreas
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+import io.github.kopecmi8.hasstiles.widget.Glass
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -103,6 +107,22 @@ import kotlinx.serialization.json.putJsonArray
 // The color picked for the item ([WidgetItem.color]), `picked` in the controls below, takes the place of the
 // entity's own there, as on its tile. What has a color by its meaning keeps it: a thermostat's modes, a light's
 // colors to choose from, gray for what is off.
+
+/** Below this contrast a text is too hard to read; the app's yellow, orange and cyan are, with white. */
+private const val MIN_CONTRAST = 2.5
+
+/** The color of a text or an icon on a shape filled with [fill]: white, or dark where white is hard to read. */
+internal fun contentOn(fill: Color): Color =
+    if (ColorUtils.calculateContrast(Color.White.toArgb(), fill.toArgb()) >= MIN_CONTRAST) Color.White else Color(Glass.iconOn(fill.toArgb()))
+
+/** This color for a text on the sheet: closer to the usual text's where it is hard to read, like yellow in the light theme. */
+@Composable
+internal fun Color.asText(): Color {
+    val surface = MaterialTheme.colorScheme.surface.toArgb()
+    val text = MaterialTheme.colorScheme.onSurface
+    if (ColorUtils.calculateContrast(toArgb(), surface) >= MIN_CONTRAST) return this
+    return (1..10).map { lerp(this, text, it / 10f) }.first { ColorUtils.calculateContrast(it.toArgb(), surface) >= 3 }
+}
 
 private typealias Call = (domain: String, service: String, data: JsonObject) -> Unit
 
@@ -253,7 +273,7 @@ private fun TargetDial(
                 }
             }
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(status, style = MaterialTheme.typography.titleMedium, color = color)
+                Text(status, style = MaterialTheme.typography.titleMedium, color = color.asText())
                 if (shown != null) {
                     val text = format(shown)
                     val split = text.indexOfFirst { !it.isDigit() && it != '-' }.takeIf { it > 0 } ?: text.length
@@ -273,7 +293,7 @@ private fun TargetDial(
                 if (current != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MdiIcon(currentIcon, null, size = 18.dp, tint = color)
-                        Text(current, style = MaterialTheme.typography.titleMedium, color = color)
+                        Text(current, style = MaterialTheme.typography.titleMedium, color = color.asText())
                     }
                 }
             }
@@ -799,7 +819,7 @@ private fun VacuumAreasSection(item: WidgetItem, name: String, color: Color) {
                                     Modifier.size(18.dp).clip(CircleShape).background(color),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("${order + 1}", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                                    Text("${order + 1}", style = MaterialTheme.typography.labelSmall, color = contentOn(color))
                                 }
                             } else {
                                 MdiIcon(area.icon ?: "texture-box", null, size = 18.dp)
@@ -830,7 +850,7 @@ private fun VacuumAreasSection(item: WidgetItem, name: String, color: Color) {
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = color.copy(alpha = 0.16f),
-                    contentColor = color,
+                    contentColor = color.asText(),
                 ),
             ) {
                 Text(
@@ -923,12 +943,12 @@ private fun RobotStatus(s: EntityState, icon: String, status: String, out: Boole
                         .background(color),
                     contentAlignment = Alignment.Center,
                 ) {
-                    MdiIcon("pause", null, size = 20.dp, tint = Color.White)
+                    MdiIcon("pause", null, size = 20.dp, tint = contentOn(color))
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text(status, style = MaterialTheme.typography.headlineSmall, color = if (active) color else Color.Unspecified)
+        Text(status, style = MaterialTheme.typography.headlineSmall, color = if (active) color.asText() else Color.Unspecified)
         Spacer(Modifier.height(4.dp))
         // Its room is there before it loads, so that the buttons don't move under a finger.
         Row(Modifier.heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -955,7 +975,7 @@ private fun androidx.compose.foundation.layout.RowScope.RobotButton(
             modifier = Modifier.size(56.dp),
             colors = IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = color.copy(alpha = 0.16f),
-                contentColor = color,
+                contentColor = color.asText(),
             ),
         ) {
             MdiIcon(icon, stringResource(label), size = 26.dp, tint = LocalContentColor.current)

@@ -47,7 +47,7 @@ object GroupPresenter {
         else shownChips(item, states, home).filter { it.entityId != tile.main }.mapNotNull { chipReading(it, item.member(it.entityId).shownContent, str) }
         val tap = tapAction(item, states)
         tile.main?.let { main ->
-            val p = EntityPresenter.present(WidgetItem(main, color = item.color), states[main], str, missing)
+            val p = EntityPresenter.present(WidgetItem(main, color = mainColor(item)), states[main], str, missing)
             return p.copy(
                 name = name,
                 stateText = (listOf(p.stateText).filter { it.isNotEmpty() } + chips).joinToString(" · "),
@@ -78,6 +78,9 @@ object GroupPresenter {
         )
     }
 
+    /** The [WidgetItem.color] the group's main entity shows in: the one chosen for the group, or for that entity in it. */
+    fun mainColor(item: WidgetItem): String? = TileColor.of(item.color)?.id ?: item.tile.main?.let { item.memberSettings[it]?.color }
+
     /** What tapping the group's icon does now, as set; opens the group when there is nothing to run. */
     private fun tapAction(item: WidgetItem, states: Map<String, EntityState>): TapAction = when (item.tile.iconAction) {
         GroupIconAction.LIGHTS -> lightsAction(groupSwitched(item, states), groupSwitchedOn(item, states))
@@ -90,12 +93,16 @@ object GroupPresenter {
     /**
      * The group's color while a light in it is on, for its tile and its switch: the one chosen for the
      * group, or the first such light's; null while none is. Only a light lights the group up, not everything an entity tile lights up for: with a
-     * window open, the blinds up or a plug on, the group would look lit while it is dark.
+     * window open, the blinds up or a plug on, the group would look lit while it is dark. A chosen color also
+     * shows while the group's switch is on: a group of plugs would never have it otherwise.
      */
-    fun litColor(item: WidgetItem, states: Map<String, EntityState>): Int? =
-        item.members.filter { it.startsWith("light.") }.firstNotNullOfOrNull { id ->
+    fun litColor(item: WidgetItem, states: Map<String, EntityState>): Int? {
+        val chosen = TileColor.of(item.color)?.argb
+        val light = item.members.filter { it.startsWith("light.") }.firstNotNullOfOrNull { id ->
             EntityPresenter.present(WidgetItem(id, color = item.memberSettings[id]?.color), states[id], str = { "" }).takeIf { it.highlight }?.color
-        }?.let { TileColor.of(item.color)?.argb ?: it }
+        }
+        return if (chosen != null && (light != null || groupSwitchedOn(item, states).isNotEmpty())) chosen else light
+    }
 
     /** The group's chips that show now, by their conditions. */
     private fun shownChips(item: WidgetItem, states: Map<String, EntityState>, home: Boolean?): List<EntityState> =
