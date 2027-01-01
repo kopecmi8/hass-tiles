@@ -430,7 +430,7 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
         } else if (state != null && showButton && RowActions.hasButton(entityId)) {
             {
                 RowButton(name, rowAction, press = { action, onDone ->
-                    confirmations.run(member, Trigger(p.name, listOf(entityId), state.domain, action.service)) { onDone(it) }
+                    confirmations.run(member, Trigger(p.name, listOf(entityId), state.domain, action.service, optimisticState = action.optimisticState)) { onDone(it) }
                 })
             }
         } else {

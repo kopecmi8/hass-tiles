@@ -43,7 +43,7 @@ import org.robolectric.annotation.Config
 import java.util.Collections
 
 /**
- * The buttons at the end of a media player's, a vacuum's and a cover's rows in a group's sheet, as
+ * The buttons at the end of the rows in a group's sheet, as
  * the user sees them. What would be sent to Home Assistant is caught instead ([Triggers.send]).
  */
 @RunWith(AndroidJUnit4::class)
@@ -58,7 +58,7 @@ class GroupRowButtonsTest {
     private val sent: MutableList<Trigger> = Collections.synchronizedList(mutableListOf())
     private val realSend = Triggers.send
 
-    private val members = listOf("media_player.tv", "vacuum.robot", "cover.blind", "cover.hidden", "cover.plain")
+    private val members = listOf("media_player.tv", "vacuum.robot", "cover.blind", "cover.hidden", "cover.plain", "lock.door", "scene.evening", "script.away")
 
     @Before
     fun setUp() {
@@ -71,6 +71,9 @@ class GroupRowButtonsTest {
                 state("cover.blind", "open", "Blind", features = 1 or 2 or 8),
                 state("cover.hidden", "open", "Hidden blind", features = 1 or 2 or 8),
                 state("cover.plain", "open", "Plain blind", features = null),
+                state("lock.door", "locked", "Door", features = null),
+                state("scene.evening", "unknown", "Evening", features = null),
+                state("script.away", "on", "Away", features = null),
             )
         )
     }
@@ -180,6 +183,27 @@ class GroupRowButtonsTest {
         button(R.string.control_return_home, "Robot").performClick()
         await { sent.size == 2 }
         assertEquals("vacuum.return_to_base", sent.last().let { "${it.domain}.${it.service}" })
+    }
+
+    @Test
+    fun `a lock's, a scene's and a running script's buttons send their calls`() {
+        open()
+        button(R.string.control_unlock, "Door").performClick()
+        button(R.string.control_activate, "Evening").performClick()
+        button(R.string.control_stop, "Away").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("lock.unlock", "scene.turn_on", "script.turn_off"), sent.map { "${it.domain}.${it.service}" })
+        assertEquals("unlocking", sent.first().optimisticState)
+    }
+
+    @Test
+    fun `a lock and a script set to ask do so, but not to stop the script`() {
+        open(mapOf("lock.door" to MemberSettings(confirm = ConfirmMode.DIALOG), "script.away" to MemberSettings(confirm = ConfirmMode.DIALOG)))
+        button(R.string.control_stop, "Away").performClick()
+        await { sent.size == 1 }
+        button(R.string.control_unlock, "Door").performClick()
+        await { exists(hasText(app.getString(R.string.confirm_trigger_title, "Door"))) }
+        assertEquals(1, sent.size)
     }
 
     private fun await(condition: () -> Boolean) = compose.waitUntil(timeoutMillis = 5_000) {

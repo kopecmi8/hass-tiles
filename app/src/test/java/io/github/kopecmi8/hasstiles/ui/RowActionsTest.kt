@@ -2,6 +2,7 @@ package io.github.kopecmi8.hasstiles.ui
 
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.EntityState
+import io.github.kopecmi8.hasstiles.data.MowerFeature
 import io.github.kopecmi8.hasstiles.data.VacuumFeature
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -94,7 +95,7 @@ class RowActionsTest {
 
     // --- cover ---
 
-    private val cover = CoverFeature.OPEN or CoverFeature.CLOSE or CoverFeature.STOP
+    private val cover = OpenFeature.OPEN or OpenFeature.CLOSE or OpenFeature.STOP
 
     @Test
     fun `a closed cover opens, an open one closes, a moving one stops`() {
@@ -106,23 +107,76 @@ class RowActionsTest {
 
     @Test
     fun `a cover has no button for what it doesn't support, nor when its state is unknown`() {
-        assertNull(service("cover.blind", "closing", CoverFeature.OPEN or CoverFeature.CLOSE))
-        assertNull(service("cover.blind", "closed", CoverFeature.CLOSE))
-        assertNull(service("cover.blind", "open", CoverFeature.OPEN))
+        assertNull(service("cover.blind", "closing", OpenFeature.OPEN or OpenFeature.CLOSE))
+        assertNull(service("cover.blind", "closed", OpenFeature.CLOSE))
+        assertNull(service("cover.blind", "open", OpenFeature.OPEN))
         assertNull(service("cover.blind", "unknown", cover))
         assertNull(service("cover.blind", "unavailable", cover))
+    }
+
+    // --- lawn mower ---
+
+    private val mower = MowerFeature.START_MOWING or MowerFeature.PAUSE or MowerFeature.DOCK or MowerFeature.STOP
+
+    @Test
+    fun `a lawn mower's button works as a vacuum's`() {
+        listOf("docked", "idle", "error", "paused").forEach { assertEquals(it, "start_mowing", service("lawn_mower.m", it, mower)) }
+        assertEquals(R.string.control_resume, RowActions.of(state("lawn_mower.m", "paused", mower))?.label)
+        assertEquals("dock", service("lawn_mower.m", "mowing", mower))
+        assertEquals("stop", service("lawn_mower.m", "mowing", MowerFeature.STOP or MowerFeature.PAUSE))
+        assertEquals("pause", service("lawn_mower.m", "mowing", MowerFeature.PAUSE))
+        assertEquals("stop", service("lawn_mower.m", "returning", mower))
+        assertNull(service("lawn_mower.m", "returning", MowerFeature.DOCK))
+        assertNull(service("lawn_mower.m", "docked", null))
+        assertNull(service("lawn_mower.m", "unavailable", mower))
+    }
+
+    // --- valve ---
+
+    @Test
+    fun `a valve's button works as a cover's, with its own services`() {
+        assertEquals(RowAction("open_valve", "valve-open", R.string.control_open), RowActions.of(state("valve.water", "closed", cover)))
+        assertEquals("close_valve", service("valve.water", "open", cover))
+        assertEquals("stop_valve", service("valve.water", "opening", cover))
+        assertNull(service("valve.water", "closed", OpenFeature.CLOSE))
+    }
+
+    // --- lock ---
+
+    @Test
+    fun `a locked lock unlocks, any other locks, and one changing or unknown has no button`() {
+        assertEquals(
+            RowAction("unlock", "lock-open-variant", R.string.control_unlock, optimisticState = "unlocking"),
+            RowActions.of(state("lock.door", "locked", null)),
+        )
+        assertEquals(
+            RowAction("lock", "lock", R.string.control_lock, optimisticState = "locking"),
+            RowActions.of(state("lock.door", "unlocked", null)),
+        )
+        assertEquals("lock", service("lock.door", "jammed", null))
+        listOf("locking", "unlocking", "opening", "unknown", "unavailable").forEach { assertNull(it, service("lock.door", it, null)) }
+    }
+
+    // --- scenes, scripts and buttons ---
+
+    @Test
+    fun `a scene is activated, a script runs or stops, a button is pressed`() {
+        assertEquals(RowAction("turn_on", null, R.string.control_activate), RowActions.of(state("scene.s", "unknown", null)))
+        assertEquals("turn_on", service("scene.s", "2026-12-31T20:00:00+00:00", null))
+        assertEquals("turn_on", service("script.s", "off", null))
+        assertEquals("turn_off", service("script.s", "on", null))
+        assertEquals("press", service("button.b", "unknown", null))
+        listOf("scene.s", "script.s", "button.b").forEach { assertNull(it, service(it, "unavailable", null)) }
     }
 
     // --- the rest ---
 
     @Test
-    fun `other domains have no such button, and only these and buttons can have one in the editor`() {
-        assertNull(service("light.lamp", "on", 0))
-        assertNull(service("lock.door", "locked", 1))
-        assertNull(service("valve.water", "closed", 15))
-        listOf("media_player.tv", "vacuum.robot", "cover.blind", "button.b", "input_button.b")
-            .forEach { assertTrue(it, RowActions.hasButton(it)) }
-        listOf("light.lamp", "switch.s", "lock.door", "valve.water", "scene.s", "climate.c")
-            .forEach { assertFalse(it, RowActions.hasButton(it)) }
+    fun `other domains have no such button`() {
+        listOf("light.lamp", "switch.s", "climate.c", "sensor.t", "alarm_control_panel.a").forEach {
+            assertNull(it, service(it, "on", 15))
+            assertFalse(it, RowActions.hasButton(it))
+        }
+        listOf("media_player.tv", "lock.door", "scene.s", "input_button.b").forEach { assertTrue(it, RowActions.hasButton(it)) }
     }
 }

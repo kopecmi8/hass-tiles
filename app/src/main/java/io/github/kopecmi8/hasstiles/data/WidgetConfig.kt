@@ -503,13 +503,14 @@ data class WidgetItem(
         fun quickByDefault(entityId: String): Boolean = entityId.substringBefore('.') !in QUICK_WHEN_SET_DOMAINS
 
         /**
-         * Calls that never ask, as domain.service: stopping a moving door or a robot must not wait for a
+         * Calls that never ask, as domain.service: stopping a moving door, a robot or a script must not wait for a
          * dialog, and the rest set nothing off.
          */
         private val NEVER_CONFIRMED = setOf(
             "cover.stop_cover", "valve.stop_valve",
             "vacuum.pause", "vacuum.stop", "vacuum.return_to_base", "vacuum.locate", "vacuum.set_fan_speed",
             "lawn_mower.pause", "lawn_mower.stop", "lawn_mower.dock",
+            "script.turn_off",
         )
 
         /** Whether [entityId] can be set to ask before it is triggered. */
