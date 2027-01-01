@@ -456,18 +456,7 @@ internal fun GroupEditor(
             },
             savesNow = onSaveMember != null && draft.hadMember(entityId),
             onSave = { edited, groupSwitch ->
-                // Stored only when it differs from the default, so the default can still change.
-                val s = MemberSettings(
-                    edited.name, edited.icon, edited.tap,
-                    groupSwitch = groupSwitch?.takeIf { it != WidgetItem.groupSwitchDefault(entityId) },
-                    confirm = edited.confirm,
-                    tapAction = edited.tapAction,
-                    iconAction = edited.iconAction,
-                    stateContent = edited.stateContent,
-                    visibility = edited.visibility,
-                    style = edited.style,
-                )
-                draft.editMember(entityId, opened, s)
+                draft.editMember(entityId, opened, MemberSettings.of(edited, groupSwitch))
                 onSaveMember?.invoke(entityId)
                 editingMember = null
             },
