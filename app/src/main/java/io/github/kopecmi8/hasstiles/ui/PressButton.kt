@@ -25,10 +25,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Domains whose entities are pressed rather than switched: their rows get a [PressButton]. */
+/** Domains whose entities are pressed rather than switched: their rows say so on their button ([RowActions]). */
 internal val PRESS_DOMAINS = setOf("button", "input_button")
 
-/** How long the check mark stays after a press went through. */
+/** How long the check mark stays after a call went through. */
 internal const val PRESS_DONE_MILLIS = 1_200L
 
 /** A press being made and the check mark after it, so that a double tap presses once. */
@@ -37,10 +37,11 @@ internal class PressState(private val scope: CoroutineScope) {
         private set
     var done by mutableStateOf(false)
         private set
+    val busy: Boolean get() = running || done
 
     /** Makes the call with [press], which reports whether it went through; nothing while one runs or has just gone through. */
     fun press(press: (onDone: (Boolean) -> Unit) -> Unit) {
-        if (running || done) return
+        if (busy) return
         running = true
         val result = CompletableDeferred<Boolean>()
         press { result.complete(it) }
@@ -63,19 +64,30 @@ internal fun rememberPressState(): PressState {
 }
 
 /**
- * A small "Press" button for a group's row, where lights have their switch. [press] makes the call
- * and reports whether it went through. While it runs the button is disabled, and while the check
- * mark shows after it a tap does nothing, so a double tap presses once. The call itself is the
+ * The button at the end of a group's row, for what its entity would be asked to do next
+ * ([RowActions]), where lights have their switch. [action] is what it does now, null for none;
+ * [press] makes the call and reports whether it went through. While it runs the button is disabled,
+ * and while the check mark shows after it a tap does nothing, so a double tap calls once. Until then
+ * the button stays what it was when tapped: a cover told to close starts closing and its button turns
+ * to stop, which the second tap of a double tap would otherwise hit. The call itself is the
  * caller's, so it still finishes when the sheet closes right after the tap.
  */
 @Composable
-internal fun PressButton(name: String, press: (onDone: (Boolean) -> Unit) -> Unit, modifier: Modifier = Modifier) {
+internal fun RowButton(name: String, action: RowAction?, press: (RowAction, onDone: (Boolean) -> Unit) -> Unit, modifier: Modifier = Modifier) {
     val state = rememberPressState()
+    var pressed by remember { mutableStateOf<RowAction?>(null) }
     val done = state.done
-    val description = stringResource(R.string.press_entity, name)
-    val pressed = stringResource(R.string.state_pressed)
+    val shown = (if (state.busy) pressed else action) ?: return
+    val label = stringResource(shown.label)
+    val description = stringResource(R.string.row_action_entity, label, name)
+    val doneDescription = stringResource(shown.done)
     FilledTonalButton(
-        onClick = { state.press(press) },
+        onClick = {
+            if (!state.busy) {
+                pressed = shown
+                state.press { onDone -> press(shown, onDone) }
+            }
+        },
         // Not disabled for the check mark, which would gray it out.
         enabled = !state.running,
         // The height of the lights' switch, so the rows line up; the touch target stays 48dp.
@@ -83,13 +95,15 @@ internal fun PressButton(name: String, press: (onDone: (Boolean) -> Unit) -> Uni
             .height(32.dp)
             .semantics {
                 contentDescription = description
-                if (done) stateDescription = pressed
+                if (done) stateDescription = doneDescription
             },
         contentPadding = PaddingValues(horizontal = 14.dp),
     ) {
-        // The label keeps its place under the check mark, so the button doesn't change width.
+        // What it shows keeps its place under the check mark, so the button doesn't change width.
         Box(contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.control_press), modifier = Modifier.alpha(if (done) 0f else 1f))
+            Box(Modifier.alpha(if (done) 0f else 1f)) {
+                if (shown.icon != null) MdiIcon(shown.icon, contentDescription = null, size = 18.dp) else Text(label)
+            }
             if (done) MdiIcon("check", contentDescription = null, size = 18.dp)
         }
     }

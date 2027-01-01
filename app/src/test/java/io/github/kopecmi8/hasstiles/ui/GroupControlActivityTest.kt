@@ -79,7 +79,7 @@ class GroupControlActivityTest {
     private fun state(entityId: String, state: String, name: String) =
         EntityState(entityId, state, buildJsonObject { put("friendly_name", JsonPrimitive(name)) })
 
-    private fun pressOf(name: String) = app.getString(R.string.press_entity, name)
+    private fun pressOf(name: String) = app.getString(R.string.row_action_entity, app.getString(R.string.control_press), name)
 
     @Test
     fun `input_button and button rows have a press button named for TalkBack`() {

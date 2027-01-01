@@ -256,7 +256,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
         }
         items(rows, key = { it }) { entityId ->
             val state = states[entityId]
-            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, entityId in missing, onOpen = { onOpen(entityId) })
+            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, entityId in missing, showButton = group.showsRowButton(entityId), onOpen = { onOpen(entityId) })
         }
     }
 }
@@ -271,7 +271,7 @@ private class MemberTaps(
 ) {
     val quick = p.tap as? TapAction.Service
 
-    // Every trigger (the icon, the row, the press button, a chip) goes through the sheet's
+    // Every trigger (the icon, the row, its button, a chip) goes through the sheet's
     // confirmations, which ask first if set so; a cancelled one reports onDone(false).
     fun runQuick(onDone: suspend (Boolean) -> Unit = {}) {
         quick?.let {
@@ -313,7 +313,7 @@ private fun MemberChip(member: WidgetItem, ownName: String?, state: EntityState?
     val p = EntityPresenter.present(context, member, state, missing)
     val taps = MemberTaps(member, p, states, LocalConfirmations.current, onOpen)
     val text = groupChipText(p, member, GroupPresenter.chipReading(context, state, member.shownContent), missing, ownName)
-    // A button pressed as its row's Press button does: once for a double tap, then a check mark.
+    // A button pressed as its row's button does: once for a double tap, then a check mark.
     val press = rememberPressState()
     val presses = state?.domain in PRESS_DOMAINS && taps.quick != null && member.effectiveTapAction.action == ActionType.QUICK_ACTION
     val onClick = if (presses) ({ press.press { onDone -> taps.runQuick { onDone(it) } } }) else taps.onTap(member.effectiveTapAction)
@@ -368,16 +368,16 @@ private fun GroupChip(p: Presentation, text: String, icon: Boolean, done: Boolea
  * One of the group's entities: its icon does the quick action, the row opens its controls, or does
  * the quick action too if the member is set so; either can run another entity instead, or the row
  * nothing ([WidgetItem.tapAction], [WidgetItem.iconAction]), whose state is in [states]. Lights
- * and the like have a switch at the end, buttons a press button.
+ * and the like have a switch at the end, others a button for what they would do next ([RowActions]),
+ * unless the member is set to have none ([showButton]).
  */
 @Composable
-private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<String, EntityState>, missing: Boolean, onOpen: () -> Unit) {
+private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<String, EntityState>, missing: Boolean, showButton: Boolean, onOpen: () -> Unit) {
     val context = LocalContext.current
     val entityId = member.entityId
     val p: Presentation = EntityPresenter.present(context, member, state, missing)
     val confirmations = LocalConfirmations.current
     val taps = MemberTaps(member, p, states, confirmations, onOpen)
-    val quick = taps.quick
     val onRow = taps.onTap(member.effectiveTapAction)
     // The icon does the quick action, or what it is set to. One with no quick action, or a lock's or robot's, opens the
     // controls, as on the widget: it leaves that to the row when the row opens them too (as before),
@@ -387,7 +387,8 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
     // A button's state is when it was last pressed, which the row says nothing about: "Press" is
     // on the button, so the line under the name would only repeat it (or say "Unknown" for one
     // never pressed), unless it is set to show something else.
-    val pressable = state != null && state.domain in PRESS_DOMAINS && state.state != "unavailable" && quick != null
+    val rowAction = state?.takeIf { showButton }?.let(RowActions::of)
+    val pressable = rowAction != null && state.domain in PRESS_DOMAINS
     ListItem(
         modifier = Modifier
             .let { m -> if (onRow != null) m.clickable(onClick = onRow) else m }
@@ -426,8 +427,12 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
                     },
                 )
             }
-        } else if (pressable) {
-            { PressButton(name, press = { onDone -> taps.runQuick { onDone(it) } }) }
+        } else if (state != null && showButton && RowActions.hasButton(entityId)) {
+            {
+                RowButton(name, rowAction, press = { action, onDone ->
+                    confirmations.run(member, Trigger(p.name, listOf(entityId), state.domain, action.service)) { onDone(it) }
+                })
+            }
         } else {
             null
         },

@@ -203,8 +203,8 @@ class ConfirmTriggerTest {
             .withMembers(listOf(BELL), mapOf(BELL to MemberSettings(confirm = ConfirmMode.DIALOG)))
         placeWidget(WidgetConfig(items = listOf(group)))
         launch(GroupControlActivity::class.java, GroupControlActivity.intent(app, group))
-        val press = compose.onNodeWithContentDescription(app.getString(R.string.press_entity, "Bell"))
-        await { exists(hasContentDescription(app.getString(R.string.press_entity, "Bell"))) }
+        val press = compose.onNodeWithContentDescription(app.getString(R.string.row_action_entity, app.getString(R.string.control_press), "Bell"))
+        await { exists(hasContentDescription(app.getString(R.string.row_action_entity, app.getString(R.string.control_press), "Bell"))) }
 
         press.performClick()
         dialogShown("Bell")
