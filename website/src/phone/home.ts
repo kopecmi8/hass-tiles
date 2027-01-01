@@ -133,7 +133,7 @@ function nextOpening(state: Opening, command: Command): Opening {
     case 'open':
       return 'opening';
     case 'close':
-      return 'closing';
+      return state === 'closed' ? 'closed' : 'closing';
     case 'stop':
       return state === 'opening' || state === 'closing' ? 'open' : state;
     case 'arrive':

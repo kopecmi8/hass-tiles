@@ -41,6 +41,10 @@ describe('homeReducer', () => {
     expect(after('garage', { do: 'toggle' }, { do: 'toggle' })).toMatchObject({ state: 'closing' });
   });
 
+  it('leaves a closed garage door closed', () => {
+    expect(after('garage', { do: 'close' })).toMatchObject({ state: 'closed' });
+  });
+
   it('stops a valve halfway, and opens it fully when left alone', () => {
     expect(after('garden', { do: 'close' }, { do: 'stop' })).toMatchObject({ state: 'open', position: 50 });
     expect(after('garden', { do: 'open' }, { do: 'arrive' })).toMatchObject({ state: 'open', position: 100 });

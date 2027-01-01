@@ -9,6 +9,10 @@ const ARC = 'M36.4 163.6A90 90 0 1 1 163.6 163.6';
 const ARC_START = 135; // degrees clockwise from the right
 const ARC_LENGTH = 270;
 
+// In widths of the dial. A touch further from the ring, as on the number in the middle, does nothing.
+const RADIUS = 0.45;
+const REACH = 0.16;
+
 /** The thermostat's dial. It follows a finger; the buttons below it do the same for a keyboard. */
 export function Dial({
   thermostat,
@@ -25,6 +29,7 @@ export function Dial({
     <div
       className="dial"
       onPointerDown={(event) => {
+        if (!isOnRing(event)) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         follow(event);
       }}
@@ -51,10 +56,22 @@ export function Dial({
   );
 }
 
-function temperatureAt(event: PointerEvent<HTMLDivElement>): number {
+/** Where the pointer is from the dial's middle, in widths of the dial. */
+function fromMiddle(event: PointerEvent<HTMLDivElement>) {
   const box = event.currentTarget.getBoundingClientRect();
-  const x = event.clientX - box.left - box.width / 2;
-  const y = event.clientY - box.top - box.height / 2;
+  return {
+    x: (event.clientX - box.left) / box.width - 0.5,
+    y: (event.clientY - box.top) / box.height - 0.5,
+  };
+}
+
+function isOnRing(event: PointerEvent<HTMLDivElement>): boolean {
+  const { x, y } = fromMiddle(event);
+  return Math.abs(Math.hypot(x, y) - RADIUS) <= REACH;
+}
+
+function temperatureAt(event: PointerEvent<HTMLDivElement>): number {
+  const { x, y } = fromMiddle(event);
   const angle = (Math.atan2(y, x) * 180) / Math.PI;
   const alongArc = (angle - ARC_START + 360) % 360;
   // In the gap at the bottom, the nearer end counts.

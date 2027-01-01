@@ -83,3 +83,45 @@ it('leaves everything to the visitor after the first touch', () => {
   expect(tile('bedroom')).toBe('BedroomOff');
   expect(screen.getByText('Try it: tap a light').className).toBe('try done');
 });
+
+it('counts a click alone as a touch, as from a screen reader', () => {
+  act(() => comeIntoView());
+  press('Toggle Bedroom');
+  wait(4000);
+  expect(tile('bedroom')).toBe('BedroomOn · 40 %');
+  wait(3000);
+  expect(tile('garage')).toBe('Garage doorClosed');
+});
+
+it('keeps the focus on a button that has nothing to do any more, so Escape still closes the controls', () => {
+  fireEvent.click(document.getElementById('tile-vacuum')!);
+  const button = screen.getByRole('button', { name: 'Return home' });
+  button.focus();
+  fireEvent.click(button);
+  expect(button).toHaveProperty('disabled', false);
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  expect(document.activeElement).toBe(button);
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('opens a garage door stopped halfway the rest of the way', () => {
+  fireEvent.click(document.getElementById('tile-garage')!);
+  press('Open');
+  press('Stop');
+  expect(tile('garage')).toBe('Garage doorOpen');
+  press('Open');
+  expect(tile('garage')).toBe('Garage doorOpening');
+});
+
+it('turns the dial only from its ring', () => {
+  fireEvent.click(document.getElementById('tile-heating')!);
+  const dial = document.querySelector<HTMLElement>('.dial')!;
+  dial.getBoundingClientRect = () => new DOMRect(0, 0, 200, 200);
+  dial.setPointerCapture = () => {};
+  const target = () => dial.querySelector('strong')!.textContent;
+  fireEvent.pointerDown(dial, { clientX: 130, clientY: 100 }); // the number in the middle
+  expect(target()).toBe('21.5°C');
+  fireEvent.pointerDown(dial, { clientX: 100, clientY: 10 }); // the top of the ring
+  expect(target()).toBe('21.0°C');
+});
