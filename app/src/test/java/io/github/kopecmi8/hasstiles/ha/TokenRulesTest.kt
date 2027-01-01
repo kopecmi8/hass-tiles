@@ -47,14 +47,6 @@ class TokenRulesTest {
     }
 
     @Test
-    fun `a handshake refused with 401 is a rejection, other failures are not`() {
-        assertTrue(TokenRules.isRejectedHandshake(401))
-        assertFalse(TokenRules.isRejectedHandshake(null))
-        assertFalse(TokenRules.isRejectedHandshake(403))
-        assertFalse(TokenRules.isRejectedHandshake(502))
-    }
-
-    @Test
     fun `the mark holds only for the token it was set for`() {
         assertTrue(TokenRules.isRejected(storedToken = "enc-1", rejectedFor = "enc-1"))
         // A token saved since (each save encrypts anew, even the same token).

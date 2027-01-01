@@ -99,7 +99,7 @@ object HaHistory {
         asked.end?.let { end ->
             Log.i(TAG, "WebSocket ended: ${end.message}")
             // Thrown, not null: falling back to the REST history would try the token once more.
-            if (end is HaSocket.End.Rejected && end.refusal == null) throw HaException.Unauthorized()
+            if (end is HaSocket.End.Rejected) throw HaException.Unauthorized()
         }
         val answer = asked.answers.single()
         answer?.error?.let { Log.i(TAG, "${command.string("type")} failed: $it, ${answer.message}") }

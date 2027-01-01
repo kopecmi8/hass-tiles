@@ -63,12 +63,6 @@ object TokenRules {
     fun isRejection(messageType: String?): Boolean = messageType == "auth_invalid"
 
     /**
-     * Whether a failed WebSocket handshake means the token was rejected: a proxy in front of HA
-     * that checks the token itself answers the upgrade with 401. HA's own endpoint never does.
-     */
-    fun isRejectedHandshake(responseCode: Int?): Boolean = responseCode == HTTP_UNAUTHORIZED
-
-    /**
      * Whether the stored token is the one Home Assistant rejected. [rejectedFor] is the stored,
      * encrypted token as it was at the rejection: each save encrypts with a fresh IV, so saving a
      * token (a new one, or the same one after a manual retry) clears the mark by itself, and the

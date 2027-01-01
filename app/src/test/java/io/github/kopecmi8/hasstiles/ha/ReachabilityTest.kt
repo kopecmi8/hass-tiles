@@ -37,6 +37,10 @@ class ReachabilityTest {
     @Volatile
     private var badGateway = false
 
+    /** How it refuses the WebSocket. */
+    @Volatile
+    private var noWebSocket = "400 Bad Request"
+
     /** Answers every request with an empty list, but no WebSocket, like a proxy that doesn't pass them on. */
     private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress()).also { server ->
         thread(isDaemon = true) {
@@ -52,7 +56,7 @@ class ReachabilityTest {
                         val path = s.getInputStream().bufferedReader().run {
                             readLine().orEmpty().also { while (!readLine().isNullOrEmpty()) Unit }
                         }
-                        val status = if (badGateway) "502 Bad Gateway" else if ("websocket" in path) "400 Bad Request" else "200 OK"
+                        val status = if (badGateway) "502 Bad Gateway" else if ("websocket" in path) noWebSocket else "200 OK"
                         s.getOutputStream().write("HTTP/1.1 $status\r\nContent-Length: 2\r\nConnection: close\r\n\r\n[]".toByteArray())
                         if ("websocket" in path) webSockets.incrementAndGet()
                     }
@@ -141,6 +145,23 @@ class ReachabilityTest {
             assertFalse(Reachability.offline.value)
         } finally {
             scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a proxy that refuses the WebSocket with 401 doesn't stop the rest of the app`() = runBlocking {
+        noWebSocket = "401 Unauthorized"
+        val scope = CoroutineScope(Job() + Dispatchers.Default)
+        try {
+            HaLiveConnection(scope).start(server, setOf("light.a"))
+            // It goes on trying: the token wasn't sent, so none of these is a failed login.
+            withTimeout(20_000) { while (webSockets.get() < 2) delay(50) }
+            assertFalse(TokenRejection.isKnownRejected(server.token))
+            HaRestClient(server).states()
+            assertFalse(Reachability.offline.value)
+        } finally {
+            scope.cancel()
+            TokenRejection.forget()
         }
     }
 }
