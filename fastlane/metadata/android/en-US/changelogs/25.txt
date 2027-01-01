@@ -1,0 +1,6 @@
+• When you add the widget, the widget picker shows what it looks like.
+• A light switched while the app was refreshing no longer goes back to its old state on the widget.
+• After leaving Wi-Fi the app moves to the away address more reliably.
+• When a proxy blocks the live connection, the app says so and keeps working.
+• A widget's settings aren't lost when a part of them can't be read.
+• Sensor history and areas no longer wait for a Home Assistant that is restarting.

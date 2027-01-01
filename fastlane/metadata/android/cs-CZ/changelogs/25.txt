@@ -1,0 +1,6 @@
+• Při přidávání widgetu na plochu uvidíte v nabídce, jak vypadá.
+• Světlo přepnuté ve chvíli, kdy aplikace obnovovala stavy, už se na widgetu nevrátí do starého stavu.
+• Po odchodu z Wi-Fi aplikace spolehlivěji přejde na vzdálenou adresu.
+• Když živé spojení blokuje proxy, aplikace to řekne a funguje dál.
+• Nastavení widgetu se neztratí, ani když se jeho část nepodaří načíst.
+• Historie senzorů a oblasti nečekají zbytečně na restartující se Home Assistant.
