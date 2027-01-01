@@ -182,7 +182,7 @@ internal fun GroupEditor(
             .sortedWith(compareBy({ entityTier(it, registry.entities[it.entityId]) }, { it.friendlyName.lowercase() }))
         val tileSensors = setOfNotNull(area.temperatureSensor, area.humiditySensor)
         draft.replaceMembers((tileSensors + entities.map { it.entityId }).distinct(), chips = tileSensors)
-        tile = tile.copy(temperature = null, humidity = null)
+        tile = tile.copy(showReadings = true)
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {

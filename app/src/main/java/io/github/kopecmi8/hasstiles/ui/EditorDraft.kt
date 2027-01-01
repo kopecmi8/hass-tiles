@@ -163,13 +163,9 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
 
 /**
  * A group's editor's copy of the group: [base] is the group it opened on (null for a new one), and the
- * fields its edits. [rebase] puts them on top of the group as it is now. A sensor picked for the
- * group's tile by an older version is a chip here ([WidgetItem.withPickedReadingsAsChips]).
+ * fields its edits. [rebase] puts them on top of the group as it is now.
  */
-internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
-
-    /** What the fields start from. */
-    private val start: WidgetItem? = edited?.withPickedReadingsAsChips()
+internal class GroupDraft(base: WidgetItem?, start: WidgetItem? = base) {
 
     var base: WidgetItem? = base
         private set
@@ -290,8 +286,7 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         val was = base ?: return
         if (now == was) return
         val edited = edited()
-        // In this editor's form on both sides, so picked sensors turned chips don't count as edits.
-        val rebased = now.withPickedReadingsAsChips().withEdits(was.withPickedReadingsAsChips(), edited)
+        val rebased = now.withEdits(was, edited)
         base = now
         if (rebased.name.orEmpty() != edited.name.orEmpty()) name = rebased.name.orEmpty()
         if (rebased.ownIcon != edited.ownIcon) icon = rebased.ownIcon.orEmpty()

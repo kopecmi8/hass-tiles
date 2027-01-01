@@ -94,8 +94,7 @@
                         }
                     },
                     "groupTile": {
-                        "temperature": null,
-                        "humidity": null,
+                        "showReadings": false,
                         "showLights": true,
                         "iconAction": "LIGHTS",
                         "scene": null,

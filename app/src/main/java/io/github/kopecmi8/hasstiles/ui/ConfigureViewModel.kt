@@ -11,7 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.github.kopecmi8.hasstiles.data.HaJson
-import io.github.kopecmi8.hasstiles.data.RoomNames
+import io.github.kopecmi8.hasstiles.data.OldWidgets
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
@@ -30,7 +30,7 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
     val appWidgetId: Int = handle[AppWidgetManager.EXTRA_APPWIDGET_ID] ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
     /** The group the editor was opened for alone, from its sheet. */
-    val editGroup: String? = handle.get<String>(ConfigureActivity.EXTRA_EDIT_GROUP)?.let(RoomNames::groupId)
+    val editGroup: String? = handle.get<String>(ConfigureActivity.EXTRA_EDIT_GROUP)?.let(OldWidgets::groupId)
 
     /** Null until the widget is read. */
     internal var editor by mutableStateOf<EditorDraft?>(null)
@@ -41,7 +41,7 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
 
     init {
         val restored = handle.get<Bundle>(KEY_DRAFT)?.getString(KEY_DRAFT)
-            ?.let { runCatching { HaJson.decodeFromString<EditorDraft.Snapshot>(RoomNames.renamed(it)) }.getOrNull() }
+            ?.let { runCatching { HaJson.decodeFromString<EditorDraft.Snapshot>(OldWidgets.updated(it)) }.getOrNull() }
         handle.setSavedStateProvider(KEY_DRAFT) {
             bundleOf(KEY_DRAFT to editor?.let { HaJson.encodeToString(EditorDraft.Snapshot.serializer(), it.snapshot()) })
         }

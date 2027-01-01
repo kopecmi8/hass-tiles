@@ -145,8 +145,6 @@ class GroupPresenterTest {
     fun `a thermostat's temperature has the unit Home Assistant uses`() {
         val thermostat = entity("climate.t", "heat", """{"current_temperature":19.5}""").copy(temperatureUnit = "°C")
         assertEquals("19.5 °C", present(group("climate.t"), thermostat).stateText)
-        val chosen = group("light.a").copy(groupTile = GroupTile(temperature = "climate.t"))
-        assertEquals("group_lights_off · 19.5 °C", present(chosen, entity("light.a", "off"), thermostat).stateText)
     }
 
     @Test
@@ -191,40 +189,15 @@ class GroupPresenterTest {
     private val humidity = """{"device_class":"humidity","unit_of_measurement":"%"}"""
 
     @Test
-    fun `the tile shows the sensors picked for it, even ones that aren't in the group`() {
-        val group = group("light.a", "sensor.t1", "sensor.h1")
-            .copy(groupTile = GroupTile(temperature = "sensor.t2", humidity = "sensor.h2"))
-        val p = present(
-            group,
-            entity("light.a", "off"),
-            entity("sensor.t1", "19", temperature),
-            entity("sensor.h1", "40", humidity),
-            entity("sensor.t2", "22", temperature),
-            entity("sensor.h2", "55", humidity),
-        )
-        assertEquals("group_lights_off · 22 °C · 55 %", p.stateText)
-    }
-
-    @Test
-    fun `a picked thermostat shows its current temperature, and a picked sensor without a number nothing`() {
-        val group = group("light.a").copy(groupTile = GroupTile(temperature = "climate.hall", humidity = "sensor.h"))
-        val p = present(
-            group,
-            entity("light.a", "off"),
-            entity("climate.hall", "heat", """{"current_temperature":20.5}"""),
-            entity("sensor.h", "unavailable", humidity),
-        )
-        assertEquals("group_lights_off · 20.5°", p.stateText)
-    }
-
-    @Test
-    fun `a reading or the lights count can be left off the tile`() {
+    fun `the readings or the lights count can be left off the tile`() {
         val group = group("light.a", "sensor.t", "sensor.h")
-            .copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN, showLights = false))
-        val p = present(group, entity("light.a", "on"), entity("sensor.t", "21", temperature), entity("sensor.h", "45", humidity))
-        assertEquals("45 %", p.stateText)
+            .copy(groupTile = GroupTile(showLights = false))
+        val states = arrayOf(entity("light.a", "on"), entity("sensor.t", "21", temperature), entity("sensor.h", "45", humidity))
+        val p = present(group, *states)
+        assertEquals("21 °C · 45 %", p.stateText)
         // Still lit by its light.
         assertTrue(p.highlight)
+        assertEquals("group_lights_on(1)", present(group.copy(groupTile = GroupTile(showReadings = false)), *states).stateText)
     }
 
     @Test
@@ -250,7 +223,7 @@ class GroupPresenterTest {
     @Test
     fun `with everything turned off the tile shows nothing, while a group with nothing to sum up counts its entities`() {
         val group = group("light.a", "sensor.t", "cover.c")
-            .copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN, humidity = GroupTile.HIDDEN, showLights = false))
+            .copy(groupTile = GroupTile(showReadings = false, showLights = false))
         assertEquals("", present(group, entity("light.a", "on"), entity("sensor.t", "21", temperature)).stateText)
         assertEquals("settings_widget_entities(2)", present(group("cover.c", "cover.d")).stateText)
     }
@@ -362,11 +335,7 @@ class GroupPresenterTest {
         )
         fun text(tile: GroupTile) = present(group.copy(groupTile = tile), *states).stateText
         assertEquals("21 °C · 45 % · 19.5° · 640", text(GroupTile()))
-        assertEquals("", text(GroupTile().withReadings(false)))
-        assertEquals("21 °C · 45 % · 19.5° · 640", text(GroupTile().withReadings(false).withReadings(true)))
-        // Just one hidden, as an older version could: that is about the one shown by itself, not a chip set since.
-        assertEquals("21 °C · 45 % · 19.5° · 640", text(GroupTile(temperature = GroupTile.HIDDEN)))
-        assertEquals("45 %", present(group("sensor.t", "sensor.h").copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN)), *states).stateText)
+        assertEquals("", text(GroupTile(showReadings = false)))
     }
 
     @Test
@@ -385,27 +354,9 @@ class GroupPresenterTest {
     }
 
     @Test
-    fun `a sensor picked by an older version whose row has conditions stays picked, and on the tile`() {
-        val away = MemberSettings(visibility = listOf(ConnectionCondition(home = false)))
-        val old = group("sensor.t", "sensor.out").withMembers(listOf("sensor.t", "sensor.out"), mapOf("sensor.out" to away))
-            .copy(groupTile = GroupTile(temperature = "sensor.out"))
-        assertEquals(old, old.withPickedReadingsAsChips())
-        val states = listOf(entity("sensor.t", "21", temperature), entity("sensor.out", "-3", temperature)).associateBy { it.entityId }
-        assertEquals("-3 °C", GroupPresenter.present(old, states, true, str, plural = plural).stateText)
-    }
-
-    @Test
     fun `a chip with an empty state adds nothing to the tile`() {
         val group = group("input_text.note", "sensor.t").chips("input_text.note")
         assertEquals("21 °C", present(group, entity("input_text.note", ""), entity("sensor.t", "21", temperature)).stateText)
-    }
-
-    @Test
-    fun `a sensor picked by an older version stays on the tile next to a chip that measures the same`() {
-        val group = group("sensor.t").chips("sensor.t").copy(groupTile = GroupTile(temperature = "sensor.out"))
-        val states = arrayOf(entity("sensor.t", "21", temperature), entity("sensor.out", "-3", temperature))
-        assertEquals("21 °C · -3 °C", present(group, *states).stateText)
-        assertEquals("-3 °C · 21 °C", present(group.withPickedReadingsAsChips(), *states).stateText)
     }
 
     @Test
@@ -429,23 +380,6 @@ class GroupPresenterTest {
         assertEquals("", line(group("sensor.t").chips("sensor.t"), *states))
         assertEquals("", line(group("scene.film").chips("scene.film")))
         assertEquals("settings_widget_entities(1)", line(group("cover.c")))
-    }
-
-    @Test
-    fun `sensors picked for the tile by an older version read the same as chips`() {
-        val old = group("light.a", "sensor.h1").copy(groupTile = GroupTile(temperature = "climate.hall", humidity = "sensor.h2"))
-        val states = arrayOf(
-            entity("light.a", "off"), entity("sensor.h1", "40", humidity),
-            entity("climate.hall", "heat", """{"current_temperature":20.5}"""), entity("sensor.h2", "55", humidity),
-        )
-        val chips = old.withPickedReadingsAsChips()
-        assertEquals(null, chips.groupTile)
-        assertEquals(listOf("climate.hall", "sensor.h2", "light.a", "sensor.h1"), chips.members)
-        assertEquals(listOf("climate.hall", "sensor.h2"), chips.chipMembers)
-        assertEquals("group_lights_off · 20.5° · 55 %", present(old, *states).stateText)
-        assertEquals(present(old, *states), present(chips, *states))
-        val hidden = group("sensor.t").copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN))
-        assertEquals(hidden, hidden.withPickedReadingsAsChips())
     }
 
     @Test

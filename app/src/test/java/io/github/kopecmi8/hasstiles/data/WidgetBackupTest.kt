@@ -81,7 +81,7 @@ class WidgetBackupTest {
                     WidgetItem.GROUP_PREFIX + "1a2b3c4d", name = "Kitchen", icon = "mdi:fridge",
                     members = listOf("light.kitchen", "switch.kettle"),
                     memberSettings = mapOf("switch.kettle" to MemberSettings(name = "Kettle", style = ItemStyle.CHIP, groupSwitch = true)),
-                    groupTile = GroupTile(main = "light.kitchen"),
+                    groupTile = GroupTile(showReadings = false, main = "light.kitchen"),
                     areaId = "kitchen", areaIcon = "mdi:fridge", iconFromArea = true,
                 ),
             ),

@@ -225,30 +225,29 @@ class WidgetConfigTest {
 
     @Test
     fun `a group's tile settings read back, keep their saved names, and groups saved before them get the default`() {
-        val tile = GroupTile(temperature = "sensor.t", humidity = GroupTile.HIDDEN, showLights = false, iconAction = GroupIconAction.SCENE, scene = "scene.evening")
+        val tile = GroupTile(showReadings = false, showLights = false, iconAction = GroupIconAction.SCENE, scene = "scene.evening")
         val group = WidgetItem.group("Kitchen", null, listOf("light.a")).copy(groupTile = tile)
         val config = WidgetConfig(items = listOf(group))
         assertEquals(config, decode(WidgetConfigStore.encode(config)))
 
         val saved = """{"items":[{"entityId":"hasstiles_group.ab12cd34","members":["light.a"],"groupTile":
-            {"temperature":"sensor.t","humidity":"none","showLights":false,"iconAction":"SCENE","scene":"scene.evening"}}]}"""
+            {"showReadings":false,"showLights":false,"iconAction":"SCENE","scene":"scene.evening"}}]}"""
         assertEquals(tile, decode(saved).items.single().tile)
         val old = decode("""{"items":[{"entityId":"hasstiles_group.ab12cd34","members":["light.a"]}]}""").items.single()
         assertEquals(null, old.groupTile)
         assertEquals(GroupTile(), old.tile)
         // An icon action from a newer version falls back to the lights.
-        val newer = """{"items":[{"entityId":"hasstiles_group.ab12cd34","groupTile":{"iconAction":"DANCE","temperature":"sensor.t"}}]}"""
-        assertEquals(GroupTile(temperature = "sensor.t"), decode(newer).items.single().tile)
+        val newer = """{"items":[{"entityId":"hasstiles_group.ab12cd34","groupTile":{"iconAction":"DANCE","showReadings":false}}]}"""
+        assertEquals(GroupTile(showReadings = false), decode(newer).items.single().tile)
     }
 
     @Test
-    fun `a group follows the sensors and scene its tile shows besides its members`() {
+    fun `a group follows the scene its icon runs besides its members`() {
         val group = WidgetItem.group("Kitchen", null, listOf("light.a", "sensor.t"))
-        assertEquals(listOf("light.a", "sensor.t"), group.copy(groupTile = GroupTile(temperature = GroupTile.HIDDEN)).entityIds)
         assertEquals(
-            listOf("light.a", "sensor.t", "sensor.h", "scene.evening"),
+            listOf("light.a", "sensor.t", "scene.evening"),
             group.copy(
-                groupTile = GroupTile(temperature = "sensor.t", humidity = "sensor.h", iconAction = GroupIconAction.SCENE, scene = "scene.evening"),
+                groupTile = GroupTile(iconAction = GroupIconAction.SCENE, scene = "scene.evening"),
             ).entityIds,
         )
         // A scene left from before the icon was set to do something else isn't followed.
@@ -355,7 +354,7 @@ class WidgetConfigTest {
 
     @Test
     fun `a widget with a group reads back and saves byte for byte the same`() {
-        // As 0.4.0 saved it, but for the names of RoomNames: HaJson writes defaults and nulls, so every field is there, in this order.
+        // As 0.4.0 saved it, but for what OldWidgets updates: HaJson writes defaults and nulls, so every field is there, in this order.
         val saved = """{"title":"Home","items":[""" +
             """{"entityId":"cover.garage","style":"TILE","name":null,"icon":null,"tap":"QUICK","confirm":"DIALOG",""" +
             """"members":[],"memberSettings":{},"groupTile":null,"areaId":null,"areaIcon":null,"iconFromArea":false},""" +
@@ -363,7 +362,7 @@ class WidgetConfigTest {
             """"confirm":"NONE","members":["light.kitchen","switch.kettle","cover.blind"],"memberSettings":{""" +
             """"switch.kettle":{"name":"Kettle","icon":null,"tap":"QUICK","groupSwitch":true,"confirm":"DIALOG"},""" +
             """"cover.blind":{"name":null,"icon":"mdi:blinds","tap":null,"groupSwitch":null,"confirm":"DIALOG"}},""" +
-            """"groupTile":{"temperature":"sensor.kitchen_t","humidity":"none","showLights":false,""" +
+            """"groupTile":{"showReadings":false,"showLights":false,""" +
             """"iconAction":"SCENE","scene":"scene.cooking"},""" +
             """"areaId":"kitchen","areaIcon":"mdi:countertop","iconFromArea":true}]}"""
         val config = decode(saved)
@@ -376,7 +375,7 @@ class WidgetConfigTest {
         assertEquals(ItemStyle.CHIP, group.style)
         assertEquals(listOf("light.kitchen", "switch.kettle", "cover.blind"), group.members)
         assertEquals(
-            GroupTile(temperature = "sensor.kitchen_t", humidity = GroupTile.HIDDEN, showLights = false, iconAction = GroupIconAction.SCENE, scene = "scene.cooking"),
+            GroupTile(showReadings = false, showLights = false, iconAction = GroupIconAction.SCENE, scene = "scene.cooking"),
             group.groupTile,
         )
         assertEquals(MemberSettings(name = "Kettle", tap = TapMode.QUICK, groupSwitch = true, confirm = ConfirmMode.DIALOG), group.memberSettings["switch.kettle"])
@@ -534,9 +533,9 @@ class WidgetConfigTest {
     @Test
     fun `the group tile's settings merge one by one`() {
         val group = WidgetItem.group("Kuchyň", null, listOf("light.a"))
-        val fromEditor = group.copy(groupTile = GroupTile(temperature = "sensor.t"))
+        val fromEditor = group.copy(groupTile = GroupTile(showReadings = false))
         val fromSheet = group.copy(groupTile = GroupTile(showLights = false))
-        assertEquals(GroupTile(temperature = "sensor.t", showLights = false), fromSheet.withEdits(group, fromEditor).groupTile)
+        assertEquals(GroupTile(showReadings = false, showLights = false), fromSheet.withEdits(group, fromEditor).groupTile)
     }
 
     @Test
