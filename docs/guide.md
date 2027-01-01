@@ -44,7 +44,7 @@ Text stays readable over any wallpaper with both.
 
 Everything has a color by its kind and state, as in Home Assistant. To tell things apart at a glance, say three plugs that are all blue, tap the entity, then **Color**, and pick another. It works for tiles, chips, groups and the entities in them.
 
-The color shows while the entity is on or active. What is off or unavailable stays gray, so you still see what is on, and the app's own warnings (a low battery, an unlocked lock, smoke) stay red. **Automatic** gives the entity its usual color back.
+The color shows while the entity is on or active. What is off or unavailable stays gray, so you still see what is on. The color you pick is there whatever the state, so a rain sensor can be blue instead of red, but a lock no longer turns from green to red when it is unlocked. **Automatic** gives the entity its usual color back.
 
 ## What it shows
 

@@ -6,7 +6,7 @@
 - **Groups from version 0.6 and older.** If you had just the temperature or just the humidity hidden on a group's tile, it shows again: there is one switch for both, **Show sensor readings**. A sensor picked for the tile is now a chip in the group.
 - **Buttons in a group's panel.** The rows of a group have a button for what you would most likely do next: play or pause a player, start a vacuum or a mower or send it home, open or close a cover or a valve and stop it on the way, lock or unlock a door, activate a scene, run or stop a script. With **Ask before triggering** on, it asks first, except to stop something or send it home. In an entity's settings in the group, **Button in the row** turns it off.
 - **A long group closes smoothly.** The panel of a group about as tall as the screen jumped and stuck under the finger when you pulled it down to close it. Now it follows the finger. The group's name and its switch also stay in place while the chips and the rows scroll under them, and the last row is no longer cut off above the navigation bar. An entity's panel behaves the same.
-- **Pick a color.** A tile, a chip, a group or an entity in it can have a color of its own: tap it, then **Color**, and pick one of seven. It shows while the entity is on or active; what is off stays gray and warnings, like a low battery, stay red. **Automatic**, the default, is the color by the state as before.
+- **Pick a color.** A tile, a chip, a group or an entity in it can have a color of its own: tap it, then **Color**, and pick one of seven. It shows while the entity is on or active; what is off stays gray. It takes the place of red for a warning too, so a rain sensor can be blue. **Automatic**, the default, is the color by the state as before.
 
 ## v0.9.3
 

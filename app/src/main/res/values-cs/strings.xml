@@ -96,7 +96,7 @@
     <string name="color_teal">Tyrkysová</string>
     <string name="color_blue">Modrá</string>
     <string name="color_purple">Fialová</string>
-    <string name="item_color_help">Ukáže se, když je entita zapnutá nebo aktivní. Vypnutá zůstane šedá a varování aplikace, třeba slabá baterie, červené.</string>
+    <string name="item_color_help">Ukáže se, když je entita zapnutá nebo aktivní. Vypnutá zůstane šedá. Nahradí i barvy, které se mění podle stavu, třeba červenou u slabé baterie.</string>
     <string name="item_content">Co zobrazit</string>
     <string name="item_content_default">Výchozí</string>
     <string name="item_content_custom">Vlastní</string>

@@ -99,7 +99,7 @@
     <string name="color_teal">Teal</string>
     <string name="color_blue">Blue</string>
     <string name="color_purple">Purple</string>
-    <string name="item_color_help">Shows while the entity is on or active. What is off stays gray, and the app\'s own warnings, like a low battery, stay red.</string>
+    <string name="item_color_help">Shows while the entity is on or active. What is off stays gray. It also takes the place of colors that change with the state, like red for a low battery.</string>
     <string name="item_content">What it shows</string>
     <string name="item_content_default">Default</string>
     <string name="item_content_custom">Custom</string>

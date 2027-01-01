@@ -72,16 +72,14 @@ class EntityPresenterTest {
     }
 
     @Test
-    fun `a warning stays red, but a light shining red has the picked color`() {
-        val battery = """{"device_class":"battery"}"""
-        val sensor = WidgetItem("sensor.battery", color = "purple")
-        assertEquals(RED, present(entity("sensor.battery", "12", battery), sensor).color)
-        assertEquals(TileColor.PURPLE.argb, present(entity("sensor.battery", "90", battery), sensor).color)
-        val lock = WidgetItem("lock.door", color = "blue")
-        assertEquals(RED, present(entity("lock.door", "unlocked"), lock).color)
-        assertEquals(TileColor.BLUE.argb, present(entity("lock.door", "locked"), lock).color)
+    fun `the picked color takes the place of a warning's red and of a light's own color`() {
+        val rain = entity("binary_sensor.rain", "on", """{"device_class":"moisture"}""")
+        assertEquals(RED, present(rain).color)
+        val blue = present(rain, WidgetItem("binary_sensor.rain", color = "blue"))
+        assertEquals(TileColor.BLUE.argb, blue.color)
+        // It still stands out, just in its color.
+        assertTrue(blue.highlight)
         val light = entity("light.x", "on", """{"rgb_color":[244,67,54]}""")
-        assertEquals(RED, present(light).color)
         assertEquals(GREEN, present(light, WidgetItem("light.x", color = "green")).color)
     }
 

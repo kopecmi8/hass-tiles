@@ -65,10 +65,10 @@ class GroupPresenterTest {
         val purple = group.copy(color = "purple")
         assertEquals(EntityPresenter.PURPLE, present(purple, entity("light.a", "on")).color)
         assertEquals(GRAY, present(purple, entity("light.a", "off")).color)
-        // Its main entity has it too, but for a warning.
+        // Its main entity has it too, whatever its state.
         val lock = purple.copy(groupTile = GroupTile(main = "lock.door"))
         assertEquals(EntityPresenter.PURPLE, present(lock, entity("lock.door", "locked")).color)
-        assertEquals(EntityPresenter.RED, present(lock, entity("lock.door", "unlocked")).color)
+        assertEquals(EntityPresenter.PURPLE, present(lock, entity("lock.door", "unlocked")).color)
     }
 
     @Test
