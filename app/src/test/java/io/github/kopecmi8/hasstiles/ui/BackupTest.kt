@@ -109,6 +109,12 @@ class BackupTest {
                 compose.waitForIdle()
                 compose.onAllNodes(hasText(app.getString(said))).fetchSemanticsNodes().isNotEmpty()
             }
+            // It goes away by itself.
+            compose.mainClock.advanceTimeBy(5_000)
+            compose.waitUntil(10_000) {
+                compose.waitForIdle()
+                compose.onAllNodes(hasText(app.getString(said))).fetchSemanticsNodes().isEmpty()
+            }
         }
     }
 

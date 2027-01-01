@@ -37,6 +37,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -126,7 +128,12 @@ private fun SettingsScreen(editServer: Boolean) {
     val endpoint by HaEndpoint.active.collectAsState()
     val redirected by HaEndpoint.redirected.collectAsState()
 
-    Scaffold(topBar = { TopAppBar(title = { AppTitle() }) }) { padding ->
+    val snackbar = remember { SnackbarHostState() }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { AppTitle() }) },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
@@ -261,7 +268,7 @@ private fun SettingsScreen(editServer: Boolean) {
                 }
             }
 
-            BackupCard(enabled = widgets.any { (_, config) -> config.items.isNotEmpty() })
+            BackupCard(enabled = widgets.any { (_, config) -> config.items.isNotEmpty() }, snackbar)
 
             AboutCard()
         }

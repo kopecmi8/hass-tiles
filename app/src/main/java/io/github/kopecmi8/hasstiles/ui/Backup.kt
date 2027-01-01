@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,11 +30,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,16 +61,21 @@ private const val TAG = "Backup"
 /** Far more than any backup has; a video picked by mistake isn't read into memory. */
 private const val MAX_BYTES = 5 * 1024 * 1024
 
-/** Saves the settings of all widgets to a file the user picks a place for. [enabled] when there are any. */
+/** Saves the settings of all widgets to a file the user picks a place for, and says in [snackbar] how it went. [enabled] when there are any. */
 @Composable
-internal fun BackupCard(enabled: Boolean) {
+internal fun BackupCard(enabled: Boolean, snackbar: SnackbarHostState) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var result by rememberSaveable { mutableStateOf<Int?>(null) }
+    fun say(@StringRes text: Int) = scope.launch {
+        // The last one, if it still shows, is about the backup before.
+        snackbar.currentSnackbarData?.dismiss()
+        snackbar.showSnackbar(resources.getString(text))
+    }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             val saved = withContext(NonCancellable) { saveBackup(context, uri) }
-            result = if (saved) R.string.backup_saved else R.string.backup_not_saved
+            say(if (saved) R.string.backup_saved else R.string.backup_not_saved)
         }
     }
     Card(Modifier.fillMaxWidth()) {
@@ -79,22 +85,14 @@ internal fun BackupCard(enabled: Boolean) {
             Button(
                 enabled = enabled,
                 onClick = {
-                    result = null
                     try {
                         create.launch("hass-tiles-${LocalDate.now()}.json")
                     } catch (e: ActivityNotFoundException) {
                         Log.w(TAG, "No app to pick a file with", e)
-                        result = R.string.backup_not_saved
+                        say(R.string.backup_not_saved)
                     }
                 },
             ) { Text(stringResource(R.string.backup_save)) }
-            result?.let {
-                Text(
-                    stringResource(it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (it == R.string.backup_saved) Color.Unspecified else MaterialTheme.colorScheme.error,
-                )
-            }
         }
     }
 }
