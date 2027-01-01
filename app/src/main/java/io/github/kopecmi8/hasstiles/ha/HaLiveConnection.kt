@@ -2,7 +2,6 @@ package io.github.kopecmi8.hasstiles.ha
 
 import android.util.Log
 import io.github.kopecmi8.hasstiles.data.EntityState
-import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.string
@@ -21,9 +20,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import okhttp3.Response
 import okhttp3.WebSocket
-import okhttp3.WebSocketListener
 import java.io.IOException
 import kotlin.math.min
 
@@ -115,82 +112,51 @@ class HaLiveConnection(private val scope: CoroutineScope, private val awayCheckM
         }
         val done = CompletableDeferred<Outcome>()
         var connected = false
-        var authFailed = false
-        var answered = false
 
-        val listener = object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                answered = true
+        val listener = object : HaSocket(server.token) {
+            override fun onVersion(version: String) {
+                LiveStatusHolder.haVersion = version
             }
 
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                val msg = runCatching { HaJson.parseToJsonElement(text) as JsonObject }
-                    .getOrNull() ?: return
-                val type = msg.string("type")
-                // In "auth_required" already, so it is known also when the token is rejected.
-                msg.string("ha_version")?.let { LiveStatusHolder.haVersion = it }
-                if (TokenRules.isRejection(type)) {
-                    authFailed = true
-                    webSocket.close(1000, null)
-                    // Decided now: whatever holds the socket open after this changes nothing.
-                    finish()
-                    return
-                }
+            override fun onSignedIn(webSocket: WebSocket) {
+                connected = true
+                LiveStatusHolder.status.value = LiveStatus.CONNECTED
+                Reachability.reached()
+                webSocket.send(buildJsonObject {
+                    put("id", SUBSCRIPTION_ID)
+                    put("type", "subscribe_entities")
+                    put("entity_ids", buildJsonArray { entityIds.forEach { add(JsonPrimitive(it)) } })
+                }.toString())
+                // For the thermostats, whose states don't say what unit their temperatures are in.
+                if (entityIds.any { it.startsWith("climate.") }) webSocket.send(buildJsonObject {
+                    put("id", CONFIG_ID)
+                    put("type", "get_config")
+                }.toString())
+            }
+
+            override fun onMessage(type: String?, message: JsonObject) {
+                val id = (message["id"] as? JsonPrimitive)?.intOrNull
                 when (type) {
-                    "auth_required" -> webSocket.send(buildJsonObject {
-                        put("type", "auth")
-                        put("access_token", server.token)
-                    }.toString())
+                    "event" -> if (id == SUBSCRIPTION_ID) (message["event"] as? JsonObject)?.let(::applyEntityEvent)
 
-                    "auth_ok" -> {
-                        connected = true
-                        LiveStatusHolder.status.value = LiveStatus.CONNECTED
-                        Reachability.reached()
-                        webSocket.send(buildJsonObject {
-                            put("id", SUBSCRIPTION_ID)
-                            put("type", "subscribe_entities")
-                            put("entity_ids", buildJsonArray { entityIds.forEach { add(JsonPrimitive(it)) } })
-                        }.toString())
-                        // For the thermostats, whose states don't say what unit their temperatures are in.
-                        if (entityIds.any { it.startsWith("climate.") }) webSocket.send(buildJsonObject {
-                            put("id", CONFIG_ID)
-                            put("type", "get_config")
-                        }.toString())
-                    }
-
-                    "event" -> if ((msg["id"] as? JsonPrimitive)?.intOrNull == SUBSCRIPTION_ID) {
-                        (msg["event"] as? JsonObject)?.let(::applyEntityEvent)
-                    }
-
-                    "result" -> if ((msg["success"] as? JsonPrimitive)?.contentOrNull == "false") {
-                        Log.w(TAG, "Command failed: $text")
-                    } else if ((msg["id"] as? JsonPrimitive)?.intOrNull == CONFIG_ID) {
-                        temperatureUnit(msg["result"] as? JsonObject)?.let(StateRepository::setTemperatureUnit)
+                    "result" -> if ((message["success"] as? JsonPrimitive)?.contentOrNull == "false") {
+                        Log.w(TAG, "Command failed: $message")
+                    } else if (id == CONFIG_ID) {
+                        temperatureUnit(message["result"] as? JsonObject)?.let(StateRepository::setTemperatureUnit)
                     }
                 }
             }
 
-            // Home Assistant ends the connection, as when it restarts. OkHttp reads nothing after this, and
-            // reports onClosed only once this side has closed too: until a ping failed, up to a minute
-            // later, the widgets would keep old states and the app would say it's connected.
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                webSocket.close(1000, null)
-                finish()
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = finish()
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                Log.i(TAG, "WebSocket failure: ${t.message}")
-                response?.let(HaHttp::redirectElsewhere)?.let(HaEndpoint::reportRedirect)
-                if (response != null) answered = true
-                if (TokenRules.isRejectedHandshake(response?.code)) authFailed = true
-                finish()
-            }
-
-            private fun finish() {
+            override fun onEnd(end: End) {
+                // Here already, for when the connection is being stopped and nobody gets the outcome.
+                if (end is End.Rejected && end.refusal == null) TokenRejection.report(server)
+                if (end is End.Lost) {
+                    Log.i(TAG, "WebSocket ended: ${end.cause.message}")
+                    (end.cause as? HaException.Redirected)?.let(HaEndpoint::reportRedirect)
+                }
                 done.complete(
                     when {
-                        authFailed -> Outcome.AUTH_FAILED
+                        end is End.Rejected -> Outcome.AUTH_FAILED
                         connected -> Outcome.CLOSED_AFTER_CONNECT
                         answered -> Outcome.FAILED
                         else -> Outcome.NO_ANSWER

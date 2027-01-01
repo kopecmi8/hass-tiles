@@ -6,6 +6,7 @@
 - **No stepping back to an old state.** A light switched while the app was fetching all states, which it does every 15 minutes, could go back to its old state on the widget until the next change. Now what came meanwhile stays.
 - **Home and away right after a change of network.** When the phone left Wi-Fi just as the app was looking for Home Assistant, the home address could be taken as the one that works away, and conditions on being home were wrong for a while. Now the app looks again on the new network.
 - **A widget's settings survive a part that can't be read.** One unreadable item used to leave the whole widget empty, and saving it then erased the rest. Now the other items stay, and what couldn't be read is kept aside.
+- **Shorter waits while Home Assistant restarts.** A sensor's history and the areas in a widget's settings could wait 10 to 15 seconds for a Home Assistant that had already closed the connection. Now they go on at once.
 
 ## v0.9.2
 
