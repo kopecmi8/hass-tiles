@@ -356,7 +356,10 @@ section + section {
   border-radius: 28px;
   background: var(--card);
 }
-.ways article > p,
+.ways article > p {
+  margin: 8px 0 0;
+  color: var(--soft);
+}
 .setup {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
