@@ -263,20 +263,7 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
      * it was keeps what may have been saved elsewhere while it was open.
      */
     fun editMember(entityId: String, before: MemberSettings, after: MemberSettings) {
-        fun <T> pick(get: (MemberSettings) -> T, now: MemberSettings) = if (get(after) != get(before)) get(after) else get(now)
-        val now = settings[entityId] ?: MemberSettings()
-        val merged = MemberSettings(
-            name = pick(MemberSettings::name, now),
-            icon = pick(MemberSettings::icon, now),
-            tap = pick(MemberSettings::tap, now),
-            groupSwitch = pick(MemberSettings::groupSwitch, now),
-            confirm = pick(MemberSettings::confirm, now),
-            tapAction = pick(MemberSettings::tapAction, now),
-            iconAction = pick(MemberSettings::iconAction, now),
-            stateContent = pick(MemberSettings::stateContent, now),
-            visibility = pick(MemberSettings::visibility, now),
-            style = pick(MemberSettings::style, now),
-        )
+        val merged = (settings[entityId] ?: MemberSettings()).withEdits(before, after)
         if (merged.isDefault) settings.remove(entityId) else settings[entityId] = merged
     }
 

@@ -645,11 +645,37 @@ data class MemberSettings(
 ) {
     val isDefault: Boolean get() = this == MemberSettings()
 
-    /** [entityId] with these settings as an item of its own, for everything that shows or edits a member. */
+    /**
+     * [entityId] with these settings as an item of its own, for everything that shows or edits a
+     * member; [of] is the way back. Only these two name every setting an item and a member share:
+     * MemberSettingsTest fails when one is left out of either.
+     */
     fun toItem(entityId: String) = WidgetItem(
         entityId, style = style, name = name, icon = icon, tap = tap, confirm = confirm,
         tapAction = tapAction, iconAction = iconAction, stateContent = stateContent, visibility = visibility,
     )
+
+    /**
+     * The edits a member's dialog made, from [base] (the settings as it got them) to [edited], applied
+     * to these as they are now: a setting it left as it was keeps what was saved elsewhere meanwhile.
+     */
+    fun withEdits(base: MemberSettings, edited: MemberSettings): MemberSettings {
+        fun form(settings: MemberSettings) = HaJson.encodeToJsonElement(settings)
+        return mergeEdits(form(base), form(edited), form(this))?.let { HaJson.decodeFromJsonElement<MemberSettings>(it) } ?: this
+    }
+
+    companion object {
+        /**
+         * The settings of a member edited as [item] (from [toItem]). [groupSwitch], whether the group's switch
+         * turns it on and off, is kept only when it differs from the default, so the default can still change.
+         */
+        fun of(item: WidgetItem, groupSwitch: Boolean?) = MemberSettings(
+            name = item.name, icon = item.icon, tap = item.tap,
+            groupSwitch = groupSwitch?.takeIf { it != WidgetItem.groupSwitchDefault(item.entityId) },
+            confirm = item.confirm, tapAction = item.tapAction, iconAction = item.iconAction,
+            stateContent = item.stateContent, visibility = item.visibility, style = item.style,
+        )
+    }
 }
 
 /** What a widget's tiles show. They get smaller to all fit as long as there is room for it, and scroll otherwise. */
@@ -791,16 +817,21 @@ data class WidgetConfig(
 /**
  * Three-way merge of saved forms: what changed from [was] to [wants] wins over [now]; the rest is
  * as [now] has it. Objects on all three sides (a group tile, members' settings) are merged key by
- * key, so a key one side added or removed stays so; anything else is taken whole.
+ * key, so a key one side added or removed stays so; anything else is taken whole, and so are the
+ * [ACTIONS]: an entity to run picked on one side is nothing without that side's choice to run one.
  */
 private fun mergeEdits(was: JsonElement?, wants: JsonElement?, now: JsonElement?): JsonElement? = when {
     wants == was -> now
     wants is JsonObject && was is JsonObject && now is JsonObject ->
         JsonObject((was.keys + wants.keys + now.keys).mapNotNull { key ->
-            mergeEdits(was[key], wants[key], now[key])?.let { key to it }
+            val merged = if (key in ACTIONS && wants[key] != was[key]) wants[key] else mergeEdits(was[key], wants[key], now[key])
+            merged?.let { key to it }
         }.toMap())
     else -> wants
 }
+
+/** The saved names of an item's and a member's [ItemAction]s. A group tile's `iconAction` is a plain value. */
+private val ACTIONS = setOf("tapAction", "iconAction")
 
 /** How long a widget is new, see [WidgetConfig.isNew]. */
 private const val NEW_FOR_MS = 24 * 60 * 60 * 1000L
