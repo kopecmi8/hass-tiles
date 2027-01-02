@@ -34,6 +34,7 @@
 - Show an attribute instead of the state: a thermostat's target temperature, a player's volume.
 - Use any `mdi:` icon and your own names, and drag things into order.
 - [Save the settings](docs/guide.md#backup) of all your widgets to a file and load them on a new phone.
+- [Let an AI agent](docs/guide.md#let-an-ai-agent-put-a-widget-together) put a widget together from what you tell it.
 - Show a tile [only when it matters](#a-widget-that-fits-the-moment): the alarm once everyone has left, the vacuum while it cleans.
 
 The app is in English and Czech. The [guide](docs/guide.md) goes through everything in detail.
