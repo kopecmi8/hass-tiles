@@ -104,6 +104,16 @@ Do the same for each widget. It works for a widget you already have too, and rep
 
 The file has no access token and no server addresses, but it does have the names and IDs of your entities. It can be loaded in later versions of the app. An older version loads what it knows.
 
+## Let an AI agent put a widget together
+
+Instead of picking entities one by one, you can tell an AI agent what you want: "a widget for the living room with the lights, heating and TV". The skill [hass-tiles-widget](../skills/hass-tiles-widget/SKILL.md) teaches it the format of the backup file. It writes one, and you [load it](#backup) like any other. Needs version 0.10.0 or newer.
+
+1. Give the agent the skill. In Claude, add the `hass-tiles-widget` folder as a skill; elsewhere, attach `SKILL.md` to the conversation or paste it.
+2. Say what the widget is for. An agent connected to your Home Assistant, for example through an MCP server, finds the entities itself. Otherwise it gives you a template to paste in **Developer tools** → **Template**, and you send it the result.
+3. Get the file to your phone and load it in a widget's settings. Look it over before you tap **Save**.
+
+The app itself sends nothing to the agent. But the agent you choose sees the names, IDs and states of the entities you show it. It needs no access token from you in the conversation.
+
 ## Live updates
 
 While the screen is on, the app keeps a WebSocket open to Home Assistant. It disconnects when the screen turns off, and refreshes the states every 15 minutes.
