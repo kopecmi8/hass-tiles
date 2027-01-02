@@ -5,7 +5,8 @@ plugins {
 }
 
 dependencies {
-    // MockWebServer is OkHttp's test server; here it serves the REST and WebSocket APIs.
+    implementation(project(":fake-home"))
+    // MockWebServer is OkHttp's test server; here it serves the home over REST and WebSocket.
     implementation(libs.okhttp.mockwebserver)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)

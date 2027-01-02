@@ -13,7 +13,7 @@ The build needs no network beyond Gradle dependencies: the Material Design Icons
 
 From the command line: `./gradlew :app:assembleDebug` (uses Android Studio's JDK if you set `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` on macOS).
 
-To try the app without a Home Assistant of your own, run it on an emulator against the fake one in [tools/fake-ha](../tools/fake-ha/README.md).
+To try the app without a Home Assistant of your own, start its demo (**Try it without Home Assistant**), or run it on an emulator against the fake one in [tools/fake-ha](../tools/fake-ha/README.md), which logs the service calls and can fail them. Both have the same made-up home behind them, [`fake-home/`](../fake-home), each with its own rooms and devices.
 
 ## Releases
 
@@ -48,6 +48,7 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`, those starting w
 | Show only when (visibility conditions) | `data/Visibility.kt`, `ui/VisibilityEditor.kt`, `ha/ConnectionPlace.kt` |
 | Signing in on Home Assistant's login page | `ha/HaSignIn.kt`, `ui/SignInActivity.kt`; [`android/index.html`](android/index.html), which GitHub Pages serve as <https://hasstiles.app/android/> |
 | Reporting a problem (a link that fills in the form on GitHub) | `ui/ProblemReport.kt`, [`bug_report.yml`](../.github/ISSUE_TEMPLATE/bug_report.yml) |
+| The demo: starting and ending it, its home in place of a server, what is in that home | `ha/Demo.kt`, `ha/DemoHome.kt`, `res/raw/demo_home.json` (names in Czech: `res/raw-cs/demo_names.json`) |
 | Token encryption (Android Keystore) | `data/TokenCipher.kt`, `data/Settings.kt` |
 
 ## Website

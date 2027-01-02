@@ -192,6 +192,8 @@ object HaEndpoint {
 
     /** Whether trying to connect is pointless until the phone changes network. */
     suspend fun noWayFromHere(server: ServerSettings): Boolean {
+        // Inside the app: there without any network too.
+        if (server.isDemo) return false
         val access = access()
         if (access == Access.LOCAL) return false
         return current?.network == null || candidates(server, access, ::isTethered) { null }.isEmpty()

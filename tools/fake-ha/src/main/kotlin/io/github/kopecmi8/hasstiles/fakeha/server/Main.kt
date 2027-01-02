@@ -54,7 +54,7 @@ fun main(args: Array<String>) {
     val file = File(scenarioName)
     val scenario = when {
         file.isFile -> Scenario.parse(file.readText())
-        else -> Scenario.builtIn(scenarioName) ?: fail("no scenario file $scenarioName, and no built-in one of that name (home, minimal)")
+        else -> builtInScenario(scenarioName) ?: fail("no scenario file $scenarioName, and no built-in one of that name (home, minimal)")
     }
     val home = FakeHome(scenario, settle)
     val address = InetAddress.getByName(bind)
@@ -69,6 +69,10 @@ fun main(args: Array<String>) {
     }
     Thread.currentThread().join()
 }
+
+/** A scenario shipped with the fake: "home" or "minimal", or null when there is none of that [name]. */
+internal fun builtInScenario(name: String): Scenario? =
+    FakeHaServer::class.java.getResourceAsStream("/scenarios/$name.json")?.use { Scenario.parse(it.readBytes().decodeToString()) }
 
 private fun fail(message: String): Nothing {
     System.err.println("fake-ha: $message\n\n$USAGE")

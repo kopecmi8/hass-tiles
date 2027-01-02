@@ -9,6 +9,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import io.github.kopecmi8.hasstiles.HassTilesApp
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
+import io.github.kopecmi8.hasstiles.ha.Demo
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
 import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import kotlinx.coroutines.launch
@@ -21,6 +22,7 @@ class HassTilesWidgetReceiver : GlanceAppWidgetReceiver() {
     @SuppressLint("MissingSuperCall")
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         if (WidgetDrawer.drawsItself) draw(context, appWidgetIds) else super.onUpdate(context, appWidgetManager, appWidgetIds)
+        (context.applicationContext as HassTilesApp).appScope.launch { Demo.fillNew(context, appWidgetIds.toList()) }
     }
 
     // The launcher resized the widget, or the phone was turned.

@@ -149,6 +149,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
+    implementation(project(":fake-home"))
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

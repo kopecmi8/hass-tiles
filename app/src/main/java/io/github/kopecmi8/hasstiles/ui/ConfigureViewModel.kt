@@ -15,6 +15,7 @@ import io.github.kopecmi8.hasstiles.data.OldWidgets
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
+import io.github.kopecmi8.hasstiles.ha.Demo
 import io.github.kopecmi8.hasstiles.widget.MdiIcons
 import io.github.kopecmi8.hasstiles.widget.WidgetDrawer
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +72,16 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
         viewModelScope.launch {
             if (WidgetConfigStore.updateAreas(getApplication(), areas)) WidgetDrawer.drawAllSoon(getApplication())
         }
+    }
+
+    /** The demo was started from here: this widget shows its sample too. */
+    internal fun demoStarted() {
+        viewModelScope.launch { Demo.fillNew(getApplication(), listOf(appWidgetId)) }
+    }
+
+    /** The demo is over: the editor starts from what is left on the widget, as the edits made here were of that home. */
+    internal fun demoEnded() {
+        viewModelScope.launch { editor = EditorDraft.open(WidgetConfigStore.get(getApplication(), appWidgetId), null) }
     }
 
     /** Saves the edits made to the widget's list into the widget as saved now. */

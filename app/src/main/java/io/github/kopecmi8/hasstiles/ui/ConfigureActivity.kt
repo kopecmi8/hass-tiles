@@ -144,6 +144,7 @@ class ConfigureActivity : ComponentActivity() {
                         onSave = ::save, onSaveGroup = ::saveGroup, onSaveGroupToList = ::saveGroupToList, onCancelGroup = ::backToGroup,
                         onSaveItem = ::saveItemToList, onSaveMember = ::saveMember, onDiscard = ::finish,
                         onAreasLoaded = model::updateAreas,
+                        onDemoStarted = model::demoStarted, onDemoEnded = model::demoEnded,
                     )
                 }
             }
@@ -233,6 +234,8 @@ private fun ConfigureScreen(
     onSaveMember: (String) -> Unit,
     onDiscard: () -> Unit,
     onAreasLoaded: (List<Area>) -> Unit,
+    onDemoStarted: () -> Unit,
+    onDemoEnded: () -> Unit,
 ) {
     // Saved, so an answer from the login page finds the form that asked for it.
     var editingServer by rememberSaveable { mutableStateOf(false) }
@@ -284,6 +287,7 @@ private fun ConfigureScreen(
                     existing = server,
                     onSaved = { saved, note ->
                         editingServer = false
+                        if (saved.isDemo) onDemoStarted() else if (server.isDemo) onDemoEnded()
                         // Notes like "home address not verified" matter here too, not only in the app.
                         if (saved.homeUnconfirmed || saved.homeIsUnverifiedHttp) {
                             serverWarning = note

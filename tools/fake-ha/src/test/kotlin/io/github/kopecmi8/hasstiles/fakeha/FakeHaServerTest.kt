@@ -3,6 +3,7 @@ package io.github.kopecmi8.hasstiles.fakeha
 import io.github.kopecmi8.hasstiles.fakeha.home.FakeHome
 import io.github.kopecmi8.hasstiles.fakeha.home.Scenario
 import io.github.kopecmi8.hasstiles.fakeha.server.FakeHaServer
+import io.github.kopecmi8.hasstiles.fakeha.server.builtInScenario
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -45,7 +46,7 @@ class FakeHaServerTest {
 
     @Before
     fun start() {
-        home = FakeHome(Scenario.builtIn("home")!!, settle = Duration.ofMillis(300))
+        home = FakeHome(builtInScenario("home")!!, settle = Duration.ofMillis(300))
         server = FakeHaServer(home, FakeHaServer.Options(quiet = true, out = PrintStream(out, true))).start(port = 0)
     }
 
@@ -187,7 +188,7 @@ class FakeHaServerTest {
 
     @Test
     fun noSettleTimeStillEndsOpen() {
-        FakeHome(Scenario.builtIn("home")!!, settle = Duration.ZERO).use { quick ->
+        FakeHome(builtInScenario("home")!!, settle = Duration.ZERO).use { quick ->
             repeat(20) {
                 quick.callService("cover", "open_cover", buildJsonObject { put("entity_id", "cover.bedroom_curtain") })
                 Thread.sleep(50)
