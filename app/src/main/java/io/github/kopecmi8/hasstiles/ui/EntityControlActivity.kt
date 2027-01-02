@@ -17,15 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -130,13 +127,9 @@ internal fun haMoreInfoIntent(context: Context, entityId: String): Intent? {
 /** Domains a switch in the sheet's header turns on and off. */
 internal val SWITCH_DOMAINS = setOf("light", "switch", "fan", "input_boolean", "automation", "humidifier", "siren")
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ControlSheet(item: WidgetItem, openHa: Intent?, onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    TileSheet(onDismiss) {
         EntityControlContent(item, openHa, onDismiss)
     }
 }
@@ -162,7 +155,7 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
     }
 
     // Scrolls when the controls outgrow the screen: a vacuum with many fan speeds and areas, say.
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = sheetBottomPadding())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
                 IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {

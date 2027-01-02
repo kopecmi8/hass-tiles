@@ -56,7 +56,7 @@ An attribute without a value now, like the brightness of a light that is off, le
 
 You can change this for each entity: the whole tile can toggle or run, do nothing, or it or its icon can **run another entity**. A garage door's sensor then shows whether the door is open, and a tap presses the button or runs the script that opens it.
 
-A lock opens its controls wherever you tap it, so an accidental tap can't unlock a door. To lock and unlock it with one tap, pick **Toggles or runs it** for its tile, icon or chip. On a group's tile that stands for the lock, pick **Runs another entity** and the lock for the icon. A lock that wants a code can't be unlocked from the app. Alarms and thermostats have no one-tap action.
+A lock opens its controls wherever you tap it, so an accidental tap can't unlock a door. Only its button in a group's panel does it at once, unless it is set to ask first. To lock and unlock it with one tap, pick **Toggles or runs it** for its tile, icon or chip. On a group's tile that stands for the lock, pick **Runs another entity** and the lock for the icon. A lock that wants a code can't be unlocked from the app. Alarms and thermostats have no one-tap action.
 
 Robot vacuums and mowers work the same way: a tap opens their controls until you pick **Toggles or runs it**. Then a tap starts the robot or lets it go on, and pauses it while it works, or stops it if it can't pause. On its way home, or when it is stuck, a tap opens its controls.
 
@@ -79,7 +79,7 @@ Anything that triggers something, like a garage door, a lock, a robot or a butto
 **Add a group of entities** puts one tile on the widget for several entities. Pick them yourself, or fill the group in from a Home Assistant area and change it as you like.
 
 - **The tile** sums the group up: how many lights are on, the temperature, the humidity, and any sensor you make a chip. Or pick a **main entity** it stands for, such as the lock or the garage door.
-- **A tap on the tile** opens a panel with the group's chips and entities. Lights have their switch there and buttons a **Press** button, and each entity can have its own tap action.
+- **A tap on the tile** opens a panel with the group's chips and entities. Lights have their switch there, and players, vacuums, mowers, covers, valves, locks, scenes, scripts and buttons a button for what you would do next (**Button in the row** in the entity's settings turns it off), and each entity can have its own tap action.
 - **A tap on the icon** switches the group's lights, or the main entity.
 
 ## Show only when
@@ -89,6 +89,20 @@ A tile, a chip, a group or an entity in a group's panel can show only while your
 ## Home and away
 
 With both addresses set, the app tries the home address first on your home Wi-Fi and the away one elsewhere, and switches when the phone changes network. How it makes sure that your token goes only to your Home Assistant is in [Your access token](access-token.md).
+
+## Backup
+
+**Save a backup**, in the app below your widgets, puts the settings of all your widgets into one file, in a place you pick. Keep it somewhere that outlives the phone: uninstalling the app deletes its settings.
+
+To load it, on another phone or after reinstalling:
+
+1. Connect the app to Home Assistant and add a widget to the home screen.
+2. In the widget's settings, tap the **Load from a backup** icon at the top right and pick the file.
+3. Pick which of the widgets in it this one should be, look it over and tap **Save**.
+
+Do the same for each widget. It works for a widget you already have too, and replaces everything in it, so it is also a way to copy a widget.
+
+The file has no access token and no server addresses, but it does have the names and IDs of your entities. It can be loaded in later versions of the app. An older version loads what it knows.
 
 ## Live updates
 

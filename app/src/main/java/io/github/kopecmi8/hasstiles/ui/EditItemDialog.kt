@@ -69,7 +69,8 @@ import io.github.kopecmi8.hasstiles.widget.EntityPresenter
  * (the entity's own device) first. For a group's member
  * the group's switch can turn on and off, [groupSwitch] is whether it does; [onSave] gives it back
  * as set (null when there is none to set); [inGroup] says it is a group's member, a row (or a
- * chip, by its style) in its sheet. Its tap and its icon can also run another entity, one of [actions], or the tap nothing.
+ * chip, by its style) in its sheet. [rowButton] is whether that row has its button, null when it can't
+ * have one; [onSave] gives it back too. Its tap and its icon can also run another entity, one of [actions], or the tap nothing.
  * Other entities it uses that Home Assistant doesn't have ([isMissing]) are marked.
  */
 @Composable
@@ -82,16 +83,18 @@ internal fun EditItemDialog(
     sameDevice: List<String> = emptyList(),
     onDismiss: () -> Unit,
     groupSwitch: Boolean? = null,
+    rowButton: Boolean? = null,
     actions: ActionChoices,
     inGroup: Boolean = false,
     savesNow: Boolean,
     isMissing: (String) -> Boolean = { false },
-    onSave: (WidgetItem, Boolean?) -> Unit,
+    onSave: (item: WidgetItem, groupSwitch: Boolean?, rowButton: Boolean?) -> Unit,
 ) {
     // Saved, so what was set here stays when the screen is rotated.
     var name by rememberSaveable { mutableStateOf(item.name.orEmpty()) }
     var icon by rememberSaveable { mutableStateOf(item.icon.orEmpty()) }
     var inGroupSwitch by rememberSaveable { mutableStateOf(groupSwitch) }
+    var withRowButton by rememberSaveable { mutableStateOf(rowButton) }
     var askFirst by rememberSaveable { mutableStateOf(item.asksFirst) }
     var visibility by rememberSaveable(stateSaver = VisibilitySaver) { mutableStateOf(item.visibility) }
     val hasQuick = EntityPresenter.hasQuickAction(item.entityId)
@@ -205,9 +208,12 @@ internal fun EditItemDialog(
                         }
                     }
                 }
-                inGroupSwitch?.let { on ->
+                if (inGroupSwitch != null || withRowButton != null) {
                     Section(stringResource(R.string.item_section_group)) {
-                        SettingSwitch(R.string.member_group_switch, R.string.member_group_switch_help, on) { inGroupSwitch = it }
+                        inGroupSwitch?.let { on ->
+                            SettingSwitch(R.string.member_group_switch, R.string.member_group_switch_help, on) { inGroupSwitch = it }
+                        }
+                        withRowButton?.let { on -> SettingSwitch(R.string.member_row_button, null, on) { withRowButton = it } }
                     }
                 }
                 Section(stringResource(R.string.item_section_visibility)) {
@@ -227,6 +233,7 @@ internal fun EditItemDialog(
                             it.withChoices(tapChoice, tapTarget, iconChoice, iconTarget, hasQuick)
                         }.withConfirm(askFirst).withContent(content).copy(visibility = visibility),
                         inGroupSwitch,
+                        withRowButton,
                     )
                 },
             ) { Text(stringResource(if (savesNow) R.string.save else R.string.done)) }
@@ -446,9 +453,9 @@ internal fun WidgetItem.withChoices(
     return withTapAction(onTap, hasQuickAction).withIconAction(onIcon, hasQuickAction)
 }
 
-/** A setting that is on or off: [label] with [help] under it, and a switch at the end. */
+/** A setting that is on or off: [label] with [help], if any, under it, and a switch at the end. */
 @Composable
-internal fun SettingSwitch(label: Int, help: Int, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SettingSwitch(label: Int, help: Int?, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -458,11 +465,13 @@ internal fun SettingSwitch(label: Int, help: Int, on: Boolean, onChange: (Boolea
     ) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(help),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (help != null) {
+                Text(
+                    stringResource(help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = on, onCheckedChange = null)

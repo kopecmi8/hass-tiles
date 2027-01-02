@@ -182,7 +182,7 @@ internal fun GroupEditor(
             .sortedWith(compareBy({ entityTier(it, registry.entities[it.entityId]) }, { it.friendlyName.lowercase() }))
         val tileSensors = setOfNotNull(area.temperatureSensor, area.humiditySensor)
         draft.replaceMembers((tileSensors + entities.map { it.entityId }).distinct(), chips = tileSensors)
-        tile = tile.copy(temperature = null, humidity = null)
+        tile = tile.copy(showReadings = true)
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -450,13 +450,16 @@ internal fun GroupEditor(
             onDismiss = { editingMember = null },
             inGroup = true,
             groupSwitch = if (WidgetItem.groupSwitchable(entityId)) opened.groupSwitch ?: WidgetItem.groupSwitchDefault(entityId) else null,
+            // A chip has no row.
+            rowButton = if (RowActions.hasButton(entityId) && opened.style == ItemStyle.TILE) opened.rowButton ?: true else null,
             // What its row can run instead: entities in the group's area first.
             actions = ActionChoices(listOf(searchable, registry, members.toList(), draft.areaId)) { q ->
                 actionCandidates(searchable, groupArea(members, registry, draft.areaId), registry, q)
             },
             savesNow = onSaveMember != null && draft.hadMember(entityId),
-            onSave = { edited, groupSwitch ->
-                draft.editMember(entityId, opened, MemberSettings.of(edited, groupSwitch))
+            onSave = { edited, groupSwitch, rowButton ->
+                // Not offered, it stays as set: for when the chip is a row again.
+                draft.editMember(entityId, opened, MemberSettings.of(edited, groupSwitch, rowButton ?: opened.rowButton))
                 onSaveMember?.invoke(entityId)
                 editingMember = null
             },

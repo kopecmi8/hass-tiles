@@ -114,8 +114,8 @@ class GroupChipsTest {
     }
 
     @Test
-    fun `a temperature chip stays in the sheet with the temperature turned off for the tile`() {
-        open(chips("sensor.t"), GroupTile(temperature = GroupTile.HIDDEN, humidity = GroupTile.HIDDEN))
+    fun `a temperature chip stays in the sheet with the readings turned off for the tile`() {
+        open(chips("sensor.t"), GroupTile(showReadings = false))
 
         compose.onNodeWithContentDescription("Living temperature: 21.4 °C").assertExists()
         compose.onAllNodesWithText("Living temperature").assertCountEquals(0)

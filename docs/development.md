@@ -29,6 +29,7 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`, those starting w
 | Preview in the launcher's widget picker, a copy of that look | `res/layout/widget_preview.xml`, `res/drawable-nodpi/widget_preview.png` |
 | Icons, colors and state texts per domain | `widget/EntityPresenter.kt` |
 | Control sheet (thermostat dial, light, cover, ... controls) | `ui/EntityControlActivity.kt`, `ui/Controls.kt` |
+| The sheet both panels open in | `ui/TileSheet.kt` |
 | Alarm modes and code | `ui/AlarmControl.kt` |
 | Sensor history graph (history and long-term statistics) | `ui/SensorHistory.kt`, `ha/HaHistory.kt` |
 | On/off sensor's timeline and changes | `ui/BinaryHistory.kt` |
@@ -42,6 +43,7 @@ Paths are in `app/src/main/java/io/github/kopecmi8/hasstiles/`, those starting w
 | Asking before triggering | `ui/ConfirmTrigger.kt` |
 | Tap actions (run another entity, do nothing) | `data/WidgetConfig.kt` (`ItemAction`), `widget/HassTilesWidget.kt`, `ui/EditItemDialog.kt` |
 | Attribute shown instead of the state (values, units, names) | `widget/AttributeText.kt`, `ui/ContentField.kt` |
+| Backup file of the widgets' settings; files from older versions that must stay readable | `data/WidgetBackup.kt`, `ui/Backup.kt`, `app/src/test/resources/backups/` |
 | Show only when (visibility conditions) | `data/Visibility.kt`, `ui/VisibilityEditor.kt`, `ha/ConnectionPlace.kt` |
 | Signing in on Home Assistant's login page | `ha/HaSignIn.kt`, `ui/SignInActivity.kt`; [`android/index.html`](android/index.html), which GitHub Pages serve as <https://hasstiles.app/android/> |
 | Reporting a problem (a link that fills in the form on GitHub) | `ui/ProblemReport.kt`, [`bug_report.yml`](../.github/ISSUE_TEMPLATE/bug_report.yml) |

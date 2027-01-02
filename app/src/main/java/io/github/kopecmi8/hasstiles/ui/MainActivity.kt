@@ -37,6 +37,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,7 +59,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.Placeholder
@@ -127,7 +128,12 @@ private fun SettingsScreen(editServer: Boolean) {
     val endpoint by HaEndpoint.active.collectAsState()
     val redirected by HaEndpoint.redirected.collectAsState()
 
-    Scaffold(topBar = { TopAppBar(title = { AppTitle() }) }) { padding ->
+    val snackbar = remember { SnackbarHostState() }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { AppTitle() }) },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
@@ -235,30 +241,15 @@ private fun SettingsScreen(editServer: Boolean) {
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                         widgets.forEach { (appWidgetId, config) ->
-                            val names = config.items.joinToString(", ") { item ->
-                                item.name ?: states[item.entityId]?.friendlyName ?: item.entityId
+                            WidgetRow(
+                                config, number = appWidgetId, states,
+                                trailing = { MdiIcon("pencil-outline", stringResource(R.string.settings_widget_edit)) },
+                            ) {
+                                context.startActivity(
+                                    Intent(context, ConfigureActivity::class.java)
+                                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                                )
                             }
-                            ListItem(
-                                modifier = Modifier.clickable {
-                                    context.startActivity(
-                                        Intent(context, ConfigureActivity::class.java)
-                                            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                                    )
-                                },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                leadingContent = { MdiIcon("view-grid-outline", null) },
-                                headlineContent = {
-                                    Text(config.title ?: stringResource(R.string.settings_widget_untitled, appWidgetId), maxLines = 1)
-                                },
-                                supportingContent = {
-                                    Text(
-                                        if (names.isBlank()) stringResource(R.string.widget_empty)
-                                        else pluralStringResource(R.plurals.settings_widget_entities, config.items.size, config.items.size) + " · " + names,
-                                        maxLines = 2,
-                                    )
-                                },
-                                trailingContent = { MdiIcon("pencil-outline", stringResource(R.string.settings_widget_edit)) },
-                            )
                         }
                     }
                 }
@@ -276,6 +267,9 @@ private fun SettingsScreen(editServer: Boolean) {
                     }
                 }
             }
+
+            // Once there is something to save: a widget just added, still empty, isn't.
+            if (widgets.any { (_, config) -> config.items.isNotEmpty() }) BackupCard(snackbar)
 
             AboutCard()
         }

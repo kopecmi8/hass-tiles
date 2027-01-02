@@ -21,19 +21,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,6 +58,7 @@ import io.github.kopecmi8.hasstiles.data.ActionType
 import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.ItemAction
 import io.github.kopecmi8.hasstiles.data.ItemStyle
+import io.github.kopecmi8.hasstiles.data.OldWidgets
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
@@ -85,7 +85,7 @@ class GroupControlActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val id = intent.getStringExtra(EXTRA_GROUP)
+        val id = intent.getStringExtra(EXTRA_GROUP)?.let(OldWidgets::groupId)
         val members = intent.getStringArrayExtra(EXTRA_MEMBERS)?.toList()
         if (id == null || members == null) {
             finish()
@@ -148,17 +148,13 @@ class GroupControlActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GroupSheet(group: WidgetItem, onDismiss: () -> Unit, onEdit: (() -> Unit)?) {
     val context = LocalContext.current
     val states by StateRepository.states.collectAsState()
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    TileSheet(onDismiss) {
         when (val entityId = opened) {
             null -> GroupContent(group, states, onOpen = { opened = it }, onEdit = onEdit)
             else -> {
@@ -188,60 +184,64 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
     val stateText = GroupPresenter.sheetStateText(context, group, states, home, missing = main in missing)
     val switchColor = Color(GroupPresenter.litColor(group, states) ?: EntityPresenter.GRAY)
 
-    LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-        item(key = "header") {
+    // The name and the switch stay in place; the chips and the rows scroll under them.
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // A small pencil right after the name, away from the switch so it isn't hit by mistake.
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            // The state is the main entity's, so tapping it opens that one, which needn't have a row.
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                Modifier.weight(1f, fill = false).let { m -> if (main != null) m.clip(RoundedCornerShape(24.dp)).clickable { onOpen(main) }.padding(end = 12.dp) else m },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // A small pencil right after the name, away from the switch so it isn't hit by mistake.
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    // The state is the main entity's, so tapping it opens that one, which needn't have a row.
-                    Row(
-                        Modifier.weight(1f, fill = false).let { m -> if (main != null) m.clip(RoundedCornerShape(24.dp)).clickable { onOpen(main) }.padding(end = 12.dp) else m },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TileIcon(p, size = 48.dp)
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f, fill = false)) {
-                            Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (stateText.isNotEmpty()) {
-                                Text(stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+                TileIcon(p, size = 48.dp)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f, fill = false)) {
+                    Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (stateText.isNotEmpty()) {
+                        // Not all of a main entity's long text: the header doesn't scroll, and the rows need room.
+                        Text(stateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
-                    if (onEdit != null) {
-                        IconButton(onClick = onEdit) {
-                            MdiIcon("pencil", stringResource(R.string.group_edit), size = 18.dp, tint = MaterialTheme.colorScheme.outline)
-                        }
-                    }
-                }
-                if (switched.isNotEmpty()) {
-                    // The group's lights, or those set to be in it: off when any is on, like the tile's icon.
-                    Switch(
-                        checked = switchedOn.isNotEmpty(),
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = switchColor,
-                            checkedThumbColor = Color.White,
-                            checkedBorderColor = Color.Transparent,
-                        ),
-                        onCheckedChange = { on ->
-                            val targets = if (on) switched else switchedOn
-                            // Asks first if a member it switches is set so.
-                            confirmations.run(
-                                group,
-                                Trigger(
-                                    p.name, targets, GroupPresenter.switchDomain(targets), if (on) "turn_on" else "turn_off",
-                                    optimisticState = if (on) "on" else "off",
-                                ),
-                            )
-                        },
-                    )
                 }
             }
+            if (onEdit != null) {
+                IconButton(onClick = onEdit) {
+                    MdiIcon("pencil", stringResource(R.string.group_edit), size = 18.dp, tint = MaterialTheme.colorScheme.outline)
+                }
+            }
+        }
+        if (switched.isNotEmpty()) {
+            // The group's lights, or those set to be in it: off when any is on, like the tile's icon.
+            Switch(
+                checked = switchedOn.isNotEmpty(),
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = switchColor,
+                    checkedThumbColor = Color.White,
+                    checkedBorderColor = Color.Transparent,
+                ),
+                onCheckedChange = { on ->
+                    val targets = if (on) switched else switchedOn
+                    // Asks first if a member it switches is set so.
+                    confirmations.run(
+                        group,
+                        Trigger(
+                            p.name, targets, GroupPresenter.switchDomain(targets), if (on) "turn_on" else "turn_off",
+                            optimisticState = if (on) "on" else "off",
+                        ),
+                    )
+                },
+            )
+        }
+    }
+    val list = rememberLazyListState()
+    HorizontalDivider(color = if (list.canScrollBackward) MaterialTheme.colorScheme.outlineVariant else Color.Transparent)
+    LazyColumn(state = list, contentPadding = PaddingValues(bottom = sheetBottomPadding())) {
+        item(key = "chips") {
             if (chips.isNotEmpty()) {
                 FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     chips.forEach { entityId ->
@@ -251,12 +251,12 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                 }
                 Spacer(Modifier.height(8.dp))
             } else {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
-        items(rows, key = { it }) { entityId ->
+        items(rows, key = { "row_$it" }) { entityId ->
             val state = states[entityId]
-            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, entityId in missing, onOpen = { onOpen(entityId) })
+            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, entityId in missing, showButton = group.showsRowButton(entityId), onOpen = { onOpen(entityId) })
         }
     }
 }
@@ -271,7 +271,7 @@ private class MemberTaps(
 ) {
     val quick = p.tap as? TapAction.Service
 
-    // Every trigger (the icon, the row, the press button, a chip) goes through the sheet's
+    // Every trigger (the icon, the row, its button, a chip) goes through the sheet's
     // confirmations, which ask first if set so; a cancelled one reports onDone(false).
     fun runQuick(onDone: suspend (Boolean) -> Unit = {}) {
         quick?.let {
@@ -313,7 +313,7 @@ private fun MemberChip(member: WidgetItem, ownName: String?, state: EntityState?
     val p = EntityPresenter.present(context, member, state, missing)
     val taps = MemberTaps(member, p, states, LocalConfirmations.current, onOpen)
     val text = groupChipText(p, member, GroupPresenter.chipReading(context, state, member.shownContent), missing, ownName)
-    // A button pressed as its row's Press button does: once for a double tap, then a check mark.
+    // A button pressed as its row's button does: once for a double tap, then a check mark.
     val press = rememberPressState()
     val presses = state?.domain in PRESS_DOMAINS && taps.quick != null && member.effectiveTapAction.action == ActionType.QUICK_ACTION
     val onClick = if (presses) ({ press.press { onDone -> taps.runQuick { onDone(it) } } }) else taps.onTap(member.effectiveTapAction)
@@ -368,26 +368,26 @@ private fun GroupChip(p: Presentation, text: String, icon: Boolean, done: Boolea
  * One of the group's entities: its icon does the quick action, the row opens its controls, or does
  * the quick action too if the member is set so; either can run another entity instead, or the row
  * nothing ([WidgetItem.tapAction], [WidgetItem.iconAction]), whose state is in [states]. Lights
- * and the like have a switch at the end, buttons a press button.
+ * and the like have a switch at the end, others a button for what they would do next ([RowActions]),
+ * unless the member is set to have none ([showButton]).
  */
 @Composable
-private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<String, EntityState>, missing: Boolean, onOpen: () -> Unit) {
+private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<String, EntityState>, missing: Boolean, showButton: Boolean, onOpen: () -> Unit) {
     val context = LocalContext.current
     val entityId = member.entityId
     val p: Presentation = EntityPresenter.present(context, member, state, missing)
     val confirmations = LocalConfirmations.current
     val taps = MemberTaps(member, p, states, confirmations, onOpen)
-    val quick = taps.quick
     val onRow = taps.onTap(member.effectiveTapAction)
     // The icon does the quick action, or what it is set to. One with no quick action, or a lock's or robot's, opens the
     // controls, as on the widget: it leaves that to the row when the row opens them too (as before),
     // and opens them itself when the row runs another entity or does nothing.
     val onIcon = taps.onTap(member.effectiveIconAction)?.takeUnless { it === onOpen && onRow === onOpen }
     val name = p.name.replace(Regex("\\s+"), " ")
-    // A button's state is when it was last pressed, which the row says nothing about: "Press" is
-    // on the button, so the line under the name would only repeat it (or say "Unknown" for one
-    // never pressed), unless it is set to show something else.
-    val pressable = state != null && state.domain in PRESS_DOMAINS && state.state != "unavailable" && quick != null
+    // A button's state is when it was last pressed, which the row says nothing about: the
+    // line under the name would only say "Press", as its button does, unless it is set to show something else.
+    val rowAction = state?.takeIf { showButton }?.let(RowActions::of)
+    val pressable = rowAction != null && state.domain in PRESS_DOMAINS
     ListItem(
         modifier = Modifier
             .let { m -> if (onRow != null) m.clickable(onClick = onRow) else m }
@@ -426,8 +426,12 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
                     },
                 )
             }
-        } else if (pressable) {
-            { PressButton(name, press = { onDone -> taps.runQuick { onDone(it) } }) }
+        } else if (state != null && showButton && RowActions.hasButton(entityId)) {
+            {
+                RowButton(name, rowAction, press = { action, onDone ->
+                    confirmations.run(member, Trigger(p.name, listOf(entityId), state.domain, action.service, optimisticState = action.optimisticState)) { onDone(it) }
+                })
+            }
         } else {
             null
         },

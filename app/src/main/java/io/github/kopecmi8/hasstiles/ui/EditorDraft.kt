@@ -51,6 +51,9 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     var groupAlone by mutableStateOf(false)
         private set
 
+    /** Whether what is here came from a backup ([load]). */
+    private var loaded by mutableStateOf(false)
+
     /** The widget as it would be saved now. */
     fun edited(): WidgetConfig = base.copy(
         title = title.trim().ifBlank { null },
@@ -65,8 +68,10 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     /**
      * Whether the item [id] is on the widget as saved, so its own Save saves it at once. One just added
      * to the list, as all are when a widget is being added, is only added by the list's Save.
+     * So is everything loaded from a backup, also an entity that the widget has too: its Save would put
+     * the backup's settings on the widget before the user decided to.
      */
-    fun isSaved(id: String): Boolean = base.items.any { it.entityId == id }
+    fun isSaved(id: String): Boolean = !loaded && base.items.any { it.entityId == id }
 
     /** Opens the editor of the group [id], or of a new group when null. */
     fun openGroup(id: String?) {
@@ -94,6 +99,17 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         if (index >= 0) items[index] = items[index].withEdits(before, after)
     }
 
+    /** Puts everything of [config], a widget from a backup, in place of what is here. Only saving changes the widget. */
+    fun load(config: WidgetConfig) {
+        title = config.title.orEmpty()
+        titleHidden = config.titleHidden
+        tileContent = config.tileContent
+        transparency = config.transparency
+        items.clear()
+        items.addAll(config.items.map { it.copied() })
+        loaded = true
+    }
+
     /** Puts the edits made here on top of [saved], the widget as saved now. */
     fun rebase(saved: WidgetConfig) {
         if (saved == base) return
@@ -114,7 +130,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
     }
 
     /** What survives the process going: enough to rebuild this, then [rebase] it on what is saved then. */
-    fun snapshot() = Snapshot(base, edited(), group?.base, group?.edited(), groupAlone)
+    fun snapshot() = Snapshot(base, edited(), group?.base, group?.edited(), groupAlone, loaded)
 
     @Serializable
     data class Snapshot(
@@ -123,6 +139,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         val groupBase: WidgetItem? = null,
         val groupEdited: WidgetItem? = null,
         val groupAlone: Boolean = false,
+        val loaded: Boolean = false,
     )
 
     companion object {
@@ -135,6 +152,7 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
         }
 
         fun restore(snapshot: Snapshot): EditorDraft = EditorDraft(snapshot.base, snapshot.edited).apply {
+            loaded = snapshot.loaded
             snapshot.groupEdited?.let {
                 group = GroupDraft(snapshot.groupBase, it)
                 groupAlone = snapshot.groupAlone
@@ -145,13 +163,9 @@ internal class EditorDraft private constructor(base: WidgetConfig, edited: Widge
 
 /**
  * A group's editor's copy of the group: [base] is the group it opened on (null for a new one), and the
- * fields its edits. [rebase] puts them on top of the group as it is now. A sensor picked for the
- * group's tile by an older version is a chip here ([WidgetItem.withPickedReadingsAsChips]).
+ * fields its edits. [rebase] puts them on top of the group as it is now.
  */
-internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
-
-    /** What the fields start from. */
-    private val start: WidgetItem? = edited?.withPickedReadingsAsChips()
+internal class GroupDraft(base: WidgetItem?, start: WidgetItem? = base) {
 
     var base: WidgetItem? = base
         private set
@@ -272,8 +286,7 @@ internal class GroupDraft(base: WidgetItem?, edited: WidgetItem? = base) {
         val was = base ?: return
         if (now == was) return
         val edited = edited()
-        // In this editor's form on both sides, so picked sensors turned chips don't count as edits.
-        val rebased = now.withPickedReadingsAsChips().withEdits(was.withPickedReadingsAsChips(), edited)
+        val rebased = now.withEdits(was, edited)
         base = now
         if (rebased.name.orEmpty() != edited.name.orEmpty()) name = rebased.name.orEmpty()
         if (rebased.ownIcon != edited.ownIcon) icon = rebased.ownIcon.orEmpty()

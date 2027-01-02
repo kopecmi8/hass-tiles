@@ -23,7 +23,6 @@
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@testing-library/react": "16.3.3",
-    "@types/node": "22.20.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "jsdom": "31.3.0",
@@ -31,5 +30,10 @@
     "prettier-plugin-astro": "1.1.2",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "domutils": "4.1.2"
   }
 }

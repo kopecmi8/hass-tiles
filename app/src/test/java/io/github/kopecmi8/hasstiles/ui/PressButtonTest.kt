@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kopecmi8.hasstiles.R
+import io.github.kopecmi8.hasstiles.data.EntityState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -44,7 +45,7 @@ class PressButtonTest {
     fun setUp() {
         controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().also {
             it.get().setContent {
-                HassTilesTheme { PressButton("Doorbell", press = { onDone -> calls += onDone }) }
+                HassTilesTheme { RowButton("Doorbell", RowActions.of(EntityState("button.doorbell", "unknown")), press = { _, onDone -> calls += onDone }) }
             }
         }
     }
@@ -55,7 +56,7 @@ class PressButtonTest {
     }
 
     private fun button(): SemanticsNodeInteraction =
-        compose.onNodeWithContentDescription(app.getString(R.string.press_entity, "Doorbell"))
+        compose.onNodeWithContentDescription(app.getString(R.string.row_action_entity, app.getString(R.string.control_press), "Doorbell"))
 
     private fun finishCall(ok: Boolean) {
         compose.runOnIdle { calls.last()(ok) }
@@ -65,7 +66,7 @@ class PressButtonTest {
     @Test
     fun `TalkBack reads the entity's name with the button`() {
         button().assertIsEnabled()
-        assertEquals("Press Doorbell", app.getString(R.string.press_entity, "Doorbell"))
+        assertEquals("Press Doorbell", app.getString(R.string.row_action_entity, app.getString(R.string.control_press), "Doorbell"))
     }
 
     @Test

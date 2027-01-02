@@ -61,6 +61,30 @@ class HaCommandsTest {
     }
 
     @Test
+    fun `without live updates, what still moves after a call is looked at once more`() = runBlocking {
+        val status = LiveStatusHolder.status.value
+        suspend fun fetches(vararg reported: String): Int {
+            var fetched = 0
+            StateRepository.upsertAll(listOf(EntityState("cover.settling", "opening")))
+            HaCommands.settle(listOf("cover.settling"), listOf(1L, 1L, 1L)) {
+                StateRepository.upsertAll(listOf(EntityState(it, reported[fetched++])))
+            }
+            return fetched
+        }
+        try {
+            LiveStatusHolder.status.value = LiveStatus.OFF
+            assertEquals(3, fetches("opening", "opening", "open"))
+            assertEquals(2, fetches("opening", "open"))
+            // It reports that itself.
+            LiveStatusHolder.status.value = LiveStatus.CONNECTED
+            assertEquals(0, fetches())
+        } finally {
+            LiveStatusHolder.status.value = status
+            StateRepository.remove("cover.settling")
+        }
+    }
+
+    @Test
     fun `a refresh leaves alone the entities a call is busy with, until it ends`() {
         val fetched = listOf(EntityState("light.a", "off"), EntityState("light.b", "off"), EntityState("sensor.t", "21"))
         HaCommands.begin(listOf("light.a", "light.b"))

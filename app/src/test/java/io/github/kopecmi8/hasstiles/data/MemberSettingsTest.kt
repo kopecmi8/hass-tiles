@@ -28,6 +28,7 @@ class MemberSettingsTest {
         stateContent = listOf("brightness"),
         visibility = listOf(ConnectionCondition(home = true)),
         style = ItemStyle.CHIP,
+        rowButton = false,
     )
 
     /** The saved names of what [settings] has other than the default. */
@@ -43,19 +44,19 @@ class MemberSettingsTest {
 
     @Test
     fun `a member has every setting of an item but those of a group`() {
-        val ofGroups = setOf("members", "memberSettings", "roomTile", "areaId", "areaIcon", "iconFromArea")
+        val ofGroups = setOf("members", "memberSettings", "groupTile", "areaId", "areaIcon", "iconFromArea")
         assertEquals(
             names(WidgetItem.serializer().descriptor) - ofGroups - "entityId",
-            names(MemberSettings.serializer().descriptor) - "roomSwitch",
+            names(MemberSettings.serializer().descriptor) - "groupSwitch" - "rowButton",
         )
     }
 
     @Test
     fun `no setting is lost on the way to the dialog and back`() {
         assertTrue(groupSwitchDefault("light.a"))
-        assertEquals(all, MemberSettings.of(all.toItem("light.a"), groupSwitch = false))
+        assertEquals(all, MemberSettings.of(all.toItem("light.a"), groupSwitch = false, rowButton = false))
         // The default isn't kept, so it can still change.
-        assertEquals(all.copy(groupSwitch = null), MemberSettings.of(all.toItem("light.a"), groupSwitch = true))
+        assertEquals(all.copy(groupSwitch = null, rowButton = null), MemberSettings.of(all.toItem("light.a"), groupSwitch = true, rowButton = true))
     }
 
     @Test
