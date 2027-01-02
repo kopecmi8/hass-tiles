@@ -85,6 +85,31 @@ class HaCommandsTest {
     }
 
     @Test
+    fun `without live updates, a script is looked at until it ends, and a robot until it is home`() = runBlocking {
+        val status = LiveStatusHolder.status.value
+        suspend fun fetches(id: String, vararg reported: String, forAll: Int = 2): Int {
+            var fetched = 0
+            StateRepository.upsertAll(listOf(EntityState(id, reported.first())))
+            HaCommands.settle(listOf(id), List(4) { 1L }, forAll) {
+                StateRepository.upsertAll(listOf(EntityState(it, reported[fetched++])))
+            }
+            StateRepository.remove(id)
+            return fetched
+        }
+        try {
+            LiveStatusHolder.status.value = LiveStatus.OFF
+            assertEquals(3, fetches("script.settling", "on", "on", "off"))
+            assertEquals(4, fetches("script.settling", "on", "on", "on", "on"))
+            assertEquals(3, fetches("vacuum.settling", "returning", "returning", "docked"))
+            // Playing or being on isn't on its way anywhere.
+            assertEquals(2, fetches("media_player.settling", "on", "on"))
+            assertEquals(0, fetches("script.settling", "off", forAll = 0))
+        } finally {
+            LiveStatusHolder.status.value = status
+        }
+    }
+
+    @Test
     fun `a refresh leaves alone the entities a call is busy with, until it ends`() {
         val fetched = listOf(EntityState("light.a", "off"), EntityState("light.b", "off"), EntityState("sensor.t", "21"))
         HaCommands.begin(listOf("light.a", "light.b"))

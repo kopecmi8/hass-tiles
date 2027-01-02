@@ -1,0 +1,4 @@
+• Tlačítka v panelu skupiny: přehrát a pozastavit, otevřít, zavřít, zamknout, spustit robota, skript nebo scénu a − a + u termostatu.
+• Záloha: nastavení všech widgetů uložíte do souboru a načtete v jiném telefonu.
+• Panel dlouhé skupiny se zavírá plynule a její název s vypínačem zůstávají při posouvání na místě.
+• Skupiny z verze 0.6 a starší mají pro teplotu a vlhkost jeden společný vypínač.

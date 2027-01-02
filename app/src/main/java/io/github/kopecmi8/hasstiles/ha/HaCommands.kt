@@ -126,7 +126,10 @@ object HaCommands {
             StateRepository.upsertAll(HaRestClient(server).callService(domain, service, body))
             if (domain in SETTLED_DOMAINS) {
                 val app = context.applicationContext
-                launchKept(app) { settle(entityIds) { refresh(app, it) } }
+                launchKept(app) { settle(entityIds) { refresh(app, it) } }.invokeOnCompletion { failure ->
+                    // Apart from the looks before, as a [RefreshWorker] waits for what is kept.
+                    if (failure == null) scope.launch { settle(entityIds, SETTLE_LATER_MS, forAll = 0) { refresh(app, it) } }
+                }
             }
             true
         } catch (e: CancellationException) {
@@ -173,17 +176,19 @@ object HaCommands {
      * end it; without live updates nor does one that finished later. A door mustn't look locked when it
      * isn't, so this doesn't wait for the next refresh. Nor may a robot that has set off look docked: a
      * tap to pause it would start it again. Nor may a script that has ended still offer to be stopped, or a
-     * cover that has closed. With live updates they report that themselves. What is still moving after
-     * the other looks gets the last one: a garage door takes its time.
+     * cover that has closed. With live updates they report that themselves. The first [forAll] looks are
+     * for all, those after them only while something still moves or runs: a garage door takes its time,
+     * and a script may wait for minutes.
      */
     internal suspend fun settle(
         entityIds: List<String>,
         waits: List<Long> = SETTLE_CHECKS_MS,
+        forAll: Int = SETTLE_CHECKS_ALL,
         refresh: suspend (String) -> Unit,
     ) {
         fun anyIn(states: Set<String>, ids: List<String>) = ids.any { StateRepository.states.value[it]?.state in states }
         waits.forEachIndexed { i, wait ->
-            if (i >= SETTLE_CHECKS_ALL && !anyIn(MOVING, entityIds)) return
+            if (i >= forAll && !anyIn(MOVING, entityIds) && !anyIn(RUNNING, entityIds.filter { it.startsWith("script.") })) return
             delay(wait)
             val lockMoving = anyIn(LOCK_MOVING, entityIds.filter { it.startsWith("lock.") })
             if (!lockMoving && LiveStatusHolder.status.value == LiveStatus.CONNECTED) return
@@ -261,16 +266,22 @@ object HaCommands {
     private const val TAG = "HaCommands"
 
     private val LOCK_MOVING = setOf("locking", "unlocking", "opening")
-    private val MOVING = LOCK_MOVING + "closing"
+    private val MOVING = LOCK_MOVING + "closing" + "returning"
+
+    /** A script's. Anything else may be on for good. */
+    private val RUNNING = setOf("on")
 
     /** Domains whose state follows a call only a while later, and matters for what the next tap does, see [settle]. */
     private val SETTLED_DOMAINS = setOf("lock", "vacuum", "lawn_mower", "cover", "valve", "media_player", "script", "climate")
 
-    /** A bolt takes a few seconds; the second look is for slow ones, and for robots; the third for what still moves. */
+    /** A bolt takes a few seconds; the second look is for slow ones, and for robots; the third for what still moves or runs. */
     private val SETTLE_CHECKS_MS = listOf(3_000L, 10_000L, 30_000L)
 
-    /** How many of the looks are for all; those after them only for what is still moving. */
+    /** How many of those looks are for all. */
     private const val SETTLE_CHECKS_ALL = 2
+
+    /** The looks after those, for what goes on for minutes; then it is up to the next refresh. */
+    private val SETTLE_LATER_MS = listOf(60_000L, 120_000L, 240_000L)
 
     /** Before the broadcast of a tap on the widget ends, which is after 5 s. */
     private const val KEEP_AFTER_MS = 4_000L
