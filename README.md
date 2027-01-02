@@ -24,7 +24,8 @@
 - Tap a tile's icon to switch a light, open the blinds, run a scene or press a button.
 - Tap the tile for its controls: a thermostat dial, brightness and colors, blinds, fans, locks, alarms, media, robot vacuums and mowers, and a history graph for sensors.
 - A tap can run another entity too: the garage door's sensor shows whether it's open, and a tap presses the button that opens it.
-- A lock, a robot vacuum or a mower acts on one tap only if you set it to, alarms and thermostats never act on one, and anything that triggers something can ask first.
+- Tap a group for its panel, where each row has a button for what you'd do next: play, open, lock, or turn the heating up a little.
+- On the widget, a lock, a robot vacuum or a mower acts on one tap only if you set it to, alarms and thermostats never act on one, and anything that triggers something can ask first.
 
 **Make it yours**
 
@@ -32,6 +33,7 @@
 - Turn the background off to let your wallpaper through. Colors follow Material You, in light and dark mode.
 - Show an attribute instead of the state: a thermostat's target temperature, a player's volume.
 - Use any `mdi:` icon and your own names, and drag things into order.
+- [Save the settings](docs/guide.md#backup) of all your widgets to a file and load them on a new phone.
 - Show a tile [only when it matters](#a-widget-that-fits-the-moment): the alarm once everyone has left, the vacuum while it cleans.
 
 The app is in English and Czech. The [guide](docs/guide.md) goes through everything in detail.

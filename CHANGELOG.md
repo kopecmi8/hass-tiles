@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.10.0
 
 - **Buttons in a group's panel.** The rows of a group have a button for what you would most likely do next: play or pause a player, start a vacuum or a mower or send it home, open or close a cover or a valve and stop it on the way, lock or unlock a door, activate a scene, run or stop a script. A thermostat has − and +, and shows the temperature you are setting under its name. With **Ask before triggering** on, it asks first, except to stop something or send it home. In an entity's settings in the group, **Button in the row** turns it off.
 - **A backup of your widgets.** **Save a backup** in the app puts the settings of all your widgets into one file: tiles, chips, groups, names, icons, actions, conditions and looks. On another phone, or after reinstalling, add a widget and tap the icon at the top right of its settings to load one from the file. It is also a way to copy a widget. The file has no token and no server addresses.
