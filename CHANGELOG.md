@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Try it without Home Assistant.** On the first screen, **Try it without Home Assistant** starts a demo: a made-up home inside the app, with lights, heating, covers, a vacuum, an alarm, sensors and their history. A widget you add shows a few of its things, and everything on it works, live updates too. Nothing is sent anywhere. Once you connect your Home Assistant, the demo's widgets start empty.
 - **Pick a color.** A tile, a chip, a group or an entity in it can have a color of its own: tap it, then **Color**, and pick one of seven. It shows while the entity is on or active; what is off stays gray. It takes the place of red for a warning too, so a rain sensor can be blue, and its panel has it as well. **Automatic**, the default, is the color by the state as before.
 
 ## v0.10.0

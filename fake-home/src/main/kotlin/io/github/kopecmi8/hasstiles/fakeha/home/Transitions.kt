@@ -57,6 +57,7 @@ internal object Transitions {
                     home.offLight[id] = levels.toMap()
                     levels.forEach { (k, _) -> attributes += k to JsonNull }
                 }
+                if (domain == "humidifier") attributes += humidifying(s, if (on) "on" else "off", s.attributes.number("humidity"))
                 // A fan turns on at a speed and off at 0 %.
                 if (domain == "fan" && "percentage" in s.attributes) {
                     val asked = data.number("percentage")
@@ -109,9 +110,14 @@ internal object Transitions {
             "climate" -> when (service) {
                 "set_temperature" -> {
                     val keys = listOf("temperature", "target_temp_low", "target_temp_high").filter { it in data }
-                    set(data.string("hvac_mode"), *keys.map { it to data[it] }.toTypedArray())
+                    val targets = keys.map { it to data[it] }
+                    val mode = data.string("hvac_mode")
+                    set(mode, *targets.toTypedArray(), *hvacAction(s, mode ?: current, JsonObject(s.attributes + data)).toTypedArray())
                 }
-                "set_hvac_mode" -> set(data.string("hvac_mode"))
+                "set_hvac_mode" -> {
+                    val mode = data.string("hvac_mode")
+                    set(mode, *hvacAction(s, mode ?: current).toTypedArray())
+                }
                 "turn_on", "turn_off", "toggle" -> {
                     val on = when (service) {
                         "turn_on" -> true
@@ -120,7 +126,8 @@ internal object Transitions {
                     }
                     val modes = (s.attributes["hvac_modes"] as? JsonArray)
                         ?.mapNotNull { (it as? JsonPrimitive)?.content }?.filter { it != "off" }.orEmpty()
-                    set(if (on) modes.firstOrNull() ?: "heat" else "off")
+                    val mode = if (on) modes.firstOrNull() ?: "heat" else "off"
+                    set(mode, *hvacAction(s, mode).toTypedArray())
                 }
                 else -> null
             }
@@ -137,7 +144,7 @@ internal object Transitions {
                 else -> null
             }
             "water_heater" if service == "set_temperature" -> set(null, "temperature" to data["temperature"])
-            "humidifier" if service == "set_humidity" -> set(null, "humidity" to data["humidity"])
+            "humidifier" if service == "set_humidity" -> set(null, "humidity" to data["humidity"], *humidifying(s, current, data.number("humidity")).toTypedArray())
             "humidifier" if service == "set_mode" -> set(null, "mode" to data["mode"])
             "lawn_mower" -> {
                 val state = mapOf(
@@ -147,6 +154,34 @@ internal object Transitions {
             }
             else -> null
         }
+    }
+
+    /** What a thermostat that tells it ([s]) does in [mode], with the targets in [targets]. */
+    private fun hvacAction(s: EntityState, mode: String, targets: JsonObject = s.attributes): List<Pair<String, JsonElement>> {
+        if ("hvac_action" !in s.attributes) return emptyList()
+        val now = s.attributes.number("current_temperature")
+        val target = targets.number("temperature")
+        val cold = now != null && (targets.number("target_temp_low") ?: target)?.let { now < it } == true
+        val hot = now != null && (targets.number("target_temp_high") ?: target)?.let { now > it } == true
+        val action = when {
+            mode == "off" -> "off"
+            mode == "dry" -> "drying"
+            mode == "fan_only" -> "fan"
+            cold && mode != "cool" -> "heating"
+            hot && mode != "heat" -> "cooling"
+            else -> "idle"
+        }
+        return listOf("hvac_action" to JsonPrimitive(action))
+    }
+
+    /** What a humidifier that tells it ([s]) does when [state] with the target [humidity]. */
+    private fun humidifying(s: EntityState, state: String, humidity: Double?): List<Pair<String, JsonElement>> {
+        if ("action" !in s.attributes) return emptyList()
+        val now = s.attributes.number("current_humidity")
+        val dry = s.attributes.string("device_class") == "dehumidifier"
+        val works = now != null && humidity != null && if (dry) now > humidity else now < humidity
+        val action = if (state == "off") "off" else if (!works) "idle" else if (dry) "drying" else "humidifying"
+        return listOf("action" to JsonPrimitive(action))
     }
 
     /** Covers and valves: open and close go through opening and closing; stop halts where they are. */

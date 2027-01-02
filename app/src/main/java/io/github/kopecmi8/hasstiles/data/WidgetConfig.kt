@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -858,6 +859,9 @@ object WidgetConfigStore {
     /** Where what was saved and couldn't be read is kept, see [put]. Not starting with [PREFIX], so it is no widget. */
     private fun unreadableKey(appWidgetId: Int) = stringPreferencesKey("unreadable_$PREFIX$appWidgetId")
 
+    /** Marks a widget the demo put its home on, see [fill]. Not starting with [PREFIX] either. */
+    private fun filledKey(appWidgetId: Int) = booleanPreferencesKey("filled_$PREFIX$appWidgetId")
+
     internal fun decode(raw: String?): WidgetConfig = if (raw == null) WidgetConfig() else read(raw) ?: readPartly(raw)
 
     /** [raw], or null if any of it can't be read. */
@@ -946,13 +950,41 @@ object WidgetConfigStore {
         return changed
     }
 
-    suspend fun delete(context: Context, appWidgetIds: IntArray) {
+    /**
+     * Puts [items] on each of the widgets [appWidgetIds] that wasn't set up yet, or, when [emptied] ones
+     * count too, has nothing on it, until [clearFilled]. Returns whether there was any.
+     */
+    suspend fun fill(context: Context, appWidgetIds: Collection<Int>, items: List<WidgetItem>, emptied: Boolean): Boolean {
+        var filled = false
         context.applicationContext.widgetStore.edit { prefs ->
-            appWidgetIds.forEach {
-                prefs.remove(key(it))
-                prefs.remove(unreadableKey(it))
+            appWidgetIds.forEach { id ->
+                val raw = prefs[key(id)]
+                if (raw != null && !(emptied && read(raw)?.items?.isEmpty() == true)) return@forEach
+                // Its own copy: a group is looked up by its id among all the widgets.
+                val saved = if (raw == null) WidgetConfig(createdAt = System.currentTimeMillis()) else decode(raw)
+                put(prefs, id, saved.copy(items = items.map { it.copied() }))
+                prefs[filledKey(id)] = true
+                filled = true
             }
         }
+        return filled
+    }
+
+    /** Takes everything off the widgets [fill] put something on, as if they had just been added. Others stay as they are. */
+    suspend fun clearFilled(context: Context) {
+        context.applicationContext.widgetStore.edit { prefs ->
+            placedWidgetIds(context).filter { prefs[filledKey(it)] == true }.forEach { remove(prefs, it) }
+        }
+    }
+
+    suspend fun delete(context: Context, appWidgetIds: IntArray) {
+        context.applicationContext.widgetStore.edit { prefs -> appWidgetIds.forEach { remove(prefs, it) } }
+    }
+
+    private fun remove(prefs: MutablePreferences, appWidgetId: Int) {
+        prefs.remove(key(appWidgetId))
+        prefs.remove(unreadableKey(appWidgetId))
+        prefs.remove(filledKey(appWidgetId))
     }
 
     /** Every entity shown on any widget that is still on the home screen, groups' members included. */

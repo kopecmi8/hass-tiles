@@ -1,10 +1,10 @@
 package io.github.kopecmi8.hasstiles.fakeha.server
 
+import io.github.kopecmi8.hasstiles.fakeha.api.FakeHaApi
+import io.github.kopecmi8.hasstiles.fakeha.api.HaJson
 import io.github.kopecmi8.hasstiles.fakeha.home.EntityState
 import io.github.kopecmi8.hasstiles.fakeha.home.FakeHome
 import io.github.kopecmi8.hasstiles.fakeha.home.ServiceCall
-import io.github.kopecmi8.hasstiles.fakeha.home.ServiceRefused
-import io.github.kopecmi8.hasstiles.fakeha.home.StateChange
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -12,12 +12,10 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -31,13 +29,9 @@ import java.io.File
 import java.io.PrintStream
 import java.net.InetAddress
 import java.time.Duration
-import java.time.Instant
 import java.time.LocalTime
-import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Base64
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -60,6 +54,7 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
         val log: PrintStream = System.err,
     )
 
+    private val api = FakeHaApi(home, options.rejectToken, ::callService)
     private val server = MockWebServer()
     private val callsLock = Any()
 
@@ -103,7 +98,7 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
         val path = url.pathSegments
         if (path == listOf("api", "websocket") && request.headers["Upgrade"].equals("websocket", ignoreCase = true)) {
             log("WS open")
-            return MockResponse.Builder().webSocketUpgrade(Session()).build()
+            return MockResponse.Builder().webSocketUpgrade(Socket()).build()
         }
         val response = when {
             path.firstOrNull() == "fake" -> fake(request, path.drop(1))
@@ -150,40 +145,10 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
         else -> notFound()
     }
 
-    /** Shaped like a real one, which carries its id as the issuer. */
-    private fun newToken(): String {
-        fun part(json: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
-        return listOf(part("""{"alg":"HS256"}"""), part("""{"iss":"${UUID.randomUUID()}"}"""), "fake").joinToString(".")
-    }
-
-    private fun api(request: RecordedRequest, path: List<String>, url: HttpUrl): MockResponse = when {
-        request.method == "GET" -> when {
-            path == listOf("") || path.isEmpty() -> json(200, HaJson.message("API running."))
-            path == listOf("config") -> json(200, home.config)
-            path == listOf("states") -> json(200, HaJson.states(home.states()))
-            path.size == 2 && path[0] == "states" ->
-                home.state(path[1])?.let { json(200, HaJson.state(it)) } ?: json(404, HaJson.message("Entity not found."))
-            path.size >= 2 && path[0] == "history" && path[1] == "period" -> {
-                val end = url.queryParameter("end_time")?.let(::parseTime) ?: Instant.now()
-                val start = path.getOrNull(2)?.takeIf { it.isNotEmpty() }?.let(::parseTime) ?: end.minus(Duration.ofDays(1))
-                val ids = url.queryParameterValues("filter_entity_id").filterNotNull().flatMap { it.split(',') }.filter { it.isNotBlank() }
-                json(200, JsonArray(ids.map { home.history(it, start, end) }.zip(ids).filter { it.first.isNotEmpty() }.map { (points, id) -> HaJson.history(id, points) }))
-            }
-            else -> notFound()
-        }
-        request.method == "POST" && path.size == 3 && path[0] == "services" -> failServices?.let { json(it, HaJson.message("Failing, as asked")) } ?: run {
-            val data = runCatching { Json.parseToJsonElement(request.body?.utf8()?.ifBlank { "{}" } ?: "{}") }.getOrNull()
-            if (data !is JsonObject) {
-                json(400, HaJson.message("Invalid JSON specified."))
-            } else {
-                try {
-                    json(200, HaJson.states(callService(path[1], path[2], data)))
-                } catch (e: ServiceRefused) {
-                    json(400, HaJson.message(e.message.orEmpty()))
-                }
-            }
-        }
-        else -> notFound()
+    private fun api(request: RecordedRequest, path: List<String>, url: HttpUrl): MockResponse {
+        if (request.method == "POST" && path.firstOrNull() == "services") failServices?.let { return json(it, HaJson.message("Failing, as asked")) }
+        val reply = api.rest(request.method, path, url::queryParameterValues, request.body?.utf8().orEmpty())
+        return json(reply.code, reply.body)
     }
 
     private fun callService(domain: String, service: String, data: JsonObject): List<EntityState> {
@@ -242,114 +207,20 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
 
     // ---- WebSocket API ----
 
-    /** One client of /api/websocket: auth first, then commands. */
-    private inner class Session : WebSocketListener() {
-        @Volatile private var authed = false
-        private var listening: AutoCloseable? = null
-        /** Subscription id -> the entities it wants; empty for all. */
-        private val subscriptions = ConcurrentHashMap<Int, Set<String>>()
+    /** One client of /api/websocket. */
+    private inner class Socket : WebSocketListener() {
+        private var session: FakeHaApi.Session? = null
 
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            webSocket.send(buildJsonObject { put("type", "auth_required"); put("ha_version", version()) })
+            session = api.connect(
+                send = { webSocket.send(it) },
+                close = { webSocket.close(1000, null) },
+                onCommand = { log("WS $it") },
+            )
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
-            val msg = runCatching { Json.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return
-            val type = msg.string("type")
-            if (!authed) {
-                if (options.rejectToken || type != "auth" || msg.string("access_token").isNullOrEmpty()) {
-                    webSocket.send(buildJsonObject { put("type", "auth_invalid"); put("message", "Invalid access token or password") })
-                    webSocket.close(1000, null)
-                    return
-                }
-                authed = true
-                listening = home.listen { changes -> onChanges(webSocket, changes) }
-                webSocket.send(buildJsonObject { put("type", "auth_ok"); put("ha_version", version()) })
-                return
-            }
-            log("WS $type")
-            command(webSocket, msg, type)
-        }
-
-        private fun onChanges(webSocket: WebSocket, changes: List<StateChange>) = synchronized(this) {
-            for ((id, wanted) in subscriptions) {
-                val c = changes.filter { wanted.isEmpty() || it.new.entityId in wanted }
-                if (c.isEmpty()) continue
-                webSocket.send(buildJsonObject {
-                    put("id", id)
-                    put("type", "event")
-                    putJsonObject("event") { putJsonObject("c") { c.forEach { put(it.new.entityId, HaJson.diff(it)) } } }
-                })
-            }
-        }
-
-        private fun command(webSocket: WebSocket, msg: JsonObject, type: String?) {
-            val id = (msg["id"] as? JsonPrimitive)?.intOrNull
-            fun ok(result: JsonElement = JsonNull) = webSocket.send(buildJsonObject {
-                put("id", id); put("type", "result"); put("success", true); put("result", result)
-            })
-            fun error(code: String, message: String) = webSocket.send(buildJsonObject {
-                put("id", id); put("type", "result"); put("success", false)
-                putJsonObject("error") { put("code", code); put("message", message) }
-            })
-
-            when (type) {
-                "ping" -> webSocket.send(buildJsonObject { put("id", id); put("type", "pong") })
-                "subscribe_entities" -> synchronized(this) {
-                    val wanted = (msg["entity_ids"] as? JsonArray)?.map { it.jsonPrimitive.content }?.toSet().orEmpty()
-                    ok()
-                    val states = home.states().filter { wanted.isEmpty() || it.entityId in wanted }
-                    webSocket.send(buildJsonObject {
-                        put("id", id); put("type", "event")
-                        putJsonObject("event") { putJsonObject("a") { states.forEach { put(it.entityId, HaJson.compressed(it)) } } }
-                    })
-                    if (id != null) subscriptions[id] = wanted
-                }
-                "unsubscribe_events" -> {
-                    (msg["subscription"] as? JsonPrimitive)?.intOrNull?.let { subscriptions.remove(it) }
-                    ok()
-                }
-                "get_states" -> ok(HaJson.states(home.states()))
-                "get_config" -> ok(home.config)
-                "auth/long_lived_access_token" -> ok(JsonPrimitive(newToken()))
-                "auth/delete_refresh_token" -> ok(JsonObject(emptyMap()))
-                "config/entity_registry/list_for_display" -> ok(HaJson.entityRegistryForDisplay(home.registry()))
-                "config/device_registry/list" -> ok(JsonArray(home.devices.map(HaJson::device)))
-                "config/area_registry/list" -> ok(JsonArray(home.areas.map(HaJson::areaRegistryEntry)))
-                "config/entity_registry/get" -> {
-                    val entityId = msg.string("entity_id").orEmpty()
-                    home.registryEntry(entityId)?.let { ok(HaJson.entityRegistryEntry(entityId, it)) }
-                        ?: error("not_found", "Entity not found")
-                }
-                "config/entity_registry/get_entries" -> ok(buildJsonObject {
-                    (msg["entity_ids"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty().forEach { entityId ->
-                        val deviceClass = home.state(entityId)?.attributes?.get("device_class")
-                        put(entityId, home.registryEntry(entityId)?.let {
-                            JsonObject(HaJson.entityRegistryEntry(entityId, it) + ("original_device_class" to (deviceClass ?: JsonNull)))
-                        } ?: JsonNull)
-                    }
-                })
-                "recorder/statistics_during_period" -> {
-                    val start = msg.string("start_time")?.let(::parseTime) ?: Instant.now()
-                    val end = msg.string("end_time")?.let(::parseTime) ?: Instant.now()
-                    val ids = (msg["statistic_ids"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
-                    ok(buildJsonObject {
-                        ids.forEach { e -> home.statistics(e, start, end).takeIf { it.isNotEmpty() }?.let { put(e, HaJson.statistics(it)) } }
-                    })
-                }
-                "call_service" -> {
-                    val data = (msg["service_data"] as? JsonObject).orEmpty().toMutableMap()
-                    (msg["target"] as? JsonObject)?.get("entity_id")?.let { data["entity_id"] = it }
-                    try {
-                        callService(msg.string("domain").orEmpty(), msg.string("service").orEmpty(), JsonObject(data))
-                    } catch (e: ServiceRefused) {
-                        error("service_validation_error", e.message.orEmpty())
-                        return
-                    }
-                    ok(buildJsonObject { putJsonObject("context") { put("id", "fake") } })
-                }
-                else -> error("unknown_command", "Unknown command: $type")
-            }
+            session?.receive(text)
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -362,14 +233,12 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = stop()
 
         private fun stop() {
-            listening?.close()
-            listening = null
+            session?.close()
+            session = null
         }
     }
 
     // ---- plumbing ----
-
-    private fun version() = home.config.string("version") ?: "2026.12.0"
 
     private fun json(code: Int, body: JsonElement) =
         MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body.toString()).build()
@@ -383,8 +252,6 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
         if (!options.quiet) options.log.println("${LocalTime.now().format(CLOCK)} $line")
     }
 
-    private fun WebSocket.send(message: JsonObject) = send(message.toString())
-
     private companion object {
         val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
 
@@ -393,11 +260,3 @@ class FakeHaServer(private val home: FakeHome, private val options: Options = Op
         val MOCK_WEB_SERVER_LOG: Logger = Logger.getLogger(MockWebServer::class.java.name).apply { level = Level.WARNING }
     }
 }
-
-/** A time as the app sends it; a "+" a query turned into a space is put back. */
-internal fun parseTime(text: String): Instant? = runCatching { OffsetDateTime.parse(text.trim().replace(' ', '+')).toInstant() }
-    .recoverCatching { Instant.parse(text.trim()) }.getOrNull()
-
-private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
-
-private fun JsonObject?.orEmpty(): JsonObject = this ?: JsonObject(emptyMap())

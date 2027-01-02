@@ -2,10 +2,10 @@
 
 This is a stand-in Home Assistant for trying the app on an emulator, so you need neither a real instance nor a token. It is a small Kotlin module, `:fake-ha`, built by the same Gradle build as the app but not part of the app. It serves the REST and WebSocket APIs the app uses, with entities from a JSON scenario. It accepts any token and logs every service call as one JSON line.
 
-The module has two parts:
+It has two parts:
 
-- **`home/`: the fake home.** It holds the states, areas and devices and decides what service calls do to them. It knows nothing about HTTP, so a demo mode in the app could reuse it later.
-- **`server/`: the API.** It serves that home over Home Assistant's REST and WebSocket APIs, using OkHttp's MockWebServer, the same OkHttp the app uses.
+- **The fake home**, a module of its own, [`:fake-home`](../../fake-home), because the app's demo runs on it too. `home/` holds the states, areas and devices and decides what service calls do to them; `api/` answers requests and WebSocket messages about them as Home Assistant does. Neither knows anything about a network. What changes there changes in the app's demo as well.
+- **`server/`: the server** in this module. It carries that API over HTTP and WebSocket, using OkHttp's MockWebServer, the same OkHttp the app uses, and adds the `/fake/` paths.
 
 Around them:
 

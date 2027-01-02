@@ -496,4 +496,9 @@
     <string name="condition_summary_away">připojeno mimo domov</string>
     <string name="condition_unknown">podmínka z novější verze</string>
     <string name="condition_missing">Tato entita v Home Assistantu není, podmínka se proto nebere v úvahu.</string>
+
+    <string name="demo_start">Vyzkoušet bez Home Assistantu</string>
+    <string name="demo_start_help">Vymyšlená domácnost přímo v aplikaci, se světly, topením, vysavačem a dalšími věcmi. Nic se nikam neposílá.</string>
+    <string name="demo_running">Tohle je ukázka s vymyšlenou domácností. Přidej si widget a vyzkoušej ho, nic se nikam neposílá. Až připojíš svůj Home Assistant, widgety začnou prázdné.</string>
+    <string name="demo_connect">Připojit Home Assistant</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.kopecmi8.hasstiles.ha.DemoHome
 import io.github.kopecmi8.hasstiles.ha.LiveStatusHolder
 import io.github.kopecmi8.hasstiles.ha.TokenRejection
 import io.github.kopecmi8.hasstiles.ha.TokenRules
@@ -66,6 +67,9 @@ data class ServerSettings(
             (!homeUnconfirmed && homeUrl.isNotBlank())
     val urls: List<String> get() = listOf(effectiveHomeUrl, remoteUrl).filter { it.isNotBlank() }.distinct()
     val isConfigured: Boolean get() = token.isNotBlank()
+
+    /** No Home Assistant but the made-up home inside the app, see [io.github.kopecmi8.hasstiles.ha.Demo]. */
+    val isDemo: Boolean get() = homeUrl == DemoHome.URL
 
     /**
      * A plain-http home address typed in by hand that the app couldn't tie to an instance over

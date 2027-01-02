@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
@@ -129,6 +130,8 @@ private fun SettingsScreen(editServer: Boolean) {
     val redirected by HaEndpoint.redirected.collectAsState()
 
     val snackbar = remember { SnackbarHostState() }
+    // From the server's form back to what is connected now.
+    BackHandler(enabled = editingServer && server?.isConfigured == true) { editingServer = false }
 
     Scaffold(
         topBar = { TopAppBar(title = { AppTitle() }) },
@@ -157,6 +160,9 @@ private fun SettingsScreen(editServer: Boolean) {
                             savedNote = saved to note
                             LiveUpdateService.start(context)
                         })
+                    } else if (current.isDemo) {
+                        Text(stringResource(R.string.demo_running), style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = { editingServer = true }) { Text(stringResource(R.string.demo_connect)) }
                     } else {
                         if (current.tokenRejected) {
                             TokenRejectedNotice(

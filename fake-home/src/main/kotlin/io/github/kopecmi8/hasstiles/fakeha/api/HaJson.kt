@@ -1,4 +1,4 @@
-package io.github.kopecmi8.hasstiles.fakeha.server
+package io.github.kopecmi8.hasstiles.fakeha.api
 
 import io.github.kopecmi8.hasstiles.fakeha.home.Area
 import io.github.kopecmi8.hasstiles.fakeha.home.AreaMembers
@@ -24,7 +24,7 @@ import kotlinx.serialization.json.putJsonObject
 import java.time.Instant
 
 /** The home's objects in the JSON shapes of Home Assistant's REST and WebSocket APIs. */
-internal object HaJson {
+object HaJson {
     fun state(s: EntityState) = buildJsonObject {
         put("entity_id", s.entityId)
         put("state", s.state)

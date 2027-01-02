@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.core.content.edit
 import io.github.kopecmi8.hasstiles.data.StateRepository
 import io.github.kopecmi8.hasstiles.ha.ConnectionPlace
+import io.github.kopecmi8.hasstiles.ha.DemoHome
 import io.github.kopecmi8.hasstiles.ha.HaEndpoint
 import io.github.kopecmi8.hasstiles.ha.RefreshWorker
 import io.github.kopecmi8.hasstiles.ha.Reachability
@@ -33,6 +34,7 @@ class HassTilesApp : Application() {
         super.onCreate()
         ConnectionPlace.init(this)
         Reachability.init(this)
+        DemoHome.init(this)
         HaEndpoint.init(this)
         TokenRejection.init(this)
         StateRepository.init(this, appScope)
