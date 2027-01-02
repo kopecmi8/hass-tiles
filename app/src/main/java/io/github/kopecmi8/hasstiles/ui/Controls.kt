@@ -82,7 +82,6 @@ import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.HaRegistry
 import io.github.kopecmi8.hasstiles.ha.VacuumAreas
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -165,26 +164,15 @@ private fun TargetDial(
     val min = range.start
     val max = range.endInclusive
 
-    // What the user picked but Home Assistant hasn't confirmed yet.
-    var pending by remember { mutableStateOf<Double?>(null) }
-    var dragging by remember { mutableStateOf(false) }
-    LaunchedEffect(target) { if (!dragging) pending = null }
-    LaunchedEffect(pending, dragging) {
-        val value = pending ?: return@LaunchedEffect
-        if (dragging) return@LaunchedEffect
-        delay(600) // a few quick taps on + become one call
-        onSet(value)
-        delay(5_000) // no answer: show what HA says again
-        pending = null
-    }
-    val shown = pending ?: target
+    val picked = rememberTargetValue(target) { value, _ -> onSet(value) }
+    val shown = picked.pending ?: target
     // The drag outlives recompositions, so it has to ask what is shown by now.
     val latestShown by rememberUpdatedState(shown)
 
-    fun snap(value: Double) = ((value / step).roundToInt() * step).coerceIn(min, max)
+    fun snap(value: Double) = snapToStep(value, step, range)
     fun pick(value: Double) {
         if (value != latestShown) {
-            pending = value
+            picked.pick(value)
             haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         }
     }
@@ -214,15 +202,18 @@ private fun TargetDial(
                             if (rel > DIAL_SWEEP) rel = if (rel < (DIAL_SWEEP + 360) / 2) DIAL_SWEEP.toDouble() else 0.0
                             return snap(min + rel / DIAL_SWEEP * (max - min))
                         }
-                        dragging = true
+                        picked.dragging = true
+                        var released = false
                         try {
                             pick(valueAt(down.position))
-                            drag(down.id) { change ->
+                            released = drag(down.id) { change ->
                                 pick(valueAt(change.position))
                                 change.consume()
                             }
                         } finally {
-                            dragging = false
+                            // Taken away under the finger, as when the phone is turned: nothing was picked.
+                            if (!released) picked.clear()
+                            picked.dragging = false
                         }
                     }
                 },
@@ -289,27 +280,29 @@ private fun TargetDial(
     }
 }
 
+/** The data for `climate.set_temperature`. */
+internal fun temperatureData(value: Double): JsonObject = buildJsonObject { put("temperature", value) }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ThermostatControl(s: EntityState, call: Call) {
     val context = LocalContext.current
     val a = s.attributes
-    val min = a.double("min_temp") ?: 7.0
-    val step = a.double("target_temp_step")?.takeIf { it > 0 } ?: 0.5
+    val temperature = TargetTemperature(s)
     TargetDial(
         label = stringResource(R.string.control_target_temperature),
         status = EntityPresenter.translate(context, a.string("hvac_action") ?: s.state),
         state = EntityPresenter.translate(context, s.state),
-        target = a.double("temperature"),
-        range = min..(a.double("max_temp") ?: 35.0).coerceAtLeast(min + 1),
-        step = step,
+        target = temperature.target,
+        range = temperature.range,
+        step = temperature.step,
         color = climateColor(s.state),
-        format = { if (step < 1) String.format(Locale.getDefault(), "%.1f", it) else it.roundToInt().toString() },
-        withUnit = { EntityPresenter.temperature(it, s) },
+        format = temperature::format,
+        withUnit = temperature::withUnit,
         unit = s.temperatureUnit ?: "°",
         current = a.double("current_temperature")?.let { EntityPresenter.temperature(it, s) },
         currentIcon = "thermometer",
-    ) { call("climate", "set_temperature", buildJsonObject { put("temperature", it) }) }
+    ) { call("climate", "set_temperature", temperatureData(it)) }
 
     val modes = a.strings("hvac_modes")
     if (modes.size > 1) {

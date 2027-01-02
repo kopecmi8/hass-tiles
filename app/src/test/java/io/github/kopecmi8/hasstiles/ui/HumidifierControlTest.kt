@@ -108,6 +108,19 @@ class HumidifierControlTest {
     }
 
     @Test
+    fun `a dial that goes away under the finger sends nothing`() {
+        open("""{"humidity":55,"min_humidity":30,"max_humidity":80}""")
+        compose.onNodeWithContentDescription(string(R.string.control_target_humidity)).performTouchInput {
+            val ring = 17.dp.toPx()
+            down(Offset(centerX, ring))
+            moveTo(Offset(width - ring, centerY))
+        }
+        controller?.pause()?.stop()?.destroy()
+        controller = null
+        assertEquals(emptyList<Trigger>(), sent.toList())
+    }
+
+    @Test
     fun `one without a target or modes has neither`() {
         open("{}")
         compose.onNodeWithContentDescription(string(R.string.control_raise)).assertDoesNotExist()

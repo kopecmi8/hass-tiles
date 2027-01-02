@@ -369,6 +369,7 @@ private fun GroupChip(p: Presentation, text: String, icon: Boolean, done: Boolea
  * the quick action too if the member is set so; either can run another entity instead, or the row
  * nothing ([WidgetItem.tapAction], [WidgetItem.iconAction]), whose state is in [states]. Lights
  * and the like have a switch at the end, others a button for what they would do next ([RowActions]),
+ * thermostats steps of temperature ([RowThermostat]),
  * unless the member is set to have none ([showButton]).
  */
 @Composable
@@ -388,6 +389,11 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
     // line under the name would only say "Press", as its button does, unless it is set to show something else.
     val rowAction = state?.takeIf { showButton }?.let(RowActions::of)
     val pressable = rowAction != null && state.domain in PRESS_DOMAINS
+    val thermostat = state?.takeIf { showButton && it.domain == RowActions.THERMOSTAT }?.let { s ->
+        rememberThermostatSteps(s) { temperature, onDone ->
+            confirmations.run(member, Trigger(p.name, listOf(entityId), s.domain, "set_temperature", temperatureData(temperature))) { onDone(it) }
+        }
+    }
     ListItem(
         modifier = Modifier
             .let { m -> if (onRow != null) m.clickable(onClick = onRow) else m }
@@ -404,7 +410,16 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
         },
         headlineContent = { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = if (pressable && member.shownContent == null) null else {
-            { Text(p.stateText, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            {
+                if (thermostat?.picking == true) {
+                    Text(
+                        stringResource(R.string.row_target_temperature, thermostat.withUnit),
+                        color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(p.stateText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         },
         trailingContent = if (state != null && state.domain in SWITCH_DOMAINS && state.state in setOf("on", "off")) {
             {
@@ -426,6 +441,8 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
                     },
                 )
             }
+        } else if (thermostat != null) {
+            { RowThermostat(name, thermostat) }
         } else if (state != null && showButton && RowActions.hasButton(entityId)) {
             {
                 RowButton(name, rowAction, press = { action, onDone ->

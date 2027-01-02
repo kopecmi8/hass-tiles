@@ -79,7 +79,7 @@ Anything that triggers something, like a garage door, a lock, a robot or a butto
 **Add a group of entities** puts one tile on the widget for several entities. Pick them yourself, or fill the group in from a Home Assistant area and change it as you like.
 
 - **The tile** sums the group up: how many lights are on, the temperature, the humidity, and any sensor you make a chip. Or pick a **main entity** it stands for, such as the lock or the garage door.
-- **A tap on the tile** opens a panel with the group's chips and entities. Lights have their switch there, and players, vacuums, mowers, covers, valves, locks, scenes, scripts and buttons a button for what you would do next (**Button in the row** in the entity's settings turns it off), and each entity can have its own tap action.
+- **A tap on the tile** opens a panel with the group's chips and entities. Lights have their switch there, and players, vacuums, mowers, covers, valves, locks, scenes, scripts and buttons a button for what you would do next, and thermostats − and +, which show the temperature you are setting under the name (**Button in the row** in the entity's settings turns it off), and each entity can have its own tap action.
 - **A tap on the icon** switches the group's lights, or the main entity.
 
 ## Show only when
