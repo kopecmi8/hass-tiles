@@ -11,7 +11,7 @@ Hass Tiles is an Android widget for Home Assistant. It loads a widget's settings
 
 1. **Find out what the widget is for**: a room, heating, leaving home, one person. If the request already says it, don't ask; make a first version and change it afterwards.
 2. **Get the real entities.** Never guess an entity ID.
-   - With access to Home Assistant (an MCP server or its API), list the area's entities and search by name too: scripts, scenes and helpers often have no area. Only read. Nothing here needs a service call.
+   - With access to Home Assistant (an MCP server or its API), list the area's entities and search by name too: scripts, scenes and helpers often have no area. Read all pages of a long list. Only read. Nothing here needs a service call.
    - Without it, ask the user to open **Developer tools → Template** in Home Assistant, paste this and send you the result:
      ```jinja
      {% for s in states if s.domain in ['light','switch','climate','cover','lock','media_player','fan','vacuum','lawn_mower','humidifier','valve','alarm_control_panel','sensor','binary_sensor','scene','script','button','input_button','input_boolean','person','weather'] %}
@@ -30,8 +30,9 @@ Hass Tiles is an Android widget for Home Assistant. It loads a widget's settings
 - **Tiles** for what the user controls.
 - **A group** for things that belong together, like a room's lights: one tile, and a tap opens a panel with each of them.
 - Leave out diagnostics: battery, signal, firmware, restart and identify buttons, a device's settings.
-- Short names. In "Living room" the lamp is "Big lamp", not "Living room big lamp light". Write them in the user's language.
+- Short names. In "Living room" the lamp is "Big lamp", not "Living room big lamp light". About 14 letters fit on a tile beside another one. A chip shows the name with the state, so "Rain · Wet", not "It's raining · Wet". Write them in the user's language.
 - Leave `icon` out unless the default is poor: the app takes the one from Home Assistant, or one by the entity's type. In Home Assistant a thermostat may have its room's icon; on a widget of that room `mdi:radiator` says more.
+- On a widget that shows things only when they matter, keep one or two items without a condition, so that it isn't empty when all is quiet. Tell the user when each of the others shows.
 - Set `confirm` to `DIALOG` for whatever opens, unlocks, starts a machine or is awkward by mistake: garage doors, gates, robots, "all off".
 
 ## The file
