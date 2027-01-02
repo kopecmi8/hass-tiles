@@ -1,5 +1,6 @@
 package io.github.kopecmi8.hasstiles.data
 
+import io.github.kopecmi8.hasstiles.widget.TileColor
 import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -31,6 +32,7 @@ class WidgetSkillTest {
         ).flatMap { it.descriptor.elementNames }.forEach { assertTrue("$it is missing", "\"$it\"" in check) }
         (TileContent.entries + GroupIconAction.entries + ItemStyle.entries + TapMode.entries + ConfirmMode.entries)
             .forEach { assertTrue("$it is missing", "\"$it\"" in check) }
+        TileColor.entries.forEach { assertTrue("${it.id} is missing", "\"${it.id}\"" in check) }
         ActionType.serializer().descriptor.elementNames.forEach { assertTrue("$it is missing", "\"$it\"" in check) }
     }
 
