@@ -1,0 +1,4 @@
+• Buttons in a group's panel: play or pause, open, close, lock, start a robot, run a script or a scene, and − and + for a thermostat.
+• A backup: save the settings of all your widgets to a file and load them on another phone.
+• A long group's panel closes smoothly, and its name and switch stay in place while you scroll.
+• Groups from version 0.6 and older have one switch for the temperature and the humidity.

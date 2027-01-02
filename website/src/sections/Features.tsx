@@ -41,7 +41,8 @@ export function Features() {
           <div>
             <h3>Groups for rooms</h3>
             <p>
-              One tile sums up a room: how many lights are on, how warm it is. Tap it for everything inside.
+              One tile sums up a room: how many lights are on, how warm it is. Tap it for everything inside,
+              with buttons to play, open or lock.
             </p>
           </div>
           <img
