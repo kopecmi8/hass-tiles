@@ -341,6 +341,7 @@
     <string name="control_open_ha">Open in Home Assistant</string>
     <string name="control_missing_help">Home Assistant doesn\'t have this entity: it was probably deleted or its ID was changed. You can remove it in the widget\'s settings, or add the new one instead.</string>
     <string name="control_target_temperature">Target temperature</string>
+    <string name="row_target_temperature">Target %1$s</string>
     <string name="control_target_humidity">Target humidity</string>
     <string name="control_lower">Lower</string>
     <string name="control_raise">Raise</string>

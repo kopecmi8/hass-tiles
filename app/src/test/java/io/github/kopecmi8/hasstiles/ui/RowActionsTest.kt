@@ -169,11 +169,19 @@ class RowActionsTest {
         listOf("scene.s", "script.s", "button.b").forEach { assertNull(it, service(it, "unavailable", null)) }
     }
 
+    // --- thermostat ---
+
+    @Test
+    fun `a thermostat has something in its row to turn off, but no button of this kind`() {
+        assertTrue(RowActions.hasButton("climate.c"))
+        assertNull(service("climate.c", "heat", 1))
+    }
+
     // --- the rest ---
 
     @Test
     fun `other domains have no such button`() {
-        listOf("light.lamp", "switch.s", "climate.c", "sensor.t", "alarm_control_panel.a").forEach {
+        listOf("light.lamp", "switch.s", "sensor.t", "alarm_control_panel.a").forEach {
             assertNull(it, service(it, "on", 15))
             assertFalse(it, RowActions.hasButton(it))
         }

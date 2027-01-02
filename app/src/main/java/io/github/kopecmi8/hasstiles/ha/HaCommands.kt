@@ -264,7 +264,7 @@ object HaCommands {
     private val MOVING = LOCK_MOVING + "closing"
 
     /** Domains whose state follows a call only a while later, and matters for what the next tap does, see [settle]. */
-    private val SETTLED_DOMAINS = setOf("lock", "vacuum", "lawn_mower", "cover", "valve", "media_player", "script")
+    private val SETTLED_DOMAINS = setOf("lock", "vacuum", "lawn_mower", "cover", "valve", "media_player", "script", "climate")
 
     /** A bolt takes a few seconds; the second look is for slow ones, and for robots; the third for what still moves. */
     private val SETTLE_CHECKS_MS = listOf(3_000L, 10_000L, 30_000L)

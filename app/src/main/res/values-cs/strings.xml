@@ -340,6 +340,7 @@
     <string name="control_open_ha">Otevřít v Home Assistantu</string>
     <string name="control_missing_help">Home Assistant tuto entitu nemá, nejspíš byla smazaná nebo se změnilo její ID. V nastavení widgetu ji můžeš odebrat, nebo místo ní přidat novou.</string>
     <string name="control_target_temperature">Cílová teplota</string>
+    <string name="row_target_temperature">Cílová teplota %1$s</string>
     <string name="control_target_humidity">Cílová vlhkost</string>
     <string name="control_lower">Snížit</string>
     <string name="control_raise">Zvýšit</string>
