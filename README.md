@@ -51,6 +51,8 @@ The app is in English and Czech. The [guide](docs/guide.md) goes through everyth
 
 ## Setup
 
+Just curious? Open the app and tap **Try it without Home Assistant**: a made-up home inside the app lets you try the widget and everything on it.
+
 1. **Create a separate user in Home Assistant** (recommended), so that the app can't change your Home Assistant: **Settings** → **People** → **Add person**, turn on **Allow login**, leave **Administrator** and **Local access only** off. With **Local access only** on, the widget would work only at home.
 2. **Add the widget:** long-press the home screen → **Widgets** → **Hass Tiles**.
 3. **Sign in**, preferably while you're at home: your Home Assistant's login page opens in the browser. Or paste a long-lived access token (profile → **Security**). Both addresses are optional:

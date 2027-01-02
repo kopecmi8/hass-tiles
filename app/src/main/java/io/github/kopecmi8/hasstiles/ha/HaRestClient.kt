@@ -36,6 +36,7 @@ object HaHttp {
             .pingInterval(30, TimeUnit.SECONDS)
             // Never follow an https address to plain http, where the token would travel unencrypted.
             .followSslRedirects(false)
+            .addInterceptor(DemoHome::intercept)
             .addNetworkInterceptor(::refuseRedirectElsewhere)
             .build()
     }
@@ -77,7 +78,8 @@ object HaHttp {
 
     /** Opens Home Assistant's WebSocket at [baseUrl]; the token goes there in a message. */
     fun openWebSocket(baseUrl: String, listener: WebSocketListener): WebSocket =
-        webSocketClient.newWebSocket(Request.Builder().url(webSocketUrl(baseUrl)).build(), listener)
+        if (baseUrl == DemoHome.URL) DemoHome.openWebSocket(listener)
+        else webSocketClient.newWebSocket(Request.Builder().url(webSocketUrl(baseUrl)).build(), listener)
 
     /** Without the path and query, which may hold something private and don't belong in an address. */
     private fun HttpUrl.origin(): String =

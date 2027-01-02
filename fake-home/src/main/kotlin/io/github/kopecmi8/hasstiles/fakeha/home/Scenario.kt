@@ -45,18 +45,24 @@ data class ScenarioEntity(
     val alarmCode: String? = null,
 )
 
-/** The home a fake starts with: config, areas, devices and entities. See README.md for the file format. */
+/** The home a fake starts with: config, areas, devices and entities. See tools/fake-ha/README.md for the file format. */
 data class Scenario(
     val config: JsonObject,
     val areas: List<Area>,
     val devices: List<Device>,
     val entities: List<ScenarioEntity>,
 ) {
-    companion object {
-        /** A scenario shipped with the fake: "home" or "minimal", or null when there is none of that [name]. */
-        fun builtIn(name: String): Scenario? =
-            Scenario::class.java.getResourceAsStream("/scenarios/$name.json")?.use { parse(it.readBytes().decodeToString()) }
+    /** This home with its areas, devices, entities and what is playing called as [name] gives it, e.g. in another language. */
+    fun renamed(name: (String) -> String): Scenario = copy(
+        areas = areas.map { it.copy(name = name(it.name)) },
+        devices = devices.map { it.copy(name = name(it.name)) },
+        entities = entities.map { e ->
+            val texts = listOf("friendly_name", "media_title").mapNotNull { key -> e.attributes.string(key)?.let { key to JsonPrimitive(name(it)) } }
+            e.copy(attributes = JsonObject(e.attributes + texts))
+        },
+    )
 
+    companion object {
         fun parse(text: String): Scenario {
             val root = Json.parseToJsonElement(text).jsonObject
             return Scenario(

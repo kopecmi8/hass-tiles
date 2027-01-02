@@ -156,6 +156,17 @@ object StateRepository {
         _missing.update { it + entityId }
     }
 
+    /** Another home, whose entities have nothing to do with these. */
+    @Synchronized
+    fun clear() {
+        clock++
+        currentAt.clear()
+        temperatureUnit = null
+        _states.value = emptyMap()
+        _missing.value = emptySet()
+        absent.value = emptyMap()
+    }
+
     /**
      * Takes in a full load of Home Assistant's states: it had the entities [loaded], and the widgets'
      * are [wanted]. One Home Assistant no longer has would keep its last state for good, and with it

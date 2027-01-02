@@ -25,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +63,7 @@ import io.github.kopecmi8.hasstiles.HassTilesApp
 import io.github.kopecmi8.hasstiles.R
 import io.github.kopecmi8.hasstiles.data.ServerSettings
 import io.github.kopecmi8.hasstiles.data.Settings
+import io.github.kopecmi8.hasstiles.ha.Demo
 import io.github.kopecmi8.hasstiles.ha.HaException
 import io.github.kopecmi8.hasstiles.ha.HaDiscovery
 import io.github.kopecmi8.hasstiles.ha.HaEndpoint
@@ -157,6 +159,9 @@ fun TileIcon(p: Presentation, size: Dp = 40.dp) {
  */
 @Composable
 fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> Unit, modifier: Modifier = Modifier) {
+    val leavesDemo = existing?.isDemo == true
+    // The demo's address and token are nothing to start from.
+    @Suppress("NAME_SHADOWING") val existing = existing?.takeUnless { it.isDemo }
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -223,6 +228,7 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
             discard(signIn)
             throw e
         }
+        if (leavesDemo) Demo.end(context)
         if (existing?.tokenFromSignIn == true && existing.token != server.token && workingUrl != null) {
             inBackground { HaSignIn.deleteToken(workingUrl, existing.token, signedInWith = server.token) }
         }
@@ -566,6 +572,17 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Text(stringResource(R.string.server_connect))
             }
+        }
+        if (existing?.isConfigured != true && !leavesDemo) {
+            HorizontalDivider()
+            OutlinedButton(enabled = !busy, onClick = {
+                scope.launch { reportingErrors { withContext(NonCancellable) { onSaved(Demo.start(context), null) } } }
+            }) { Text(stringResource(R.string.demo_start)) }
+            Text(
+                text = stringResource(R.string.demo_start_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

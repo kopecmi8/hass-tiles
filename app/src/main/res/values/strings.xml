@@ -483,4 +483,10 @@
     <string name="condition_summary_away">connected away</string>
     <string name="condition_unknown">a condition from a newer version</string>
     <string name="condition_missing">This entity isn\'t in Home Assistant, so the condition is ignored.</string>
+
+    <!-- The demo: a made-up home inside the app, to try it without a Home Assistant -->
+    <string name="demo_start">Try it without Home Assistant</string>
+    <string name="demo_start_help">A made-up home that lives in the app, with lights, heating, a vacuum and more. Nothing is sent anywhere.</string>
+    <string name="demo_running">This is a demo with a made-up home. Add a widget and try it out: nothing is sent anywhere. Once you connect your Home Assistant, your widgets start empty.</string>
+    <string name="demo_connect">Connect Home Assistant</string>
 </resources>

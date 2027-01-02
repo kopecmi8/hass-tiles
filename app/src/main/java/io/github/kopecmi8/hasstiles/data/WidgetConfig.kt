@@ -943,6 +943,28 @@ object WidgetConfigStore {
         return changed
     }
 
+    /**
+     * Puts [items] on each of the widgets [appWidgetIds] that wasn't set up yet, or, when [emptied] ones
+     * count too, has nothing on it. Returns whether there was any.
+     */
+    suspend fun fill(context: Context, appWidgetIds: Collection<Int>, items: List<WidgetItem>, emptied: Boolean): Boolean {
+        var filled = false
+        context.applicationContext.widgetStore.edit { prefs ->
+            appWidgetIds.forEach { id ->
+                val raw = prefs[key(id)]
+                if (raw != null && !(emptied && read(raw)?.items?.isEmpty() == true)) return@forEach
+                // Its own copy: a group is looked up by its id among all the widgets.
+                val saved = if (raw == null) WidgetConfig(createdAt = System.currentTimeMillis()) else decode(raw)
+                put(prefs, id, saved.copy(items = items.map { it.copied() }))
+                filled = true
+            }
+        }
+        return filled
+    }
+
+    /** Takes everything off every widget on the home screen, as if they had just been added. */
+    suspend fun clearPlaced(context: Context) = delete(context, placedWidgetIds(context).toIntArray())
+
     suspend fun delete(context: Context, appWidgetIds: IntArray) {
         context.applicationContext.widgetStore.edit { prefs ->
             appWidgetIds.forEach {
