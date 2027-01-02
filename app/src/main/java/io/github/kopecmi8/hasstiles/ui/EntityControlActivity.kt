@@ -45,6 +45,7 @@ import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.HaCommands
 import io.github.kopecmi8.hasstiles.ha.LiveUpdateService
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
+import io.github.kopecmi8.hasstiles.widget.TileColor
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
@@ -67,6 +68,7 @@ class EntityControlActivity : ComponentActivity() {
             icon = intent.getStringExtra(EXTRA_ICON),
             confirm = intent.getStringExtra(EXTRA_CONFIRM)
                 ?.let { name -> ConfirmMode.entries.firstOrNull { it.name == name } } ?: ConfirmMode.NONE,
+            color = intent.getStringExtra(EXTRA_COLOR),
         )
 
         // Opening this is the user interacting with the app, so live updates may (re)start; the
@@ -87,21 +89,25 @@ class EntityControlActivity : ComponentActivity() {
         private const val EXTRA_NAME = "name"
         private const val EXTRA_ICON = "icon"
         private const val EXTRA_CONFIRM = "confirm"
+        private const val EXTRA_COLOR = "color"
 
         fun intent(context: Context, item: WidgetItem): Intent =
             Intent(context, EntityControlActivity::class.java)
                 // A distinct URI per entity, so the widget's tap intents don't replace one another;
                 // and per confirmation, since Android keeps one intent per URI, with the extras of
                 // the widget drawn last: the same entity asking on one widget and not on another
-                // would otherwise open the asking one's sheet without asking.
+                // would otherwise open the asking one's sheet without asking. Per color for the same reason.
                 .setData(
-                    ("hasstiles://entity/${item.entityId}" +
-                        if (item.confirm == ConfirmMode.NONE) "" else "?confirm=${item.confirm.name}").toUri()
+                    "hasstiles://entity/${item.entityId}".toUri().buildUpon().apply {
+                        if (item.confirm != ConfirmMode.NONE) appendQueryParameter("confirm", item.confirm.name)
+                        item.color?.let { appendQueryParameter("color", it) }
+                    }.build()
                 )
                 .putExtra(EXTRA_ENTITY, item.entityId)
                 .putExtra(EXTRA_NAME, item.name)
                 .putExtra(EXTRA_ICON, item.icon)
                 .putExtra(EXTRA_CONFIRM, item.confirm.name)
+                .putExtra(EXTRA_COLOR, item.color)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
 }
@@ -230,20 +236,21 @@ internal fun EntityControlContent(item: WidgetItem, openHa: Intent?, onDismiss: 
 
 @Composable
 private fun Controls(s: EntityState, item: WidgetItem, name: String, call: (String, String, JsonObject) -> Unit) {
+    val picked = TileColor.of(item.color)?.let { Color(it.argb) }
     when (s.domain) {
-        "climate" -> ThermostatControl(s, call)
-        "humidifier" -> HumidifierControl(s, call)
-        "light" -> LightControl(s, call)
-        "fan" -> FanControl(s, call)
-        "cover" -> CoverControl(s, call)
-        "valve" -> ValveControl(s, call)
+        "climate" -> ThermostatControl(s, picked, call)
+        "humidifier" -> HumidifierControl(s, picked, call)
+        "light" -> LightControl(s, picked, call)
+        "fan" -> FanControl(s, picked, call)
+        "cover" -> CoverControl(s, picked, call)
+        "valve" -> ValveControl(s, picked, call)
         "lock" -> LockControl(s, call)
         "scene", "script", "button", "input_button" -> RunControl(s, call)
-        "media_player" -> MediaControl(s, call)
-        "sensor" -> if (s.state.toDoubleOrNull() != null) SensorControl(s)
-        "binary_sensor" -> BinarySensorControl(s)
-        "vacuum" -> VacuumControl(s, item, name, call)
-        "lawn_mower" -> MowerControl(s, call)
+        "media_player" -> MediaControl(s, picked, call)
+        "sensor" -> if (s.state.toDoubleOrNull() != null) SensorControl(s, item.color)
+        "binary_sensor" -> BinarySensorControl(s, item.color)
+        "vacuum" -> VacuumControl(s, item, name, picked, call)
+        "lawn_mower" -> MowerControl(s, picked, call)
         else -> Unit
     }
 }

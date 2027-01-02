@@ -26,6 +26,7 @@ class MemberSettingsTest {
         tapAction = ItemAction.entity("script.open"),
         iconAction = ItemAction.NONE,
         stateContent = listOf("brightness"),
+        color = "teal",
         visibility = listOf(ConnectionCondition(home = true)),
         style = ItemStyle.CHIP,
         rowButton = false,

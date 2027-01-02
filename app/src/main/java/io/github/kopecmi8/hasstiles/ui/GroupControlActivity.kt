@@ -153,14 +153,20 @@ private fun GroupSheet(group: WidgetItem, onDismiss: () -> Unit, onEdit: (() -> 
     val context = LocalContext.current
     val states by StateRepository.states.collectAsState()
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    // The main entity opened by the header, which shows it in the group's color, not by its row.
+    var fromHeader by rememberSaveable { mutableStateOf(false) }
 
     TileSheet(onDismiss) {
         when (val entityId = opened) {
-            null -> GroupContent(group, states, onOpen = { opened = it }, onEdit = onEdit)
+            null -> GroupContent(group, states, onOpen = { entityId, header ->
+                opened = entityId
+                fromHeader = header
+            }, onEdit = onEdit)
             else -> {
                 BackHandler { opened = null }
                 val openHa = remember(entityId) { haMoreInfoIntent(context, entityId) }
                 val member = GroupPresenter.shownMember(group.name, group.member(entityId), states[entityId])
+                    .let { if (fromHeader) it.copy(color = GroupPresenter.mainColor(group)) else it }
                 EntityControlContent(member, openHa, onDismiss, onBack = { opened = null })
             }
         }
@@ -169,7 +175,7 @@ private fun GroupSheet(group: WidgetItem, onDismiss: () -> Unit, onEdit: (() -> 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, onOpen: (String) -> Unit, onEdit: (() -> Unit)?) {
+private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, onOpen: (entityId: String, header: Boolean) -> Unit, onEdit: (() -> Unit)?) {
     val context = LocalContext.current
     val switched = GroupPresenter.groupSwitched(group, states)
     val switchedOn = GroupPresenter.groupSwitchedOn(group, states)
@@ -193,7 +199,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             // The state is the main entity's, so tapping it opens that one, which needn't have a row.
             Row(
-                Modifier.weight(1f, fill = false).let { m -> if (main != null) m.clip(RoundedCornerShape(24.dp)).clickable { onOpen(main) }.padding(end = 12.dp) else m },
+                Modifier.weight(1f, fill = false).let { m -> if (main != null) m.clip(RoundedCornerShape(24.dp)).clickable { onOpen(main, true) }.padding(end = 12.dp) else m },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TileIcon(p, size = 48.dp)
@@ -246,7 +252,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
                 ) {
                     chips.forEach { entityId ->
                         val state = states[entityId]
-                        MemberChip(GroupPresenter.shownMember(group.name, group.member(entityId), state), group.member(entityId).name, state, states, entityId in missing, onOpen = { onOpen(entityId) })
+                        MemberChip(GroupPresenter.shownMember(group.name, group.member(entityId), state), group.member(entityId).name, state, states, entityId in missing, onOpen = { onOpen(entityId, false) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -256,7 +262,7 @@ private fun GroupContent(group: WidgetItem, states: Map<String, EntityState>, on
         }
         items(rows, key = { "row_$it" }) { entityId ->
             val state = states[entityId]
-            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, entityId in missing, showButton = group.showsRowButton(entityId), onOpen = { onOpen(entityId) })
+            MemberRow(GroupPresenter.shownMember(group.name, group.member(entityId), state), state, states, entityId in missing, showButton = group.showsRowButton(entityId), onOpen = { onOpen(entityId, false) })
         }
     }
 }

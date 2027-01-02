@@ -57,6 +57,32 @@ class EntityPresenterTest {
         assertEquals(TapAction.OpenApp, missing.tap)
     }
 
+    // ---- the color picked for an item ----
+
+    @Test
+    fun `the picked color shows while the entity is on, and what is off or unavailable stays gray`() {
+        val plug = WidgetItem("switch.pump", color = "teal")
+        val on = present(entity("switch.pump", "on"), plug)
+        assertEquals(TileColor.TEAL.argb, on.color)
+        assertTrue(on.highlight)
+        assertEquals(GRAY, present(entity("switch.pump", "off"), plug).color)
+        assertEquals(GRAY, present(entity("switch.pump", "unavailable"), plug).color)
+        // A color of a later version: the entity's own.
+        assertEquals(EntityPresenter.BLUE, present(entity("switch.pump", "on"), plug.copy(color = "magenta")).color)
+    }
+
+    @Test
+    fun `the picked color takes the place of a warning's red and of a light's own color`() {
+        val rain = entity("binary_sensor.rain", "on", """{"device_class":"moisture"}""")
+        assertEquals(RED, present(rain).color)
+        val blue = present(rain, WidgetItem("binary_sensor.rain", color = "blue"))
+        assertEquals(TileColor.BLUE.argb, blue.color)
+        // It still stands out, just in its color.
+        assertTrue(blue.highlight)
+        val light = entity("light.x", "on", """{"rgb_color":[244,67,54]}""")
+        assertEquals(GREEN, present(light, WidgetItem("light.x", color = "green")).color)
+    }
+
     // ---- what a tap does ----
 
     private fun tap(id: String, state: String) = EntityPresenter.tapAction(entity(id, state))

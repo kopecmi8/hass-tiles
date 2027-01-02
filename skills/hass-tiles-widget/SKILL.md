@@ -87,6 +87,7 @@ Hass Tiles is an Android widget for Home Assistant. It loads a widget's settings
 | `style` | `TILE` (default) or `CHIP` |
 | `name` | instead of the name in Home Assistant; a group always needs one. A light's or switch's chip shows the name, a sensor's chip the reading, after the name if one is set |
 | `icon` | `mdi:` and a name from Material Design Icons; `none` on a chip for no icon |
+| `color` | `red`, `orange`, `amber`, `green`, `teal`, `blue` or `purple` while it is on or active; off stays gray. It replaces colors by the state too, like red for a warning. Leave it out unless the user wants one. Needs a version newer than 0.10.0; older ones skip it |
 | `tap` | `CONTROLS` opens the controls, `QUICK` does the quick action. Default: a tile opens its controls, and its icon does the quick action; a chip does the quick action |
 | `confirm` | `DIALOG` asks before the quick action. For `cover`, `valve`, `lock`, `switch`, `button`, `input_button`, `scene`, `script`, `vacuum`, `lawn_mower` |
 | `tapAction`, `iconAction` | another action for the tile (or chip) and for its icon, see below |
@@ -111,7 +112,7 @@ A group is an item with these on top; `tap`, `confirm`, `tapAction`, `iconAction
 | Setting | Values |
 | --- | --- |
 | `members` | its entities, in order |
-| `memberSettings` | by entity ID, for members that need any: `name`, `icon`, `tap`, `confirm`, `tapAction`, `iconAction`, `stateContent`, `visibility` as for an item, and `style` `CHIP` (a chip at the top of the panel, its reading is on the tile too), `groupSwitch` (whether the group's switch turns it on and off; lights yes, others no by default), `rowButton` `false` (no button in its row) |
+| `memberSettings` | by entity ID, for members that need any: `name`, `icon`, `color`, `tap`, `confirm`, `tapAction`, `iconAction`, `stateContent`, `visibility` as for an item, and `style` `CHIP` (a chip at the top of the panel, its reading is on the tile too), `groupSwitch` (whether the group's switch turns it on and off; lights yes, others no by default), `rowButton` `false` (no button in its row) |
 | `areaId` | the Home Assistant area it stands for; without an `icon`, give its icon in `areaIcon` and the group follows it |
 | `groupTile` | what its tile shows, see below |
 
@@ -134,6 +135,7 @@ FLAG, TEXT = (True, False), str
 CONFIRM = {"confirm": ("NONE", "DIALOG")}
 ACTION = {"action": ("more-info", "quick-action", "run-entity", "none"), "entity": TEXT, **CONFIRM}
 SHARED = {"style": ("TILE", "CHIP"), "name": TEXT, "icon": TEXT, "tap": ("CONTROLS", "QUICK"), **CONFIRM,
+          "color": ("red", "orange", "amber", "green", "teal", "blue", "purple"),
           "tapAction": ACTION, "iconAction": ACTION, "stateContent": [TEXT], "visibility": list}
 MEMBER = {**SHARED, "groupSwitch": FLAG, "rowButton": FLAG}
 TILE = {"showReadings": FLAG, "showLights": FLAG, "scene": TEXT, "main": TEXT, "confirm": dict,

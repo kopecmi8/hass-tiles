@@ -325,6 +325,20 @@ class EditorDraftTest {
     }
 
     @Test
+    fun `a picked color is kept, for a group and for a member renamed elsewhere meanwhile`() {
+        val draft = EditorDraft.open(saved, kitchen.entityId)
+        val group = draft.group!!
+        val opened = group.settings["light.a"] ?: MemberSettings()
+        group.color = "teal"
+        draft.rebase(saved.copy(items = listOf(kitchen.copy(memberSettings = mapOf("light.a" to MemberSettings(name = "Ceiling"))), coffee)))
+        group.editMember("light.a", opened, opened.copy(color = "red"))
+        draft.closeGroup(keep = true)
+        assertEquals("teal", draft.items.first().color)
+        assertEquals("Ceiling", draft.items.first().member("light.a").name)
+        assertEquals("red", draft.items.first().member("light.a").color)
+    }
+
+    @Test
     fun `a group's visibility is saved with it`() {
         val draft = EditorDraft.open(saved, kitchen.entityId)
         val conditions = listOf(StateCondition("person.michal", state = listOf("home")))

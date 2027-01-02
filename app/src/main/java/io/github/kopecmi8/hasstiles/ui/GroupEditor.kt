@@ -218,6 +218,7 @@ internal fun GroupEditor(
                         suggestions = { IconSuggestions.forGroup(name) },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    ColorField(draft.color, { draft.color = it })
                 }
             }
             if (!narrowed && registry.areas.isNotEmpty()) item(key = "areas") {

@@ -1,0 +1,31 @@
+{
+    "app": "hass-tiles",
+    "format": 1,
+    "appVersion": "0.9.4",
+    "widgets": [
+        {
+            "title": null,
+            "items": [
+                {
+                    "entityId": "switch.pump",
+                    "style": "TILE",
+                    "color": "teal"
+                },
+                {
+                    "entityId": "hasstiles_group.1a2b3c4d",
+                    "style": "TILE",
+                    "name": "Kitchen",
+                    "members": [
+                        "switch.kettle"
+                    ],
+                    "memberSettings": {
+                        "switch.kettle": {
+                            "color": "red"
+                        }
+                    },
+                    "color": "purple"
+                }
+            ]
+        }
+    ]
+}

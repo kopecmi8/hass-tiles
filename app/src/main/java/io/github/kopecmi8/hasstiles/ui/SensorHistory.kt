@@ -181,13 +181,13 @@ private data class History(val range: HistoryRange, val start: Instant, val end:
  * Assistant's more-info dialog, with its minimum, average and maximum.
  *
  * Switching the period keeps the graph in place until the new data arrives, then redraws it, so
- * the sheet doesn't change height; periods already loaded come back at once.
+ * the sheet doesn't change height; periods already loaded come back at once. [chosenColor] is the item's [WidgetItem.color].
  */
 @Composable
-fun SensorControl(s: EntityState) {
+fun SensorControl(s: EntityState, chosenColor: String? = null) {
     val context = LocalContext.current
     val unit = s.attributes.string("unit_of_measurement")
-    val color = Color(EntityPresenter.present(context, WidgetItem(s.entityId), s).color)
+    val color = Color(EntityPresenter.present(context, WidgetItem(s.entityId, color = chosenColor), s).color)
     var range by rememberSaveable { mutableStateOf(HistoryRange.DAY) }
     val loaded = rememberHistory(s.entityId, range) { load(context, s, range) }
     val loading = loaded.loading
