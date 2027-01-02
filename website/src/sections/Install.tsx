@@ -1,3 +1,5 @@
+import { GooglePlay } from './GooglePlay';
+
 export function Install() {
   return (
     <section className="in" id="install">
@@ -6,12 +8,7 @@ export function Install() {
         <article>
           <h3>From Google Play</h3>
           <p>The easiest way, and updates come by themselves.</p>
-          <a
-            className="button"
-            href="https://play.google.com/store/apps/details?id=io.github.kopecmi8.hasstiles"
-          >
-            Get it on Google Play
-          </a>
+          <GooglePlay />
         </article>
         <article>
           <h3>From GitHub</h3>
@@ -20,7 +17,7 @@ export function Install() {
             <a href="https://github.com/kopecmi8/hass-tiles">the project's address</a> to{' '}
             <a href="https://github.com/ImranR98/Obtainium">Obtainium</a>.
           </p>
-          <a className="button" href="https://github.com/kopecmi8/hass-tiles/releases/latest">
+          <a className="apk" href="https://github.com/kopecmi8/hass-tiles/releases/latest">
             Download the APK
           </a>
         </article>

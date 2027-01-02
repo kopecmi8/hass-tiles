@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { GooglePlay } from './GooglePlay';
 
 /** The top of the page, with the phone beside the words. */
 export function Hero({ children }: { children: ReactNode }) {
@@ -21,10 +22,8 @@ export function Hero({ children }: { children: ReactNode }) {
             at home, the widget changes with it.
           </p>
           <div className="get">
-            <a href="https://play.google.com/store/apps/details?id=io.github.kopecmi8.hasstiles">
-              Get it on Google Play
-            </a>
-            <a href="https://github.com/kopecmi8/hass-tiles/releases/latest">Download the APK</a>
+            <GooglePlay />
+            <a href="https://github.com/kopecmi8/hass-tiles/releases/latest">or download the APK</a>
           </div>
           <p className="small">Free and open source.</p>
         </div>
