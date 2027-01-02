@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,8 +30,10 @@ import io.github.kopecmi8.hasstiles.data.EntityState
 import io.github.kopecmi8.hasstiles.data.double
 import io.github.kopecmi8.hasstiles.widget.EntityPresenter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * A value the user sets by steps or by dragging, sent once they settle on one: a few quick taps on +
@@ -54,6 +57,21 @@ internal class TargetValue {
     /** The value to send now, once. */
     fun take(): Double? = pending?.takeIf { unsent }.also { unsent = false }
 
+    /** [value] wasn't sent after all, as when Home Assistant can't be reached. */
+    fun refused(value: Double) {
+        if (pending == value && !unsent) clear()
+    }
+
+    /** Home Assistant says it is set to [target] now: the answer to what was sent, or to something sent before it. */
+    fun answered(target: Double?) {
+        when {
+            // Turned off meanwhile, or set to a range: there is nothing to set.
+            target == null -> clear()
+            dragging || unsent -> Unit
+            pending?.let { abs(it - target) < 0.01 } == true -> clear()
+        }
+    }
+
     fun clear() {
         pending = null
         unsent = false
@@ -61,23 +79,29 @@ internal class TargetValue {
 }
 
 /**
- * The [TargetValue] of something set to [target] now. [onSet] gets the value to send; also when what
- * shows it goes (the sheet is closed right after a tap), so that the tap isn't lost.
+ * The [TargetValue] of something set to [target] now, null while it can't be set. [onSet] gets the value
+ * to send and what to call with whether it went through; also when what shows it goes (the sheet is closed
+ * right after a tap), so that the tap isn't lost. One still being dragged then is not sent, as it wasn't
+ * picked yet.
  */
 @Composable
-internal fun rememberTargetValue(target: Double?, onSet: (Double) -> Unit): TargetValue {
+internal fun rememberTargetValue(target: Double?, onSet: (Double, onDone: (Boolean) -> Unit) -> Unit): TargetValue {
     val value = remember { TargetValue() }
+    val scope = rememberCoroutineScope()
     val latestOnSet by rememberUpdatedState(onSet)
-    // The answer to the value before must not undo the one being picked.
-    LaunchedEffect(target) { if (!value.dragging && !value.unsent) value.clear() }
+    fun send() {
+        val picked = value.take() ?: return
+        latestOnSet(picked) { ok -> if (!ok) scope.launch { value.refused(picked) } }
+    }
+    LaunchedEffect(target) { value.answered(target) }
     LaunchedEffect(value.pending, value.dragging) {
         if (value.pending == null || value.dragging) return@LaunchedEffect
         delay(SETTLE_MILLIS)
-        value.take()?.let(latestOnSet)
+        send()
         delay(UNCONFIRMED_MILLIS) // no answer: show what HA says again
         value.clear()
     }
-    DisposableEffect(Unit) { onDispose { value.take()?.let(latestOnSet) } }
+    DisposableEffect(Unit) { onDispose { if (!value.dragging) send() } }
     return value
 }
 
@@ -128,17 +152,18 @@ internal class ThermostatSteps(val temperature: TargetTemperature, val target: D
 
 /** The [ThermostatSteps] of [s]; null for one that is off or has no single temperature set: its controls have the rest. */
 @Composable
-internal fun rememberThermostatSteps(s: EntityState, onSet: (Double) -> Unit): ThermostatSteps? {
-    if (s.state in setOf("off", "unavailable", "unknown")) return null
+internal fun rememberThermostatSteps(s: EntityState, onSet: (Double, onDone: (Boolean) -> Unit) -> Unit): ThermostatSteps? {
     val temperature = TargetTemperature(s)
-    val target = temperature.target ?: return null
+    val target = temperature.target.takeUnless { s.state in setOf("off", "unavailable", "unknown") }
+    // Kept while there is nothing to set, so that turning off doesn't count as closing the sheet.
+    val value = rememberTargetValue(target, onSet)
     val touched = remember { mutableIntStateOf(0) }
     LaunchedEffect(touched.intValue) {
         if (touched.intValue == 0) return@LaunchedEffect
         delay(PICKED_MILLIS)
         touched.intValue = 0
     }
-    return ThermostatSteps(temperature, target, rememberTargetValue(target, onSet), touched)
+    return target?.let { ThermostatSteps(temperature, it, value, touched) }
 }
 
 /**

@@ -390,8 +390,8 @@ private fun MemberRow(member: WidgetItem, state: EntityState?, states: Map<Strin
     val rowAction = state?.takeIf { showButton }?.let(RowActions::of)
     val pressable = rowAction != null && state.domain in PRESS_DOMAINS
     val thermostat = state?.takeIf { showButton && it.domain == RowActions.THERMOSTAT }?.let { s ->
-        rememberThermostatSteps(s) {
-            confirmations.run(member, Trigger(p.name, listOf(entityId), s.domain, "set_temperature", temperatureData(it)))
+        rememberThermostatSteps(s) { temperature, onDone ->
+            confirmations.run(member, Trigger(p.name, listOf(entityId), s.domain, "set_temperature", temperatureData(temperature))) { onDone(it) }
         }
     }
     ListItem(

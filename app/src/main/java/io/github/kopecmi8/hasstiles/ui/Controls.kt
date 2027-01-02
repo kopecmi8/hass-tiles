@@ -164,7 +164,7 @@ private fun TargetDial(
     val min = range.start
     val max = range.endInclusive
 
-    val picked = rememberTargetValue(target, onSet)
+    val picked = rememberTargetValue(target) { value, _ -> onSet(value) }
     val shown = picked.pending ?: target
     // The drag outlives recompositions, so it has to ask what is shown by now.
     val latestShown by rememberUpdatedState(shown)
@@ -203,13 +203,16 @@ private fun TargetDial(
                             return snap(min + rel / DIAL_SWEEP * (max - min))
                         }
                         picked.dragging = true
+                        var released = false
                         try {
                             pick(valueAt(down.position))
-                            drag(down.id) { change ->
+                            released = drag(down.id) { change ->
                                 pick(valueAt(change.position))
                                 change.consume()
                             }
                         } finally {
+                            // Taken away under the finger, as when the phone is turned: nothing was picked.
+                            if (!released) picked.clear()
                             picked.dragging = false
                         }
                     }

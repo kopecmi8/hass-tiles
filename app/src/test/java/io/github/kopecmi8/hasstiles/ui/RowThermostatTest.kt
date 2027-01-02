@@ -84,6 +84,46 @@ class RowThermostatTest {
     }
 
     @Test
+    fun `a late answer to one temperature doesn't undo the next one that was sent`() {
+        open(target = 21.0)
+        compose.mainClock.autoAdvance = false
+        repeat(2) {
+            tap(R.string.control_raise)
+            compose.mainClock.advanceTimeBy(SETTLE_MILLIS + 100)
+        }
+        assertEquals(listOf(set(21.5), set(22.0)), sent.toList())
+        show(target = 21.5)
+        draw()
+        picked("22.0")
+    }
+
+    @Test
+    fun `one that didn't go through doesn't show as the target`() {
+        Triggers.send = { _, trigger, _, onDone -> sent += trigger; runBlocking { onDone(false) } }
+        open(target = 21.0)
+        compose.mainClock.autoAdvance = false
+        tap(R.string.control_raise)
+        compose.mainClock.advanceTimeBy(SETTLE_MILLIS + 100)
+        draw()
+        picked("21.0")
+        tap(R.string.control_raise)
+        picked("21.5")
+    }
+
+    @Test
+    fun `turned off right after a tap, it is left alone`() {
+        open(target = 21.0)
+        compose.mainClock.autoAdvance = false
+        tap(R.string.control_raise)
+        show(target = 21.0, state = "off")
+        draw()
+        noSteps()
+        compose.mainClock.advanceTimeBy(SETTLE_MILLIS + 100)
+        close()
+        assertEquals(emptyList<Trigger>(), sent.toList())
+    }
+
+    @Test
     fun `closing the sheet right after a tap still sends it`() {
         open(target = 21.0)
         compose.mainClock.autoAdvance = false
