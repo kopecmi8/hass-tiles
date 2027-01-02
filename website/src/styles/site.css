@@ -127,23 +127,18 @@ astro-island {
 .get {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  align-items: center;
+  gap: 14px 24px;
   margin-top: 30px;
 }
-.get a {
-  padding: 13px 22px;
-  border-radius: 16px;
-  background: #ffd98f;
-  color: #1c2536;
-  font-weight: 600;
-  text-decoration: none;
-}
 .get a + a {
-  background: #ffffff24;
-  color: #fff;
+  padding-block: 8px;
+  color: #d5def0;
+  font-weight: 500;
+  text-underline-offset: 4px;
 }
-.get a:hover {
-  filter: brightness(1.08);
+.play {
+  border-radius: 8px;
 }
 .words .small {
   font-size: 15px;
@@ -345,21 +340,6 @@ section + section {
   margin-top: 8px;
   color: var(--soft);
 }
-.early {
-  width: fit-content;
-  margin-bottom: 14px;
-  padding: 6px 14px;
-  border-radius: 99px;
-  background: #ffd98f;
-  color: #1c2536;
-  font-size: 15px;
-  font-weight: 600;
-}
-.soon {
-  margin-top: 12px;
-  font-size: 19px;
-  color: var(--soft);
-}
 .ways {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
@@ -371,33 +351,9 @@ section + section {
   border-radius: 28px;
   background: var(--card);
 }
-.ways article > p,
-.ways ol {
-  margin: 8px 0 0;
+.ways article > p {
+  margin: 8px 0 20px;
   color: var(--soft);
-}
-.ways ol {
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-}
-.ways li {
-  display: flex;
-  gap: 14px;
-  margin-top: 14px;
-  counter-increment: step;
-}
-.ways li::before {
-  content: counter(step);
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #c9dbf3;
-  color: #1c2536;
-  font-weight: 600;
-  line-height: 30px;
-  text-align: center;
 }
 .setup {
   display: grid;
@@ -459,21 +415,15 @@ section + section {
   border-bottom: 0;
   border-radius: 44px 44px 0 0;
 }
-.button {
+.ways .play,
+.ways .apk {
   align-self: flex-start;
   margin-top: auto;
-  padding: 13px 22px;
-  border-radius: 16px;
-  background: #ffd98f;
-  color: #1c2536;
+}
+.ways .apk {
+  padding-block: 13px;
   font-weight: 600;
-  text-decoration: none;
-}
-.button:hover {
-  filter: brightness(1.05);
-}
-.ways article > p + .button {
-  margin-top: 24px;
+  text-underline-offset: 4px;
 }
 .need {
   margin-top: 28px;
