@@ -223,6 +223,7 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
     suspend fun save(server: ServerSettings, note: String?, workingUrl: String?) = withContext(NonCancellable) {
         val signIn = takeSignIn()
         try {
+            if (leavesDemo) Demo.clearWidgets(context)
             Settings.saveServer(context, server)
         } catch (e: Exception) {
             discard(signIn)
@@ -573,7 +574,8 @@ fun ServerForm(existing: ServerSettings?, onSaved: (ServerSettings, String?) -> 
                 else Text(stringResource(R.string.server_connect))
             }
         }
-        if (existing?.isConfigured != true && !leavesDemo) {
+        // Not over addresses saved before, even when their token can't be read any more.
+        if (!leavesDemo && existing?.homeUrl.isNullOrBlank() && existing?.remoteUrl.isNullOrBlank()) {
             HorizontalDivider()
             OutlinedButton(enabled = !busy, onClick = {
                 scope.launch { reportingErrors { withContext(NonCancellable) { onSaved(Demo.start(context), null) } } }

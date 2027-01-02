@@ -40,11 +40,13 @@ object Demo {
     }
 
     /**
-     * The demo is over, as another server was just saved. What is on the widgets is from the demo's home, which
-     * the new one knows nothing about, so they start empty.
+     * Takes the demo's home off the widgets it was put on, as the server to be saved knows nothing about it.
+     * To be called before that is saved: cut short in between, it is still the demo, and can be left again.
      */
-    suspend fun end(context: Context) {
-        WidgetConfigStore.clearPlaced(context)
+    suspend fun clearWidgets(context: Context) = WidgetConfigStore.clearFilled(context)
+
+    /** The demo is over, as another server was just saved. */
+    fun end(context: Context) {
         StateRepository.clear()
         DemoHome.reset()
         WidgetDrawer.drawAllSoon(context)

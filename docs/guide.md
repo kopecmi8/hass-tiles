@@ -6,7 +6,7 @@ Back to the [README](../README.md) · [All screenshots](showcase.md) · [Guide t
 
 **Try it without Home Assistant**, below the server's settings in an app that isn't connected yet, starts a demo with a made-up home. It lives inside the app, so nothing is sent anywhere and it works offline too. A widget you add shows a few things from it; change it and add others as you would with your own. The garage's alarm wants the code 1234.
 
-What you do in the demo lasts until Android ends the app; then the home is as it was at first. To end the demo, tap **Connect Home Assistant** in the app. Once you are connected, the widgets on your home screen start empty, as what they showed was from the demo.
+What you do in the demo lasts until Android ends the app; then the home is as it was at first. To end the demo, tap **Connect Home Assistant** in the app. Once you are connected, the widgets the demo filled start empty. Widgets you had set up before stay as they were.
 
 ## Tiles and chips
 

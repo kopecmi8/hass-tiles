@@ -12,7 +12,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.github.kopecmi8.hasstiles.data.HaJson
 import io.github.kopecmi8.hasstiles.data.OldWidgets
-import io.github.kopecmi8.hasstiles.data.WidgetConfig
 import io.github.kopecmi8.hasstiles.data.WidgetConfigStore
 import io.github.kopecmi8.hasstiles.data.WidgetItem
 import io.github.kopecmi8.hasstiles.ha.Area
@@ -80,9 +79,9 @@ class ConfigureViewModel(app: Application, handle: SavedStateHandle) : AndroidVi
         viewModelScope.launch { Demo.fillNew(getApplication(), listOf(appWidgetId)) }
     }
 
-    /** The demo is over, and what the widget had on it with it: the edits made here were of that home too. */
+    /** The demo is over: the editor starts from what is left on the widget, as the edits made here were of that home. */
     internal fun demoEnded() {
-        editor = EditorDraft.open(WidgetConfig(), null)
+        viewModelScope.launch { editor = EditorDraft.open(WidgetConfigStore.get(getApplication(), appWidgetId), null) }
     }
 
     /** Saves the edits made to the widget's list into the widget as saved now. */

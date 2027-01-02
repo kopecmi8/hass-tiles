@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Try it without Home Assistant.** On the first screen, **Try it without Home Assistant** starts a demo: a made-up home inside the app, with lights, heating, covers, a vacuum, an alarm, sensors and their history. A widget you add shows a few of its things, and everything on it works, live updates too. Nothing is sent anywhere. Once you connect your Home Assistant, your widgets start empty.
+- **Try it without Home Assistant.** On the first screen, **Try it without Home Assistant** starts a demo: a made-up home inside the app, with lights, heating, covers, a vacuum, an alarm, sensors and their history. A widget you add shows a few of its things, and everything on it works, live updates too. Nothing is sent anywhere. Once you connect your Home Assistant, the demo's widgets start empty.
 
 ## v0.10.0
 

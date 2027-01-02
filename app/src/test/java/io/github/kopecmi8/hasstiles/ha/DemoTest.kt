@@ -32,6 +32,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -176,10 +177,46 @@ class DemoTest {
         Demo.start(app)
         assertTrue(items().isNotEmpty())
 
+        Demo.clearWidgets(app)
         Settings.saveServer(app, ServerSettings("http://ha.invalid:8123", token = "made-up-token"))
         Demo.end(app)
         assertEquals(emptyList<WidgetItem>(), items())
         assertEquals(emptyMap<String, EntityState>(), StateRepository.states.value)
+    }
+
+    @Test
+    fun `a widget set up before the demo is left as it was`() = runBlocking {
+        addWidget()
+        val own = listOf(WidgetItem("light.my_own"))
+        WidgetConfigStore.save(app, id, WidgetConfig(items = own))
+        Demo.start(app)
+        Demo.clearWidgets(app)
+        assertEquals(own, items())
+    }
+
+    @Test
+    fun `the demo isn't offered over addresses whose token can't be read`() {
+        runBlocking { Settings.saveServer(app, ServerSettings("http://ha.invalid:8123", token = "")) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText(app.getString(R.string.sign_in)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(app.getString(R.string.demo_start)).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `a thermostat says what it does now`() = runBlocking {
+        val client = HaRestClient(Demo.start(app))
+        suspend fun action() = (client.state("climate.living_room")?.attributes?.get("hvac_action") as? JsonPrimitive)?.content
+        suspend fun call(service: String, vararg data: Pair<String, JsonPrimitive>) = client.callService(
+            "climate", service, JsonObject(mapOf("entity_id" to JsonPrimitive("climate.living_room"), *data)),
+        )
+        assertEquals("heating", action())
+        call("set_temperature", "temperature" to JsonPrimitive(10))
+        assertEquals("idle", action())
+        call("set_hvac_mode", "hvac_mode" to JsonPrimitive("off"))
+        assertEquals("off", action())
+        call("set_temperature", "temperature" to JsonPrimitive(22), "hvac_mode" to JsonPrimitive("heat"))
+        assertEquals("heating", action())
     }
 
     @Test
